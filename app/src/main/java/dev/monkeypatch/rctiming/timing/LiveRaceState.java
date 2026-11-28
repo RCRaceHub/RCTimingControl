@@ -214,6 +214,22 @@ public class LiveRaceState {
         return start != slot;
     }
 
+    /**
+     * Whether a crossing at {@code elapsedMs} is a jump start in a stagger start: the entry has a slot, has not yet
+     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot. Such a
+     * crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
+     */
+    public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {
+        Long slot = startOffsetMs.get(entryId);
+        return slot != null && !crossedStart.contains(entryId) && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
+    }
+
+    /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */
+    public synchronized void recordIgnoredPassing(LapPassingEvent event, long nowMs) {
+        lapHistory.add(event);
+        lastPassingNowMs = nowMs;
+    }
+
     /** Whether the entry's first crossing has been seen, so its start is settled (see {@link #onStaggerCrossing}). */
     public synchronized boolean hasCrossedStart(long entryId) {
         return crossedStart.contains(entryId);

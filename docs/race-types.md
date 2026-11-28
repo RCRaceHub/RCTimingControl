@@ -89,7 +89,8 @@ A car's time starts at its **first crossing of the line at or after its slot**, 
 the full race length. How late is limited by the format's max race window: a car's start can slip past its slot by at
 most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A car
 that crosses more than a quarter of a second before its slot is flagged as a jump start for the referee, but that
-crossing does not start its time: the next crossing does. A car
+crossing is not counted at all (it stays in the passing history), so the car's time and its first lap both start at its
+next crossing. A car
 that has not crossed yet is counted at its slot, so the race can finish before a car that never crosses. Finals start
 every car together and are not affected. So a car's flag comes N seconds after the car before it, and the race is
 over for everyone only when the last car to leave has had its full time (section 3).

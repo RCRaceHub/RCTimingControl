@@ -278,8 +278,14 @@ public class LapTimingService {
             settleStaggerStart(raceId, state, entryId);
         }
 
-        boolean firstUnknown = state.applyLapPassing(event, entryId, System.currentTimeMillis(),
-                windowEnded(raceId, state, entryId));
+        boolean firstUnknown = false;
+        if (entryId != null && crossedBeforeSlot(raceId, state, entryId)) {
+            // A jump start is flagged but not counted: the car's first lap starts at its next crossing, after its slot
+            state.recordIgnoredPassing(event, System.currentTimeMillis());
+        } else {
+            firstUnknown = state.applyLapPassing(event, entryId, System.currentTimeMillis(),
+                    windowEnded(raceId, state, entryId));
+        }
 
         if (entryId == null && firstUnknown) {
             Optional<WrongHeatDto> wrongHeat = findWrongHeat(raceId, transponderNumber);
@@ -336,6 +342,16 @@ public class LapTimingService {
             liveTimingHub.broadcastJumpStarts(raceId, state.jumpStarts());
             publisher.publishEvent(new JumpStartDetectedEvent(raceId, entryId, earlyMs));
         }
+    }
+
+    /** Whether the passing is a jump start in a stagger start, before the car's slot (see {@link LiveRaceState#isBeforeSlot}). */
+    private boolean crossedBeforeSlot(long raceId, LiveRaceState state, long entryId) {
+        RaceClockService.RacePlan plan = planOf(raceId);
+        if (plan.staggerIntervalMs() <= 0) {
+            return false;
+        }
+        long elapsedMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).elapsedMs();
+        return state.isBeforeSlot(entryId, elapsedMs);
     }
 
     /**

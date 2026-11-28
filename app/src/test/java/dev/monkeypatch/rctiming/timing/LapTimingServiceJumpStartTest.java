@@ -86,6 +86,20 @@ class LapTimingServiceJumpStartTest {
     }
 
     @Test
+    void aJumpStartCrossingIsNotCountedAndTheNextOneStartsTheFirstLap() {
+        elapsedMs = 4_000;
+        pass("2000", 100);
+        elapsedMs = 20_000;
+        pass("2000", 116);
+        elapsedMs = 80_000;
+        pass("2000", 176);
+
+        assertThat(service.jumpStartsOf(RACE)).hasSize(1);
+        // The first counted crossing is the one after the slot, so the lap it ends is 60 s, not 76 s
+        assertThat(service.peek(RACE).orElseThrow().lapsCompleted(20L)).isEqualTo(1);
+    }
+
+    @Test
     void aCarCrossingBeforeItsTurnIsReportedOnce() {
         elapsedMs = 4_000;
         pass("2000", 100);
