@@ -17,7 +17,7 @@ const now = Date.parse('2026-11-21T18:30:00Z');
 const iso = ms => new Date(now + ms).toISOString();
 const eventsUrl = 'https://racehub.example/api/rctc/v1/events?state=ready';
 
-const state = { keySource: 'NONE', loaded: false };
+const state = { keySource: 'NONE', loaded: false, ignored: false };
 const racingClasses = [
   { id: 1, name: '2WD Buggy', description: null }, { id: 2, name: '4WD Buggy', description: null },
   { id: 3, name: 'Short Course', description: null }];
@@ -29,6 +29,7 @@ function exportsBody() {
     sendingEnabled: sent, resultsUrl: 'https://racehub.example/api/rctc/v1/results', savedUrl: 'https://racehub.example/api/rctc/v1/results',
     missingSettings: sent ? [] : ['rctiming.racehub.token'], keySource: state.keySource, publishTarget: 'RACEHUB', chosenTarget: 'RACEHUB',
     exports: sent ? [
+      ...(state.ignored ? [{ id: 4, eventId: 7, eventName: 'Wyvern Winter Series, round 3', revision: 1, reason: 'DAY_CLOSE', status: 'FAILED', attempts: 2, nextAttemptAt: iso(900000), lastError: 'RaceHub already holds revision 7 for this meeting, so it ignored revision 1. Press Re-upload to replace what it holds.', createdAt: iso(-60000), sentAt: null }] : []),
       { id: 3, eventId: 7, eventName: 'Wyvern Winter Series, round 3', revision: 3, reason: 'DAY_CLOSE', status: 'SENT', attempts: 1, nextAttemptAt: iso(0), lastError: null, createdAt: iso(-600000), sentAt: iso(-590000) },
       { id: 2, eventId: 7, eventName: 'Wyvern Winter Series, round 3', revision: 2, reason: 'CORRECTION', status: 'SUPERSEDED', attempts: 1, nextAttemptAt: iso(0), lastError: null, createdAt: iso(-3600000), sentAt: null },
       { id: 1, eventId: 7, eventName: 'Wyvern Winter Series, round 3', revision: 1, reason: 'RACE_FINISHED', status: 'SENT', attempts: 1, nextAttemptAt: iso(0), lastError: null, createdAt: iso(-7200000), sentAt: iso(-7190000) },
@@ -94,6 +95,12 @@ await page.setViewportSize({ width: 1360, height: 900 });
 await page.goto(`${BASE}/admin/racehub?tab=sent`);
 await page.getByText('Wyvern Winter Series, round 3').first().waitFor();
 await shot('racehub-sent-results');
+// 3b. After a reinstall RaceHub holds a higher revision, so the automatic send fails and says why
+state.ignored = true;
+await page.goto(`${BASE}/admin/racehub?tab=sent`);
+await page.getByText('already holds revision 7').first().waitFor();
+await shot('racehub-sent-ignored');
+state.ignored = false;
 // 4. Find RaceHub events
 await page.goto(`${BASE}/admin/events`);
 await page.getByRole('button', { name: /find racehub events/i }).click();

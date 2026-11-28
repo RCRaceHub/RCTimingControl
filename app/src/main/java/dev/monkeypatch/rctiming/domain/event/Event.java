@@ -123,6 +123,14 @@ public class Event implements CreatedAt, UpdatedAt {
     /** Takes the next results export revision. Load the event inside the transaction that saves it. */
     public long nextResultsExportRevision() { return ++resultsExportRevision; }
 
+    /**
+     * Lifts the results export counter to at least {@code revision}, so the next one taken is above it. Used when
+     * RaceHub already holds a higher revision than this install has handed out, as after a reinstall. Never lowers it.
+     */
+    public void raiseResultsExportRevisionTo(long revision) {
+        resultsExportRevision = Math.max(resultsExportRevision, revision);
+    }
+
     public String getResultsExportPending() { return resultsExportPending; }
     public void setResultsExportPending(String resultsExportPending) { this.resultsExportPending = resultsExportPending; }
 

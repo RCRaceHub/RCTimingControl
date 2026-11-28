@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.user.Role;
@@ -367,6 +368,93 @@ class ResultsExportIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aReuploadRaceHubIgnoresForHoldingAHigherRevisionIsQueuedAgainAboveIt() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        // As after a reinstall: RaceHub holds revision 7 from before, this install is only at 1
+        ResultsOutboxItem item = exportService.reupload(Actor.system("test"), eventId);
+        assertThat(item.isForced()).isTrue();
+        List<Received> received = startRaceHubHolding(7);
+        ResultsSender sender = sender(raceHub.getAddress().getPort());
+
+        assertThat(sender.send(reload(item))).isFalse();
+
+        // The ignored export is superseded, and the whole event is queued again as revision 8
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SUPERSEDED);
+        ResultsOutboxItem again = outbox().get(outbox().size() - 1);
+        assertThat(again.getRevision()).isEqualTo(8);
+        assertThat(again.getStatus()).isEqualTo(OutboxStatus.QUEUED);
+        assertThat(sender.send(reload(again))).isTrue();
+        assertThat(reload(again).getStatus()).isEqualTo(OutboxStatus.SENT);
+        assertThat(received.get(1).idempotencyKey()).isEqualTo("rctc-results-evt-" + run + "-r8");
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'RESULTS_EXPORT_REBASED'",
+                Integer.class)).isPositive();
+    }
+
+    @Test
+    void anAutomaticExportRaceHubIgnoresFailsAndNamesTheRevisionItHolds() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+        startRaceHubHolding(7);
+
+        assertThat(sender(raceHub.getAddress().getPort()).send(reload(item))).isFalse();
+
+        ResultsOutboxItem failed = reload(item);
+        assertThat(failed.getStatus()).isEqualTo(OutboxStatus.FAILED);
+        assertThat(failed.getLastError()).contains("holds revision 7").contains("Re-upload");
+        assertThat(outbox()).hasSize(1);
+    }
+
+    @Test
+    void aRepeatRaceHubHoldsAtItsOwnRevisionCountsAsSentOnlyAfterAnEarlierTry() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+        startRaceHubHolding(item.getRevision());
+        ResultsSender sender = sender(raceHub.getAddress().getPort());
+
+        // A first try that is ignored at the same number is a reinstall that reached it, not a repeat
+        assertThat(sender.send(reload(item))).isFalse();
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.FAILED);
+
+        // After an earlier try, the same number is a repeat whose answer was lost
+        assertThat(sender.send(reload(item))).isTrue();
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SENT);
+    }
+
+    @Test
+    void aWaitingReuploadPassesItsForcedFlagToTheExportThatSupersedesIt() {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem reupload = exportService.reupload(Actor.system("test"), eventId);
+
+        ResultsOutboxItem later = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+
+        assertThat(reload(reupload).getStatus()).isEqualTo(OutboxStatus.SUPERSEDED);
+        assertThat(later.isForced()).isTrue();
+    }
+
+    /** A stand-in RaceHub that already holds {@code held}: it ignores that revision and lower, accepts higher. */
+    private List<Received> startRaceHubHolding(long held) throws IOException {
+        List<Received> received = new CopyOnWriteArrayList<>();
+        raceHub = HttpServer.create(new InetSocketAddress("127.0.0.1", freePort()), 0);
+        raceHub.createContext("/api/results", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            received.add(new Received("", exchange.getRequestHeaders().getFirst("Idempotency-Key"), body));
+            long revision = json(body).at("/revision").asLong();
+            boolean ignored = revision <= held;
+            byte[] answer = ("{\"status\":\"" + (ignored ? "ignored" : "accepted") + "\",\"revision\":"
+                    + (ignored ? held : revision) + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(ignored ? 200 : 201, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        raceHub.start();
+        return received;
+    }
+
+    @Test
     void sendingTheSameExportTwiceIsSafe() throws IOException {
         importEntries();
         finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
@@ -637,7 +725,7 @@ class ResultsExportIT extends AbstractIntegrationTest {
     private ResultsSender sender(int port) {
         var properties = new RaceHubResultsProperties(URI.create("http://127.0.0.1:" + port + "/api/results"), "club-token");
         return new ResultsSender(outboxRepository, eventRepository,
-                new RaceHubResultsEndpoint(properties, clubProfileService), restClientBuilder);
+                new RaceHubResultsEndpoint(properties, clubProfileService), exportService, restClientBuilder);
     }
 
     private static int freePort() throws IOException {

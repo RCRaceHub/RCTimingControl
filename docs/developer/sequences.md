@@ -176,13 +176,20 @@ sequenceDiagram
     end
     opt official presses Re-upload on the events list
         Note over ES,DB: reupload(): next revision, whole event, supersedes waiting rows
-        ES->>DB: insert outbox row directly (reason DAY_CLOSE) and audit it
+        ES->>DB: insert outbox row directly (reason DAY_CLOSE, forced) and audit it
     end
     loop every ~15 s (scheduler thread)
         S->>DB: due outbox rows
         S->>RH: POST results (idempotency key per item)
         alt accepted
             S->>DB: mark sent
+        else RaceHub ignored it (holds this revision or higher)
+            alt forced (Re-upload)
+                S->>ES: rebaseAboveHeld(eventId, held revision)
+                ES->>DB: counter above held, queue the whole event again, audit
+            else automatic
+                S->>DB: fail, naming the revision RaceHub holds
+            end
         else failed
             S->>DB: record the error, retry later with a growing wait
         end
