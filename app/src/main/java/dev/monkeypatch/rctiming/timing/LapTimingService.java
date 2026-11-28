@@ -339,8 +339,9 @@ public class LapTimingService {
     }
 
     /**
-     * In a stagger start a car's own time starts when it first crosses the line, whether after its slot (so a
-     * late car still gets its full race time) or before it (a jump start, flagged by {@link #checkJumpStart}); how late is limited by the format's max race window (see
+     * In a stagger start a car's own time starts when it first crosses the line, if that is after its slot, so a
+     * late car still gets its full race time. A crossing before the slot is a jump start (see {@link #checkJumpStart}) and
+     * does not start the car's time; the next crossing does. How late is limited by the format's max race window (see
      * {@link RaceClockService.RacePlan#maxLateStartMs()}). Called for each passing that resolves to an entry, after
      * the jump start check, which judges the crossing against the slot. Does nothing for other starts. Timing thread.
      */
@@ -351,7 +352,7 @@ public class LapTimingService {
         }
         long elapsedMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).elapsedMs();
         if (state.onStaggerCrossing(entryId, elapsedMs, plan.maxLateStartMs())) {
-            log.debug("Race {}: entry {} first crossed the line at {} ms, so its time starts there, not at its slot",
+            log.debug("Race {}: entry {} first crossed the line after its slot, its time starts at {} ms",
                     raceId, entryId, state.startOffsetMs(entryId));
         }
     }

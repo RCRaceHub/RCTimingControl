@@ -94,7 +94,7 @@ public class LiveRaceState {
     /**
      * When each entry's own time on the track starts, in milliseconds after the race clock starts: a stagger start
      * sends the cars off one at a time, so each has its own window. It starts as the car's slot and is moved to the car's
-     * first crossing once that is seen (see {@link #onStaggerCrossing}).
+     * first crossing after its slot once that is seen (see {@link #onStaggerCrossing}).
      */
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
@@ -193,10 +193,11 @@ public class LiveRaceState {
     }
 
     /**
-     * Settles an entry's own start in a stagger start at its first crossing of the line: its time on the track runs
-     * from then, not from its slot, whether that crossing is after its slot (a late start, limited by {@code maxLateMs})
-     * or before it (a jump start, which the referee is told of separately). Only the first crossing counts. Does
-     * nothing for an entry with no slot.
+     * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
+     * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
+     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early, is a
+     * jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
+     * crossing. Only the first crossing at or after the slot counts. Does nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
      * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
@@ -204,12 +205,11 @@ public class LiveRaceState {
      */
     public synchronized boolean onStaggerCrossing(long entryId, long elapsedMs, Long maxLateMs) {
         Long slot = startOffsetMs.get(entryId);
-        if (slot == null || !crossedStart.add(entryId)) {
+        if (slot == null || elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS || !crossedStart.add(entryId)
+                || elapsedMs <= slot) {
             return false;
         }
-        // A crossing inside the jump start grace is not a jump start, so it does not shorten the window either
-        long crossing = Math.max(0, Math.max(elapsedMs, slot - LapTimingService.JUMP_START_GRACE_MS));
-        long start = maxLateMs == null ? crossing : Math.min(crossing, slot + maxLateMs);
+        long start = maxLateMs == null ? elapsedMs : Math.min(elapsedMs, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
     }
@@ -226,7 +226,7 @@ public class LiveRaceState {
 
     /**
      * When the last car starts, in milliseconds after the race clock starts; 0 when they all start together. It
-     * follows the cars' settled starts, so it moves earlier if the last car to start jumped its slot.
+     * follows the cars' settled starts.
      */
     public synchronized long lastStartOffsetMs() {
         return startOffsetMs.values().stream().mapToLong(Long::longValue).max().orElse(0L);

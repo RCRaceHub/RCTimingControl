@@ -26,10 +26,21 @@ class LiveRaceStateStaggerStartTest {
     }
 
     @Test
-    void aCarCrossingBeforeItsSlotStartsItsTimeAtTheCrossing() {
-        assertThat(state.onStaggerCrossing(2, 3_000, null)).isTrue();
+    void aJumpStartDoesNotStartItsTimeAndTheNextCrossingDoes() {
+        assertThat(state.onStaggerCrossing(2, 3_000, null)).isFalse();
+        assertThat(state.startOffsetMs(2)).isEqualTo(5_000);
+        assertThat(state.hasCrossedStart(2)).isFalse();
 
-        assertThat(state.startOffsetMs(2)).isEqualTo(3_000);
+        assertThat(state.onStaggerCrossing(2, 70_000, null)).isTrue();
+        assertThat(state.startOffsetMs(2)).isEqualTo(70_000);
+    }
+
+    @Test
+    void aCrossingJustInsideTheGraceSettlesAtTheSlot() {
+        assertThat(state.onStaggerCrossing(2, 4_900, null)).isFalse();
+
+        assertThat(state.startOffsetMs(2)).isEqualTo(5_000);
+        assertThat(state.hasCrossedStart(2)).isTrue();
     }
 
     @Test
@@ -50,30 +61,5 @@ class LiveRaceStateStaggerStartTest {
     @Test
     void anEntryWithNoSlotIsLeftAlone() {
         assertThat(state.onStaggerCrossing(9, 20_000, null)).isFalse();
-    }
-
-    @Test
-    void anEarlyCrossingIsNotRaisedByTheLateLimit() {
-        state.onStaggerCrossing(2, 3_000, 90_000L);
-
-        assertThat(state.startOffsetMs(2)).isEqualTo(3_000);
-    }
-
-    @Test
-    void aCrossingJustInsideTheGraceKeepsTheWindowWhole() {
-        state.onStaggerCrossing(2, 4_900, null);
-
-        assertThat(state.startOffsetMs(2)).isEqualTo(4_900);
-        state = new LiveRaceState();
-        state.putStartOffsets(Map.of(2L, 5_000L));
-        state.onStaggerCrossing(2, 4_000, null);
-        assertThat(state.startOffsetMs(2)).isEqualTo(4_750);
-    }
-
-    @Test
-    void theLastStartMovesEarlierWhenTheLastCarJumps() {
-        state.onStaggerCrossing(2, 0, null);
-
-        assertThat(state.lastStartOffsetMs()).isEqualTo(4_750);
     }
 }
