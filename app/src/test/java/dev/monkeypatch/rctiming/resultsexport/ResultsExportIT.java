@@ -377,7 +377,7 @@ class ResultsExportIT extends AbstractIntegrationTest {
         List<Received> received = startRaceHubHolding(7);
         ResultsSender sender = sender(raceHub.getAddress().getPort());
 
-        assertThat(sender.send(reload(item))).isTrue();
+        assertThat(sender.send(reload(item))).isFalse();
 
         // The ignored export is superseded, and the whole event is queued again as revision 8
         assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SUPERSEDED);
@@ -407,15 +407,32 @@ class ResultsExportIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anExportRaceHubAlreadyHoldsAtItsOwnRevisionCountsAsSent() throws IOException {
+    void aRepeatRaceHubHoldsAtItsOwnRevisionCountsAsSentOnlyAfterAnEarlierTry() throws IOException {
         importEntries();
         finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
         ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
         startRaceHubHolding(item.getRevision());
+        ResultsSender sender = sender(raceHub.getAddress().getPort());
 
-        assertThat(sender(raceHub.getAddress().getPort()).send(reload(item))).isTrue();
+        // A first try that is ignored at the same number is a reinstall that reached it, not a repeat
+        assertThat(sender.send(reload(item))).isFalse();
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.FAILED);
 
+        // After an earlier try, the same number is a repeat whose answer was lost
+        assertThat(sender.send(reload(item))).isTrue();
         assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SENT);
+    }
+
+    @Test
+    void aWaitingReuploadPassesItsForcedFlagToTheExportThatSupersedesIt() {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem reupload = exportService.reupload(Actor.system("test"), eventId);
+
+        ResultsOutboxItem later = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+
+        assertThat(reload(reupload).getStatus()).isEqualTo(OutboxStatus.SUPERSEDED);
+        assertThat(later.isForced()).isTrue();
     }
 
     /** A stand-in RaceHub that already holds {@code held}: it ignores that revision and lower, accepts higher. */

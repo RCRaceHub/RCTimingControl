@@ -119,9 +119,10 @@ public class ResultsSender {
 
     /**
      * Sends one export and records the outcome. Returns whether it was accepted. A {@code 2xx} counts, unless
-     * RaceHub says it ignored the export: a forced one is queued again above RaceHub's revision, any other fails
-     * with the revision RaceHub holds; every
-     * other answer, and a connection failure, is recorded as a failed attempt with a retry time. Blocks the
+     * RaceHub says it ignored the export: a forced one is superseded by the event queued again above RaceHub's
+     * revision (returns false, so the pass leaves the event's other exports for the next one), any other fails with
+     * the revision RaceHub holds. Every other answer, and a connection failure, is recorded as a failed attempt
+     * with a retry time. Blocks the
      * scheduler thread for up to the connect and read timeouts.
      */
     boolean send(ResultsOutboxItem item) {
@@ -151,14 +152,15 @@ public class ResultsSender {
         }
         long held = ignoredAtRevision(answer);
         if (held >= 0) {
-            if (held == item.getRevision()) {
-                // RaceHub already has exactly this revision: a repeat whose answer was lost
+            if (held == item.getRevision() && item.getAttempts() > 0) {
+                // RaceHub has exactly this revision and an earlier try of it may have saved without the answer
+                // arriving: a repeat. A first try is not, since a reinstalled RCTC can reach the same number
                 outboxRepository.recordSent(item.getId(), clock.instant());
                 return true;
             }
             if (!item.isForced()) {
-                return failed(item, "RaceHub already holds revision " + held + " for this meeting, so it ignored revision "
-                        + item.getRevision() + ". Press Re-upload to replace what it holds.");
+                return failed(item, "RaceHub already holds revision " + held + " for this meeting, so it ignored "
+                        + "revision " + item.getRevision() + ". Press Re-upload to replace what it holds.");
             }
             return rebase(item, held);
         }
@@ -178,7 +180,7 @@ public class ResultsSender {
         try {
             JsonNode json = JSON.readTree(answer);
             if ("ignored".equals(json.path("status").asString(""))
-                    && json.path("revision").canConvertToLong()) {
+                    && json.path("revision").isIntegralNumber()) {
                 return json.path("revision").asLong();
             }
         } catch (RuntimeException e) {
@@ -189,17 +191,18 @@ public class ResultsSender {
 
     /**
      * RaceHub already holds revision {@code held} or higher, so this forced export changed nothing there. Queue
-     * the event again one above it. Returns true because the ignored export is superseded, not failed.
+     * the event again one above it. Returns false, like a failure, so the pass skips the event's other exports; the
+     * ignored one is superseded, not failed, and the new export goes on the next pass.
      */
     private boolean rebase(ResultsOutboxItem item, long held) {
         log.warn("RaceHub ignored results export revision {} of event {}: it already holds revision {}. "
                 + "Queuing the results again above it.", item.getRevision(), item.getEventId(), held);
         try {
             exportService.rebaseAboveHeld(item.getEventId(), held, item.getReason());
-            return true;
+            return false;
         } catch (RuntimeException e) {
             return failed(item, "RaceHub holds revision " + held + " and the results could not be queued above it: "
-                    + e.getMessage());
+                    + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
         }
     }
 

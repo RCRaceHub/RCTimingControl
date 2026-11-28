@@ -182,7 +182,7 @@ public class ResultsExportService {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new EntityNotFoundException("Event not found: " + eventId));
         event.raiseResultsExportRevisionTo(heldRevision);
-        Optional<ResultsOutboxItem> item = queue(event, reason, false);
+        Optional<ResultsOutboxItem> item = queue(event, reason, true);
         item.ifPresent(queued -> audit.entry(Actor.system("results-sender"), "RESULTS_EXPORT_REBASED")
                 .entity("results_export", queued.getId()).event(eventId)
                 .summary("RaceHub already held revision " + heldRevision + " of \"" + event.getName()
@@ -201,6 +201,8 @@ public class ResultsExportService {
         long revision = event.nextResultsExportRevision();
         eventRepository.save(event);
 
+        // A Re-upload still waiting is replaced by this export, which keeps its intent to replace what RaceHub holds
+        forced = forced || outboxRepository.hasWaitingForced(eventId);
         outboxRepository.supersedeWaiting(eventId);
 
         ResultsOutboxItem item = new ResultsOutboxItem();
