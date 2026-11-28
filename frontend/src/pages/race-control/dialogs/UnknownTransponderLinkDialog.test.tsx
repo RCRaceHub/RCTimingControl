@@ -20,6 +20,7 @@ vi.mock('@/lib/raceControlApi', async () => {
     ...actual,
     getRaceEntries: vi.fn(),
     linkUnknownTransponder: vi.fn(),
+    getTransponderHints: vi.fn(),
   };
 });
 
@@ -61,6 +62,7 @@ import React from 'react';
 
 const mockGetRaceEntries = vi.mocked(raceControlApi.getRaceEntries);
 const mockLinkUnknownTransponder = vi.mocked(raceControlApi.linkUnknownTransponder);
+const mockGetTransponderHints = vi.mocked(raceControlApi.getTransponderHints);
 
 function renderDialog(props = {}) {
   const queryClient = new QueryClient({
@@ -83,6 +85,7 @@ function renderDialog(props = {}) {
 describe('UnknownTransponderLinkDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetTransponderHints.mockResolvedValue([]);
     mockGetRaceEntries.mockResolvedValue([
       { entryId: 1, racerName: 'John Doe', carNumber: '42' },
       { entryId: 2, racerName: 'Jane Smith', carNumber: '7' },
@@ -95,6 +98,51 @@ describe('UnknownTransponderLinkDialog', () => {
     expect(input).toBeInTheDocument();
     expect(input).toHaveClass('font-mono');
     expect(input).toHaveAttribute('readonly');
+  });
+
+  it('chooses the entry of a tapped hint and links it', async () => {
+    mockGetTransponderHints.mockResolvedValue([
+      {
+        kind: 'USED_BEFORE',
+        entryId: 2,
+        driverName: 'Jane Smith',
+        carNumber: '7',
+        detail: 'Used it before: 4WD Buggy, Round 3 (2026-10-12)',
+      },
+      {
+        kind: 'USED_BEFORE',
+        entryId: null,
+        driverName: 'Old Driver',
+        carNumber: null,
+        detail: 'Used it before: Round 1',
+      },
+    ]);
+    mockLinkUnknownTransponder.mockResolvedValue({ lapsCredited: 1 });
+
+    renderDialog();
+
+    expect(await screen.findByText('Possible owners')).toBeInTheDocument();
+    expect(screen.getByText('Used it before: Round 1')).toBeInTheDocument();
+    // Only the hint with an entry in this race can be chosen
+    expect(screen.getAllByRole('button', { name: 'Choose' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
+    await waitFor(() => {
+      expect(screen.getByText('Link Entry')).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByText('Link Entry'));
+
+    await waitFor(() => {
+      expect(mockLinkUnknownTransponder).toHaveBeenCalledWith(1, '12345678', 2);
+    });
+  });
+
+  it('shows no hint section when nothing is known about the number', async () => {
+    renderDialog();
+    await waitFor(() => {
+      expect(mockGetTransponderHints).toHaveBeenCalledWith(1, '12345678');
+    });
+    expect(screen.queryByText('Possible owners')).not.toBeInTheDocument();
   });
 
   it('calls POST with correct body on submit', async () => {

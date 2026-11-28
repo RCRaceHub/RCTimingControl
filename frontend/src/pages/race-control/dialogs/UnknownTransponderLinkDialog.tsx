@@ -21,6 +21,7 @@ import {
 import { getApiErrorMessage } from '@/lib/errors';
 import { getRaceEntries, linkUnknownTransponder } from '@/lib/raceControlApi';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
+import { TransponderHintList } from '@/pages/race-control/panels/TransponderHints';
 
 type Props = {
   transponderNumber: string;
@@ -89,6 +90,13 @@ export function UnknownTransponderLinkDialog({
               className="font-mono text-sm"
             />
           </div>
+
+          <TransponderHintList
+            raceId={raceId}
+            transponderNumber={transponderNumber}
+            selectedEntryId={selectedEntryId}
+            onPick={setSelectedEntryId}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="entry-select">Link to entry</Label>
