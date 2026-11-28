@@ -93,7 +93,8 @@ public class LiveRaceState {
     private final Set<Long> notRacing = new HashSet<>();
     /**
      * When each entry's own time on the track starts, in milliseconds after the race clock starts: a stagger start
-     * sends the cars off one at a time, so each has its own window. An entry not listed starts at 0.
+     * sends the cars off one at a time, so each has its own window. It starts as the car's slot and is moved to the car's
+     * first crossing once that is seen (see {@link #onStaggerCrossing}).
      */
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
@@ -187,7 +188,8 @@ public class LiveRaceState {
      * the race after the offsets were set is taken as the last to start, so it is never flagged before its time.
      */
     public synchronized long startOffsetMs(long entryId) {
-        return startOffsetMs.getOrDefault(entryId, lastStartOffsetMs());
+        Long offset = startOffsetMs.get(entryId);
+        return offset != null ? offset : lastStartOffsetMs();
     }
 
     /**
@@ -205,7 +207,8 @@ public class LiveRaceState {
         if (slot == null || !crossedStart.add(entryId)) {
             return false;
         }
-        long crossing = Math.max(0, elapsedMs);
+        // A crossing inside the jump start grace is not a jump start, so it does not shorten the window either
+        long crossing = Math.max(0, Math.max(elapsedMs, slot - LapTimingService.JUMP_START_GRACE_MS));
         long start = maxLateMs == null ? crossing : Math.min(crossing, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
@@ -221,7 +224,10 @@ public class LiveRaceState {
         return startOffsetMs.containsKey(entryId);
     }
 
-    /** When the last car starts, in milliseconds after the race clock starts; 0 when they all start together. */
+    /**
+     * When the last car starts, in milliseconds after the race clock starts; 0 when they all start together. It
+     * follows the cars' settled starts, so it moves earlier if the last car to start jumped its slot.
+     */
     public synchronized long lastStartOffsetMs() {
         return startOffsetMs.values().stream().mapToLong(Long::longValue).max().orElse(0L);
     }

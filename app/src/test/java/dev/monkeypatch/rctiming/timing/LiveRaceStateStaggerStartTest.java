@@ -51,4 +51,29 @@ class LiveRaceStateStaggerStartTest {
     void anEntryWithNoSlotIsLeftAlone() {
         assertThat(state.onStaggerCrossing(9, 20_000, null)).isFalse();
     }
+
+    @Test
+    void anEarlyCrossingIsNotRaisedByTheLateLimit() {
+        state.onStaggerCrossing(2, 3_000, 90_000L);
+
+        assertThat(state.startOffsetMs(2)).isEqualTo(3_000);
+    }
+
+    @Test
+    void aCrossingJustInsideTheGraceKeepsTheWindowWhole() {
+        state.onStaggerCrossing(2, 4_900, null);
+
+        assertThat(state.startOffsetMs(2)).isEqualTo(4_900);
+        state = new LiveRaceState();
+        state.putStartOffsets(Map.of(2L, 5_000L));
+        state.onStaggerCrossing(2, 4_000, null);
+        assertThat(state.startOffsetMs(2)).isEqualTo(4_750);
+    }
+
+    @Test
+    void theLastStartMovesEarlierWhenTheLastCarJumps() {
+        state.onStaggerCrossing(2, 0, null);
+
+        assertThat(state.lastStartOffsetMs()).isEqualTo(4_750);
+    }
 }
