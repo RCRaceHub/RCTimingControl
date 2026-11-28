@@ -195,8 +195,8 @@ public class LiveRaceState {
     /**
      * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
      * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
-     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early, is a
-     * jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
+     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early,
+     * is a jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
      * crossing. Only the first crossing at or after the slot counts. Does nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
@@ -216,12 +216,13 @@ public class LiveRaceState {
 
     /**
      * Whether a crossing at {@code elapsedMs} is a jump start in a stagger start: the entry has a slot, has not yet
-     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot. Such a
-     * crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
+     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot.
+     * Such a crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
      */
     public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {
         Long slot = startOffsetMs.get(entryId);
-        return slot != null && !crossedStart.contains(entryId) && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
+        return slot != null && !crossedStart.contains(entryId)
+                && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
     }
 
     /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */
