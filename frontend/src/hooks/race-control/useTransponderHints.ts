@@ -13,7 +13,9 @@ export function useTransponderHints(raceId: number | null, transponderNumber: st
     queryFn: () => getTransponderHints(raceId!, transponderNumber),
     enabled: enabled && (raceId ?? 0) > 0 && transponderNumber.length > 0,
     retry: false,
+    // The dialog reuses this query, and a badge list can hold many numbers: do not refetch on every focus or mount.
+    staleTime: 30_000,
   });
   const hints: TransponderHintDto[] = query.data ?? [];
-  return { hints, isLoading: query.isLoading };
+  return { hints };
 }

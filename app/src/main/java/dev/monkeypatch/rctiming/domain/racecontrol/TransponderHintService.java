@@ -1,7 +1,9 @@
 package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.query.racecontrol.RaceCandidateDto;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto.Kind;
@@ -53,12 +55,12 @@ public class TransponderHintService {
     /**
      * The hints for an unknown number in a race, best first. A driver who has used the number before and is in this
      * race and not yet being timed comes first, with their entry to link. Other drivers who have used it follow as
-     * information, then the drivers still to cross the line when only a few are left.
+     * information, then the drivers still to cross the line when only a few are left and the race is running or stopped.
      *
      * @throws EntityNotFoundException if there is no such race (HTTP 404)
      */
     public List<TransponderHintDto> hintsFor(long raceId, String transponderNumber) {
-        raceRepository.findById(raceId)
+        Race race = raceRepository.findById(raceId)
                 .orElseThrow(() -> new EntityNotFoundException("Race not found: " + raceId));
         Set<Long> timed = lapTimingService.peek(raceId).map(LiveRaceState::timedEntryIds).orElse(Set.of());
         List<RaceCandidateDto> unseen = query.raceCandidates(raceId).stream()
@@ -92,7 +94,8 @@ public class TransponderHintService {
 
         List<TransponderHintDto> hints = new ArrayList<>(linkable);
         hints.addAll(informational);
-        if (unseen.size() <= MAX_ELIMINATION) {
+        boolean underway = race.getStatus() == RaceStatus.RUNNING || race.getStatus() == RaceStatus.STOPPED;
+        if (underway && unseen.size() <= MAX_ELIMINATION) {
             for (RaceCandidateDto candidate : unseen) {
                 if (!hintedEntries.contains(candidate.entryId())) {
                     hints.add(new TransponderHintDto(Kind.NOT_SEEN_YET, candidate.entryId(), candidate.driverName(),

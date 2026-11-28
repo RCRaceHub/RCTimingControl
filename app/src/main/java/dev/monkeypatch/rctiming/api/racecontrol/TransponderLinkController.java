@@ -86,14 +86,16 @@ public class TransponderLinkController {
      * Suggestions for who owns an unknown transponder, from earlier entries, practice namings and the drivers in this
      * race who have not crossed the line yet; see {@link TransponderHintService#hintsFor}. Each hint with an
      * {@code entryId} can be linked with {@code POST /transponders/link}. {@code GET /transponders/{number}/hints};
-     * RACE_DIRECTOR, REFEREE or ADMIN. 404 if the race does not exist, 400 for a number over 50 characters. Read only.
+     * RACE_DIRECTOR, REFEREE or ADMIN. 404 if the race does not exist, 400 (Problem Details) for a number over 50
+     * characters. Read only.
      */
     @GetMapping("/transponders/{transponderNumber}/hints")
     @RaceControlStaff
     public ResponseEntity<List<TransponderHintDto>> getHints(@PathVariable Long raceId,
                                                              @PathVariable String transponderNumber) {
         if (transponderNumber.length() > MAX_TRANSPONDER_LENGTH) {
-            return ResponseEntity.badRequest().build();
+            throw new IllegalArgumentException("A transponder number is at most " + MAX_TRANSPONDER_LENGTH
+                    + " characters");
         }
         return ResponseEntity.ok(transponderHintService.hintsFor(raceId, transponderNumber));
     }

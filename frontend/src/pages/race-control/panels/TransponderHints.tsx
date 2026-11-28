@@ -23,12 +23,12 @@ export function TransponderHintList({ raceId, transponderNumber, selectedEntryId
     <div className="space-y-2" data-testid="transponder-hints">
       <p className="text-sm font-medium">Possible owners</p>
       <ul className="space-y-1">
-        {hints.map((hint) => {
+        {hints.map((hint, index) => {
           const entryId = hint.entryId;
           const chosen = entryId !== null && String(entryId) === selectedEntryId;
           return (
             <li
-              key={`${hint.kind}-${hint.driverName}-${entryId ?? 'none'}`}
+              key={`${index}-${hint.kind}-${entryId ?? 'none'}`}
               className={cn(
                 'flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm',
                 chosen && 'border-info bg-info/15',

@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.domain.racecontrol;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.query.racecontrol.RaceCandidateDto;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto.Kind;
@@ -42,7 +43,9 @@ class TransponderHintServiceTest {
     }
 
     private void raceExists() {
-        when(raceRepository.findById(7L)).thenReturn(Optional.of(new Race()));
+        Race race = new Race();
+        race.setStatus(RaceStatus.RUNNING);
+        when(raceRepository.findById(7L)).thenReturn(Optional.of(race));
     }
 
     private void noLiveState() {
@@ -168,6 +171,18 @@ class TransponderHintServiceTest {
         List<TransponderHintDto> hints = service.hintsFor(7L, NUMBER);
 
         assertThat(hints).extracting(TransponderHintDto::kind).containsExactly(Kind.USED_BEFORE);
+    }
+
+    @Test
+    void eliminationIsSilentBeforeTheRaceStarts() {
+        Race race = new Race();
+        race.setStatus(RaceStatus.GRID);
+        when(raceRepository.findById(7L)).thenReturn(Optional.of(race));
+        noLiveState();
+        when(query.raceCandidates(7L)).thenReturn(List.of(candidate(1, 10, "Ann", "1")));
+        when(query.usesOf(NUMBER)).thenReturn(List.of());
+
+        assertThat(service.hintsFor(7L, NUMBER)).isEmpty();
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
+import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
@@ -27,10 +28,13 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.RacingClasses.RACIN
 @ReadTransaction
 public class TransponderHintQuery {
 
-    /** The most earlier entry uses one lookup returns, newest first. */
-    static final int ENTRY_USE_LIMIT = 20;
+    /**
+     * The most earlier entry uses one lookup returns, newest first. High because the caller keeps one use per
+     * driver: a spare number one driver used in many events must not push out another driver who used it once.
+     */
+    static final int ENTRY_USE_LIMIT = 200;
     /** The most practice namings one lookup returns, newest first. */
-    static final int PRACTICE_USE_LIMIT = 10;
+    static final int PRACTICE_USE_LIMIT = 50;
 
     private final DSLContext dsl;
 
@@ -106,7 +110,7 @@ public class TransponderHintQuery {
                 .leftJoin(COMPETITORS).on(COMPETITORS.ID.eq(ENTRIES.COMPETITOR_ID))
                 .where(RACE_ENTRIES.RACE_ID.eq(raceId))
                 .and(RACE_ENTRIES.DNS.isFalse())
-                .and(ENTRIES.STATUS.ne("WITHDRAWN"))
+                .and(ENTRIES.STATUS.ne(EntryStatus.WITHDRAWN.name()))
                 .orderBy(RACE_ENTRIES.GRID_POSITION.asc().nullsLast())
                 .fetch(r -> new RaceCandidateDto(
                         r.get(RACE_ENTRIES.ENTRY_ID),

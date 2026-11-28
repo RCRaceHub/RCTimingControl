@@ -1,7 +1,8 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
 /**
- * One suggestion for who owns an unknown transponder, from {@code GET /race-control/race/{raceId}/transponders/{number}/hints}.
+ * One suggestion for who owns an unknown transponder, from
+ * {@code GET /race-control/race/{raceId}/transponders/{number}/hints}.
  * A hint only suggests; nothing is credited until an official links the number.
  *
  * @param kind       why this driver is suggested
