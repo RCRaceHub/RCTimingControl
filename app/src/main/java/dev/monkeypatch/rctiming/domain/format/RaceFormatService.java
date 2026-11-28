@@ -157,6 +157,30 @@ public class RaceFormatService {
         return pointsFinals(eventClass).map(PointsFinalsConfig::legsCounted).map(n -> Math.max(0, n)).orElse(0);
     }
 
+    /** The most rounds of finals a class can have, so a mistyped setting cannot generate a pile of races. */
+    private static final int MAX_FINALS_ROUNDS = 10;
+
+    /** How many times the class's finals are run: 1 unless its Bump Up format sets more, up to 10. */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public int finalsRounds(EventClass eventClass) {
+        return bumpUp(eventClass).map(c -> Math.min(MAX_FINALS_ROUNDS, Math.max(1, c.finalsRounds()))).orElse(1);
+    }
+
+    /** How many of a driver's rounds of finals count, 0 for all of them. */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public int finalsRoundsCounted(EventClass eventClass) {
+        return bumpUp(eventClass).map(c -> Math.max(0, c.finalsRoundsCounted())).orElse(0);
+    }
+
+    /** The class's format when it is a Bump Up one, else empty. */
+    private Optional<BumpUpConfig> bumpUp(EventClass eventClass) {
+        if (eventClass == null || eventClass.getConfigSnapshot() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(getEffectiveConfig(eventClass))
+                .filter(BumpUpConfig.class::isInstance).map(BumpUpConfig.class::cast);
+    }
+
     /**
      * The longest a race of this class may run, in milliseconds, when its format sets a maximum race window; empty
      * for no limit (the format has none, or the class has no readable format).

@@ -115,6 +115,11 @@ public class FinalsLineupService {
                     raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.FINAL));
             // Later legs of a final copy leg 1's line-up, so the panel shows each final once
             finals.removeIf(FinalLegs::isExtraLeg);
+            // Later rounds of finals copy the first round's, so the panel shows that one (#865)
+            boolean locked = finals.stream().anyMatch(f -> f.getFinalsRound() != null)
+                    && finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING);
+            boolean started = finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING);
+            finals.removeIf(FinalsLineupService::isLaterRound);
             if (finals.isEmpty()) {
                 continue;
             }
@@ -135,11 +140,11 @@ public class FinalsLineupService {
                         }).toList();
                 calculated |= !drivers.isEmpty();
                 lineup.add(new FinalsLineupDto.Final(fin.getId(), fin.getFinalLetter(), fin.getStatus().name(),
-                        fin.getBumpSlots(), fin.getStatus() == RaceStatus.PENDING, drivers));
+                        fin.getBumpSlots(), !locked && fin.getStatus() == RaceStatus.PENDING, drivers));
             }
             lineups.add(new FinalsLineupDto(eventClass.getId(), className(eventClass),
                     autoFinalsSeedingService.qualifyingComplete(eventClass.getId()), calculated,
-                    finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING), defaultCars, lineup));
+                    started, defaultCars, lineup));
         }
         return lineups;
     }
@@ -321,12 +326,25 @@ public class FinalsLineupService {
         if (!Objects.equals(first.getEventClassId(), second.getEventClassId())) {
             throw new IllegalArgumentException("A driver can only move between finals of the same class");
         }
+        if (isLaterRound(first) || isLaterRound(second)) {
+            throw new IllegalArgumentException("Later rounds copy the first round's line-up; edit round 1's final");
+        }
+        // The first round's line-up is every round's, so it locks as soon as any of the class's finals is called
+        if (first.getFinalsRound() != null
+                && raceRepository.findByEventClassIdAndRoundType(first.getEventClassId(), RoundType.FINAL).stream()
+                .anyMatch(f -> f.getStatus() != RaceStatus.PENDING)) {
+            throw new StateConflictException("A round of finals has started, so the line-ups can't be changed");
+        }
         for (Race race : List.of(first, second)) {
             if (race.getStatus() != RaceStatus.PENDING) {
                 throw new StateConflictException("Final " + race.getFinalLetter()
                         + " has been called or started, so its line-up can't be changed");
             }
         }
+    }
+
+    private static boolean isLaterRound(Race race) {
+        return race.getFinalsRound() != null && race.getFinalsRound() > 1;
     }
 
     private static void renumber(List<RaceEntry> entries) {

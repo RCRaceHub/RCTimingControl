@@ -149,6 +149,50 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
         assertThat(orphans).isZero();
     }
 
+    /** Each round of finals starts from the same line-ups, and drivers move up within their own round (#865). */
+    @Test
+    void runsBumpUpFinalsInRoundsThatShareLineUpsAndBumpWithinTheRound() {
+        long racingClassId = jdbc.queryForObject(
+                "insert into racing_classes (name) values (?) returning id", Long.class, "Rounds " + run);
+        racingClassIds.add(racingClassId);
+        long roundsClass = jdbc.queryForObject("""
+                insert into event_classes (event_id, racing_class_id, config_snapshot)
+                values (?, ?, '{"type":"BUMP_UP","gridSize":4,"bumpSpots":1,"finalsRounds":2}')
+                returning id""", Long.class, eventId, racingClassId);
+        List<Long> drivers = addEntries(roundsClass, 7);
+
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+
+        List<String> runOrder = jdbc.queryForList("""
+                select r.final_letter || r.finals_round from races r join rounds ro on ro.id = r.round_id
+                where ro.event_id = ? and r.final_letter is not null order by ro.sequence_in_event""",
+                String.class, eventId);
+        assertThat(runOrder).containsExactly("B1", "A1", "B2", "A2");
+
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+
+        for (int finalsRound : new int[] {1, 2}) {
+            assertThat(gridOf(finalOf(roundsClass, "A", finalsRound))).extracting(RaceEntry::getEntryId)
+                    .containsExactlyElementsOf(drivers.subList(0, 3));
+            assertThat(gridOf(finalOf(roundsClass, "B", finalsRound))).extracting(RaceEntry::getEntryId)
+                    .containsExactlyElementsOf(drivers.subList(3, 7));
+        }
+
+        bumpUpSeedingService.applyBumpUpResults(finalOf(roundsClass, "B", 2).getId(),
+                List.of(drivers.get(6), drivers.get(5)));
+
+        assertThat(gridOf(finalOf(roundsClass, "A", 2))).extracting(RaceEntry::getEntryId)
+                .containsExactly(drivers.get(0), drivers.get(1), drivers.get(2), drivers.get(6));
+        assertThat(gridOf(finalOf(roundsClass, "A", 1))).hasSize(3);
+    }
+
+    private Race finalOf(long eventClassId, String letter, int finalsRound) {
+        return raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL).stream()
+                .filter(r -> letter.equals(r.getFinalLetter()) && Integer.valueOf(finalsRound).equals(r.getFinalsRound()))
+                .findFirst().orElseThrow();
+    }
+
     /** Races take their start from the class's format, and a rolling start can now be stored on a race (#142). */
     @Test
     void racesTakeTheirStartTypeFromTheClassFormat() {

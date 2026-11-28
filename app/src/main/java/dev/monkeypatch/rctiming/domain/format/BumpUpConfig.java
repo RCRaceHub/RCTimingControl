@@ -14,6 +14,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * car number calls in a stagger start and {@code qualifyingType} is how qualifying is ranked (see
  * {@link QualifyingType}). Unknown JSON properties are ignored, so older saved configs still load.
  *
+ * <p>{@code finalsRounds} is how many times the whole set of finals is run, lowest final first with bump-ups inside each
+ * round (0 or 1 for once, at most 10), and {@code finalsRoundsCounted} how many of those rounds count towards the
+ * class's finals result (0 for all). Both are 0 in configs saved before they existed (#865).
+ *
  * <p>{@code qualifyingHeats} is the round generator's starting number of qualifying rounds in the browser form, which
  * the official can change; the backend does not read it. {@code gridSize} and {@code bumpSpots} lay out the finals
  * ({@code AutoFinalsSeedingService}); {@code bestHeatsCount} is read by qualifying scoring.
@@ -29,5 +33,16 @@ public record BumpUpConfig(
     StartType finalsStartType,
     QualifyingType qualifyingType,
     int racePaddingMinutes,
-    int staggerIntervalSeconds
-) implements RaceFormatConfig {}
+    int staggerIntervalSeconds,
+    int finalsRounds,
+    int finalsRoundsCounted
+) implements RaceFormatConfig {
+
+    /** A config whose finals are run once. */
+    public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int bumpSpots,
+                        StartType qualifyingStartType, StartType finalsStartType, QualifyingType qualifyingType,
+                        int racePaddingMinutes, int staggerIntervalSeconds) {
+        this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, 0, 0);
+    }
+}

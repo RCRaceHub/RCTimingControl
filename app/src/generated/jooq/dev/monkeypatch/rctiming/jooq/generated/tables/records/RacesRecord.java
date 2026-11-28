@@ -230,6 +230,20 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
         return (Integer) get(14);
     }
 
+    /**
+     * Setter for <code>races.finals_round</code>.
+     */
+    public void setFinalsRound(Integer value) {
+        set(15, value);
+    }
+
+    /**
+     * Getter for <code>races.finals_round</code>.
+     */
+    public Integer getFinalsRound() {
+        return (Integer) get(15);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -253,7 +267,7 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
     /**
      * Create a detached, initialised RacesRecord
      */
-    public RacesRecord(Long id, Long roundId, Long eventClassId, Integer heatNumber, Integer sequenceInRound, String finalLetter, String startType, String status, Instant startedAt, Instant finishedAt, Instant createdAt, Instant updatedAt, Instant abandonedAt, Integer bumpSlots, Integer runRank) {
+    public RacesRecord(Long id, Long roundId, Long eventClassId, Integer heatNumber, Integer sequenceInRound, String finalLetter, String startType, String status, Instant startedAt, Instant finishedAt, Instant createdAt, Instant updatedAt, Instant abandonedAt, Integer bumpSlots, Integer runRank, Integer finalsRound) {
         super(Races.RACES);
 
         setId(id);
@@ -271,6 +285,7 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
         setAbandonedAt(abandonedAt);
         setBumpSlots(bumpSlots);
         setRunRank(runRank);
+        setFinalsRound(finalsRound);
         resetTouchedOnNotNull();
     }
 }

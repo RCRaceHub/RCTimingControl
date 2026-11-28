@@ -170,7 +170,8 @@ public class AutoFinalsSeedingService {
         // The zombie round is not one of the A, B, C mains the field is split over
         int existing = (int) finals.stream()
                 .filter(f -> !BumpUpSeedingService.ZOMBIE_LETTER.equals(f.getFinalLetter()))
-                .filter(f -> !FinalLegs.isExtraLeg(f)).count();
+                .filter(f -> !FinalLegs.isExtraLeg(f))
+                .map(Race::getFinalLetter).distinct().count();
         // Finals an earlier calculation dropped as unused come back, so fewer cars per final can use them again
         int finalsCount = eventClass.getFinalsCount() != null && eventClass.getFinalsCount() > existing
                 ? bumpUpSeedingService.restoreFinals(eventClassId, eventClass.getFinalsCount(),
