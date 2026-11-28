@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.user.Role;
@@ -367,27 +368,14 @@ class ResultsExportIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anExportRaceHubIgnoresBecauseItHoldsAHigherRevisionIsQueuedAgainAboveIt() throws IOException {
+    void aReuploadRaceHubIgnoresForHoldingAHigherRevisionIsQueuedAgainAboveIt() throws IOException {
         importEntries();
         finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
-        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
         // As after a reinstall: RaceHub holds revision 7 from before, this install is only at 1
-        List<Received> received = new CopyOnWriteArrayList<>();
-        int port = freePort();
-        raceHub = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        raceHub.createContext("/api/results", exchange -> {
-            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            received.add(new Received("", exchange.getRequestHeaders().getFirst("Idempotency-Key"), body));
-            long revision = json(body).at("/revision").asLong();
-            byte[] answer = (revision <= 7
-                    ? "{\"status\":\"ignored\",\"revision\":7}" : "{\"status\":\"accepted\",\"revision\":" + revision + "}")
-                    .getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(revision <= 7 ? 200 : 201, answer.length);
-            exchange.getResponseBody().write(answer);
-            exchange.close();
-        });
-        raceHub.start();
-        ResultsSender sender = sender(port);
+        ResultsOutboxItem item = exportService.reupload(Actor.system("test"), eventId);
+        assertThat(item.isForced()).isTrue();
+        List<Received> received = startRaceHubHolding(7);
+        ResultsSender sender = sender(raceHub.getAddress().getPort());
 
         assertThat(sender.send(reload(item))).isTrue();
 
@@ -401,6 +389,52 @@ class ResultsExportIT extends AbstractIntegrationTest {
         assertThat(received.get(1).idempotencyKey()).isEqualTo("rctc-results-evt-" + run + "-r8");
         assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'RESULTS_EXPORT_REBASED'",
                 Integer.class)).isPositive();
+    }
+
+    @Test
+    void anAutomaticExportRaceHubIgnoresFailsAndNamesTheRevisionItHolds() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+        startRaceHubHolding(7);
+
+        assertThat(sender(raceHub.getAddress().getPort()).send(reload(item))).isFalse();
+
+        ResultsOutboxItem failed = reload(item);
+        assertThat(failed.getStatus()).isEqualTo(OutboxStatus.FAILED);
+        assertThat(failed.getLastError()).contains("holds revision 7").contains("Re-upload");
+        assertThat(outbox()).hasSize(1);
+    }
+
+    @Test
+    void anExportRaceHubAlreadyHoldsAtItsOwnRevisionCountsAsSent() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+        startRaceHubHolding(item.getRevision());
+
+        assertThat(sender(raceHub.getAddress().getPort()).send(reload(item))).isTrue();
+
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SENT);
+    }
+
+    /** A stand-in RaceHub that already holds {@code held}: it ignores that revision and lower, accepts higher. */
+    private List<Received> startRaceHubHolding(long held) throws IOException {
+        List<Received> received = new CopyOnWriteArrayList<>();
+        raceHub = HttpServer.create(new InetSocketAddress("127.0.0.1", freePort()), 0);
+        raceHub.createContext("/api/results", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            received.add(new Received("", exchange.getRequestHeaders().getFirst("Idempotency-Key"), body));
+            long revision = json(body).at("/revision").asLong();
+            boolean ignored = revision <= held;
+            byte[] answer = ("{\"status\":\"" + (ignored ? "ignored" : "accepted") + "\",\"revision\":"
+                    + (ignored ? held : revision) + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(ignored ? 200 : 201, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        raceHub.start();
+        return received;
     }
 
     @Test

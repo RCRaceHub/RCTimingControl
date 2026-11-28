@@ -37,9 +37,12 @@ import java.util.Set;
  * allow for it.
  *
  * <p>RaceHub answers {@code 200 {"status":"ignored","revision":N}} when it already holds revision N or higher. That
- * happens after a reinstall or reset, when RCTC counts from 1 again. The sender then lifts the event's counter above
- * N and queues the whole event again, so the results reach RaceHub as the next revision up (see
- * {@link ResultsExportService#rebaseAboveHeld}) instead of being marked sent and lost.
+ * happens after a reinstall or reset, when RCTC counts from 1 again. An automatic export is then left failed, with
+ * the revision RaceHub holds in its error, so nothing is silently lost and RaceHub is never overwritten unasked.
+ * An export queued by an official's Re-upload is forced: the sender lifts the event's counter above N and queues the
+ * whole event again, so the results reach RaceHub as the next revision up (see
+ * {@link ResultsExportService#rebaseAboveHeld}). An export RaceHub holds at exactly its own revision is a repeat
+ * whose answer was lost, and counts as sent.
  *
  * <p>Each request carries an {@code Idempotency-Key} made from the event and revision, and the body carries the
  * revision, so sending the same export twice is safe.
@@ -116,7 +119,8 @@ public class ResultsSender {
 
     /**
      * Sends one export and records the outcome. Returns whether it was accepted. A {@code 2xx} counts, unless
-     * RaceHub says it ignored the export, in which case the event is queued again above RaceHub's revision; every
+     * RaceHub says it ignored the export: a forced one is queued again above RaceHub's revision, any other fails
+     * with the revision RaceHub holds; every
      * other answer, and a connection failure, is recorded as a failed attempt with a retry time. Blocks the
      * scheduler thread for up to the connect and read timeouts.
      */
@@ -147,6 +151,15 @@ public class ResultsSender {
         }
         long held = ignoredAtRevision(answer);
         if (held >= 0) {
+            if (held == item.getRevision()) {
+                // RaceHub already has exactly this revision: a repeat whose answer was lost
+                outboxRepository.recordSent(item.getId(), clock.instant());
+                return true;
+            }
+            if (!item.isForced()) {
+                return failed(item, "RaceHub already holds revision " + held + " for this meeting, so it ignored revision "
+                        + item.getRevision() + ". Press Re-upload to replace what it holds.");
+            }
             return rebase(item, held);
         }
         outboxRepository.recordSent(item.getId(), clock.instant());
@@ -175,8 +188,8 @@ public class ResultsSender {
     }
 
     /**
-     * RaceHub already holds revision {@code held} or higher, so this export changed nothing there. Queue the
-     * event again one above it. Returns true because the ignored export is superseded, not failed.
+     * RaceHub already holds revision {@code held} or higher, so this forced export changed nothing there. Queue
+     * the event again one above it. Returns true because the ignored export is superseded, not failed.
      */
     private boolean rebase(ResultsOutboxItem item, long held) {
         log.warn("RaceHub ignored results export revision {} of event {}: it already holds revision {}. "
