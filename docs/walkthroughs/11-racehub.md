@@ -113,7 +113,11 @@ Race, correct and finish as normal ([walkthrough 3](3-qualifying-and-finals.md))
 
 To send an event again, for example after fixing a result, press **Re-upload** on its row in **Events** (administrators only, for events that came from RaceHub). It sends the whole event; RaceHub keeps the newest copy, so it is safe to repeat.
 
-**Re-running a meeting, or reinstalling RCTC.** If you test a meeting, then reinstall or reset RCTC and take the same meeting from RaceHub again, RaceHub still holds the old results and its revision number, and RCTC counts from 1 again. RaceHub then ignores the new sends. The row on **Sent results** reads **Failed, will retry** and its error says which revision RaceHub holds, for example "RaceHub already holds revision 7 for this meeting". Nothing is overwritten by itself. When you do want the new results to replace the old ones, press **Re-upload** on the event's row: RCTC sends the whole event again one revision above the one RaceHub holds, and RaceHub replaces what it had for that meeting. To run a single race again on the same install, use **Restart** in race control instead (**More**, then **Restart**); the next send replaces the result as usual.
+**Re-running a meeting, or reinstalling RCTC.** If you test a meeting, then reinstall or reset RCTC and take the same meeting from RaceHub again, RaceHub still holds the old results and its revision number, and RCTC counts from 1 again. RaceHub then ignores the new sends. The row on **Sent results** reads **Failed, will retry** and its error says which revision RaceHub holds, for example "RaceHub already holds revision 7 for this meeting". Nothing is overwritten by itself.
+
+![A send RaceHub ignored: the error names the revision it holds](../images/racehub-sent-ignored.png)
+
+When you do want the new results to replace the old ones, press **Re-upload** on the event's row: RCTC sends the whole event again one revision above the one RaceHub holds, and RaceHub replaces what it had for that meeting. To run a single race again on the same install, use **Restart** in race control instead (**More**, then **Restart**); the next send replaces the result as usual.
 
 ![Re-upload on the Events list](../images/racehub-reupload.png)
 
