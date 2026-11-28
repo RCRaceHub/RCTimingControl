@@ -169,6 +169,27 @@ public class ResultsExportService {
         return item;
     }
 
+    /**
+     * Called by the sender when RaceHub answers that it ignored an export because it already holds a revision at
+     * or above it, which is what happens when RCTC has been reinstalled or its data reset and counts from 1 again.
+     * Lifts the event's counter above what RaceHub holds and queues the whole event again, which supersedes the
+     * ignored export, so the next send is one revision higher than RaceHub's. Runs in its own transaction on the
+     * write connection and is audited as the system.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<ResultsOutboxItem> rebaseAboveHeld(long eventId, long heldRevision, ExportReason reason) {
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new EntityNotFoundException("Event not found: " + eventId));
+        event.raiseResultsExportRevisionTo(heldRevision);
+        Optional<ResultsOutboxItem> item = queue(event, reason);
+        item.ifPresent(queued -> audit.entry(Actor.system("results-sender"), "RESULTS_EXPORT_REBASED")
+                .entity("results_export", queued.getId()).event(eventId)
+                .summary("RaceHub already held revision " + heldRevision + " of \"" + event.getName()
+                        + "\", so the results were queued again as revision " + queued.getRevision())
+                .after("QUEUED").record());
+        return item;
+    }
+
     private Optional<ResultsOutboxItem> queue(Event event, ExportReason reason) {
         long eventId = event.getId();
         if (event.getRacehubEventId() == null) {

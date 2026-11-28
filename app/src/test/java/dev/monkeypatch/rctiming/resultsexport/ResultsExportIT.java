@@ -367,6 +367,43 @@ class ResultsExportIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void anExportRaceHubIgnoresBecauseItHoldsAHigherRevisionIsQueuedAgainAboveIt() throws IOException {
+        importEntries();
+        finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
+        ResultsOutboxItem item = exportService.enqueue(eventId, ExportReason.RACE_FINISHED).orElseThrow();
+        // As after a reinstall: RaceHub holds revision 7 from before, this install is only at 1
+        List<Received> received = new CopyOnWriteArrayList<>();
+        int port = freePort();
+        raceHub = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+        raceHub.createContext("/api/results", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            received.add(new Received("", exchange.getRequestHeaders().getFirst("Idempotency-Key"), body));
+            long revision = json(body).at("/revision").asLong();
+            byte[] answer = (revision <= 7
+                    ? "{\"status\":\"ignored\",\"revision\":7}" : "{\"status\":\"accepted\",\"revision\":" + revision + "}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(revision <= 7 ? 200 : 201, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        raceHub.start();
+        ResultsSender sender = sender(port);
+
+        assertThat(sender.send(reload(item))).isTrue();
+
+        // The ignored export is superseded, and the whole event is queued again as revision 8
+        assertThat(reload(item).getStatus()).isEqualTo(OutboxStatus.SUPERSEDED);
+        ResultsOutboxItem again = outbox().get(outbox().size() - 1);
+        assertThat(again.getRevision()).isEqualTo(8);
+        assertThat(again.getStatus()).isEqualTo(OutboxStatus.QUEUED);
+        assertThat(sender.send(reload(again))).isTrue();
+        assertThat(reload(again).getStatus()).isEqualTo(OutboxStatus.SENT);
+        assertThat(received.get(1).idempotencyKey()).isEqualTo("rctc-results-evt-" + run + "-r8");
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'RESULTS_EXPORT_REBASED'",
+                Integer.class)).isPositive();
+    }
+
+    @Test
     void sendingTheSameExportTwiceIsSafe() throws IOException {
         importEntries();
         finishedRace(entryId("a1-" + run), walkIn("Walk-in Wendy"));
@@ -637,7 +674,7 @@ class ResultsExportIT extends AbstractIntegrationTest {
     private ResultsSender sender(int port) {
         var properties = new RaceHubResultsProperties(URI.create("http://127.0.0.1:" + port + "/api/results"), "club-token");
         return new ResultsSender(outboxRepository, eventRepository,
-                new RaceHubResultsEndpoint(properties, clubProfileService), restClientBuilder);
+                new RaceHubResultsEndpoint(properties, clubProfileService), exportService, restClientBuilder);
     }
 
     private static int freePort() throws IOException {

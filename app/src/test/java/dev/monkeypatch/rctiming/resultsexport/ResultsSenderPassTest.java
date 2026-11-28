@@ -104,7 +104,8 @@ class ResultsSenderPassTest {
         var properties = new RaceHubResultsProperties(
                 URI.create("http://127.0.0.1:" + raceHub.getAddress().getPort() + "/api/results"), "club-token");
         return new ResultsSender(outbox, events,
-                new RaceHubResultsEndpoint(properties, mock(ClubProfileService.class)), RestClient.builder());
+                new RaceHubResultsEndpoint(properties, mock(ClubProfileService.class)),
+                mock(ResultsExportService.class), RestClient.builder());
     }
 
     private static ResultsOutboxItem item(long id, long eventId, long revision) {

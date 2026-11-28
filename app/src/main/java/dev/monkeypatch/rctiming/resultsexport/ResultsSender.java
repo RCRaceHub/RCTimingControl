@@ -11,6 +11,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.time.Clock;
@@ -34,6 +36,11 @@ import java.util.Set;
  * queuing in {@code ResultsExportTriggers} may therefore run together; the outbox's updates are guarded to
  * allow for it.
  *
+ * <p>RaceHub answers {@code 200 {"status":"ignored","revision":N}} when it already holds revision N or higher. That
+ * happens after a reinstall or reset, when RCTC counts from 1 again. The sender then lifts the event's counter above
+ * N and queues the whole event again, so the results reach RaceHub as the next revision up (see
+ * {@link ResultsExportService#rebaseAboveHeld}) instead of being marked sent and lost.
+ *
  * <p>Each request carries an {@code Idempotency-Key} made from the event and revision, and the body carries the
  * revision, so sending the same export twice is safe.
  */
@@ -44,25 +51,30 @@ public class ResultsSender {
     static final Duration MAX_BACKOFF = Duration.ofMinutes(30);
     private static final int MAX_ERROR_LENGTH = 500;
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Logger log = LoggerFactory.getLogger(ResultsSender.class);
 
     private final ResultsOutboxRepository outboxRepository;
     private final EventRepository eventRepository;
     private final RaceHubResultsEndpoint endpoint;
+    private final ResultsExportService exportService;
     private final RestClient restClient;
     private final Clock clock;
 
     @Autowired
     public ResultsSender(ResultsOutboxRepository outboxRepository, EventRepository eventRepository,
-                         RaceHubResultsEndpoint endpoint, RestClient.Builder restClientBuilder) {
-        this(outboxRepository, eventRepository, endpoint, restClientBuilder, Clock.systemUTC());
+                         RaceHubResultsEndpoint endpoint, ResultsExportService exportService,
+                         RestClient.Builder restClientBuilder) {
+        this(outboxRepository, eventRepository, endpoint, exportService, restClientBuilder, Clock.systemUTC());
     }
 
     ResultsSender(ResultsOutboxRepository outboxRepository, EventRepository eventRepository,
-                  RaceHubResultsEndpoint endpoint, RestClient.Builder restClientBuilder, Clock clock) {
+                  RaceHubResultsEndpoint endpoint, ResultsExportService exportService,
+                  RestClient.Builder restClientBuilder, Clock clock) {
         this.outboxRepository = outboxRepository;
         this.eventRepository = eventRepository;
         this.endpoint = endpoint;
+        this.exportService = exportService;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
         requestFactory.setReadTimeout(Duration.ofSeconds(20));
@@ -103,7 +115,8 @@ public class ResultsSender {
     }
 
     /**
-     * Sends one export and records the outcome. Returns whether it was accepted. Any {@code 2xx} counts; every
+     * Sends one export and records the outcome. Returns whether it was accepted. A {@code 2xx} counts, unless
+     * RaceHub says it ignored the export, in which case the event is queued again above RaceHub's revision; every
      * other answer, and a connection failure, is recorded as a failed attempt with a retry time. Blocks the
      * scheduler thread for up to the connect and read timeouts.
      */
@@ -114,8 +127,9 @@ public class ResultsSender {
             // The address was cleared since this pass began; the export waits like any other failure
             return failed(item, "No RaceHub address is set");
         }
+        String answer;
         try {
-            restClient.post()
+            answer = restClient.post()
                     .uri(url)
                     .contentType(MediaType.APPLICATION_JSON)
                     .headers(h -> {
@@ -125,15 +139,55 @@ public class ResultsSender {
                     })
                     .body(item.getPayload())
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(String.class);
         } catch (RestClientResponseException e) {
             return failed(item, "RaceHub answered " + e.getStatusCode().value() + ": " + e.getResponseBodyAsString());
         } catch (RuntimeException e) {
             return failed(item, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
         }
+        long held = ignoredAtRevision(answer);
+        if (held >= 0) {
+            return rebase(item, held);
+        }
         outboxRepository.recordSent(item.getId(), clock.instant());
         log.info("Sent results export revision {} of event {} to RaceHub", item.getRevision(), item.getEventId());
         return true;
+    }
+
+    /**
+     * The revision RaceHub says it already holds when it ignored the export, or -1 when it accepted it (or its
+     * answer is not the JSON it normally sends, which counts as accepted as before).
+     */
+    private static long ignoredAtRevision(String answer) {
+        if (answer == null || answer.isBlank()) {
+            return -1;
+        }
+        try {
+            JsonNode json = JSON.readTree(answer);
+            if ("ignored".equals(json.path("status").asString(""))
+                    && json.path("revision").canConvertToLong()) {
+                return json.path("revision").asLong();
+            }
+        } catch (RuntimeException e) {
+            log.debug("RaceHub's answer to a results export was not JSON: {}", e.getMessage());
+        }
+        return -1;
+    }
+
+    /**
+     * RaceHub already holds revision {@code held} or higher, so this export changed nothing there. Queue the
+     * event again one above it. Returns true because the ignored export is superseded, not failed.
+     */
+    private boolean rebase(ResultsOutboxItem item, long held) {
+        log.warn("RaceHub ignored results export revision {} of event {}: it already holds revision {}. "
+                + "Queuing the results again above it.", item.getRevision(), item.getEventId(), held);
+        try {
+            exportService.rebaseAboveHeld(item.getEventId(), held, item.getReason());
+            return true;
+        } catch (RuntimeException e) {
+            return failed(item, "RaceHub holds revision " + held + " and the results could not be queued above it: "
+                    + e.getMessage());
+        }
     }
 
     private boolean failed(ResultsOutboxItem item, String error) {
