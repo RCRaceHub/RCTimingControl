@@ -6,7 +6,9 @@ import dev.monkeypatch.rctiming.query.racecontrol.RaceEntryDto;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import dev.monkeypatch.rctiming.security.RaceControlStaff;
+import dev.monkeypatch.rctiming.domain.racecontrol.TransponderHintService;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
+import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.timing.dto.LinkTransponderRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDecisionRequestDto;
@@ -33,14 +35,20 @@ import java.util.Map;
 @RequestMapping("/api/v1/race-control/race/{raceId}")
 public class TransponderLinkController {
 
+    /** The longest transponder number the hints lookup accepts, matching the {@code VARCHAR(50)} practice column. */
+    private static final int MAX_TRANSPONDER_LENGTH = 50;
+
     private final RaceEntriesQuery raceEntriesQuery;
     private final TransponderLinkService transponderLinkService;
     private final RaceControlService raceControlService;
+    private final TransponderHintService transponderHintService;
 
     public TransponderLinkController(RaceEntriesQuery raceEntriesQuery,
                                      TransponderLinkService transponderLinkService,
-                                     RaceControlService raceControlService) {
+                                     RaceControlService raceControlService,
+                                     TransponderHintService transponderHintService) {
         this.raceControlService = raceControlService;
+        this.transponderHintService = transponderHintService;
         this.raceEntriesQuery = raceEntriesQuery;
         this.transponderLinkService = transponderLinkService;
     }
@@ -72,6 +80,22 @@ public class TransponderLinkController {
         int lapsCredited = transponderLinkService.link(
                 raceId, request.transponderNumber(), request.entryId(), CurrentOfficial.id());
         return ResponseEntity.ok(Map.of("lapsCredited", lapsCredited));
+    }
+
+    /**
+     * Suggestions for who owns an unknown transponder, from earlier entries, practice namings and the drivers in this
+     * race who have not crossed the line yet; see {@link TransponderHintService#hintsFor}. Each hint with an
+     * {@code entryId} can be linked with {@code POST /transponders/link}. {@code GET /transponders/{number}/hints};
+     * RACE_DIRECTOR, REFEREE or ADMIN. 404 if the race does not exist, 400 for a number over 50 characters. Read only.
+     */
+    @GetMapping("/transponders/{transponderNumber}/hints")
+    @RaceControlStaff
+    public ResponseEntity<List<TransponderHintDto>> getHints(@PathVariable Long raceId,
+                                                             @PathVariable String transponderNumber) {
+        if (transponderNumber.length() > MAX_TRANSPONDER_LENGTH) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(transponderHintService.hintsFor(raceId, transponderNumber));
     }
 
     /**
