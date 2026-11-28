@@ -174,6 +174,20 @@ public class ResultsOutboxRecord extends UpdatableRecordImpl<ResultsOutboxRecord
         return (Instant) get(10);
     }
 
+    /**
+     * Setter for <code>results_outbox.forced</code>.
+     */
+    public void setForced(Boolean value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>results_outbox.forced</code>.
+     */
+    public Boolean getForced() {
+        return (Boolean) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -197,7 +211,7 @@ public class ResultsOutboxRecord extends UpdatableRecordImpl<ResultsOutboxRecord
     /**
      * Create a detached, initialised ResultsOutboxRecord
      */
-    public ResultsOutboxRecord(Long id, Long eventId, Long revision, String reason, String payload, String status, Integer attempts, Instant nextAttemptAt, String lastError, Instant createdAt, Instant sentAt) {
+    public ResultsOutboxRecord(Long id, Long eventId, Long revision, String reason, String payload, String status, Integer attempts, Instant nextAttemptAt, String lastError, Instant createdAt, Instant sentAt, Boolean forced) {
         super(ResultsOutbox.RESULTS_OUTBOX);
 
         setId(id);
@@ -211,6 +225,7 @@ public class ResultsOutboxRecord extends UpdatableRecordImpl<ResultsOutboxRecord
         setLastError(lastError);
         setCreatedAt(createdAt);
         setSentAt(sentAt);
+        setForced(forced);
         resetTouchedOnNotNull();
     }
 }

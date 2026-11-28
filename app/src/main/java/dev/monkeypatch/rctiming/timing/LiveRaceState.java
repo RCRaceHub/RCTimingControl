@@ -163,6 +163,20 @@ public class LiveRaceState {
         return pos != null && pos.getLastPassingTimeMs() > 0;
     }
 
+    /**
+     * The entries that have passed the line in this race, on any number. Transponder hints leave them out: a car
+     * already being timed is not the owner of a number that has just turned up (see {@link #isBeingTimed}).
+     */
+    public synchronized Set<Long> timedEntryIds() {
+        Set<Long> ids = new HashSet<>();
+        positions.forEach((entryId, pos) -> {
+            if (pos.getLastPassingTimeMs() > 0) {
+                ids.add(entryId);
+            }
+        });
+        return ids;
+    }
+
     /** Sets when each entry starts, in milliseconds after the race clock starts. Called at state creation time. */
     public synchronized void putStartOffsets(Map<Long, Long> offsets) {
         startOffsetMs.putAll(offsets);

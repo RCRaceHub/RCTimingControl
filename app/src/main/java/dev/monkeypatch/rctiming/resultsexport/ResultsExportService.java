@@ -123,7 +123,7 @@ public class ResultsExportService {
         }
         event.setResultsExportPending(null);
         eventRepository.save(event);
-        return queue(event, ExportReason.valueOf(pending));
+        return queue(event, ExportReason.valueOf(pending), false);
     }
 
     /**
@@ -134,7 +134,7 @@ public class ResultsExportService {
     public Optional<ResultsOutboxItem> enqueue(long eventId, ExportReason reason) {
         Event event = eventRepository.findByIdForUpdate(eventId)
                 .orElseThrow(() -> new EntityNotFoundException("Event not found: " + eventId));
-        return queue(event, reason);
+        return queue(event, reason, false);
     }
 
     /**
@@ -161,7 +161,7 @@ public class ResultsExportService {
         if (!publishSettings.effective().includesRaceHub()) {
             throw new StateConflictException("The club does not publish results to RaceHub. Change it under Results to RaceHub first.");
         }
-        ResultsOutboxItem item = queue(event, ExportReason.DAY_CLOSE).orElseThrow();
+        ResultsOutboxItem item = queue(event, ExportReason.DAY_CLOSE, true).orElseThrow();
         audit.entry(actor, "RESULTS_EXPORT_REUPLOADED").entity("results_export", item.getId()).event(eventId)
                 .summary("Asked for the results of \"" + event.getName() + "\" to be sent to RaceHub again (revision "
                         + item.getRevision() + ")")
@@ -169,7 +169,29 @@ public class ResultsExportService {
         return item;
     }
 
-    private Optional<ResultsOutboxItem> queue(Event event, ExportReason reason) {
+    /**
+     * Called by the sender when RaceHub answers that it ignored a forced export (an official's Re-upload) because it
+     * already holds a revision at or above it, which is what happens when RCTC has been reinstalled or its data
+     * reset and counts from 1 again.
+     * Lifts the event's counter above what RaceHub holds and queues the whole event again, which supersedes the
+     * ignored export, so the next send is one revision higher than RaceHub's. Runs in its own transaction on the
+     * write connection and is audited as the system.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<ResultsOutboxItem> rebaseAboveHeld(long eventId, long heldRevision, ExportReason reason) {
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new EntityNotFoundException("Event not found: " + eventId));
+        event.raiseResultsExportRevisionTo(heldRevision);
+        Optional<ResultsOutboxItem> item = queue(event, reason, true);
+        item.ifPresent(queued -> audit.entry(Actor.system("results-sender"), "RESULTS_EXPORT_REBASED")
+                .entity("results_export", queued.getId()).event(eventId)
+                .summary("RaceHub already held revision " + heldRevision + " of \"" + event.getName()
+                        + "\", so the results were queued again as revision " + queued.getRevision())
+                .after("QUEUED").record());
+        return item;
+    }
+
+    private Optional<ResultsOutboxItem> queue(Event event, ExportReason reason, boolean forced) {
         long eventId = event.getId();
         if (event.getRacehubEventId() == null) {
             log.debug("Event {} has no RaceHub event; results export not queued", eventId);
@@ -179,6 +201,8 @@ public class ResultsExportService {
         long revision = event.nextResultsExportRevision();
         eventRepository.save(event);
 
+        // A Re-upload still waiting is replaced by this export, which keeps its intent to replace what RaceHub holds
+        forced = forced || outboxRepository.hasWaitingForced(eventId);
         outboxRepository.supersedeWaiting(eventId);
 
         ResultsOutboxItem item = new ResultsOutboxItem();
@@ -187,6 +211,7 @@ public class ResultsExportService {
         item.setReason(reason);
         item.setPayload(toJson(exportQuery.build(eventId, revision, now)));
         item.setStatus(OutboxStatus.QUEUED);
+        item.setForced(forced);
         item.setNextAttemptAt(now);
         ResultsOutboxItem saved = outboxRepository.save(item);
         log.info("Queued results export revision {} of event {} ({})", revision, eventId, reason);

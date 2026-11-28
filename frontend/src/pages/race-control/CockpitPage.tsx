@@ -41,6 +41,7 @@ import { useAudioVolume } from '@/hooks/race-control/useAudioVolume';
 import { WrongHeatAlert } from './panels/WrongHeatAlert';
 import { useWrongHeat } from '@/hooks/race-control/useWrongHeat';
 import { UnknownTransponderLinkDialog } from './dialogs/UnknownTransponderLinkDialog';
+import { UnknownTransponderHintText } from './panels/TransponderHints';
 import { RoundGeneratorWizard } from './RoundGeneratorWizard';
 import { FinalsLineupScreen } from './FinalsLineupScreen';
 import { Button } from '@/components/ui/button';
@@ -619,6 +620,7 @@ function CockpitView() {
                       className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-destructive/10 border border-destructive/20"
                     >
                       <span className="font-mono text-sm">{t}</span>
+                      <UnknownTransponderHintText raceId={selectedRace.raceId} transponderNumber={t} />
                       <Button
                         variant="ghost"
                         size="sm"

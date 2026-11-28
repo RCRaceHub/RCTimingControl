@@ -59,6 +59,13 @@ public class ResultsOutboxRepository extends JooqRepository<ResultsOutboxItem, R
                 .execute();
     }
 
+    /** Whether an export of the event still waiting to go was queued by a Re-upload, so a newer one can carry it on. */
+    @Transactional(readOnly = true)
+    public boolean hasWaitingForced(long eventId) {
+        return dsl.fetchExists(RESULTS_OUTBOX,
+                RESULTS_OUTBOX.EVENT_ID.eq(eventId).and(waiting()).and(RESULTS_OUTBOX.FORCED.isTrue()));
+    }
+
     /** Makes a waiting export due now. One already sent or superseded is left alone. */
     @Transactional
     public int makeDue(long id, Instant now) {

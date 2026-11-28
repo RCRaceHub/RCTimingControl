@@ -35,6 +35,13 @@ public class ResultsOutboxItem implements CreatedAt {
 
     private Instant sentAt;
 
+    /**
+     * Queued by an official's Re-upload. If RaceHub then ignores it for holding a revision at or above it, the
+     * event is queued again above RaceHub's revision; an export that is not forced is left failed for an official
+     * to decide.
+     */
+    private boolean forced;
+
     public Long getId() { return id; }
     void setId(Long id) { this.id = id; }
 
@@ -64,6 +71,9 @@ public class ResultsOutboxItem implements CreatedAt {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public boolean isForced() { return forced; }
+    public void setForced(boolean forced) { this.forced = forced; }
 
     public Instant getSentAt() { return sentAt; }
     public void setSentAt(Instant sentAt) { this.sentAt = sentAt; }

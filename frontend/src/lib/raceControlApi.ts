@@ -330,6 +330,24 @@ export async function addEntryToHeat(
   await api.post(`/api/v1/race-control/race/${raceId}/add-entry`, req);
 }
 
+/** One suggestion for who owns an unknown transponder (#836). A hint with an `entryId` can be linked to that entry. */
+export type TransponderHintDto = {
+  kind: 'USED_BEFORE' | 'PRACTICE' | 'NOT_SEEN_YET';
+  /** The driver's entry in this race, or null when the driver is not in it or is already being timed. */
+  entryId: number | null;
+  driverName: string;
+  carNumber: string | null;
+  detail: string;
+};
+
+/** Who might own an unknown number, best first; empty when nothing is known about it. */
+export async function getTransponderHints(raceId: number, transponderNumber: string): Promise<TransponderHintDto[]> {
+  const { data } = await api.get<TransponderHintDto[]>(
+    `/api/v1/race-control/race/${raceId}/transponders/${encodeURIComponent(transponderNumber)}/hints`,
+  );
+  return data;
+}
+
 export async function linkUnknownTransponder(
   raceId: number,
   transponderNumber: string,
