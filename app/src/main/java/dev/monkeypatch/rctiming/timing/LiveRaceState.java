@@ -192,8 +192,9 @@ public class LiveRaceState {
 
     /**
      * Settles an entry's own start in a stagger start at its first crossing of the line: its time on the track runs
-     * from then, not from its slot, when it crossed after its slot. A crossing before the slot (a jump start) keeps
-     * the slot, and only the first crossing counts. Does nothing for an entry with no slot.
+     * from then, not from its slot, whether that crossing is after its slot (a late start, limited by {@code maxLateMs})
+     * or before it (a jump start, which the referee is told of separately). Only the first crossing counts. Does
+     * nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
      * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
@@ -201,10 +202,11 @@ public class LiveRaceState {
      */
     public synchronized boolean onStaggerCrossing(long entryId, long elapsedMs, Long maxLateMs) {
         Long slot = startOffsetMs.get(entryId);
-        if (slot == null || !crossedStart.add(entryId) || elapsedMs <= slot) {
+        if (slot == null || !crossedStart.add(entryId)) {
             return false;
         }
-        long start = maxLateMs == null ? elapsedMs : Math.min(elapsedMs, slot + maxLateMs);
+        long crossing = Math.max(0, elapsedMs);
+        long start = maxLateMs == null ? crossing : Math.min(crossing, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
     }

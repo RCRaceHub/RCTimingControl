@@ -85,10 +85,10 @@ In a staggered start the driver in grid position 1 leaves first, position 2 N se
 gives each car its own start offset (position × N seconds) and works out each car's own time on the track from it. A
 driver with no grid position is called last.
 
-A car's time starts at its **first crossing of the line** when that is later than its slot, so a driver who crosses late
-still gets the full race length. How late is limited by the format's max race window: a car's start can slip past its slot
-by at most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A
-car that crosses before its slot keeps the slot (and is flagged as a jump start). Only the first crossing counts. A car
+A car's time starts at its **first crossing of the line**, whether that is later than its slot or earlier, so a driver who
+crosses late still gets the full race length and one who jumps the start has their window run from the early crossing.
+How late is limited by the format's max race window: a car's start can slip past its slot by at most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A
+car that crosses before its slot is also flagged as a jump start. Only the first crossing counts. A car
 that has not crossed yet is counted at its slot, so the race can finish before a car that never crosses. Finals start
 every car together and are not affected. So a car's flag comes N seconds after the car before it, and the race is
 over for everyone only when the last car to leave has had its full time (section 3).
