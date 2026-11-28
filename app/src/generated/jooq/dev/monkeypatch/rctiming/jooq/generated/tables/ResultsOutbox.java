@@ -117,6 +117,11 @@ public class ResultsOutbox extends TableImpl<ResultsOutboxRecord> {
      */
     public final TableField<ResultsOutboxRecord, Instant> SENT_AT = createField(DSL.name("sent_at"), SQLDataType.BIGINT, this, "", new InstantMicrosConverter());
 
+    /**
+     * The column <code>results_outbox.forced</code>.
+     */
+    public final TableField<ResultsOutboxRecord, Boolean> FORCED = createField(DSL.name("forced"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BOOLEAN)), this, "");
+
     private ResultsOutbox(Name alias, Table<ResultsOutboxRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
