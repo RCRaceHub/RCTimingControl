@@ -1202,7 +1202,7 @@ POST /api/v1/admin/results-exports/{id}/retry
 ```http
 POST /api/v1/admin/events/{eventId}/results-export/reupload
 ```
-**202 Accepted** — `{ "exportId": 12, "revision": 4 }`. Builds the event's results as they stand now and queues them for RaceHub again, replacing any export of that event still waiting; the sender takes it on its next pass. Sent with reason `DAY_CLOSE`. Repeating it is safe: each call takes the next revision and RaceHub keeps the highest. Audited as `RESULTS_EXPORT_REUPLOADED`. **404** for an unknown event; **409** when the event did not come from RaceHub or the club's publishing choice leaves RaceHub out.
+**202 Accepted** — `{ "exportId": 12, "revision": 4 }`. Builds the event's results as they stand now and queues them for RaceHub again, replacing any export of that event still waiting; the sender takes it on its next pass. Sent with reason `DAY_CLOSE`. Repeating it is safe: each call takes the next revision and RaceHub keeps the highest. The queued export is forced: if RaceHub answers that it ignored it because it already holds that revision or a higher one (RCTC reinstalled or reset), the sender queues the event again one above RaceHub's revision, audited as `RESULTS_EXPORT_REBASED`. An export that is not forced and is ignored fails with the revision RaceHub holds in its error. Audited as `RESULTS_EXPORT_REUPLOADED`. **404** for an unknown event; **409** when the event did not come from RaceHub or the club's publishing choice leaves RaceHub out.
 
 ```http
 GET /api/v1/admin/events/{eventId}/results-export

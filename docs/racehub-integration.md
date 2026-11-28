@@ -60,7 +60,7 @@ RaceHub has no ping route of its own, so RCTC uses what the key already does:
 2. In RCTC, **Events → Find RaceHub events → Take** creates the event and starts its entry feed. Entries are fetched straight away and then every few minutes. Changes that apply cleanly go in by themselves; anything that needs a decision waits on the event's **Entries** tab.
 3. A new class, a class with no link yet, or a transponder clash is shown in the import preview for an official to settle. Nothing is dropped, and a held import saves nothing until it is resolved.
 4. On the day, officials add walk-ins in RCTC, start the meeting and race as normal. Late entry changes from RaceHub still arrive while it runs, and automatic fetching stops once the event is completed.
-5. Results are sent as races finish. **Admin → RaceHub → Sent results** shows each send, and **Re-upload** on the event's row in **Events** sends it all again.
+5. Results are sent as races finish. **Admin → RaceHub → Sent results** shows each send, and **Re-upload** on the event's row in **Events** sends it all again. After a reinstall or reset RaceHub may hold a higher revision than RCTC counts: automatic sends then show as failed on **Sent results**, naming that revision, and **Re-upload** sends the event again above it, replacing what RaceHub holds for the meeting. A race run by mistake is put back with **Restart** in race control and re-run.
 
 ## Using RCTC without RaceHub
 
