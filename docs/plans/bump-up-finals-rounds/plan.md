@@ -40,3 +40,26 @@ first, with bump-ups inside the round.
 
 `ChampionshipStandingsQuery.overallFinalPositions` groups finals by `round_id`, but the generator makes one round for
 each final. Confirm with a test whether A and B finals are placed as one set.
+
+## Progress
+
+Done (commit `df628845`):
+
+- `BumpUpConfig.finalsRounds` / `finalsRoundsCounted`, `RaceFormatService.finalsRounds` / `finalsRoundsCounted`.
+- Migration `V70__finals_rounds.sql` and `Race.finalsRound`.
+- Generation, seeding, restore, bump-ups, line-up copying and edit locking per round.
+- Tests passing: `domain.round.*`, `domain.format.*`, portability and migration tests. The full suite has not been run.
+
+The generated jOOQ code for `finals_round` was edited by hand. A local `generateJooq` rewrites many unrelated files
+(for example `BIGINT` columns become `Integer`) and then fails to compile, so build with `-x generateJooq`.
+
+Still to do:
+
+- Tests for line-up editing and locking, and for restoring dropped finals, with more than one round.
+- Format editor fields and TypeScript type, including the missing Bump Up stagger interval (stage 1).
+- `PreRaceReadinessQuery.isLowerFinalOfSameClass` and `BoardQuery.bumpUpPlaces`: check them per round.
+- `LiveFinalService`, `FinalsBoardService`, `FinalLegsService` group finals by letter, so they would treat rounds as
+  legs. Group by finals round too.
+- Stages 3 to 5. Until stage 3, a championship scores each round's finals separately, so do not merge before it.
+  Bump Up has no legs, so combined scoring needs its own class-wide order per round (rules above).
+- Results export: add `finals_round` to schema, example and `docs/results-export-v1.md`.
