@@ -98,6 +98,27 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aMixedGroupSharesHeatsAndASeparateGroupRunsItsClassesInClassOrder() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 2);
+        Long b = newClassWithEntries(eventId, 2);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("Mixed", 1, true, List.of(a, b), null))),
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("Own", 1, false, List.of(b, a), null))))))));
+
+        generator.generate(eventId, 10, 4);
+
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        List<Race> mixed = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId());
+        assertThat(mixed).hasSize(1);
+        assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(mixed.get(0).getId())).hasSize(4);
+        List<Race> own = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId());
+        assertThat(own).extracting(Race::getEventClassId).containsExactly(a, b);
+    }
+
+    @Test
     void aSecondGenerationAndAnEventWithoutAPlanAreRefused() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);

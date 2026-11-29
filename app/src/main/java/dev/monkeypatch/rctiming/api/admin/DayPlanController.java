@@ -44,7 +44,6 @@ public class DayPlanController {
     @PutMapping
     @DirectorOrAdmin
     public DayPlanDto save(@PathVariable Long eventId, @RequestBody @Valid SaveDayPlanRequest request) {
-        dayPlans.replace(eventId, request.toSpec());
-        return DayPlanDto.from(dayPlans.get(eventId), dayPlans.problems(eventId));
+        return DayPlanDto.from(dayPlans.replace(eventId, request.toSpec()), dayPlans.problems(eventId));
     }
 }

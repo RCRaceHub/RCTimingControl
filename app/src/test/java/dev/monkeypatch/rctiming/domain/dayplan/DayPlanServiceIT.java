@@ -52,6 +52,8 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
         assertThat(group.eventClassIds()).containsExactlyInAnyOrder(a, b);
         assertThat(group.group().getRules()).isEqualTo(RULES);
         assertThat(day.spans().get(0).span().isInterlaced()).isTrue();
+        assertThat(group.group().isMixClasses()).isFalse();
+        assertThat(group.group().getRounds()).isEqualTo(1);
         assertThat(service.problems(eventId)).isEmpty();
     }
 

@@ -70,6 +70,9 @@ export default function DayPlannerPage() {
   const dirty = edited !== null;
 
   if (experimental.isLoading || event.isLoading || plan.isLoading) return <PageLoading />;
+  if (experimental.isError) {
+    return <QueryError variant="page" message="Could not load the experimental settings." onRetry={experimental.refetch} />;
+  }
   if (event.isError || !event.data) {
     return <QueryError variant="page" message="Could not load the event." onRetry={event.refetch} />;
   }
@@ -145,6 +148,11 @@ export default function DayPlannerPage() {
             Day {i + 1}
           </Button>
         ))}
+        {!readOnly && days.length > 1 && (
+          <Button size="sm" variant="ghost" onClick={() => { change(days.filter((_, i) => i !== index)); setDayIndex(0); }}>
+            Remove day {index + 1}
+          </Button>
+        )}
         {!readOnly && (
           <Button size="sm" variant="outline" onClick={() => { change([...days, { ...EMPTY_DAY }]); setDayIndex(days.length); }}>
             <Plus className="h-4 w-4 mr-1" />Add day
@@ -162,6 +170,7 @@ export default function DayPlannerPage() {
               onBlur={e => {
                 const minute = parseMinute(e.target.value);
                 if (minute !== null) changeDay({ startMinute: minute });
+                else e.target.value = formatMinute(day.startMinute);
               }}
             />
           </div>
@@ -190,7 +199,7 @@ export default function DayPlannerPage() {
                   <Input
                     id={`window-${spanIndex}`} type="number" min={0} className="w-20" value={span.windowMinutes}
                     disabled={readOnly}
-                    onChange={e => changeSpan(spanIndex, { windowMinutes: Math.max(0, Number(e.target.value) || 0) })}
+                    onChange={e => changeSpan(spanIndex, { windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
                   />
                   {!readOnly && (
                     <>
@@ -253,11 +262,16 @@ export default function DayPlannerPage() {
                           <label key={ec.id} className="flex items-center gap-2 text-sm">
                             <Checkbox
                               checked={group.eventClassIds.includes(ec.id)} disabled={readOnly}
-                              onCheckedChange={checked => changeGroup(spanIndex, groupIndex, {
-                                eventClassIds: checked
+                              onCheckedChange={checked => {
+                                const eventClassIds = checked
                                   ? [...group.eventClassIds, ec.id]
-                                  : group.eventClassIds.filter(id => id !== ec.id),
-                              })}
+                                  : group.eventClassIds.filter(id => id !== ec.id);
+                                // Mixing needs two or more classes, so a group down to one stops being mixed
+                                changeGroup(spanIndex, groupIndex, {
+                                  eventClassIds,
+                                  mixClasses: eventClassIds.length > 1 && group.mixClasses,
+                                });
+                              }}
                             />
                             {ec.name}
                           </label>

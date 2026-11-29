@@ -29,9 +29,17 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
      */
     public DayPlanSpec toSpec() {
         return new DayPlanSpec(days.stream().map(d -> new DayPlanSpec.Day(d.planDate(), d.startMinute(),
-                d.spans().stream().map(s -> new DayPlanSpec.Span(SpanType.valueOf(s.type()), s.name(),
+                d.spans().stream().map(s -> new DayPlanSpec.Span(spanType(s.type()), s.name(),
                         s.windowMinutes(), s.gapSeconds(), s.interlaced(), s.autoAdvance(), s.countEarlierDays(),
                         s.groups() == null ? List.of() : s.groups().stream().map(g -> new DayPlanSpec.Group(
                                 g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList());
+    }
+
+    private static SpanType spanType(String name) {
+        try {
+            return SpanType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown span type: " + name);
+        }
     }
 }

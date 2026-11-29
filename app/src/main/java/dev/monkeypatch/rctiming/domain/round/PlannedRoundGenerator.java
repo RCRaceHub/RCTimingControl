@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Makes an event's practice and qualifying heats from its saved day plan instead of the old per-class formats
@@ -159,7 +160,14 @@ public class PlannedRoundGenerator {
             if (group.eventClassIds().isEmpty()) {
                 continue;
             }
-            List<EventClass> classes = eventClassRepository.findAllById(group.eventClassIds());
+            // In the group's stored order (event class id order), which is the order the classes' heats run in
+            Map<Long, EventClass> found = new HashMap<>();
+            eventClassRepository.findAllById(group.eventClassIds()).forEach(c -> found.put(c.getId(), c));
+            List<EventClass> classes = group.eventClassIds().stream().map(found::get)
+                    .filter(Objects::nonNull).toList();
+            if (classes.isEmpty()) {
+                continue;
+            }
             if (group.group().isMixClasses()) {
                 // The classes race in shared heats, recorded against the group's first class
                 Long firstClassId = group.eventClassIds().get(0);

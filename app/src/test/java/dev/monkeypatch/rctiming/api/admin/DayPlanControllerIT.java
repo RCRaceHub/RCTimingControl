@@ -63,7 +63,9 @@ class DayPlanControllerIT extends AbstractIntegrationTest {
 
         assertThat(exchange(url, HttpMethod.PUT, referee, Map.of("days", List.of())).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(exchange(url, HttpMethod.PUT, director, bad).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        ResponseEntity<JsonNode> refused = exchange(url, HttpMethod.PUT, director, bad);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().get("detail").stringValue()).isEqualTo("Unknown span type: NOPE");
     }
 
     @Test
