@@ -95,6 +95,7 @@ export default function RaceHubImportDialog({
       setClassChoices({});
       setFormatChoices({});
       setPhotoLinks([]);
+      setUseDayTemplate(true);
     }
     onOpenChange(next);
   }
@@ -284,10 +285,10 @@ export default function RaceHubImportDialog({
       }
       if (offerDayTemplate && useDayTemplate && linkedDayTemplate) {
         try {
-          await applyDayTemplate.mutateAsync({ id: linkedDayTemplate.id, eventId });
+          await applyDayTemplate.mutateAsync({ id: linkedDayTemplate.id, eventId, onlyIfEmpty: true });
           toast.success(`Day plan started from ${linkedDayTemplate.name}.`);
         } catch {
-          toast.error('The entries were imported, but the day plan could not be started from the template.');
+          toast.error('The entries were imported, but the day plan was not started from the template (the event may already have a plan). Start it from Day templates.');
         }
       }
       const { created, updated, withdrawn } = result.summary;

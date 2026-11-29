@@ -355,7 +355,7 @@ describe('RaceHubImportDialog', () => {
     await waitFor(() => expect(importButton).toBeEnabled());
     fireEvent.click(importButton);
 
-    await waitFor(() => expect(adminApi.dayTemplates.apply).toHaveBeenCalledWith(9, 5));
+    await waitFor(() => expect(adminApi.dayTemplates.apply).toHaveBeenCalledWith(9, 5, true));
   });
 
   it('does not offer the day template when the event already has a plan', async () => {

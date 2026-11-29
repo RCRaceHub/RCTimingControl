@@ -1,4 +1,4 @@
-package dev.monkeypatch.rctiming.api.admin;
+package dev.monkeypatch.rctiming.domain.racehub;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
@@ -7,7 +7,6 @@ import dev.monkeypatch.rctiming.domain.daytemplate.DayTemplate;
 import dev.monkeypatch.rctiming.domain.daytemplate.DayTemplateBody;
 import dev.monkeypatch.rctiming.domain.daytemplate.DayTemplateRepository;
 import dev.monkeypatch.rctiming.domain.daytemplate.DayTemplateService;
-import dev.monkeypatch.rctiming.domain.racehub.RaceHubDayTemplateLinkService;
 import dev.monkeypatch.rctiming.domain.user.Role;
 import dev.monkeypatch.rctiming.domain.user.User;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
@@ -24,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Linking a RaceHub race format to a day template, with RaceHub not configured at all (#871). */
-class RaceHubDayTemplateLinkIT extends AbstractIntegrationTest {
+class RaceHubDayTemplateLinkServiceIT extends AbstractIntegrationTest {
 
 
     @Autowired RaceHubDayTemplateLinkService links;

@@ -163,11 +163,17 @@ public class DayTemplateService {
      * that no group holds are left for the official to place; the plan's own checks list them.
      *
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) for an unknown event or template
+     * @param onlyIfEmpty refuse when the event already has a plan, checked in this same transaction, so a caller that
+     *                    must never overwrite someone's plan (the RaceHub import) cannot race another official
      * @throws IllegalArgumentException (HTTP 400) when the copied plan breaks a plan rule
+     * @throws StateConflictException (HTTP 409) when {@code onlyIfEmpty} is set and the event already has a plan
      */
     @Transactional
-    public Applied apply(Actor actor, Long eventId, Long templateId) {
+    public Applied apply(Actor actor, Long eventId, Long templateId, boolean onlyIfEmpty) {
         DayTemplate template = templates.getOrThrow(templateId);
+        if (onlyIfEmpty && !plans.get(eventId).days().isEmpty()) {
+            throw new StateConflictException("This event already has a day plan");
+        }
         Map<Long, List<Long>> eventClassesByRacingClass = new HashMap<>();
         for (EventClassRef ref : eventClasses.findRefsByEventId(eventId)) {
             eventClassesByRacingClass.computeIfAbsent(ref.racingClassId(), k -> new ArrayList<>()).add(ref.id());

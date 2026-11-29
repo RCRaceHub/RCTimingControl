@@ -244,7 +244,7 @@ export interface RaceHubImportResult {
     /** The format template the club linked to it, or null when not linked yet */
     linkedTemplateId: number | null;
     /** The day template the club linked to it for the day planner (#871), or null when not linked */
-    linkedDayTemplateId?: number | null;
+    linkedDayTemplateId: number | null;
   } | null;
 }
 
@@ -1499,8 +1499,8 @@ export const adminApi = {
     update: (id: number, body: { name: string; description?: string }) =>
       api.put<DayTemplateDto>(`/api/v1/admin/day-templates/${id}`, body).then(r => r.data),
     delete: (id: number) => api.delete(`/api/v1/admin/day-templates/${id}`),
-    apply: (id: number, eventId: number) =>
-      api.post<AppliedDayTemplateDto>(`/api/v1/admin/day-templates/${id}/apply`, { eventId }).then(r => r.data),
+    apply: (id: number, eventId: number, onlyIfEmpty = false) =>
+      api.post<AppliedDayTemplateDto>(`/api/v1/admin/day-templates/${id}/apply`, { eventId, onlyIfEmpty }).then(r => r.data),
   },
 
   // Experimental feature switches (#886)

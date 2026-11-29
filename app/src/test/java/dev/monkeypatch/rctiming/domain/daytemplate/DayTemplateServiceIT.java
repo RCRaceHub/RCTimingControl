@@ -84,7 +84,7 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
         Long targetA = newEventClass(target, racingA);
         Long extra = newEventClass(target, newRacingClass());
 
-        DayTemplateService.Applied applied = service.apply(ACTOR, target, saved.getId());
+        DayTemplateService.Applied applied = service.apply(ACTOR, target, saved.getId(), false);
 
         assertThat(applied.skippedClasses()).isEqualTo(1);
         DayPlanView.Span quali = applied.plan().days().get(0).spans().get(0);
@@ -112,7 +112,7 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
                         new DayPlanSpec.Group("B", 1, false, List.of(second), RULES))))))));
         DayTemplate saved = service.saveFromEvent(ACTOR, source, "Twin " + UUID.randomUUID(), null, false);
 
-        DayTemplateService.Applied applied = service.apply(ACTOR, source, saved.getId());
+        DayTemplateService.Applied applied = service.apply(ACTOR, source, saved.getId(), false);
 
         List<DayPlanView.Group> groups = applied.plan().days().get(0).spans().get(0).groups();
         assertThat(groups.get(0).eventClassIds()).containsExactlyInAnyOrder(first, second);
@@ -126,9 +126,19 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of()))))));
         DayTemplate saved = service.saveFromEvent(ACTOR, event, "Dated " + UUID.randomUUID(), null, false);
 
-        DayTemplateService.Applied applied = service.apply(ACTOR, event, saved.getId());
+        DayTemplateService.Applied applied = service.apply(ACTOR, event, saved.getId(), false);
 
         assertThat(applied.plan().days().get(0).plan().getPlanDate()).isEqualTo("2026-12-06");
+    }
+
+    @Test
+    void applyingOnlyIfEmptyIsRefusedForAnEventThatHasAPlan() {
+        Long event = eventWithPlan();
+        DayTemplate saved = service.saveFromEvent(ACTOR, event, "Guard " + UUID.randomUUID(), null, false);
+
+        assertThatThrownBy(() -> service.apply(ACTOR, event, saved.getId(), true))
+                .isInstanceOf(StateConflictException.class);
+        assertThat(service.apply(ACTOR, newEvent(), saved.getId(), true).plan().days()).hasSize(1);
     }
 
     @Test

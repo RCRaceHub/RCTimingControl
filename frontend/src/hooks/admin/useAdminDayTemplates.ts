@@ -43,7 +43,8 @@ export function useDeleteDayTemplate() {
 export function useApplyDayTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, eventId }: { id: number; eventId: number }) => adminApi.dayTemplates.apply(id, eventId),
+    mutationFn: ({ id, eventId, onlyIfEmpty }: { id: number; eventId: number; onlyIfEmpty?: boolean }) =>
+      adminApi.dayTemplates.apply(id, eventId, onlyIfEmpty),
     // The planner shows the event's plan from its cache, so it must read the new one
     onSuccess: (_result, { eventId }) => qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
   });

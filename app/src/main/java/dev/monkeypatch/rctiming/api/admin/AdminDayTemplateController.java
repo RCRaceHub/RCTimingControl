@@ -87,12 +87,12 @@ public class AdminDayTemplateController {
 
     /**
      * Replaces an event's day plan with a copy of the template. {@code POST /{id}/apply}; director or admin; 404 for an
-     * unknown template or event. Audited.
+     * unknown template or event; 409 when {@code onlyIfEmpty} is set and the event has a plan. Audited.
      */
     @Audited("audit_log")
     @PostMapping("/{id}/apply")
     @DirectorOrAdmin
     public AppliedDayTemplateDto apply(@PathVariable Long id, @RequestBody @Valid ApplyDayTemplateRequest request) {
-        return AppliedDayTemplateDto.from(service.apply(CurrentOfficial.actor(), request.eventId(), id));
+        return AppliedDayTemplateDto.from(service.apply(CurrentOfficial.actor(), request.eventId(), id, Boolean.TRUE.equals(request.onlyIfEmpty())));
     }
 }
