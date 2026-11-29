@@ -379,7 +379,7 @@ export default function DayPlannerPage() {
         spans={day.spans}
         eventClasses={eventClasses}
         readOnly={readOnly}
-        onChangeSpan={(spanIndex, span) => changeSpan(spanIndex, span)}
+        onChangeSpan={changeSpan}
       />
 
       {!readOnly && (

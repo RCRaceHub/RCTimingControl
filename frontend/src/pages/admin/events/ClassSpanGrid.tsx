@@ -9,7 +9,7 @@ interface Props {
   spans: DayPlanSpanDto[];
   eventClasses: { id: number; name: string }[];
   readOnly: boolean;
-  onChangeSpan: (spanIndex: number, span: DayPlanSpanDto) => void;
+  onChangeSpan: (spanIndex: number, patch: Pick<DayPlanSpanDto, 'groups'>) => void;
 }
 
 /**
@@ -20,6 +20,10 @@ export function ClassSpanGrid({ spans, eventClasses, readOnly, onChangeSpan }: P
   const columns = spans.map((span, index) => ({ span, index })).filter(c => c.span.type !== 'BREAK');
   if (columns.length === 0 || eventClasses.length === 0) return null;
   const classIds = eventClasses.map(c => c.id);
+  // A day often has two spans of one type, so each column is named with its place in the day too
+  const columnName = (span: DayPlanSpanDto, index: number) =>
+    `${span.name || SPAN_DEFAULTS[span.type].label} (span ${index + 1})`;
+  const needing = new Map(columns.map(({ span, index }) => [index, new Set(classesNeedingAGroup(span, classIds))]));
 
   return (
     <div className="space-y-2">
@@ -33,7 +37,7 @@ export function ClassSpanGrid({ spans, eventClasses, readOnly, onChangeSpan }: P
           <div className="bg-muted p-2 font-medium">Class</div>
           {columns.map(({ span, index }) => (
             <div key={index} className="bg-muted p-2 font-medium">
-              {span.name || SPAN_DEFAULTS[span.type].label}
+              {columnName(span, index)}
             </div>
           ))}
           {eventClasses.map(ec => (
@@ -41,24 +45,28 @@ export function ClassSpanGrid({ spans, eventClasses, readOnly, onChangeSpan }: P
               <div className="bg-background p-2">{ec.name}</div>
               {columns.map(({ span, index }) => {
                 const current = groupOfClass(span, ec.id);
-                const missing = classesNeedingAGroup(span, classIds).includes(ec.id);
+                const missing = needing.get(index)?.has(ec.id) ?? false;
+                const warningId = `needs-group-${ec.id}-${index}`;
                 return (
-                  <div key={index} className={cn('bg-background p-1', missing && 'bg-warning/15')}>
+                  <div key={index} className={cn('p-1', missing ? 'bg-warning/15' : 'bg-background')}>
                     <select
-                      aria-label={`${ec.name} in ${span.name || SPAN_DEFAULTS[span.type].label}`}
-                      className="w-full rounded-md border bg-background px-2 py-1"
+                      aria-label={`${ec.name} in ${columnName(span, index)}`}
+                      aria-invalid={missing || undefined}
+                      aria-describedby={missing ? warningId : undefined}
+                      className="w-full rounded-md border bg-background px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       disabled={readOnly || span.groups.length === 0}
                       value={current < 0 ? '' : String(current)}
-                      onChange={e => onChangeSpan(index, assignClass(span, ec.id, e.target.value === '' ? null : Number(e.target.value)))}
+                      onChange={e => onChangeSpan(index, { groups: assignClass(span, ec.id, e.target.value === '' ? null : Number(e.target.value)).groups })}
                     >
-                      <option value="">{missing ? 'Needs a group' : 'Not in this span'}</option>
+                      <option value="">{missing ? 'Choose a group' : 'Not in this span'}</option>
                       {span.groups.map((g, gi) => (
                         <option key={gi} value={gi}>{g.name || `Group ${gi + 1}`}</option>
                       ))}
                     </select>
                     {missing && (
-                      <div className="flex items-center gap-1 px-1 pt-1 text-xs text-warning">
-                        <AlertTriangle className="h-3 w-3" />Needs a group
+                      <div id={warningId} className="flex items-center gap-1 px-1 pt-1 text-xs text-warning">
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                        {span.groups.length === 0 ? 'Add a group to this span' : 'Needs a group'}
                       </div>
                     )}
                   </div>
