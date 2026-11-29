@@ -6,6 +6,8 @@ import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository.EventClassRef;
+import dev.monkeypatch.rctiming.domain.race.Round;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Stores and checks an event's day plan (#870). The plan is additive to the old per-class formats: nothing here
@@ -37,15 +40,18 @@ public class DayPlanService {
     private final EventRepository events;
     private final EventClassRepository eventClasses;
     private final RaceFormatService raceFormats;
+    private final RoundRepository rounds;
 
     public DayPlanService(DayPlanRepository plans, DaySpanRepository spans, DayClassGroupRepository groups,
-                          EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats) {
+                          EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats,
+                          RoundRepository rounds) {
         this.plans = plans;
         this.spans = spans;
         this.groups = groups;
         this.events = events;
         this.eventClasses = eventClasses;
         this.raceFormats = raceFormats;
+        this.rounds = rounds;
     }
 
     /**
@@ -73,7 +79,10 @@ public class DayPlanService {
 
     /**
      * Replaces the event's whole plan with {@code spec}: the old days, spans and groups are deleted and the new ones
-     * written, in one transaction, so a refused plan leaves the old one in place.
+     * written, in one transaction, so a refused plan leaves the old one in place. A round already made from a span keeps
+     * its link to the new span of the same type, in the same place of the same day, holding the same classes, so
+     * saving the plan during the day does not cut heats off from their span. A round whose span moved, changed type
+     * or changed classes is left unlinked rather than tied to a different span.
      *
      * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule listed on the class
      * @throws EntityNotFoundException (HTTP 404) when there is no such event
@@ -87,6 +96,20 @@ public class DayPlanService {
         }
         validate(spec, eventClassIds);
 
+        // Deleting a span unlinks the rounds made from it, so note what each span was to relink its rounds below
+        Map<Long, String> oldSpanSlots = new HashMap<>();
+        for (DayPlanView.Day oldDay : get(eventId).days()) {
+            int oldPosition = 0;
+            for (DayPlanView.Span oldSpan : oldDay.spans()) {
+                Set<Long> oldClasses = new TreeSet<>();
+                oldSpan.groups().forEach(g -> oldClasses.addAll(g.eventClassIds()));
+                oldSpanSlots.put(oldSpan.span().getId(),
+                        slot(oldDay.plan().getDayNumber(), oldPosition++, oldSpan.span().getSpanType(), oldClasses));
+            }
+        }
+        List<Round> linkedRounds = rounds.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .filter(r -> r.getDaySpanId() != null && oldSpanSlots.containsKey(r.getDaySpanId())).toList();
+        Map<String, Long> newSpanBySlot = new HashMap<>();
         for (DayPlan old : plans.findByEventId(eventId)) {
             plans.deleteById(old.getId());
         }
@@ -125,9 +148,26 @@ public class DayPlanService {
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());
                 }
+                Set<Long> newClasses = new TreeSet<>();
+                s.groups().forEach(g -> newClasses.addAll(g.eventClassIds()));
+                newSpanBySlot.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType(), newClasses),
+                        span.getId());
+            }
+        }
+        // A round keeps its span only when the plan still has the same span: same day, place, type and classes
+        for (Round round : linkedRounds) {
+            Long relinked = newSpanBySlot.get(oldSpanSlots.get(round.getDaySpanId()));
+            if (relinked != null) {
+                round.setDaySpanId(relinked);
+                rounds.save(round);
             }
         }
         return get(eventId);
+    }
+
+    /** What identifies a span across a save: its day, place in the day, type and the classes its groups hold. */
+    private static String slot(int dayNumber, int position, SpanType type, Set<Long> classes) {
+        return dayNumber + "/" + position + "/" + type + "/" + classes;
     }
 
     /**
