@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -41,13 +42,26 @@ export function FormatTimeline({ value, onChange }: Props) {
   const parts: FormatPart[] = hasClassSettings(value.type) ? ['qualifying', 'finals', 'class'] : ['qualifying', 'finals'];
   // A type with no class block can leave the class block selected
   const part = parts.includes(selected) ? selected : 'qualifying';
+  const typeId = useId();
+
+  /** Arrow keys, Home and End move between the tabs, as for any tab strip. */
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const at = parts.indexOf(part);
+    const next = e.key === 'ArrowRight' ? (at + 1) % parts.length
+      : e.key === 'ArrowLeft' ? (at + parts.length - 1) % parts.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? parts.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setSelected(parts[next]);
+    (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+  };
 
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <Label>Format Type</Label>
+        <Label htmlFor={typeId}>Format Type</Label>
         <Select value={value.type} onValueChange={t => onChange(defaultConfigFor(t as RaceFormatConfig['type']))}>
-          <SelectTrigger aria-label="Format Type"><SelectValue /></SelectTrigger>
+          <SelectTrigger id={typeId}><SelectValue /></SelectTrigger>
           <SelectContent>
             {(Object.keys(TYPE_NAMES) as RaceFormatConfig['type'][]).map(t => (
               <SelectItem key={t} value={t}>{TYPE_NAMES[t]}</SelectItem>
@@ -58,7 +72,7 @@ export function FormatTimeline({ value, onChange }: Props) {
       </div>
       <div role="tablist" aria-label="Parts of the format" className="flex flex-wrap gap-1">
         {parts.map(p => (
-          <button key={p} type="button" role="tab" aria-selected={p === part} data-testid={`format-part-${p}`}
+          <button key={p} type="button" role="tab" aria-selected={p === part} tabIndex={p === part ? 0 : -1} onKeyDown={onKeyDown} data-testid={`format-part-${p}`}
             onClick={() => setSelected(p)}
             className={cn('min-w-24 flex-1 rounded-md px-3 py-2 text-left text-sm font-semibold', PART_STYLES[p],
               p === part && 'ring-2 ring-foreground')}>
@@ -67,7 +81,7 @@ export function FormatTimeline({ value, onChange }: Props) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={`${PART_TITLES[part]} settings`} className="rounded-md border p-3">
+      <div role="tabpanel" aria-label={`${PART_TITLES[part]} settings`} tabIndex={0} className="rounded-md border p-3">
         <FormatConfigFields value={value} onChange={onChange} slice={part} separateClass />
       </div>
     </div>

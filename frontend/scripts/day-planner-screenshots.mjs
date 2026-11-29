@@ -35,7 +35,7 @@ async function shot(name, wait = 800) {
 
 await page.goto(`${BASE}/login`);
 await page.getByLabel(/email/i).fill('admin@example.com');
-await page.getByLabel(/password/i).fill('trial123');
+await page.getByLabel('Password', { exact: true }).fill('trial123');
 await page.getByRole('button', { name: /sign in/i }).click();
 await page.waitForURL(/\/admin\//);
 
@@ -52,7 +52,7 @@ await step('day-planner-practice-span', async () => {
 
 await step('format-timeline', async () => {
   await page.goto(`${BASE}/admin/racing-setup?tab=formats`);
-  await page.getByRole('row', { name: /points/i }).first().getByRole('button').first().click();
+  await page.getByRole('row', { name: /points/i }).first().getByRole('button', { name: 'Edit format' }).click();
   await page.getByTestId('format-part-finals').waitFor();
   await shot('format-timeline');
 });

@@ -1,19 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FormatTimeline } from './FormatTimeline';
 import { partSummary } from './partSummary';
 import { defaultConfigFor } from './FormatConfigFields';
 
 function renderTimeline(type: Parameters<typeof defaultConfigFor>[0]) {
   const onChange = vi.fn();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <FormatTimeline value={defaultConfigFor(type)} onChange={onChange} />
-    </QueryClientProvider>,
-  );
+  render(<FormatTimeline value={defaultConfigFor(type)} onChange={onChange} />);
   return onChange;
 }
+
+vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 
 describe('FormatTimeline', () => {
   it('showsQualifyingSettingsFirstAndFinalsAfterAClick', () => {
@@ -39,7 +36,22 @@ describe('FormatTimeline', () => {
     expect(screen.queryByTestId('format-part-class')).not.toBeInTheDocument();
   });
 
+  it('showsATimedDurationOnlyUnderQualifying', () => {
+    renderTimeline('TIMED');
+    expect(screen.getByText('Duration (min)')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('format-part-finals'));
+    expect(screen.queryByText('Duration (min)')).not.toBeInTheDocument();
+  });
+
+  it('movesBetweenBlocksWithTheArrowKeys', () => {
+    renderTimeline('BUMP_UP');
+    fireEvent.keyDown(screen.getByTestId('format-part-qualifying'), { key: 'ArrowRight' });
+    expect(screen.getByTestId('format-part-finals')).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('summarisesEachPart', () => {
+    expect(partSummary(defaultConfigFor('POINTS_FINALS'), 'class')).toBe('Scoring set by hand');
+    expect(partSummary(defaultConfigFor('TIMED'), 'class')).toBe('');
     expect(partSummary(defaultConfigFor('BUMP_UP'), 'qualifying')).toBe('3 heats · 5 min · best 2');
     expect(partSummary(defaultConfigFor('SHIKABANE'), 'finals')).toBe('No mains');
   });

@@ -189,6 +189,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
     if (!slice) return true;
     if (slice === 'class') return CLASS_FIELDS[value.type].includes(field);
     if (separateClass && CLASS_FIELDS[value.type].includes(field)) return false;
+    // A timed race is one race for qualifying and finals, so its duration is edited once, under qualifying
+    if (separateClass && slice === 'finals' && field === 'durationMinutes') return false;
     return SLICE_FIELDS[value.type][slice].includes(field);
   };
 
@@ -297,7 +299,9 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.
+              {separateClass
+                ? 'Choosing a system fills the scoring options in Qualifying and Finals. Changing one of them by hand stops the format following the system.'
+                : 'Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.'}
             </p>
           </div>}
           {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
