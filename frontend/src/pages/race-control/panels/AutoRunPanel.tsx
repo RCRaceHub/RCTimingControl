@@ -25,6 +25,8 @@ function heldText(state: AutoRunStateDto): string {
   switch (state.heldReason) {
     case 'FINALS':
       return 'Qualifying is complete. Auto run is holding so the finals can be calculated and checked in the Finals line-up panel.';
+    case 'SPAN_HANDOVER':
+      return `The day plan is waiting for you to confirm ${state.heldMessage ?? 'the next part of the day'}. Check the line-ups, then confirm.`;
     case 'NO_DRIVERS':
       return 'The next race has no drivers. If it is a final, calculate the finals in race control; otherwise fix or abandon it, then resume.';
     default:
@@ -120,7 +122,7 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
           <div className="flex flex-wrap gap-2">
             {(!state.armed || state.phase === 'HELD') && (
               <Button size="sm" onClick={() => autoRun.go.mutate()} disabled={busy}>
-                {state.phase === 'HELD' ? 'Resume' : 'Go'}
+                {state.heldReason === 'SPAN_HANDOVER' ? `Confirm ${state.heldMessage ?? 'next'}` : state.phase === 'HELD' ? 'Resume' : 'Go'}
               </Button>
             )}
             {state.armed && (

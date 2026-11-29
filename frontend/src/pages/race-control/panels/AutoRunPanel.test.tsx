@@ -45,6 +45,18 @@ describe('AutoRunPanel', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
   });
 
+  it('offers to confirm the next span when the day plan is waiting', () => {
+    const autoRun = autoRunOf(stateOf({
+      armed: true, phase: 'HELD', heldReason: 'SPAN_HANDOVER', heldMessage: 'Finals', nextRaceId: 9,
+      nextRaceLabel: 'Final A',
+    }));
+    render(<AutoRunPanel autoRun={autoRun} canControl />);
+
+    expect(screen.getByTestId('auto-run-held')).toHaveTextContent('waiting for you to confirm Finals');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Finals' }));
+    expect(autoRun.go.mutate).toHaveBeenCalled();
+  });
+
   it('counts down to the next race and brings it forward', async () => {
     const startAt = new Date(Date.now() + 95_000).toISOString();
     const autoRun = autoRunOf(stateOf({
