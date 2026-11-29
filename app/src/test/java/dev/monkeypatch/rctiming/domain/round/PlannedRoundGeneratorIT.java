@@ -57,6 +57,8 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired RoundRepository roundRepository;
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
+    @Autowired EventRunOrderService runOrder;
+    @Autowired dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService experimental;
     @Autowired DayProgressQuery dayProgressQuery;
     @Autowired RaceControlService raceControlService;
 
@@ -257,6 +259,35 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
                 .isInstanceOf(StateConflictException.class).hasMessageContaining("more than one finals span");
         assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).isEmpty();
+    }
+
+    @Test
+    void replacingTheRunOrderMakesItAgainAndIsRefusedOnceARaceHasStarted() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
+        try {
+            Long eventId = newEvent();
+            Long a = newClassWithEntries(eventId, 3);
+            dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                    new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                            List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))))))));
+
+            assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, false)).isEqualTo(1);
+            Long firstRound = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0).getId();
+            assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, true)).isEqualTo(1);
+            List<Round> again = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+            assertThat(again).hasSize(1);
+            assertThat(again.get(0).getId()).isNotEqualTo(firstRound);
+
+            Race race = raceRepository.findByRoundIdOrderBySequenceInRound(again.get(0).getId()).get(0);
+            race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID);
+            raceRepository.save(race);
+            assertThatThrownBy(() -> runOrder.generateFromPlan(actor, eventId, 10, 2, true))
+                    .isInstanceOf(StateConflictException.class);
+            assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).hasSize(1);
+        } finally {
+            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
+        }
     }
 
     @Test

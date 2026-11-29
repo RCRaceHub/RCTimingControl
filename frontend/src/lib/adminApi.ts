@@ -1509,6 +1509,11 @@ export const adminApi = {
       api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
     save: (eventId: number, days: DayPlanDayDto[]) =>
       api.put<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`, { days }).then(r => r.data),
+    /** Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started. */
+    generate: (eventId: number, maxCarsPerHeat: number, replace: boolean) =>
+      api.post<{ races: number }>(
+        `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
+      ).then(r => r.data),
   },
   experimental: {
     get: () => api.get<ExperimentalSettingsDto>('/api/v1/admin/experimental').then(r => r.data),

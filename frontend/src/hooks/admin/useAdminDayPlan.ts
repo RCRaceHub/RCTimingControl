@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type DayPlanDayDto } from '@/lib/adminApi';
+import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from './adminQueryKeys';
 
 /** An event's day plan and what is missing from it (#873). */
@@ -17,5 +18,19 @@ export function useSaveDayPlan(eventId: number) {
   return useMutation({
     mutationFn: (days: DayPlanDayDto[]) => adminApi.dayPlan.save(eventId, days),
     onSuccess: (plan) => queryClient.setQueryData(adminQueryKeys.dayPlan.forEvent(eventId), plan),
+  });
+}
+
+/** Makes the event's heats and finals from its saved plan, or replaces the run order that has not started. */
+export function useGenerateFromPlan(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { maxCarsPerHeat: number; replace: boolean }) =>
+      adminApi.dayPlan.generate(eventId, vars.maxCarsPerHeat, vars.replace),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.all() });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
+    },
   });
 }

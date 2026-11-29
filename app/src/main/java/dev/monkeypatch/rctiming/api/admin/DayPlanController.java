@@ -1,14 +1,20 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
+import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
+import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
+import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.security.AnyOfficial;
+import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DayPlanController {
 
     private final DayPlanService dayPlans;
+    private final EventRunOrderService runOrder;
 
-    public DayPlanController(DayPlanService dayPlans) {
+    public DayPlanController(DayPlanService dayPlans, EventRunOrderService runOrder) {
         this.dayPlans = dayPlans;
+        this.runOrder = runOrder;
     }
 
     /** The plan and what is missing from it. {@code GET}; any official; 404 when there is no such event. */
@@ -45,5 +53,36 @@ public class DayPlanController {
     @DirectorOrAdmin
     public DayPlanDto save(@PathVariable Long eventId, @RequestBody @Valid SaveDayPlanRequest request) {
         return DayPlanDto.from(dayPlans.replace(eventId, request.toSpec()), dayPlans.problems(eventId));
+    }
+
+    /**
+     * Makes the event's heats and empty finals from its saved plan. {@code POST /generate}; race director or admin;
+     * audited; 409 when the planner switch is off or the event already has a run order.
+     */
+    @Audited("audit_log")
+    @PostMapping("/generate")
+    @DirectorOrAdmin
+    public GenerateFromPlanResponse generate(@PathVariable Long eventId,
+                                             @RequestBody @Valid GenerateFromPlanRequest request) {
+        return generateFromPlan(eventId, request, false);
+    }
+
+    /**
+     * Replaces the event's run order with one made from its plan while no race has started. {@code POST /regenerate};
+     * race director or admin; audited; 409 once a race has started or has records against it.
+     */
+    @Audited("audit_log")
+    @PostMapping("/regenerate")
+    @DirectorOrAdmin
+    public GenerateFromPlanResponse regenerate(@PathVariable Long eventId,
+                                               @RequestBody @Valid GenerateFromPlanRequest request) {
+        return generateFromPlan(eventId, request, true);
+    }
+
+    private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {
+        int min = request.minCarsPerHeat() != null ? request.minCarsPerHeat()
+                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
+        return new GenerateFromPlanResponse(runOrder.generateFromPlan(CurrentOfficial.actor(), eventId,
+                request.maxCarsPerHeat(), min, replace));
     }
 }
