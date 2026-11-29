@@ -3,21 +3,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
+import { TIMED_DEFAULTS } from './formatDefaults';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
 
 const NO_SYSTEM = 'none';
 
 const START_TYPES: StartType[] = ['STAGGER', 'GRID', 'ROLLING'];
 const QUALIFYING_TYPES: QualifyingType[] = ['FTQ', 'ROUND_BY_ROUND', 'FASTEST_LAP', 'CONSECUTIVE_LAPS'];
-
-const TIMED_DEFAULTS: Omit<import('@/lib/adminApi').TimedRaceConfig, 'type'> = {
-  durationMinutes: 5,
-  startType: 'STAGGER',
-  finalsStartType: 'GRID',
-  qualifyingType: 'ROUND_BY_ROUND',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-};
 
 const BUMP_UP_DEFAULTS: Omit<import('@/lib/adminApi').BumpUpConfig, 'type'> = {
   qualifyingHeats: 3,

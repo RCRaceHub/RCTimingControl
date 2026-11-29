@@ -19,6 +19,8 @@ import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
+import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
 import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
 import { SPAN_DEFAULTS, formatMinute, layoutDay, parseMinute } from './dayPlanTimes';
 
@@ -276,6 +278,24 @@ export default function DayPlannerPage() {
                             {ec.name}
                           </label>
                         ))}
+                      </div>
+                      <div className="space-y-2 rounded-md bg-muted/40 p-2">
+                        <div className="text-xs uppercase text-muted-foreground">Rules for this group</div>
+                        {group.rules ? (
+                          <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
+                            <FormatConfigFields value={group.rules} onChange={rules => changeGroup(spanIndex, groupIndex, { rules })} />
+                          </fieldset>
+                        ) : (
+                          <div className="flex items-center gap-3 text-sm">
+                            <span className="text-muted-foreground">No rules yet, so heats cannot be made.</span>
+                            {!readOnly && (
+                              <Button size="sm" variant="outline"
+                                onClick={() => changeGroup(spanIndex, groupIndex, { rules: defaultTimedConfig() })}>
+                                Set the rules
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       {group.eventClassIds.length > 1 && (
                         <label className="flex items-center gap-2 text-sm">

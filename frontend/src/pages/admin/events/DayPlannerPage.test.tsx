@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useDayPlan: mocks.plan,
   useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
 
 function renderPage() {
@@ -52,6 +53,15 @@ describe('DayPlannerPage', () => {
     expect(screen.getByText('Estimated end').nextElementSibling).toHaveTextContent('11:00');
     expect(screen.getByText(/The plan has no finals span/)).toBeInTheDocument();
     expect(screen.getByLabelText('2WD 10th')).toBeChecked();
+  });
+
+  it('lets a group with no rules get a timed race to edit', () => {
+    renderPage();
+
+    expect(screen.getByText(/No rules yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Set the rules' }));
+
+    expect(screen.queryByText(/No rules yet/)).not.toBeInTheDocument();
   });
 
   it('says the planner is switched off when the experimental switch is off', () => {
