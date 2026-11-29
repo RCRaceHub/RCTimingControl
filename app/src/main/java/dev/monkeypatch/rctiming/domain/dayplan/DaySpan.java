@@ -9,7 +9,8 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
  * into the next span by itself and waiting for the director; {@code countEarlierDays} is kept but nothing reads it:
  * a class's results always carry across the days it runs, as one result. A practice span can also set
  * {@code heatMinutes} and {@code startType}, the length and start of its heats in place of the class's format;
- * null keeps the class's own.
+ * null keeps the class's own. {@code seedsQualifying} is read only for a seeded practice span: true means its results
+ * seed the qualifying heats, false makes it a timed practice whose results are kept but not used.
  */
 public class DaySpan {
 
@@ -25,6 +26,7 @@ public class DaySpan {
     private boolean countEarlierDays;
     private Integer heatMinutes;
     private StartType startType;
+    private boolean seedsQualifying = true;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -61,4 +63,7 @@ public class DaySpan {
 
     public StartType getStartType() { return startType; }
     public void setStartType(StartType startType) { this.startType = startType; }
+
+    public boolean isSeedsQualifying() { return seedsQualifying; }
+    public void setSeedsQualifying(boolean seedsQualifying) { this.seedsQualifying = seedsQualifying; }
 }

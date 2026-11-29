@@ -121,6 +121,11 @@ public class DaySpans extends TableImpl<DaySpansRecord> {
      */
     public final TableField<DaySpansRecord, String> START_TYPE = createField(DSL.name("start_type"), SQLDataType.VARCHAR(20), this, "");
 
+    /**
+     * The column <code>day_spans.seeds_qualifying</code>.
+     */
+    public final TableField<DaySpansRecord, Integer> SEEDS_QUALIFYING = createField(DSL.name("seeds_qualifying"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("1"), SQLDataType.INTEGER)), this, "");
+
     private DaySpans(Name alias, Table<DaySpansRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

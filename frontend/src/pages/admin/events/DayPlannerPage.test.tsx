@@ -131,6 +131,21 @@ describe('DayPlannerPage', () => {
     expect(screen.queryByText('Grid Size')).not.toBeInTheDocument();
   });
 
+  it('changes a practice span between free, timed and seeded practice', () => {
+    planWith('SEEDED_PRACTICE');
+    renderPage();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Seeded practice' }));
+    expect(screen.getByRole('button', { name: 'Seeded practice' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Timed practice' }));
+
+    expect(screen.getByRole('button', { name: 'Timed practice' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/do not seed qualifying/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Free practice' }));
+    expect(screen.getByText(/no heats are made/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Practice heat length (min)')).not.toBeInTheDocument();
+  });
+
   it('asks before making the heats and sends the heat size', async () => {
     renderPage();
 

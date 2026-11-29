@@ -156,11 +156,16 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
 
     /** Practice then qualifying for one class of four drivers in two heats; returns the class's confirmed entries. */
     private List<dev.monkeypatch.rctiming.domain.entry.Entry> practiceAndQualifying(Long eventId) {
+        return practiceAndQualifying(eventId, true);
+    }
+
+    /** As above, with the seeded practice span set to seed qualifying or, when false, made a timed practice. */
+    private List<dev.monkeypatch.rctiming.domain.entry.Entry> practiceAndQualifying(Long eventId, boolean seeds) {
         Long classId = newClassWithEntries(eventId, 4);
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.FREE_PRACTICE, null, 20, 120, false, true, false, List.of()),
-                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, false, true, false, List.of(
-                        new DayPlanSpec.Group("P", 1, false, List.of(classId), RULES))),
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, false, true, false, null, null, seeds,
+                        List.of(new DayPlanSpec.Group("P", 1, false, List.of(classId), RULES))),
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
                         new DayPlanSpec.Group("Q", 1, false, List.of(classId), RULES))))))));
         generator.generate(eventId, 2, 1);
@@ -230,6 +235,25 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
 
             assertThat(qualifyingHeats(eventId)).containsExactly(
                     List.of(e.get(1).getId(), e.get(3).getId()), List.of(e.get(0).getId(), e.get(2).getId()));
+        } finally {
+            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
+        }
+    }
+
+    @Test
+    void aTimedPracticeIsRacedButDoesNotSeedQualifying() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
+        try {
+            Long eventId = newEvent();
+            var e = practiceAndQualifying(eventId, false);
+            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
+
+            assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
+                    .anyMatch(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
+            assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                    .isInstanceOf(StateConflictException.class).hasMessageContaining("timed practice does not count");
         } finally {
             experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
         }

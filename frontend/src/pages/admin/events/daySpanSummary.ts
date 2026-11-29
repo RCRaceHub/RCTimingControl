@@ -31,6 +31,8 @@ export function spanSummary(
   const parts: string[] = [];
   if (span.type === 'FREE_PRACTICE' || span.type === 'SEEDED_PRACTICE') {
     const rounds = Math.max(0, ...span.groups.map(g => g.rounds));
+    if (span.type === 'FREE_PRACTICE') parts.push('open track');
+    if (span.type === 'SEEDED_PRACTICE' && span.seedsQualifying === false) parts.push('results not used');
     if (span.type === 'SEEDED_PRACTICE' && rounds > 0) parts.push(`${rounds} round${rounds === 1 ? '' : 's'}`);
     if (span.heatMinutes) parts.push(`${span.heatMinutes} min heats`);
     if (span.startType) parts.push(START_NAMES[span.startType] ?? span.startType.toLowerCase());

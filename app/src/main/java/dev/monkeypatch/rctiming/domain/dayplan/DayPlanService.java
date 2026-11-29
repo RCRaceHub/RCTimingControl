@@ -247,6 +247,7 @@ public class DayPlanService {
                 span.setCountEarlierDays(s.countEarlierDays());
                 span.setHeatMinutes(s.heatMinutes());
                 span.setStartType(s.startType());
+                span.setSeedsQualifying(s.seedsQualifying());
                 spans.save(span);
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {

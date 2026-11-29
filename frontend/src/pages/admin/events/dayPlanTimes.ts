@@ -3,12 +3,34 @@ import type { DayPlanDayDto, DaySpanType } from '@/lib/adminApi';
 /** What a new span of each type starts with: a name and a target window in minutes. */
 export const SPAN_DEFAULTS: Record<DaySpanType, { label: string; windowMinutes: number }> = {
   FREE_PRACTICE: { label: 'Free practice', windowMinutes: 30 },
-  SEEDED_PRACTICE: { label: 'Seeded practice', windowMinutes: 60 },
+  SEEDED_PRACTICE: { label: 'Practice', windowMinutes: 60 },
   QUALIFYING: { label: 'Qualifying', windowMinutes: 120 },
   FINALS: { label: 'Finals', windowMinutes: 150 },
   ONE_OFF: { label: 'One-off race', windowMinutes: 30 },
   BREAK: { label: 'Break', windowMinutes: 30 },
 };
+
+/** The three kinds of practice a practice span can be, and what each means. */
+export type PracticeKind = 'FREE' | 'TIMED' | 'SEEDED';
+
+export const PRACTICE_KINDS: { value: PracticeKind; label: string }[] = [
+  { value: 'FREE', label: 'Free practice' },
+  { value: 'TIMED', label: 'Timed practice' },
+  { value: 'SEEDED', label: 'Seeded practice' },
+];
+
+/** The kind of a practice span: free (open track, no heats), timed (heats, results ignored) or seeded (heats that seed qualifying). */
+export function practiceKind(span: { type: DaySpanType; seedsQualifying?: boolean }): PracticeKind | null {
+  if (span.type === 'FREE_PRACTICE') return 'FREE';
+  if (span.type === 'SEEDED_PRACTICE') return span.seedsQualifying === false ? 'TIMED' : 'SEEDED';
+  return null;
+}
+
+/** What a span is called: its own name, else its kind in words (a practice span says which kind of practice it is). */
+export function spanLabel(span: { type: DaySpanType; name: string | null; seedsQualifying?: boolean }): string {
+  const kind = practiceKind(span);
+  return span.name || (kind ? PRACTICE_KINDS.find(k => k.value === kind)!.label : SPAN_DEFAULTS[span.type].label);
+}
 
 /** Minutes after midnight as HH:MM. */
 export function formatMinute(minute: number): string {

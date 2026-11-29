@@ -209,11 +209,19 @@ public class DayProgressService {
         };
     }
 
-    /** The span's name, or its type in words when the planner left it unnamed. */
+    /**
+     * The span's name, or its kind in words when the planner left it unnamed: a practice span says whether it is free,
+     * timed or seeded.
+     */
     public static String spanName(DaySpan span) {
         String name = span.getName();
-        return name == null || name.isBlank()
-                ? span.getSpanType().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ') : name;
+        if (name != null && !name.isBlank()) {
+            return name;
+        }
+        if (span.getSpanType() == SpanType.SEEDED_PRACTICE && !span.isSeedsQualifying()) {
+            return "timed practice";
+        }
+        return span.getSpanType().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
     }
 
     private int nowMinute() {

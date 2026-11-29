@@ -31,10 +31,22 @@ public record DayTemplateBody(List<Day> days) {
     /** One span, with the same fields as {@code DaySpan}. */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                       List<Group> groups) {
-        /** A missing group list means no groups; a template saved before practice had its own length has none. */
+                       Boolean seedsQualifying, List<Group> groups) {
+        /**
+         * A missing group list means no groups; a template saved before practice had its own length has none, and one
+         * saved before timed practice seeds qualifying.
+         */
         public Span {
             groups = groups == null ? List.of() : groups;
+            seedsQualifying = seedsQualifying == null || seedsQualifying;
+        }
+
+        /** A span that seeds qualifying where it is a seeded practice. */
+        public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                    boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                    List<Group> groups) {
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
+                    startType, true, groups);
         }
     }
 

@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import type { DayPlanSpanDto, RaceFormatConfig } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
 import { assignClass, classesNeedingAGroup, groupOfClass } from './dayPlanClasses';
-import { SPAN_DEFAULTS } from './dayPlanTimes';
+import { spanLabel } from './dayPlanTimes';
 import { formatBrief } from './daySpanSummary';
 
 interface Props {
@@ -27,7 +27,7 @@ export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, classF
   const classIds = eventClasses.map(c => c.id);
   // A day often has two spans of one type, so each column is named with its place in the day too
   const columnName = (span: DayPlanSpanDto, index: number) =>
-    `${span.name || SPAN_DEFAULTS[span.type].label} (span ${index + 1})`;
+    `${spanLabel(span)} (span ${index + 1})`;
   const needing = new Map(columns.map(({ span, index }) => [index, new Set(classesNeedingAGroup(span, classIds, planSpans))]));
 
   return (
