@@ -157,8 +157,11 @@ public class RaceFormatService {
         return pointsFinals(eventClass).map(PointsFinalsConfig::legsCounted).map(n -> Math.max(0, n)).orElse(0);
     }
 
+    /** The most finals (A to Z) a class can have, the letters a final can be named by. */
+    private static final int MAX_FINALS = 26;
+
     /** The most rounds of finals a class can have, so a mistyped setting cannot generate a pile of races. */
-    private static final int MAX_FINALS_ROUNDS = 10;
+    static final int MAX_FINALS_ROUNDS = 10;
 
     /** How many times the class's finals are run: 1 unless its Bump Up format sets more, up to 10. */
     @Transactional(propagation = Propagation.SUPPORTS)
@@ -329,6 +332,9 @@ public class RaceFormatService {
      *                                  {@value #MAX_FINALS_ROUNDS} rounds of finals, or counts more rounds than it runs
      */
     void requireValid(RaceFormatConfig config) {
+        if (config instanceof PointsFinalsConfig p && (p.finalsCount() < 1 || p.finalsCount() > MAX_FINALS)) {
+            throw new IllegalArgumentException("The number of finals must be from 1 to " + MAX_FINALS);
+        }
         if (!(config instanceof BumpUpConfig c)) {
             return;
         }

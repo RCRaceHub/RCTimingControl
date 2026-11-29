@@ -194,6 +194,72 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aFinalsSpanMakesEmptyFinalsForItsClassesAfterQualifying() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        Long empty = newClassWithEntries(eventId, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))),
+                new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("F", 1, false, List.of(a, empty), RULES))))))));
+
+        int races = generator.generate(eventId, 10, 2);
+
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        assertThat(rounds).extracting(Round::getType).containsExactly(RoundType.QUALIFIER, RoundType.FINAL);
+        Round finals = rounds.get(1);
+        assertThat(finals.getDaySpanId()).isNotNull().isNotEqualTo(rounds.get(0).getDaySpanId());
+        List<Race> finalRaces = raceRepository.findByRoundIdOrderBySequenceInRound(finals.getId());
+        assertThat(finalRaces).extracting(Race::getEventClassId).containsExactly(a);
+        assertThat(finalRaces.get(0).getFinalLetter()).isEqualTo("A");
+        assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(finalRaces.get(0).getId())).isEmpty();
+        assertThat(races).isEqualTo(2);
+    }
+
+    @Test
+    void finalsFollowTheFinalsGroupsRulesNotTheClassesOldFormat() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig points =
+                new dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig(3, 2, 5, 5, StartType.GRID,
+                        StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), points))),
+                new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("F", 1, false, List.of(a), points))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        EventClass after = eventClassRepository.findById(a).orElseThrow();
+        assertThat(after.getConfigSnapshot()).isEqualTo(points);
+        assertThat(after.getFinalsCount()).isEqualTo(2);
+        List<Round> finals = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .filter(r -> r.getType() == RoundType.FINAL).toList();
+        assertThat(finals).hasSize(2);
+    }
+
+    @Test
+    void aClassInTwoFinalsSpansIsRefusedAndNothingIsWritten() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day(null, 540, List.of(
+                        new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                                List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))),
+                        new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false,
+                                List.of(new DayPlanSpec.Group("F", 1, false, List.of(a), RULES))))),
+                new DayPlanSpec.Day(null, 540, List.of(
+                        new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false,
+                                List.of(new DayPlanSpec.Group("F2", 1, false, List.of(a), RULES))))))));
+
+        assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("more than one finals span");
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).isEmpty();
+    }
+
+    @Test
     void aGroupsRulesReplaceAClassesOverrideAndTemplate() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);

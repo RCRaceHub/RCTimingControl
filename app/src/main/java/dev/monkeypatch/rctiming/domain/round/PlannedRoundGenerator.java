@@ -26,6 +26,7 @@ import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundStatus;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest.ClassFinalsConfig;
 import dev.monkeypatch.rctiming.query.championship.ChampionshipSeedingQuery;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,13 +36,14 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * Makes an event's practice and qualifying heats from its saved day plan instead of the old per-class formats
+ * Makes an event's practice and qualifying heats, and its empty finals, from its saved day plan instead of the
+ * old per-class formats
  * (#872). It is a separate path beside {@link RoundGeneratorService}, used only while the experimental day planner
  * switch is on, and leaves the old generator alone. A group's classes share its rules but each races its own heats
  * and has its own result, unless the group is marked to race together. A group's rules are copied onto its
@@ -52,8 +54,8 @@ import java.util.Objects;
  * into heats by the same championship-seeded snake draft the old generator uses, and the heats repeat for the group's
  * {@code rounds}. A group marked to race together deals all its classes into shared heats instead, recorded against
  * the group's first class; each driver keeps their own class through their entry. Inside a round the heats run in the
- * order the span's interlaced switch gives ({@link HeatOrdering}). Finals, free practice, one-off races and breaks
- * make no heats here: finals placeholders follow in a later change.
+ * order the span's interlaced switch gives ({@link HeatOrdering}). Free practice, one-off races and breaks make
+ * no heats here, and a finals span makes only the empty finals (the old generator's, via {@link FinalsRoundWriter}).
  *
  * <p>Runs in the caller's write transaction. Heat sizes are fixed by the caller for now; the planner screen will
  * supply them.
@@ -70,11 +72,13 @@ public class PlannedRoundGenerator {
     private final EventClassRepository eventClassRepository;
     private final RaceFormatService raceFormatService;
     private final ChampionshipSeedingQuery championshipSeeding;
+    private final FinalsRoundWriter finalsWriter;
 
     public PlannedRoundGenerator(DayPlanService dayPlans, RoundRepository roundRepository,
                                  RaceRepository raceRepository, RaceEntryRepository raceEntryRepository,
                                  EntryRepository entryRepository, EventClassRepository eventClassRepository,
-                                 RaceFormatService raceFormatService, ChampionshipSeedingQuery championshipSeeding) {
+                                 RaceFormatService raceFormatService, ChampionshipSeedingQuery championshipSeeding,
+                                 FinalsRoundWriter finalsWriter) {
         this.dayPlans = dayPlans;
         this.roundRepository = roundRepository;
         this.raceRepository = raceRepository;
@@ -83,10 +87,12 @@ public class PlannedRoundGenerator {
         this.eventClassRepository = eventClassRepository;
         this.raceFormatService = raceFormatService;
         this.championshipSeeding = championshipSeeding;
+        this.finalsWriter = finalsWriter;
     }
 
     /**
-     * Writes the rounds, races and race entries for every practice and qualifying span of the event's plan.
+     * Writes the rounds, races and race entries for every practice and qualifying span of the event's plan, and the
+     * empty finals of every finals span (grids are seeded after qualifying, as for the old generator).
      *
      * @param eventId        the event whose plan to use; the caller checks it exists and records the audit entry
      * @param maxCarsPerHeat most cars in a heat; a group is split into enough heats to stay at or under this
@@ -108,16 +114,33 @@ public class PlannedRoundGenerator {
             throw new StateConflictException("This event has no day plan yet");
         }
         // Work everything out first, so a refused plan writes nothing
+        List<Step> steps = new ArrayList<>();
+        Set<Long> inFinals = new HashSet<>();
         List<SpanHeats> spans = new ArrayList<>();
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
+                if (span.span().getSpanType() == SpanType.FINALS) {
+                    FinalsSpan finals = finalsFor(span);
+                    for (Long classId : finals.classIds()) {
+                        if (!inFinals.add(classId)) {
+                            throw new StateConflictException("A class is in more than one finals span. Finals of "
+                                    + "several days are not supported yet, so keep each class in a single finals span");
+                        }
+                    }
+                    if (!finals.classIds().isEmpty()) {
+                        steps.add(finals);
+                    }
+                    continue;
+                }
                 RoundType type = roundType(span.span().getSpanType());
                 if (type == null) {
                     continue;
                 }
                 List<GroupHeats> groups = heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat);
                 if (!groups.isEmpty()) {
-                    spans.add(new SpanHeats(span.span().getId(), type, span.span().isInterlaced(), groups));
+                    SpanHeats heats = new SpanHeats(span.span().getId(), type, span.span().isInterlaced(), groups);
+                    spans.add(heats);
+                    steps.add(heats);
                 }
             }
         }
@@ -129,7 +152,22 @@ public class PlannedRoundGenerator {
         Map<RoundType, Integer> roundNumbers = new EnumMap<>(RoundType.class);
         int sequence = 1;
         int races = 0;
-        for (SpanHeats span : spans) {
+        for (Step step : steps) {
+            if (step instanceof FinalsSpan finals) {
+                int first = sequence;
+                // Loaded now, after applyGroupRules saved the classes, so the finals follow the group's rules and
+                // saving a class here cannot write its old format back
+                List<EventClass> classes = finals.classIds().stream()
+                        .map(id -> eventClassRepository.findById(id).orElseThrow()).toList();
+                sequence = finalsWriter.write(eventId, classes, finals.overrides(), finals.spanId(), sequence);
+                for (Round round : roundRepository.findByEventIdOrderBySequenceInEvent(eventId)) {
+                    if (round.getSequenceInEvent() >= first && round.getSequenceInEvent() < sequence) {
+                        races += raceRepository.findByRoundIdOrderBySequenceInRound(round.getId()).size();
+                    }
+                }
+                continue;
+            }
+            SpanHeats span = (SpanHeats) step;
             int mostRounds = span.groups().stream().mapToInt(GroupHeats::rounds).max().orElse(0);
             for (int r = 1; r <= mostRounds; r++) {
                 int roundNumber = roundNumbers.merge(span.type(), 1, Integer::sum);
@@ -187,8 +225,38 @@ public class PlannedRoundGenerator {
         }
     }
 
+    /** One thing to write, in plan order: a practice or qualifying span's rounds, or a finals span's finals. */
+    private sealed interface Step permits SpanHeats, FinalsSpan {}
+
     /** A span's id, type, ordering switch and the heats of each of its groups. */
-    private record SpanHeats(Long spanId, RoundType type, boolean interlaced, List<GroupHeats> groups) {}
+    private record SpanHeats(Long spanId, RoundType type, boolean interlaced, List<GroupHeats> groups)
+            implements Step {}
+
+    /** A finals span: the classes with confirmed drivers, and the finals count the group's rules fix, if any. */
+    private record FinalsSpan(Long spanId, List<Long> classIds, List<ClassFinalsConfig> overrides)
+            implements Step {}
+
+    /**
+     * The classes of a finals span's groups that have confirmed drivers, in group order, with the number of finals
+     * a Points Finals group's rules ask for. Other rules leave the count to the class, as the old generator does.
+     */
+    private FinalsSpan finalsFor(DayPlanView.Span span) {
+        List<Long> classIds = new ArrayList<>();
+        List<ClassFinalsConfig> overrides = new ArrayList<>();
+        for (DayPlanView.Group group : span.groups()) {
+            for (Long classId : group.eventClassIds()) {
+                if (classIds.contains(classId)
+                        || entryRepository.findByEventClassIdAndStatus(classId, EntryStatus.CONFIRMED).isEmpty()) {
+                    continue;
+                }
+                classIds.add(classId);
+                if (group.group().getRules() instanceof PointsFinalsConfig points) {
+                    overrides.add(new ClassFinalsConfig(classId, points.finalsCount()));
+                }
+            }
+        }
+        return new FinalsSpan(span.span().getId(), classIds, overrides);
+    }
 
     private static RoundType roundType(SpanType type) {
         return switch (type) {
