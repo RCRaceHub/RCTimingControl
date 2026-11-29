@@ -5,9 +5,10 @@ import jakarta.validation.constraints.Min;
 
 /**
  * The body of {@code POST /api/v1/admin/events/{id}/day-plan/generate} and {@code .../regenerate}: how big the
- * heats are. {@code minCarsPerHeat} is optional and takes the default when null.
+ * heats are. {@code maxCarsPerHeat} is optional: when null each class uses the most cars per heat set on its format
+ * (#869). {@code minCarsPerHeat} is optional and takes the default when null.
  */
 public record GenerateFromPlanRequest(
-        @Min(1) @Max(64) int maxCarsPerHeat,
+        @Min(1) @Max(64) Integer maxCarsPerHeat,
         @Min(1) @Max(64) Integer minCarsPerHeat
 ) {}

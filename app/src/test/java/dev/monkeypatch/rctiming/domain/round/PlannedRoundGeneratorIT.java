@@ -49,6 +49,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
 
     @Autowired PlannedRoundGenerator generator;
+    @Autowired dev.monkeypatch.rctiming.domain.dayplan.DayPlanEstimateService estimates;
     @Autowired DayPlanService dayPlans;
     @Autowired EventRepository eventRepository;
     @Autowired RacingClassRepository racingClassRepository;
@@ -703,6 +704,37 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
                 .isInstanceOf(StateConflictException.class).hasMessageContaining("more than one of its classes");
         assertThatThrownBy(() -> generator.generate(eventId, 0, 2)).isInstanceOf(IllegalArgumentException.class);
         assertThat(roundRepository.existsByEventId(eventId)).isFalse();
+    }
+
+    @Test
+    void withoutAHeatSizeEachClassUsesTheMostCarsItsFormatAllows() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 13);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+
+        int races = generator.generate(eventId, null, 2);
+
+        // The format's default of 6 cars a heat: three heats for 13 drivers
+        assertThat(races).isEqualTo(3);
+    }
+
+    @Test
+    void estimatesASpansLengthFromItsEntriesForAPlanThatIsNotSaved() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 13);
+        DayPlanSpec plan = new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 2, false, List.of(classId), RULES))),
+                new DayPlanSpec.Span(SpanType.BREAK, null, 30, 120, false, true, false, List.of())))));
+
+        var suggestions = estimates.estimate(eventId, plan, null);
+
+        // 3 heats a round, 2 rounds of 5 minutes, 5 gaps of 2 minutes
+        assertThat(suggestions).hasSize(2);
+        assertThat(suggestions.get(0).estimate().minutes()).isEqualTo(6 * 5 + 10);
+        assertThat(suggestions.get(1).estimate()).isNull();
     }
 
     private Long newEvent() {

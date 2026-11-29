@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   plan: vi.fn(),
   generate: vi.fn(),
   seed: vi.fn(),
+  estimate: vi.fn(),
 }));
 
 vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
@@ -20,6 +21,7 @@ vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
   useGenerateFromPlan: () => ({ mutate: mocks.generate, isPending: false }),
   useSeedFromPractice: () => ({ mutate: mocks.seed, isPending: false }),
+  useEstimateDayPlan: () => ({ mutate: mocks.estimate, isPending: false }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
@@ -144,7 +146,63 @@ describe('DayPlannerPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-    expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: 10, replace: false });
+    // Blank by default: each class uses the most cars its own format allows
+    expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: null, replace: false });
+  });
+
+  const ESTIMATE = { spans: [{ minutes: 63, gapMinutes: 6, lines: [
+    { eventClassIds: [9], entries: 14, races: 9, raceMinutes: 5, minutes: 45, working: '14 entries, 3 heats a round × 3 rounds × 5 min = 45 min' }] }] };
+
+  it('estimates a span, shows the working and applies the suggested length', () => {
+    mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    fireEvent.click(screen.getByRole('button', { name: 'Estimate' }));
+
+    expect(screen.getByText(/Suggested: 63 min/)).toBeInTheDocument();
+    expect(screen.getByText(/14 entries, 3 heats a round/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 63 min' }));
+    expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
+  });
+
+  it('has no estimate for a break or free practice', () => {
+    planWith('FREE_PRACTICE');
+    renderPage();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getAllByRole('button')[0]);
+
+    expect(screen.queryByTestId('span-estimate')).not.toBeInTheDocument();
+  });
+
+  it('ticking Auto sets the switch and the suggested length together', () => {
+    mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    fireEvent.click(screen.getByLabelText(/Auto: keep the length up to date/));
+
+    expect(screen.getByLabelText(/Auto: keep the length up to date/)).toBeChecked();
+    expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
+  });
+
+  it('works an Auto span out again when the planner opens', () => {
+    mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
+    mocks.plan.mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        eventId: 3, problems: [], classFormats: { 9: BUMP_UP },
+        days: [{ planDate: null, startMinute: 540, spans: [
+          { type: 'QUALIFYING', name: null, windowMinutes: 120, gapSeconds: 120, interlaced: false, autoAdvance: true,
+            countEarlierDays: false, autoLength: true,
+            groups: [{ name: 'Group 1', rounds: 3, mixClasses: false, eventClassIds: [9], rules: null }] },
+        ] }],
+      },
+    });
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
   });
 
   it('asks before seeding qualifying from practice', async () => {
@@ -164,7 +222,7 @@ describe('DayPlannerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: 10, replace: true });
+    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true });
   });
 
   it('says the planner is switched off when the experimental switch is off', () => {

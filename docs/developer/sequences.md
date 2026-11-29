@@ -610,3 +610,26 @@ sequenceDiagram
     Note over Prog: practice_sessions.day_span_id marks the span run once its session is STOPPED,<br/>or once a later span of the day has started a race
     Prog-->>Banner: the next span is CURRENT
 ```
+
+## Estimating a span's length (#869)
+
+The planner asks for a suggestion for the plan on screen (saved or not). The service counts each span's classes' confirmed entries and reads their formats, the pure `SpanLengthEstimator` does the arithmetic, and nothing is written. A span on Auto (`day_spans.auto_length`) is estimated once when the planner opens, and the planner applies the answer to its unsaved copy.
+
+```mermaid
+sequenceDiagram
+    participant UI as Planner page
+    participant C as DayPlanController
+    participant S as DayPlanEstimateService
+    participant E as SpanLengthEstimator
+    participant R as EntryRepository
+    UI->>C: POST /day-plan/estimate (days, classFormats)
+    C->>S: estimate(eventId, spec, minCarsPerHeat)
+    loop each span, group, class
+        S->>R: confirmed entries of the class
+        S->>E: estimate(type, gap, heat length, groups)
+        E-->>S: minutes and the working
+    end
+    S-->>C: one suggestion per span, in plan order
+    C-->>UI: spans (minutes, gapMinutes, lines)
+    UI->>UI: Apply or Auto sets the span's window, Save keeps it
+```

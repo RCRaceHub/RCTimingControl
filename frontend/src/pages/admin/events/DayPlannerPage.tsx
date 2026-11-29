@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,13 +14,15 @@ import { Label } from '@/components/ui/label';
 import { useAdminEventDetail } from '@/hooks/admin/useAdminEvents';
 import { useRacingClasses } from '@/hooks/admin/useAdminEventClasses';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { useDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice } from '@/hooks/admin/useAdminDayPlan';
+import {
+  useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
+} from '@/hooks/admin/useAdminDayPlan';
 import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig } from '@/lib/adminApi';
+import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { MeetingOverview } from './MeetingOverview';
@@ -34,6 +36,11 @@ const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] }
  * The experimental day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from
  * an event while the Experimental features switch is on. The plan is edited here and saved in one go.
  */
+/** A span's place counting every span of every day, which is how the estimate answers. */
+function flatIndex(days: DayPlanDayDto[], dayIndex: number, spanIndex: number): number {
+  return days.slice(0, dayIndex).reduce((n, d) => n + d.spans.length, 0) + spanIndex;
+}
+
 export default function DayPlannerPage() {
   const eventId = Number(useParams().id);
   const { canRunEvent } = useRoles();
@@ -44,8 +51,13 @@ export default function DayPlannerPage() {
   const save = useSaveDayPlan(eventId);
   const generate = useGenerateFromPlan(eventId);
   const seedFromPractice = useSeedFromPractice(eventId);
+  const estimateMutation = useEstimateDayPlan(eventId);
+  // The last estimate of the whole plan, one entry per span in plan order across the days
+  const [estimates, setEstimates] = useState<SpanEstimateDto[] | null>(null);
+  const autoRan = useRef(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
-  const [maxCars, setMaxCars] = useState(10);
+  // Blank: each class heats to the most cars its own format allows
+  const [maxCars, setMaxCars] = useState<number | null>(null);
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -59,6 +71,34 @@ export default function DayPlannerPage() {
   const days = edited ?? saved;
   const classFormats = { ...(plan.data?.classFormats ?? {}), ...(editedFormats ?? {}) };
   const dirty = edited !== null || editedFormats !== null;
+
+  // Spans on Auto are worked out again once, when the planner opens (#869); the official saves to keep them
+  useEffect(() => {
+    const data = plan.data;
+    if (autoRan.current || !data || !canRunEvent || !data.days.some(d => d.spans.some(s => s.autoLength))) return;
+    autoRan.current = true;
+    estimateMutation.mutate({ days: data.days, classFormats: {} }, {
+      onSuccess: result => {
+        setEstimates(result.spans);
+        let at = 0;
+        let changed = 0;
+        const next = data.days.map(d => ({
+          ...d,
+          spans: d.spans.map(s => {
+            const minutes = result.spans[at++]?.minutes;
+            if (!s.autoLength || minutes == null || minutes === s.windowMinutes) return s;
+            changed++;
+            return { ...s, windowMinutes: Math.min(1440, Math.max(1, minutes)) };
+          }),
+        }));
+        if (changed > 0) {
+          setEdited(next);
+          toast.info(`Auto changed the length of ${changed} ${changed === 1 ? 'span' : 'spans'} to fit the entries. Save to keep it.`);
+        }
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.data, canRunEvent]);
 
   if (experimental.isLoading || event.isLoading || plan.isLoading) return <PageLoading />;
   if (experimental.isError) {
@@ -115,6 +155,20 @@ export default function DayPlannerPage() {
       readOnly={readOnly}
       classFormats={classFormats}
       onChangeClassFormat={(id, format) => setEditedFormats(current => ({ ...(current ?? {}), [id]: format }))}
+      estimate={estimates?.[flatIndex(days, index, openSpan)] ?? null}
+      estimating={estimateMutation.isPending}
+      onEstimate={apply => estimateMutation.mutate({ days, classFormats: editedFormats ?? {} }, {
+        onSuccess: result => {
+          setEstimates(result.spans);
+          const minutes = result.spans[flatIndex(days, index, openSpan)]?.minutes;
+          // Ticking Auto (apply) sets the switch and the suggested length together, from one update
+          if (apply) {
+            changeSpan(openSpan, minutes != null
+              ? { autoLength: true, windowMinutes: Math.min(1440, Math.max(1, minutes)) } : { autoLength: true });
+          }
+        },
+        onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not estimate the day.'),
+      })}
       onChange={patch => changeSpan(openSpan, patch)}
       onMove={by => { moveSpan(openSpan, by); setOpenIndex(openSpan + by); }}
       onRemove={() => { changeDay({ spans: day.spans.filter((_, i) => i !== openSpan) }); setOpenIndex(null); }}
@@ -137,7 +191,7 @@ export default function DayPlannerPage() {
       title: replace ? 'Replace the run order?' : 'Make the heats and finals?',
       description: replace
         ? 'The existing heats and finals are thrown away and made again from the plan. This only works while no race has been called or started.'
-        : `Heats of up to ${maxCars} cars are made for every class in a practice or qualifying span, and empty finals for the finals spans.`,
+        : `${maxCars === null ? 'Heats of up to each class\'s own most cars (its format)' : `Heats of up to ${maxCars} cars`} are made for every class in a practice or qualifying span, and empty finals for the finals spans.`,
       confirmLabel: replace ? 'Replace' : 'Generate',
       destructive: replace,
     });
@@ -304,8 +358,9 @@ export default function DayPlannerPage() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="max-cars" className="text-xs">Most cars in a heat</Label>
-              <Input id="max-cars" type="number" min={1} max={64} className="w-24" value={maxCars}
-                onChange={e => setMaxCars(Math.min(64, Math.max(1, Number(e.target.value) || 1)))} />
+              <Input id="max-cars" type="number" min={1} max={64} className="w-24" value={maxCars ?? ''}
+                placeholder="Per class"
+                onChange={e => setMaxCars(e.target.value === '' ? null : Math.min(64, Math.max(1, Number(e.target.value) || 1)))} />
             </div>
             <Button disabled={dirty || generate.isPending} onClick={() => runGenerate(false)}>
               Generate heats and finals
