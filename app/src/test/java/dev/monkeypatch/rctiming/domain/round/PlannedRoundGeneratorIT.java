@@ -177,6 +177,61 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aGroupsRulesBecomeItsClassesFormat() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        Long b = newClassWithEntries(eventId, 3);
+        TimedRaceConfig thirty = new TimedRaceConfig(30, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Long", 1, false, List.of(a), thirty),
+                                new DayPlanSpec.Group("Short", 1, false, List.of(b), null))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        assertThat(eventClassRepository.findById(a).orElseThrow().getConfigSnapshot()).isEqualTo(thirty);
+        assertThat(eventClassRepository.findById(b).orElseThrow().getConfigSnapshot()).isNotEqualTo(thirty);
+    }
+
+    @Test
+    void aGroupsRulesReplaceAClassesOverrideAndTemplate() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        EventClass ec = eventClassRepository.findById(a).orElseThrow();
+        ec.setConfigSnapshot(RULES);
+        ec.setConfigOverride(java.util.Map.of("durationMinutes", 7));
+        eventClassRepository.save(ec);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G", 1, false, List.of(a), RULES))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        EventClass after = eventClassRepository.findById(a).orElseThrow();
+        assertThat(after.getConfigSnapshot()).isEqualTo(RULES);
+        assertThat(after.getConfigOverride()).isNullOrEmpty();
+        assertThat(after.getTemplateId()).isNull();
+    }
+
+    @Test
+    void aClassInTwoGroupsWithDifferentRulesIsRefusedAndNothingIsWritten() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        TimedRaceConfig thirty = new TimedRaceConfig(30, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("P", 1, false, List.of(a), RULES))),
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), thirty))))))));
+
+        assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("different rules");
+
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).isEmpty();
+        assertThat(eventClassRepository.findById(a).orElseThrow().getConfigSnapshot()).isNotEqualTo(thirty);
+    }
+
+    @Test
     void aSecondGenerationAndAnEventWithoutAPlanAreRefused() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);
