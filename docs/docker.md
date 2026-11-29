@@ -18,7 +18,7 @@ In a terminal, in the repository folder, run:
 docker compose -f docker-compose.demo.yml up --build
 ```
 
-This starts the app with the demo club (Wyvern RC Club) and a simulated decoder that sends laps for the demo club's sixteen transponders (101 to 116). When the log shows `Connected to RC-4 decoder at localhost:5100`, open **[http://localhost:8080](http://localhost:8080)** and sign in as `admin@example.com` with the password **`trial123`**. That account is an admin, race director and referee. The demo drivers come with placeholder headshots, car photos and car colours (generated drawings, not real people), so you can try the overlay's **Driver headshots** and **Car colours** options and the colour swatch on the referee screen. The first eight drivers have a headshot. The first four also have a car photo and colours, the next three colours only, and the other drivers none, so their cars show their class colour.
+This starts the app with the demo club (Wyvern RC Club) and a simulated decoder that sends laps for the demo club's twenty-four transponders (101 to 124). When the log shows `Connected to RC-4 decoder at localhost:5100`, open **[http://localhost:8080](http://localhost:8080)** and sign in as `admin@example.com` with the password **`trial123`**. That account is an admin, race director and referee. The demo drivers come with placeholder headshots, car photos and car colours (generated drawings, not real people), so you can try the overlay's **Driver headshots** and **Car colours** options and the colour swatch on the referee screen. The first eight drivers have a headshot. The first four also have a car photo and colours, the next three colours only, and the other drivers none, so their cars show their class colour.
 
 Then follow [Things to try](trial-quickstart.md#things-to-try) in the trial guide to run a race with live timing.
 
@@ -52,7 +52,9 @@ The demo has seven open events named `Demo: ...`, each with a field sized to sho
 | Demo: Shikabane heats and mains | Shikabane, 5 lap heats | 14 | A, B and C mains of 6, promotion and the zombie round |
 | Demo: Shikabane timed heats | Shikabane, 3 minute heats | 8 | Heats only, eliminations by hand |
 
-Open practice is not an event: start it from race control. Pat Drift and Max Lap also have a secondary transponder (204 and 207) that the simulator does not play, for trying a swap. Because the simulator plays all sixteen transponders whichever race is running, cars not in that race show up as unknown transponders; dismiss them, or run `simulate --mode=generative --transponders=...` yourself with just the cars you want.
+**Two-day meeting for the day planner.** The demo also has **Wyvern Spring Nationals** (5 and 6 December 2026): 2WD and 4WD buggy with twelve drivers each, and a saved two-day plan. Saturday has seeded practice, qualifying, a lunch break and the 2WD finals, and Sunday has the 4WD finals. The Day planner switch is already on. Open the event, press **Plan the day**, then **Generate heats and finals**, and run it with the simulator. See [Setting up a day](setting-up-a-day.md).
+
+Open practice is not an event: start it from race control. Pat Drift and Max Lap also have a secondary transponder (204 and 207) that the simulator does not play, for trying a swap. Because the simulator plays all twenty-four transponders whichever race is running, cars not in that race show up as unknown transponders; dismiss them, or run `simulate --mode=generative --transponders=...` yourself with just the cars you want.
 
 ### If port 8080 is in use
 

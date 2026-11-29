@@ -391,6 +391,7 @@ export default function DayPlannerPage() {
 
       <ClassSpanGrid
         spans={day.spans}
+        planSpans={days.flatMap(d => d.spans)}
         eventClasses={eventClasses}
         readOnly={readOnly}
         onChangeSpan={changeSpan}

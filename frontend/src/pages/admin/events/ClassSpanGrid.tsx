@@ -7,6 +7,8 @@ import { SPAN_DEFAULTS } from './dayPlanTimes';
 
 interface Props {
   spans: DayPlanSpanDto[];
+  /** Every span of every day, so a class that qualifies or runs finals on another day is not flagged here. */
+  planSpans?: DayPlanSpanDto[];
   eventClasses: { id: number; name: string }[];
   readOnly: boolean;
   onChangeSpan: (spanIndex: number, patch: Pick<DayPlanSpanDto, 'groups'>) => void;
@@ -16,14 +18,14 @@ interface Props {
  * The day's classes by its spans: one row per entered class, one column per span that holds groups, and in each cell
  * the group the class races in for that span. A cell the span still needs is flagged "needs a group".
  */
-export function ClassSpanGrid({ spans, eventClasses, readOnly, onChangeSpan }: Props) {
+export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, onChangeSpan }: Props) {
   const columns = spans.map((span, index) => ({ span, index })).filter(c => c.span.type !== 'BREAK');
   if (columns.length === 0 || eventClasses.length === 0) return null;
   const classIds = eventClasses.map(c => c.id);
   // A day often has two spans of one type, so each column is named with its place in the day too
   const columnName = (span: DayPlanSpanDto, index: number) =>
     `${span.name || SPAN_DEFAULTS[span.type].label} (span ${index + 1})`;
-  const needing = new Map(columns.map(({ span, index }) => [index, new Set(classesNeedingAGroup(span, classIds))]));
+  const needing = new Map(columns.map(({ span, index }) => [index, new Set(classesNeedingAGroup(span, classIds, planSpans))]));
 
   return (
     <div className="space-y-2">

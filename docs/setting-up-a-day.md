@@ -12,7 +12,7 @@ The simplest day.
 2. In each, press **Add class group**, tick the class and press **Set the rules**. Use the same rules for both if you like, or give the finals their own.
 3. Save, set the most cars in a heat and generate.
 
-The **Classes by span** grid under the spans shows the class against both spans. A class that qualifying or finals leaves out is marked **Needs a group**, and the plan lists it under **Still to do** until you place it.
+The **Classes by span** grid under the spans shows the class against both spans. A class that no qualifying span, or no finals span, holds is marked **Needs a group**; a class needs one of each, not one on every day, and the plan lists it under **Still to do** until you place it.
 
 ## Several groups with different rules
 
