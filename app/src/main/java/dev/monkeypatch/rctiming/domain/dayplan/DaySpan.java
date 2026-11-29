@@ -6,8 +6,8 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
  * A typed stretch of a {@link DayPlan} (table {@code day_spans}, #870). {@code windowMinutes} is the target length,
  * a window that the contents may stretch or shrink. {@code interlaced} chooses between alternating the class
  * groups' heats each round and running one group after the other; {@code autoAdvance} chooses between carrying on
- * into the next span by itself and waiting for the director; {@code countEarlierDays} lets a multi-day event seed
- * this span from earlier days' results. A practice span can also set {@code heatMinutes} and {@code startType}, the
+ * into the next span by itself and waiting for the director; {@code countEarlierDays} is kept but nothing reads it:
+ * a class's results always carry across the days it runs, as one result. A practice span can also set {@code heatMinutes} and {@code startType}, the
  * length and start of its heats in place of the class's format; null keeps the class's own.
  */
 public class DaySpan {

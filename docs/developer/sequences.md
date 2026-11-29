@@ -546,3 +546,23 @@ sequenceDiagram
         AR->>AR: count down after the usual gap
     end
 ```
+
+## Day plan: making heats and finals, and finals across days
+
+With the experimental day planner on, `PlannedRoundGenerator` turns the saved plan into rounds. Practice and qualifying spans make heats. A class in several finals spans (finals begun on one day and finished on the next) still gets one set of finals: `FinalsRoundWriter` writes each final once, lowest first, and gives each round to the first of the class's finals spans with time left (`SpanWindow` budgets), the last span taking the rest. A class's qualifying and finals results are read across all its rounds, so a later day picks up where the class left off.
+
+```mermaid
+sequenceDiagram
+    participant P as PlannedRoundGenerator
+    participant W as FinalsRoundWriter
+    participant R as RoundRepository
+    P->>P: walk spans in plan order, note each class's finals spans (its chain)
+    P->>R: heats for practice and qualifying spans
+    loop each distinct chain of finals spans
+        P->>W: write(classes, SpanWindow chain)
+        loop each final, lowest first
+            W->>W: pick the first span with room (legs x length + gap)
+            W->>R: save round with that span id
+        end
+    end
+```

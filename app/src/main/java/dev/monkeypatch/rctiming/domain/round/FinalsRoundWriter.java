@@ -56,7 +56,25 @@ class FinalsRoundWriter {
      */
     int write(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
               Long daySpanId, int sequenceStart) {
-        return new Run(eventId, eventClasses, classFinalsConfigs, daySpanId).persist(sequenceStart);
+        List<SpanWindow> spans = daySpanId == null ? List.of() : List.of(new SpanWindow(daySpanId, Long.MAX_VALUE, 0));
+        return write(eventId, eventClasses, classFinalsConfigs, spans, sequenceStart);
+    }
+
+    /**
+     * One finals span's room for races: its id, its length and the gap left between races, in milliseconds. A class
+     * whose finals are planned in several spans (they start on one day and finish on the next) runs as one
+     * continuous set of finals; its rounds fill the first span until its length is used and carry on in the next.
+     */
+    record SpanWindow(Long spanId, long budgetMs, long gapMs) {}
+
+    /**
+     * As {@link #write(Long, List, List, Long, int)}, with the finals of {@code eventClasses} spread over
+     * {@code spans} in order: each round goes to the first span with room left for it, the last span taking
+     * whatever is left. An empty list leaves the rounds with no span, as the old generator does.
+     */
+    int write(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
+              List<SpanWindow> spans, int sequenceStart) {
+        return new Run(eventId, eventClasses, classFinalsConfigs, spans).persist(sequenceStart);
     }
 
     /** One call's inputs, shared by the methods that write the finals. */
@@ -64,13 +82,32 @@ class FinalsRoundWriter {
         private final Long eventId;
         private final List<EventClass> eventClasses;
         private final List<ClassFinalsConfig> classFinalsConfigs;
-        private final Long daySpanId;
+        private final List<SpanWindow> spans;
+        /** The span the next round goes to and the time of it already given out. */
+        private int spanIndex;
+        private long usedMs;
 
-        Run(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs, Long daySpanId) {
+        Run(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
+            List<SpanWindow> spans) {
             this.eventId = eventId;
             this.eventClasses = eventClasses;
             this.classFinalsConfigs = classFinalsConfigs;
-            this.daySpanId = daySpanId;
+            this.spans = spans;
+        }
+
+        /** The span for a final of {@code legs} races, moving on to the next span once this one is full. */
+        private Long spanFor(EventClass ec, int legs) {
+            if (spans.isEmpty()) {
+                return null;
+            }
+            Long duration = raceFormatService.raceDurationMs(ec, RoundType.FINAL);
+            long cost = legs * ((duration == null ? 0 : duration) + spans.get(spanIndex).gapMs());
+            if (usedMs > 0 && spanIndex < spans.size() - 1 && usedMs + cost > spans.get(spanIndex).budgetMs()) {
+                spanIndex++;
+                usedMs = 0;
+            }
+            usedMs += cost;
+            return spans.get(spanIndex).spanId();
         }
 
         int persist(int sequenceStart) {
@@ -131,7 +168,7 @@ class FinalsRoundWriter {
             Round round = new Round();
             round.setEventId(eventId);
             round.setType(RoundType.FINAL);
-            round.setDaySpanId(daySpanId);
+            round.setDaySpanId(spanFor(ec, legs));
             round.setRoundNumber(roundNumber);
             round.setSequenceInEvent(sequence);
             round.setStatus(RoundStatus.PENDING);

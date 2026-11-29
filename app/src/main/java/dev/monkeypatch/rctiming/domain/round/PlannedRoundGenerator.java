@@ -36,6 +36,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -56,6 +57,8 @@ import java.util.Set;
  * the group's first class; each driver keeps their own class through their entry. Inside a round the heats run in the
  * order the span's interlaced switch gives ({@link HeatOrdering}). Free practice, one-off races and breaks make
  * no heats here, and a finals span makes only the empty finals (the old generator's, via {@link FinalsRoundWriter}).
+ * A class whose finals are planned in several spans, on one day or several, still gets one set of finals: they are made
+ * once, in plan order, and fill the first span until its time is used and then the next.
  *
  * <p>Runs in the caller's write transaction. Heat sizes are fixed by the caller for now; the planner screen will
  * supply them.
@@ -115,20 +118,25 @@ public class PlannedRoundGenerator {
         }
         // Work everything out first, so a refused plan writes nothing
         List<Step> steps = new ArrayList<>();
-        Set<Long> inFinals = new HashSet<>();
+        // The finals spans each class sits in, in plan order: one set of finals runs across them
+        Map<Long, List<FinalsRoundWriter.SpanWindow>> finalsSpansOfClass = new HashMap<>();
         List<SpanHeats> spans = new ArrayList<>();
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 if (span.span().getSpanType() == SpanType.FINALS) {
                     FinalsSpan finals = finalsFor(span);
+                    List<Long> startingHere = new ArrayList<>();
                     for (Long classId : finals.classIds()) {
-                        if (!inFinals.add(classId)) {
-                            throw new StateConflictException("A class is in more than one finals span. Finals of "
-                                    + "several days are not supported yet, so keep each class in a single finals span");
+                        List<FinalsRoundWriter.SpanWindow> chain =
+                                finalsSpansOfClass.computeIfAbsent(classId, k -> new ArrayList<>());
+                        if (chain.isEmpty()) {
+                            startingHere.add(classId);
                         }
+                        chain.add(new FinalsRoundWriter.SpanWindow(span.span().getId(),
+                                span.span().getWindowMinutes() * 60_000L, span.span().getGapSeconds() * 1000L));
                     }
-                    if (!finals.classIds().isEmpty()) {
-                        steps.add(finals);
+                    if (!startingHere.isEmpty()) {
+                        steps.add(new FinalsSpan(span.span().getId(), startingHere, finals.overrides()));
                     }
                     continue;
                 }
@@ -157,9 +165,16 @@ public class PlannedRoundGenerator {
                 int first = sequence;
                 // Loaded now, after applyGroupRules saved the classes, so the finals follow the group's rules and
                 // saving a class here cannot write its old format back
-                List<EventClass> classes = finals.classIds().stream()
-                        .map(id -> eventClassRepository.findById(id).orElseThrow()).toList();
-                sequence = finalsWriter.write(eventId, classes, finals.overrides(), finals.spanId(), sequence);
+                // Classes with the same finals spans are written together; each class's finals are made once, in the
+                // first of its spans, and fill the later ones as the earlier one runs out of time
+                Map<List<FinalsRoundWriter.SpanWindow>, List<EventClass>> byChain = new LinkedHashMap<>();
+                for (Long id : finals.classIds()) {
+                    byChain.computeIfAbsent(finalsSpansOfClass.get(id), k -> new ArrayList<>())
+                            .add(eventClassRepository.findById(id).orElseThrow());
+                }
+                for (Map.Entry<List<FinalsRoundWriter.SpanWindow>, List<EventClass>> chain : byChain.entrySet()) {
+                    sequence = finalsWriter.write(eventId, chain.getValue(), finals.overrides(), chain.getKey(), sequence);
+                }
                 for (Round round : roundRepository.findByEventIdOrderBySequenceInEvent(eventId)) {
                     if (round.getSequenceInEvent() >= first && round.getSequenceInEvent() < sequence) {
                         races += raceRepository.findByRoundIdOrderBySequenceInRound(round.getId()).size();
