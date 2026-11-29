@@ -63,7 +63,7 @@ public class SpanHandover {
                 finalsLineup.confirm(actor, eventId);
             }
         } catch (RuntimeException e) {
-            log.warn("Could not calculate the finals of event {} at the span hand-over: {}", eventId, e.getMessage());
+            log.warn("Could not calculate the finals of event {} at the span hand-over", eventId, e);
         }
     }
 
