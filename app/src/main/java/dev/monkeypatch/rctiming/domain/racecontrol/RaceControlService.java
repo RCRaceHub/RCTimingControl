@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.PenaltyRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStateMachineService;
@@ -308,7 +309,8 @@ public class RaceControlService {
     /** The race as an official knows it, such as {@code A final (race 42)} or {@code heat 2 (race 42)}. */
     private static String describe(Race race) {
         String what = race.getFinalLetter() != null
-                ? ("Z".equals(race.getFinalLetter()) ? "zombie round" : race.getFinalLetter() + " final")
+                ? ("Z".equals(race.getFinalLetter()) ? "zombie round"
+                        : race.getFinalLetter() + " final" + RaceLabel.finalsRoundSuffix(race.getFinalsRound()))
                 : "heat " + race.getHeatNumber();
         return what + " (race " + race.getId() + ")";
     }

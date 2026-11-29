@@ -97,7 +97,7 @@ public class ResultsExportQuery {
         var rows = dsl.select(RACES.ID, RACES.EVENT_CLASS_ID, RACES.HEAT_NUMBER, RACES.FINAL_LETTER, RACES.FINISHED_AT,
                         RACES.STARTED_AT, RACES.ABANDONED_AT, ROUNDS.TYPE, ROUNDS.ROUND_NUMBER, RACING_CLASSES.NAME,
                         RESULT_SNAPSHOTS.POSITIONS_JSON, RESULT_SNAPSHOTS.TIMED_POSITIONS_JSON,
-                        RESULT_SNAPSHOTS.FINISHED_AT)
+                        RESULT_SNAPSHOTS.FINISHED_AT, RACES.FINALS_ROUND)
                 .from(RACES)
                 .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
@@ -149,7 +149,8 @@ public class ResultsExportQuery {
                     r.get(RACES.FINAL_LETTER),
                     r.get(RACES.ABANDONED_AT) != null ? "ABANDONED" : "FINISHED",
                     finishedAt == null ? null : finishedAt.toString(),
-                    results));
+                    results,
+                    r.get(RACES.FINALS_ROUND)));
         }
         return races;
     }

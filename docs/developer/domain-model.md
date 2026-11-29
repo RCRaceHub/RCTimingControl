@@ -60,6 +60,7 @@ classDiagram
         eventClassId
         heatNumber
         finalLetter
+        finalsRound
         status : RaceStatus
         startedAt
         finishedAt
@@ -154,6 +155,10 @@ classDiagram
     class RoundGeneratorService
     class ChampionshipSeedingQuery
     class BumpUpSeedingService
+    class FinalsRoundsService
+    class FinalsPlacing
+    FinalsRoundsService --> FinalsPlacing
+    ChampionshipStandingsQuery --> FinalsRoundsService
     class AutoFinalsSeedingService
     class FinalsLineupService
     class DecoderListener

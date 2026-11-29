@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.domain.race.RaceAuditLabels;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
@@ -96,6 +97,7 @@ public class WrongHeatFinder {
         if (race.getFinalLetter() == null) {
             return "Heat " + race.getHeatNumber();
         }
-        return "Z".equals(race.getFinalLetter()) ? "Zombie round" : race.getFinalLetter() + " final";
+        return "Z".equals(race.getFinalLetter()) ? "Zombie round"
+                : race.getFinalLetter() + " final" + RaceLabel.finalsRoundSuffix(race.getFinalsRound());
     }
 }

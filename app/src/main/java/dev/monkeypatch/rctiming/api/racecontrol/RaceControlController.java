@@ -21,11 +21,13 @@ import dev.monkeypatch.rctiming.api.racecontrol.dto.FinalsSwapRequest;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalsLineupDto;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalsReviewDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import dev.monkeypatch.rctiming.security.RaceControlStaff;
 import dev.monkeypatch.rctiming.domain.round.AutoFinalsSeedingService;
 import dev.monkeypatch.rctiming.domain.round.FinalLegsService;
 import dev.monkeypatch.rctiming.domain.round.FinalsLineupService;
+import dev.monkeypatch.rctiming.domain.round.FinalsRoundsService;
 import dev.monkeypatch.rctiming.domain.round.FinalsRunOrderService;
 import dev.monkeypatch.rctiming.domain.round.HeatMoveService;
 import dev.monkeypatch.rctiming.domain.racecontrol.MarshalService;
@@ -68,6 +70,7 @@ public class RaceControlController {
     private final MarshalService marshalService;
     private final QualifyingTableService qualifyingTableService;
     private final FinalLegsService finalLegsService;
+    private final FinalsRoundsService finalsRoundsService;
     private final AutoFinalsSeedingService finalsSeedingService;
     private final HeatMoveService heatMoveService;
     private final FinalsRunOrderService finalsRunOrderService;
@@ -79,6 +82,7 @@ public class RaceControlController {
                                   MarshalService marshalService,
                                   QualifyingTableService qualifyingTableService,
                                   FinalLegsService finalLegsService,
+                                  FinalsRoundsService finalsRoundsService,
                                   AutoFinalsSeedingService finalsSeedingService,
                                   HeatMoveService heatMoveService,
                                   FinalsRunOrderService finalsRunOrderService,
@@ -89,6 +93,7 @@ public class RaceControlController {
         this.marshalService = marshalService;
         this.qualifyingTableService = qualifyingTableService;
         this.finalLegsService = finalLegsService;
+        this.finalsRoundsService = finalsRoundsService;
         this.finalsSeedingService = finalsSeedingService;
         this.heatMoveService = heatMoveService;
         this.finalsRunOrderService = finalsRunOrderService;
@@ -136,6 +141,17 @@ public class RaceControlController {
     @RaceControlStaff
     public List<FinalLegsDto> getFinalLegs(@PathVariable long eventId) {
         return finalLegsService.forEvent(eventId);
+    }
+
+    /**
+     * The combined result of each class that runs its finals in rounds (lowest points over the counting rounds
+     * wins). {@code GET /event/{eventId}/final-rounds}, race director, referee or admin. Read only; empty when no
+     * class runs rounds of finals.
+     */
+    @GetMapping("/event/{eventId}/final-rounds")
+    @RaceControlStaff
+    public List<FinalsRoundsDto> getFinalRounds(@PathVariable long eventId) {
+        return finalsRoundsService.forEvent(eventId);
     }
 
     /**

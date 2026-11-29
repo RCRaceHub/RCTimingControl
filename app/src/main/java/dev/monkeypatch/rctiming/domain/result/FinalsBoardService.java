@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.result;
 
 import dev.monkeypatch.rctiming.domain.round.FinalLegsService;
+import dev.monkeypatch.rctiming.domain.round.FinalsRoundsService;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.competitor.PublicNames;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
@@ -15,6 +16,7 @@ import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.boards.FinalsBoardDto;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 import dev.monkeypatch.rctiming.query.racecontrol.ResultPointsCache;
 import dev.monkeypatch.rctiming.query.racecontrol.ResultSnapshotQuery;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,7 @@ public class FinalsBoardService {
     private final RaceRepository raceRepository;
     private final ResultSnapshotQuery resultSnapshotQuery;
     private final FinalLegsService finalLegsService;
+    private final FinalsRoundsService finalsRoundsService;
     private final PublicNames publicNames;
 
     public FinalsBoardService(EventClassRepository eventClassRepository,
@@ -48,12 +51,14 @@ public class FinalsBoardService {
                               RaceRepository raceRepository,
                               ResultSnapshotQuery resultSnapshotQuery,
                               FinalLegsService finalLegsService,
+                              FinalsRoundsService finalsRoundsService,
                               PublicNames publicNames) {
         this.eventClassRepository = eventClassRepository;
         this.racingClassRepository = racingClassRepository;
         this.raceRepository = raceRepository;
         this.resultSnapshotQuery = resultSnapshotQuery;
         this.finalLegsService = finalLegsService;
+        this.finalsRoundsService = finalsRoundsService;
         this.publicNames = publicNames;
     }
 
@@ -68,6 +73,8 @@ public class FinalsBoardService {
         Map<String, FinalLegsDto> legsByFinal = finalLegsService.forEventPublic(eventId).stream()
                 .collect(Collectors.toMap(l -> legsKey(l.eventClassId(), l.finalLetter()), Function.identity(),
                         (first, second) -> first));
+        Map<Long, FinalsRoundsDto> rounds = finalsRoundsService.forEventPublic(eventId).stream()
+                .collect(Collectors.toMap(FinalsRoundsDto::eventClassId, Function.identity()));
         PublicNames.Snapshot names = publicNames.snapshot();
         // The event's championship points are worked out once for all its finals
         ResultPointsCache pointsCache = new ResultPointsCache();
@@ -77,7 +84,8 @@ public class FinalsBoardService {
                     .stream()
                     .filter(r -> r.getFinalLetter() != null && !ZOMBIE_ROUND.equals(r.getFinalLetter()))
                     .filter(r -> r.getHeatNumber() == 1)
-                    .sorted(Comparator.comparing(Race::getFinalLetter).thenComparing(Race::getId))
+                    .sorted(Comparator.comparing(Race::getFinalsRound, Comparator.nullsFirst(Comparator.naturalOrder()))
+                            .thenComparing(Race::getFinalLetter).thenComparing(Race::getId))
                     .toList();
             if (finals.isEmpty()) {
                 continue;
@@ -95,11 +103,13 @@ public class FinalsBoardService {
                 boolean done = status == RaceStatus.FINISHED;
                 finished += done ? 1 : 0;
                 rows.add(new FinalsBoardDto.Final(race.getFinalLetter(), status, abandoned,
-                        done && !abandoned ? resultRows(race.getId(), names, pointsCache) : List.of(), legs));
+                        done && !abandoned ? resultRows(race.getId(), names, pointsCache) : List.of(), legs,
+                        race.getFinalsRound()));
             }
             String className = racingClassRepository.findById(eventClass.getRacingClassId())
                     .map(RacingClass::getName).orElse("Class " + eventClass.getRacingClassId());
-            classes.add(new FinalsBoardDto.ClassFinals(eventClass.getId(), className, finished, finals.size(), rows));
+            classes.add(new FinalsBoardDto.ClassFinals(eventClass.getId(), className, finished, finals.size(), rows,
+                    rounds.get(eventClass.getId())));
         }
         return classes;
     }

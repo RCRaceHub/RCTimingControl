@@ -315,7 +315,8 @@ public class LiveFeedPublisher implements SmartLifecycle {
                 now.toString(),
                 race.event(),
                 new LiveFeedV1.Race(race.raceId(), race.className(), race.roundType(), race.roundNumber(),
-                        race.heatNumber(), race.finalLetter(), content.status(), content.clock()),
+                        race.heatNumber(), race.finalLetter(), content.status(), content.clock(),
+                        race.finalsRound()),
                 content.standings());
         try {
             return objectMapper.writeValueAsString(message);

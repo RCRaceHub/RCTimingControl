@@ -41,6 +41,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1112,6 +1113,63 @@ class ChampionshipStandingsQueryTest extends AbstractIntegrationTest {
                         org.assertj.core.groups.Tuple.tuple("Bob Leg", 10),
                         org.assertj.core.groups.Tuple.tuple("Ann Leg", 8),
                         org.assertj.core.groups.Tuple.tuple("Cat Leg", 6));
+    }
+
+    /** Finals run in rounds (#865) are one combined result: places, points and the A final bonus once per event. */
+    @Test
+    void finalsRunInRoundsScoreOnceFromTheCombinedResult() throws Exception {
+        Championship champ = makeChampionship(0, 5, null, null, ScoringSource.FINALS);
+        addPointsScale(champ.getId(), Map.of(1, 10, 2, 8, 3, 6));
+        Event event = makeEvent("finals-rounds-event");
+        linkEventToChampionship(champ.getId(), event.getId(), 1);
+        Long ecId = dsl.transactionResult(tx -> tx.dsl().insertInto(EVENT_CLASSES)
+                .set(EVENT_CLASSES.EVENT_ID, event.getId())
+                .set(EVENT_CLASSES.RACING_CLASS_ID, racingClassId)
+                .set(EVENT_CLASSES.CONFIG_SNAPSHOT,
+                        "{\"type\":\"BUMP_UP\",\"gridSize\":2,\"bumpSpots\":0,\"finalsRounds\":3,"
+                                + "\"finalsRoundsCounted\":2}")
+                .returning(EVENT_CLASSES.ID).fetchOne().get(EVENT_CLASSES.ID));
+        Entry a = makeEntry(makeUser("Ann", "Round").getId(), event.getId(), ecId);
+        Entry b = makeEntry(makeUser("Bob", "Round").getId(), event.getId(), ecId);
+        Entry c = makeEntry(makeUser("Cat", "Round").getId(), event.getId(), ecId);
+        // A final: Ann and Bob. B final: Cat, who is third in every round. Ann wins round 1, Bob rounds 2 and 3
+        List<List<Entry>> aOrders = List.of(List.of(a, b), List.of(b, a), List.of(b, a));
+        List<Race> lastRound = new ArrayList<>();
+        for (int round = 1; round <= 3; round++) {
+            List<Entry> order = aOrders.get(round - 1);
+            Race aRace = makeRoundsFinal(event.getId(), ecId, "A", round, 2 * round);
+            makeRaceEntry(aRace.getId(), a.getId());
+            makeRaceEntry(aRace.getId(), b.getId());
+            makeSnapshot(aRace.getId(), "[" + resultRow(order.get(0).getId(), 1, 12, 5000) + ","
+                    + resultRow(order.get(1).getId(), 2, 10, 5000) + "]");
+            Race bRace = makeRoundsFinal(event.getId(), ecId, "B", round, 2 * round - 1);
+            makeRaceEntry(bRace.getId(), c.getId());
+            makeSnapshot(bRace.getId(), "[" + resultRow(c.getId(), 1, 20, 4000) + "]");
+            if (round == 3) {
+                lastRound.add(aRace);
+            }
+        }
+
+        assertThat(query.computeStandings(champ.getId()))
+                .extracting(StandingsRowDto::displayName, StandingsRowDto::totalPoints)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("Bob Round", 15),
+                        org.assertj.core.groups.Tuple.tuple("Ann Round", 8),
+                        org.assertj.core.groups.Tuple.tuple("Cat Round", 6));
+        assertThat(query.finalPointsFor(event.getId())).isEmpty();
+
+        // With a final still to run the class has no finals result yet
+        Race open = lastRound.get(0);
+        open.setStatus(RaceStatus.PENDING);
+        raceRepository.save(open);
+        assertThat(query.computeStandings(champ.getId())).extracting(StandingsRowDto::totalPoints)
+                .containsOnly(0);
+    }
+
+    private Race makeRoundsFinal(Long eventId, Long eventClassId, String letter, int finalsRound, int sequence) {
+        Race race = makeRace(makeRound(eventId, RoundType.FINAL, sequence).getId(), eventClassId, letter, 1);
+        race.setFinalsRound(finalsRound);
+        return raceRepository.save(race);
     }
 
     @Test

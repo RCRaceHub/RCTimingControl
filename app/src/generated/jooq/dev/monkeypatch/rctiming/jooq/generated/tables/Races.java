@@ -147,6 +147,11 @@ public class Races extends TableImpl<RacesRecord> {
      */
     public final TableField<RacesRecord, Integer> RUN_RANK = createField(DSL.name("run_rank"), SQLDataType.INTEGER, this, "");
 
+    /**
+     * The column <code>races.finals_round</code>.
+     */
+    public final TableField<RacesRecord, Integer> FINALS_ROUND = createField(DSL.name("finals_round"), SQLDataType.INTEGER, this, "");
+
     private Races(Name alias, Table<RacesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

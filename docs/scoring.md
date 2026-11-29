@@ -142,6 +142,23 @@ Officials see it from `GET /api/v1/race-control/event/{eventId}/final-legs`, whi
 Championship points use the combined order (see section 5): each final in legs is placed from it once every leg has
 finished, and the A final's winner earns the A-final bonus. The public results board shows the combined order while the A final's last finished leg is the race on show, and the finals printouts always show it, with each leg's points and the legs that count.
 
+### Finals in rounds
+
+A Bump Up class can run its finals in several rounds (see [Race types](race-types.md#rounds-of-finals)). Each round
+gives one order for the whole class: the A final's order, then the B final's without the drivers who bumped up, and so
+on. A driver's place in that order is their points for the round. The best **rounds counted** rounds are added (0
+counts them all) and the lowest total wins. A tie goes to the best single counting round, then the next best, then the
+most laps and the least time over the counting rounds. A driver with no place in a round scores one more than the
+number of drivers in the class's finals.
+
+A round counts once all its finals have finished. A round with an abandoned final does not count. The order is
+provisional until every round has finished. The finals results page and the finals printouts show it, and officials
+can read it from `GET /api/v1/race-control/event/{eventId}/final-rounds`.
+
+A championship takes the combined order as the class's one finals result for the event: points are scored from it once,
+and its winner earns the A-final bonus once. Nothing is scored for the class's finals until every round has finished,
+and the individual finals show no championship points.
+
 ### Shikabane heats
 
 In a Shikabane class (see [Race types](race-types.md#44-shikabane)) a heat is placed by elimination, not only by

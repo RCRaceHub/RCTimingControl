@@ -106,7 +106,10 @@ public class FinalsLineupService {
         this.events = events;
     }
 
-    /** One line-up per class of the event that has finals, finals in letter order (A first). */
+    /**
+     * One line-up per class of the event that has finals, finals in letter order (A first). A class run in rounds of
+     * finals shows its first round until one of its finals is called, then every round in turn.
+     */
     @ReadTransaction
     public List<FinalsLineupDto> forEvent(Long eventId) {
         List<FinalsLineupDto> lineups = new ArrayList<>();
@@ -115,10 +118,20 @@ public class FinalsLineupService {
                     raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.FINAL));
             // Later legs of a final copy leg 1's line-up, so the panel shows each final once
             finals.removeIf(FinalLegs::isExtraLeg);
+            boolean started = finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING);
+            // One line-up serves every round of finals, so it locks as soon as any of them is called (#865)
+            boolean locked = started && finals.stream().anyMatch(f -> f.getFinalsRound() != null);
+            // Until then later rounds are copies of the first, which is shown alone; afterwards each round has its own
+            // bump-ups, so every round is shown
+            if (!started) {
+                finals.removeIf(FinalsLineupService::isLaterRound);
+            }
             if (finals.isEmpty()) {
                 continue;
             }
-            finals.sort(Comparator.comparing(Race::getFinalLetter, Comparator.nullsLast(Comparator.naturalOrder())));
+            finals.sort(Comparator
+                    .comparing(Race::getFinalsRound, Comparator.nullsFirst(Comparator.<Integer>naturalOrder()))
+                    .thenComparing(Race::getFinalLetter, Comparator.nullsLast(Comparator.<String>naturalOrder())));
             List<Race> qualifiers = raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.QUALIFIER);
             List<Long> standings = qualifyingStandingsService.standingsFor(eventClass.getId());
             int defaultCars = qualifiers.stream()
@@ -135,11 +148,12 @@ public class FinalsLineupService {
                         }).toList();
                 calculated |= !drivers.isEmpty();
                 lineup.add(new FinalsLineupDto.Final(fin.getId(), fin.getFinalLetter(), fin.getStatus().name(),
-                        fin.getBumpSlots(), fin.getStatus() == RaceStatus.PENDING, drivers));
+                        fin.getBumpSlots(), !locked && fin.getStatus() == RaceStatus.PENDING, drivers,
+                        fin.getFinalsRound()));
             }
             lineups.add(new FinalsLineupDto(eventClass.getId(), className(eventClass),
                     autoFinalsSeedingService.qualifyingComplete(eventClass.getId()), calculated,
-                    finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING), defaultCars, lineup));
+                    started, defaultCars, lineup));
         }
         return lineups;
     }
@@ -227,9 +241,10 @@ public class FinalsLineupService {
      * when null), closing the gap behind them. The finals need not stay the same size.
      *
      * @throws EntityNotFoundException  if the driver is not in the final
-     * @throws IllegalArgumentException if the finals are the same or in different classes, or the move would leave a
-     *                                  final with no drivers
-     * @throws StateConflictException   if either final has been called or started
+     * @throws IllegalArgumentException if the finals are the same, in different classes or in a later round of
+     *                                  finals, or the move would leave a final with no drivers
+     * @throws StateConflictException   if either final has been called or started, or, for rounds of finals, any
+     *                                  final of the class has
      */
     public void moveDriver(Actor actor, Long raceId, Long entryId, Long targetRaceId, Integer targetPosition) {
         Race source = raceRepository.getOrThrow(raceId);
@@ -271,8 +286,10 @@ public class FinalsLineupService {
      * Swaps two drivers' places: on one final's grid this reorders it, across two finals it exchanges the drivers.
      *
      * @throws EntityNotFoundException  if either driver is not in their final
-     * @throws IllegalArgumentException if the finals are in different classes or it is the same driver
-     * @throws StateConflictException   if either final has been called or started
+     * @throws IllegalArgumentException if the finals are in different classes or a later round of finals, or it is
+     *                                  the same driver
+     * @throws StateConflictException   if either final has been called or started, or, for rounds of finals, any
+     *                                  final of the class has
      */
     public void swapDrivers(Actor actor, Long raceId, Long entryId, Long otherRaceId, Long otherEntryId) {
         Race first = raceRepository.getOrThrow(raceId);
@@ -321,12 +338,25 @@ public class FinalsLineupService {
         if (!Objects.equals(first.getEventClassId(), second.getEventClassId())) {
             throw new IllegalArgumentException("A driver can only move between finals of the same class");
         }
+        if (isLaterRound(first) || isLaterRound(second)) {
+            throw new IllegalArgumentException("Later rounds copy the first round's line-up; edit round 1's final");
+        }
+        // The first round's line-up is every round's, so it locks as soon as any of the class's finals is called
+        if (first.getFinalsRound() != null
+                && raceRepository.findByEventClassIdAndRoundType(first.getEventClassId(), RoundType.FINAL).stream()
+                .anyMatch(f -> f.getStatus() != RaceStatus.PENDING)) {
+            throw new StateConflictException("A round of finals has started, so the line-ups can't be changed");
+        }
         for (Race race : List.of(first, second)) {
             if (race.getStatus() != RaceStatus.PENDING) {
                 throw new StateConflictException("Final " + race.getFinalLetter()
                         + " has been called or started, so its line-up can't be changed");
             }
         }
+    }
+
+    private static boolean isLaterRound(Race race) {
+        return race.getFinalsRound() != null && race.getFinalsRound() > 1;
     }
 
     private static void renumber(List<RaceEntry> entries) {

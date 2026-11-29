@@ -24,10 +24,11 @@ public record FinalsLineupDto(
 ) {
     /**
      * One final. {@code bumpSlots} places at the back of the grid are still to be filled by the winners of the
-     * final below. {@code editable} is false once the final has been called or started.
+     * final below. {@code editable} is false once the final has been called or started. {@code finalsRound} is the
+     * final's round of finals, null when the class has one.
      */
     public record Final(long raceId, String letter, String status, int bumpSlots, boolean editable,
-                        List<Driver> drivers) {}
+                        List<Driver> drivers, Integer finalsRound) {}
 
     /**
      * A driver on a final's grid. {@code qualifyingPosition} is the driver's place in the overall qualifying order,

@@ -31,6 +31,7 @@
         "round_number": { "type": "integer" },
         "heat_number": { "type": "integer" },
         "final_letter": { "type": ["string", "null"] },
+        "finals_round": { "type": "integer", "minimum": 1 },
         "status": { "enum": ["PENDING", "GRID", "RUNNING", "STOPPED", "FINISHED"] },
         "clock": {
           "type": "object",

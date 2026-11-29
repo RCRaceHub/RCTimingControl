@@ -27,7 +27,8 @@ public class RaceAuditLabels {
     public String race(long raceId) {
         return raceRepository.findById(raceId).map(r -> {
             String what = r.getFinalLetter() == null ? "heat " + r.getHeatNumber()
-                    : "Z".equals(r.getFinalLetter()) ? "zombie round" : r.getFinalLetter() + " final";
+                    : "Z".equals(r.getFinalLetter()) ? "zombie round"
+                    : r.getFinalLetter() + " final" + RaceLabel.finalsRoundSuffix(r.getFinalsRound());
             return what + " (race " + raceId + ")";
         }).orElse("race " + raceId);
     }

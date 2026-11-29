@@ -29,6 +29,9 @@ public final class FinalLegScoring {
         public static final Run NONE = new Run(0, MAX_LEG_TIME_MS);
     }
 
+    /** A driver's place in one leg or round of finals, with the run that earned it. */
+    public record Placed(int place, Run run) {}
+
     /**
      * A driver's total over the counting legs.
      *
@@ -50,33 +53,45 @@ public final class FinalLegScoring {
      * @return the drivers best first
      */
     public static List<Standing> rank(List<Map<Long, Run>> legs, Collection<Long> drivers, int legsCounted) {
-        int didNotRun = drivers.size() + 1;
-        Map<Long, List<Integer>> pointsBy = new HashMap<>();
-        Map<Long, List<Run>> runsBy = new HashMap<>();
-        for (Long driver : drivers) {
-            pointsBy.put(driver, new ArrayList<>());
-            runsBy.put(driver, new ArrayList<>());
-        }
+        List<Map<Long, Placed>> placed = new ArrayList<>();
         for (Map<Long, Run> leg : legs) {
             List<Map.Entry<Long, Run>> ran = leg.entrySet().stream()
-                    .filter(e -> pointsBy.containsKey(e.getKey()) && e.getValue().laps() > 0)
+                    .filter(e -> drivers.contains(e.getKey()) && e.getValue().laps() > 0)
                     .sorted(Comparator
                             .comparingInt((Map.Entry<Long, Run> e) -> e.getValue().laps()).reversed()
                             .thenComparingLong(e -> e.getValue().totalTimeMs())
                             .thenComparing(Map.Entry::getKey))
                     .toList();
-            Map<Long, Integer> place = new HashMap<>();
+            Map<Long, Placed> places = new HashMap<>();
             for (int i = 0; i < ran.size(); i++) {
-                place.put(ran.get(i).getKey(), i + 1);
+                places.put(ran.get(i).getKey(), new Placed(i + 1, ran.get(i).getValue()));
             }
-            for (Long driver : drivers) {
-                pointsBy.get(driver).add(place.getOrDefault(driver, didNotRun));
-                runsBy.get(driver).add(leg.getOrDefault(driver, Run.NONE));
-            }
+            placed.add(places);
         }
+        return rankPlaced(placed, drivers, legsCounted);
+    }
+
+    /**
+     * Ranks the drivers over legs, or rounds of finals (#865), whose places are already known.
+     *
+     * @param legs        each leg's places by entry id, in leg order; a driver missing from one did not run it
+     * @param drivers     everyone to rank
+     * @param legsCounted how many count (0 for all of them); never more than the legs given
+     * @return the drivers best first
+     */
+    public static List<Standing> rankPlaced(List<Map<Long, Placed>> legs, Collection<Long> drivers,
+                                            int legsCounted) {
+        int didNotRun = drivers.size() + 1;
         List<Standing> standings = new ArrayList<>();
         for (Long driver : drivers) {
-            standings.add(standing(driver, pointsBy.get(driver), runsBy.get(driver), legsCounted));
+            List<Integer> points = new ArrayList<>();
+            List<Run> runs = new ArrayList<>();
+            for (Map<Long, Placed> leg : legs) {
+                Placed placed = leg.get(driver);
+                points.add(placed == null ? didNotRun : placed.place());
+                runs.add(placed == null ? Run.NONE : placed.run());
+            }
+            standings.add(standing(driver, points, runs, legsCounted));
         }
         standings.sort(Comparator.comparingInt(Standing::points)
                 .thenComparing(FinalLegScoring::byCountingLegs)

@@ -8,6 +8,7 @@ import java.time.Instant;
  * @param sequenceInEvent the round's place in the event's run order
  * @param sequenceInRound the race's place within its round, which orders the heats of all classes in the round
  * @param startedAt       when the race started, or null until it has
+ * @param finalsRound     which round of finals a final is, null when its class has one (#865)
  * @param classColour     the colour the club picked for the class as {@code #rrggbb}, or null for none (#482)
  */
 public record RunOrderItemDto(
@@ -22,6 +23,7 @@ public record RunOrderItemDto(
         String status,
         int sequenceInRound,
         Instant startedAt,  // null until race starts
-        String classColour
+        String classColour,
+        Integer finalsRound
 ) {
 }

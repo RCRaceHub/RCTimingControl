@@ -87,7 +87,7 @@ public class EventResultsQuery {
 
         var finished = dsl
                 .select(RACES.ID, RACES.EVENT_CLASS_ID, RACING_CLASSES.NAME, ROUNDS.ROUND_NUMBER, ROUNDS.TYPE,
-                        RACES.HEAT_NUMBER, RACES.FINAL_LETTER)
+                        RACES.HEAT_NUMBER, RACES.FINAL_LETTER, RACES.FINALS_ROUND)
                 .from(ROUNDS)
                 .join(RACES).on(RACES.ROUND_ID.eq(ROUNDS.ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
@@ -116,7 +116,8 @@ public class EventResultsQuery {
                     withLaps ? snapshotQuery.load(raceId, pointsCache)
                             : withoutLaps(snapshotQuery.load(raceId, pointsCache)),
                     grids.getOrDefault(raceId, Map.of()),
-                    scoringSystems.get(r.get(RACES.EVENT_CLASS_ID)));
+                    scoringSystems.get(r.get(RACES.EVENT_CLASS_ID)),
+                    r.get(RACES.FINALS_ROUND));
         });
         return new EventResultsDto(eventId, event.get(EVENTS.NAME), event.get(EVENTS.EVENT_DATE), races);
     }

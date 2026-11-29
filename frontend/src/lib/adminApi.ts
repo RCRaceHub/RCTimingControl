@@ -50,6 +50,10 @@ export interface BumpUpConfig {
   qualifyingType: QualifyingType;
   racePaddingMinutes: number;
   staggerIntervalSeconds: number;
+  /** How many times the finals are run; 0, 1 or absent (older saved formats) means once. */
+  finalsRounds?: number;
+  /** How many rounds of finals count towards the class result; 0 or absent means all. */
+  finalsRoundsCounted?: number;
 }
 
 export interface PointsFinalsConfig {

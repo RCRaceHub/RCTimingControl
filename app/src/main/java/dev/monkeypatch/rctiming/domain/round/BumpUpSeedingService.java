@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -126,7 +128,22 @@ public class BumpUpSeedingService {
      * @return the number of A, B, C finals the class has afterwards
      */
     public int restoreFinals(Long eventClassId, int intendedCount, StartType startType, int legs) {
-        List<Race> all = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
+        List<Race> everyRound = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
+        int restored = 0;
+        for (List<Race> oneRound : byFinalsRound(everyRound)) {
+            restored = restoreRound(oneRound, eventClassId, intendedCount, startType, legs);
+        }
+        return restored;
+    }
+
+    /** The finals split by round of finals, first round first; one group for a class with a single round. */
+    private static Collection<List<Race>> byFinalsRound(List<Race> finals) {
+        return finals.stream().collect(Collectors.groupingBy(
+                r -> Objects.requireNonNullElse(r.getFinalsRound(), 1), TreeMap::new, Collectors.toList())).values();
+    }
+
+    /** Puts back the missing finals of one round of finals; see {@link #restoreFinals(Long, int, StartType, int)}. */
+    private int restoreRound(List<Race> all, Long eventClassId, int intendedCount, StartType startType, int legs) {
         Map<String, Race> byLetter = new HashMap<>();
         for (Race race : all) {
             if (!ZOMBIE_LETTER.equals(race.getFinalLetter()) && !FinalLegs.isExtraLeg(race)) {
@@ -174,6 +191,7 @@ public class BumpUpSeedingService {
                 race.setHeatNumber(leg);
                 race.setSequenceInRound(leg);
                 race.setFinalLetter(letter);
+                race.setFinalsRound(above.getFinalsRound());
                 race.setStartType(startType);
                 race.setStatus(RaceStatus.PENDING);
                 Race saved = raceRepository.save(race);
@@ -205,6 +223,19 @@ public class BumpUpSeedingService {
         if (finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING)) {
             throw new StateConflictException("A final for this class has already started, so it can't be seeded again");
         }
+        // Every round of finals starts from the same line-ups (#865)
+        for (List<Race> oneRound : byFinalsRound(finals)) {
+            seedRound(oneRound, qualifyingStandings, carsPerFinal, bumpCount, fillTopFirst);
+        }
+        FinalLegs.syncGrids(raceRepository, raceEntryRepository, eventClassId);
+    }
+
+    /** Seeds the finals of one round of finals; the arguments are those of {@link #seedFinals}. */
+    private void seedRound(List<Race> finals,
+                           List<Long> qualifyingStandings,
+                           int carsPerFinal,
+                           int bumpCount,
+                           boolean fillTopFirst) {
         // A zombie round has no qualifiers of its own: it is filled once the lower mains are done, and it gives the
         // A main one more bump place for its winner
         List<Race> zombieRaces = finals.stream().filter(f -> ZOMBIE_LETTER.equals(f.getFinalLetter())).toList();
@@ -309,7 +340,6 @@ public class BumpUpSeedingService {
             finalRace.setBumpSlots(isLowestFinal ? 0 : bumpCount + (topFinal && !zombieRaces.isEmpty() ? 1 : 0));
             raceRepository.save(finalRace);
         }
-        FinalLegs.syncGrids(raceRepository, raceEntryRepository, eventClassId);
     }
 
     /**
@@ -398,9 +428,11 @@ public class BumpUpSeedingService {
         }
         String nextFinalLetter = String.valueOf(nextChar);
 
-        // Find the next final race for the same EventClass
+        // The next final of the same EventClass; drivers move up within their own round of finals only
         List<Race> nextFinals = raceRepository.findByEventClassIdAndFinalLetter(
-                finishedRace.getEventClassId(), nextFinalLetter);
+                        finishedRace.getEventClassId(), nextFinalLetter).stream()
+                .filter(f -> Objects.equals(f.getFinalsRound(), finishedRace.getFinalsRound()))
+                .toList();
         if (nextFinals.isEmpty()) {
             log.warn("Bump-up: no {} final for event class {}, so nobody moves up from race {}",
                     nextFinalLetter, finishedRace.getEventClassId(), finishedFinalRaceId);
