@@ -42,6 +42,9 @@ export function layoutDay(day: Pick<DayPlanDayDto, 'startMinute' | 'spans'>) {
 
 /** The shortest a span can be dragged to, and the step a drag snaps to, in minutes. */
 export const MIN_SPAN_MINUTES = 5;
+
+/** The longest window the server accepts, a whole day. */
+export const MAX_SPAN_MINUTES = 1440;
 export const SNAP_MINUTES = 5;
 
 /** A drag distance in minutes rounded to the snap step. */
@@ -50,11 +53,12 @@ export function snapMinutes(minutes: number): number {
 }
 
 /**
- * The spans with the one at {@code index} given a new target window, never below {@link MIN_SPAN_MINUTES}. The spans
- * after it keep their own windows and so shift along, and the day's estimated end follows.
+ * The spans with the one at {@code index} given a new target window, kept between {@link MIN_SPAN_MINUTES} and
+ * {@link MAX_SPAN_MINUTES}. The spans after it keep their own windows and so shift along, and the day's estimated end
+ * follows.
  */
 export function resizeSpan<T extends { windowMinutes: number }>(spans: T[], index: number, windowMinutes: number): T[] {
-  const next = Math.max(MIN_SPAN_MINUTES, Math.round(windowMinutes));
+  const next = Math.min(MAX_SPAN_MINUTES, Math.max(MIN_SPAN_MINUTES, Math.round(windowMinutes)));
   return spans.map((span, i) => (i === index ? { ...span, windowMinutes: next } : span));
 }
 

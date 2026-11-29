@@ -24,7 +24,7 @@ import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
 import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
 import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
 import { DayTimeline } from './DayTimeline';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute } from './dayPlanTimes';
+import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -110,11 +110,8 @@ export default function DayPlannerPage() {
     change(days.map((d, i) => (i === index ? { ...d, ...patch } : d)));
   const changeSpan = (spanIndex: number, patch: Partial<DayPlanSpanDto>) =>
     changeDay({ spans: day.spans.map((s, i) => (i === spanIndex ? { ...s, ...patch } : s)) });
-  const moveSpan = (spanIndex: number, by: number) => {
-    const spans = [...day.spans];
-    [spans[spanIndex], spans[spanIndex + by]] = [spans[spanIndex + by], spans[spanIndex]];
-    changeDay({ spans });
-  };
+  const moveSpan = (spanIndex: number, by: number) =>
+    changeDay({ spans: moveSpanTo(day.spans, spanIndex, spanIndex + by) });
   const addSpan = (type: DaySpanType) =>
     changeDay({
       spans: [...day.spans, {
@@ -214,7 +211,7 @@ export default function DayPlannerPage() {
             spans={day.spans}
             startMinute={day.startMinute}
             readOnly={readOnly}
-            onResize={(spanIndex, windowMinutes) => changeSpan(spanIndex, { windowMinutes })}
+            onResize={(spanIndex, windowMinutes) => changeDay({ spans: resizeSpan(day.spans, spanIndex, windowMinutes) })}
             onMove={(from, to) => changeDay({ spans: moveSpanTo(day.spans, from, to) })}
           />
         )}
