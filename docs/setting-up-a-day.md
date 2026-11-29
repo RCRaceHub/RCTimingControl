@@ -8,6 +8,8 @@ A day is a row of **spans**, in running order: practice (free, timed or seeded),
 
 The simplest day.
 
+![The day planner with a timeline of spans](images/day-planner.png)
+
 1. Add a **Qualifying** span and a **Finals** span.
 2. In each, press **Add class group** and tick the class. The span shows the class's qualifying or finals settings to change.
 3. Save, set the most cars in a heat and generate.
@@ -28,9 +30,13 @@ A class is in one group per span. Choosing another group in the **Classes by spa
 
 **Heat order.** For a span with several groups, one group runs all its rounds before the next starts. Interlacing the groups' heats is not offered.
 
-**The run order in race control.** Race control's run order groups the heats under their span's name, for every day of a meeting. Where a meeting moves from one day to the next, a bar across the list reads "End of day 1 · Start of day 2".
+**The run order in race control.** Race control's run order groups the heats under their span's name, for every day of a meeting. Where a meeting moves from one day to the next, a bar across the list reads "End of day 1 · Start of day 2". A heading above each span's heats, with a line under it before the next span (including the move from qualifying to finals), shows where one span ends and the next begins.
+
+![Race control's run order with each span's heats under its name](images/run-order-spans.png)
 
 ## Practice
+
+![A practice span open beside the timeline, with its Practice type](images/day-planner-practice-span.png)
 
 A practice span has one button, **Practice**, and its **Practice type** chooses what it is:
 
