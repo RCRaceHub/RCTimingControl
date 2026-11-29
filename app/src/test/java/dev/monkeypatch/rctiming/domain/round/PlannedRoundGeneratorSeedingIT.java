@@ -104,7 +104,7 @@ class PlannedRoundGeneratorSeedingIT extends AbstractIntegrationTest {
 
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(classId), null))))))));
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(classId), null))))))));
         generator.generate(eventId, 3, 2);
 
         Round round = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0);
