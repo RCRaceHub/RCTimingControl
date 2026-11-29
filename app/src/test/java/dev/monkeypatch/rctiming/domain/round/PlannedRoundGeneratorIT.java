@@ -18,6 +18,8 @@ import dev.monkeypatch.rctiming.domain.format.QualifyingType;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceEntry;
+import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
@@ -50,6 +52,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired EntryRepository entryRepository;
     @Autowired RoundRepository roundRepository;
     @Autowired RaceRepository raceRepository;
+    @Autowired RaceEntryRepository raceEntryRepository;
 
     @Test
     void qualifyingRoundsRepeatEachGroupsHeatsAndInterlaceThem() {
@@ -87,6 +90,47 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         generator.generate(eventId, 10, 2);
 
         assertThatThrownBy(() -> generator.generate(eventId, 10, 2)).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void theFirstRoundOfEverySpanIsGriddedAndNoRoundNumberRepeats() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 4);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))),
+                new DayPlanSpec.Span(SpanType.BREAK, null, 30, 120, true, true, false, List.of()),
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        assertThat(rounds).extracting(Round::getRoundNumber).containsExactly(1, 2);
+        for (Round round : rounds) {
+            Race race = raceRepository.findByRoundIdOrderBySequenceInRound(round.getId()).get(0);
+            assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId()))
+                    .extracting(RaceEntry::getGridPosition).doesNotContainNull();
+        }
+    }
+
+    @Test
+    void aDriverEnteredInTwoClassesOfOneGroupIsRefusedAndHeatSizesMustBePositive() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 2);
+        Long b = newClassWithEntries(eventId, 1);
+        Entry first = entryRepository.findByEventClassIdAndStatus(a, EntryStatus.CONFIRMED).get(0);
+        Entry other = entryRepository.findByEventClassIdAndStatus(b, EntryStatus.CONFIRMED).get(0);
+        other.setCompetitorId(first.getCompetitorId());
+        entryRepository.save(other);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a, b), null))))))));
+
+        assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("more than one of its classes");
+        assertThatThrownBy(() -> generator.generate(eventId, 0, 2)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(roundRepository.existsByEventId(eventId)).isFalse();
     }
 
     private Long newEvent() {

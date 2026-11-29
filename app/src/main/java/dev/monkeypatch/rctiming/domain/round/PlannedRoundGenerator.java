@@ -33,13 +33,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Makes an event's practice and qualifying heats from its saved day plan instead of the old per-class formats
  * (#872). It is a separate path beside {@link RoundGeneratorService}, used only while the experimental day planner
- * switch is on, and leaves the old generator alone.
+ * switch is on, and leaves the old generator alone. Not yet carried over: the Shikabane random first draw, and a
+ * group's own rules beyond the start type (heat length, scoring), which still come from the race's first class.
  *
  * <p>Each seeded practice or qualifying span becomes rounds. A class group's drivers (every confirmed entry in its
  * classes) are dealt into heats by the same championship-seeded snake draft the old generator uses, and its heats
@@ -81,13 +85,18 @@ public class PlannedRoundGenerator {
     /**
      * Writes the rounds, races and race entries for every practice and qualifying span of the event's plan.
      *
-     * @param maxCarsPerHeat fewest-heats limit: a group is split into enough heats to stay at or under this
-     * @param minCarsPerHeat fewest cars worth a heat of their own, as in {@link RoundGeneratorService#heatCount}
+     * @param eventId        the event whose plan to use; the caller checks it exists and records the audit entry
+     * @param maxCarsPerHeat most cars in a heat; a group is split into enough heats to stay at or under this
+     * @param minCarsPerHeat fewest cars worth a heat of their own: a group splits in two once it has this many for each
      * @return the number of races made
+     * @throws IllegalArgumentException (HTTP 400) when a heat size is below 1
      * @throws StateConflictException (HTTP 409) when the event already has a run order, has no plan, or no group
      *                                of a practice or qualifying span has a confirmed driver
      */
     public int generate(Long eventId, int maxCarsPerHeat, int minCarsPerHeat) {
+        if (maxCarsPerHeat < 1 || minCarsPerHeat < 1) {
+            throw new IllegalArgumentException("Heat sizes must be at least 1 car");
+        }
         if (roundRepository.existsByEventId(eventId)) {
             throw new StateConflictException("Run order already generated for event " + eventId);
         }
@@ -95,9 +104,8 @@ public class PlannedRoundGenerator {
         if (plan.days().isEmpty()) {
             throw new StateConflictException("This event has no day plan yet");
         }
-        Map<RoundType, Integer> roundNumbers = new EnumMap<>(RoundType.class);
-        int sequence = 1;
-        int races = 0;
+        // Work everything out first, so a refused plan writes nothing
+        List<SpanHeats> spans = new ArrayList<>();
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 RoundType type = roundType(span.span().getSpanType());
@@ -105,23 +113,31 @@ public class PlannedRoundGenerator {
                     continue;
                 }
                 List<GroupHeats> groups = heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat);
-                int mostRounds = groups.stream().mapToInt(GroupHeats::rounds).max().orElse(0);
-                for (int r = 1; r <= mostRounds; r++) {
-                    int roundNumber = roundNumbers.merge(type, 1, Integer::sum);
-                    sequence = persistRound(eventId, type, roundNumber, sequence, r == 1 && roundNumber == 1,
-                            span.span().isInterlaced(), groups, r);
-                    final int roundInSpan = r;
-                    races += groups.stream().filter(g -> g.rounds() >= roundInSpan)
-                            .mapToInt(g -> g.heats().size()).sum();
+                if (!groups.isEmpty()) {
+                    spans.add(new SpanHeats(type, span.span().isInterlaced(), groups));
                 }
             }
         }
-        if (races == 0) {
+        if (spans.isEmpty()) {
             throw new StateConflictException("No drivers are entered in any class of a practice or qualifying "
                     + "span, so there is nothing to generate heats for");
         }
+        Map<RoundType, Integer> roundNumbers = new EnumMap<>(RoundType.class);
+        int sequence = 1;
+        int races = 0;
+        for (SpanHeats span : spans) {
+            int mostRounds = span.groups().stream().mapToInt(GroupHeats::rounds).max().orElse(0);
+            for (int r = 1; r <= mostRounds; r++) {
+                int roundNumber = roundNumbers.merge(span.type(), 1, Integer::sum);
+                // The first round of every span starts in car number order; later rounds follow the previous finish
+                races += persistRound(eventId, span, roundNumber, sequence++, r);
+            }
+        }
         return races;
     }
+
+    /** A span's type, ordering switch and the heats of each of its groups. */
+    private record SpanHeats(RoundType type, boolean interlaced, List<GroupHeats> groups) {}
 
     private static RoundType roundType(SpanType type) {
         return switch (type) {
@@ -142,13 +158,20 @@ public class PlannedRoundGenerator {
             }
             List<EventClass> classes = eventClassRepository.findAllById(group.eventClassIds());
             List<Entry> entries = new ArrayList<>();
-            Map<Long, Map<Long, Integer>> standings = new java.util.HashMap<>();
+            Map<Long, Map<Long, Integer>> standings = new HashMap<>();
             for (EventClass ec : classes) {
                 standings.put(ec.getId(), championshipSeeding.positionsFor(eventId, ec.getRacingClassId()));
                 entries.addAll(entryRepository.findByEventClassIdAndStatus(ec.getId(), EntryStatus.CONFIRMED));
             }
             if (entries.isEmpty()) {
                 continue;
+            }
+            Set<Long> competitors = new HashSet<>();
+            for (Entry e : entries) {
+                if (e.getCompetitorId() != null && !competitors.add(e.getCompetitorId())) {
+                    throw new StateConflictException("Group \"" + group.group().getName() + "\" has a driver entered in "
+                            + "more than one of its classes; put those classes in different groups or withdraw one entry");
+                }
             }
             entries.sort(Comparator
                     .comparingInt((Entry e) -> e.getCompetitorId() == null ? Integer.MAX_VALUE
@@ -164,7 +187,9 @@ public class PlannedRoundGenerator {
                 int offset = i % heatCount;
                 heats.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(entries.get(i).getId());
             }
-            EventClass representative = classes.get(0);
+            Long firstClassId = group.eventClassIds().get(0);
+            EventClass representative = classes.stream().filter(c -> c.getId().equals(firstClassId)).findFirst()
+                    .orElse(classes.get(0));
             RoundType type = roundType(span.span().getSpanType());
             out.add(new GroupHeats(representative, startType(group.group().getRules(), representative, type),
                     group.group().getRounds(), heats));
@@ -184,20 +209,19 @@ public class PlannedRoundGenerator {
         return fromRules != null ? fromRules : raceFormatService.startType(representative, type);
     }
 
-    /** Writes one round, its heats interlaced or in group order, and returns the next free event sequence. */
-    private int persistRound(Long eventId, RoundType type, int roundNumber, int sequence, boolean firstOfKind,
-                             boolean interlaced, List<GroupHeats> groups, int roundInSpan) {
+    /** Writes one round of a span, its heats interlaced or in group order, and returns the races made. */
+    private int persistRound(Long eventId, SpanHeats span, int roundNumber, int sequence, int roundInSpan) {
         Round round = new Round();
         round.setEventId(eventId);
-        round.setType(type);
+        round.setType(span.type());
         round.setRoundNumber(roundNumber);
         round.setSequenceInEvent(sequence);
         round.setStatus(RoundStatus.PENDING);
         Round savedRound = roundRepository.save(round);
 
-        List<GroupHeats> running = groups.stream().filter(g -> g.rounds() >= roundInSpan).toList();
+        List<GroupHeats> running = span.groups().stream().filter(g -> g.rounds() >= roundInSpan).toList();
         List<HeatOrdering.Slot> order = HeatOrdering.order(running.stream().map(g -> g.heats().size()).toList(),
-                interlaced);
+                span.interlaced());
         int seq = 1;
         for (HeatOrdering.Slot slot : order) {
             GroupHeats group = running.get(slot.group());
@@ -206,7 +230,6 @@ public class PlannedRoundGenerator {
             race.setEventClassId(group.representative().getId());
             race.setHeatNumber(slot.heat());
             race.setSequenceInRound(seq++);
-            race.setFinalLetter(null);
             race.setStartType(group.startType());
             race.setStatus(RaceStatus.PENDING);
             Race savedRace = raceRepository.save(race);
@@ -215,13 +238,12 @@ public class PlannedRoundGenerator {
                 RaceEntry entry = new RaceEntry();
                 entry.setRaceId(savedRace.getId());
                 entry.setEntryId(entryIds.get(pos));
-                // Only the very first round of its kind is gridded; later rounds follow the previous finish
-                entry.setGridPosition(firstOfKind ? pos + 1 : null);
+                entry.setGridPosition(roundInSpan == 1 ? pos + 1 : null);
                 entry.setCarNumber(pos + 1);
                 entry.setBumped(false);
                 raceEntryRepository.save(entry);
             }
         }
-        return sequence + 1;
+        return order.size();
     }
 }
