@@ -26,7 +26,7 @@ import { DayTimeline } from './DayTimeline';
 import { MeetingOverview } from './MeetingOverview';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
+import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan, spanLabel } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -99,7 +99,7 @@ export default function DayPlannerPage() {
   const addSpan = (type: DaySpanType) =>
     changeDay({
       spans: [...day.spans, {
-        type, name: null, windowMinutes: SPAN_DEFAULTS[type].windowMinutes, gapSeconds: 120, interlaced: true,
+        type, name: null, windowMinutes: SPAN_DEFAULTS[type].windowMinutes, gapSeconds: 120, interlaced: false, seedsQualifying: true,
         autoAdvance: true, countEarlierDays: false, groups: [],
       }],
     });
@@ -248,7 +248,7 @@ export default function DayPlannerPage() {
             <CardContent className="space-y-3 pt-6">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <b>{day.spans[openSpan].name || SPAN_DEFAULTS[day.spans[openSpan].type].label}</b>
+                  <b>{spanLabel(day.spans[openSpan])}</b>
                   <span className="ml-2 text-sm text-muted-foreground">
                     {formatMinute(layout.spans[openSpan].start)} to {formatMinute(layout.spans[openSpan].end)}
                   </span>
@@ -272,7 +272,7 @@ export default function DayPlannerPage() {
 
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(SPAN_DEFAULTS) as DaySpanType[]).map(type => (
+          {(Object.keys(SPAN_DEFAULTS) as DaySpanType[]).filter(type => type !== 'FREE_PRACTICE').map(type => (
             <Button key={type} size="sm" variant="outline" onClick={() => addSpan(type)}>
               <Plus className="h-4 w-4 mr-1" />{SPAN_DEFAULTS[type].label}
             </Button>

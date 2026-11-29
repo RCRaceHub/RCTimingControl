@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { DayPlanDayDto, DaySpanType } from '@/lib/adminApi';
 import { TYPE_COLOURS } from './DayTimeline';
-import { SPAN_DEFAULTS, formatMinute, layoutDay } from './dayPlanTimes';
+import { formatMinute, layoutDay, spanLabel } from './dayPlanTimes';
 import { spanSummary } from './daySpanSummary';
 
 type View = 'days' | 'classes';
@@ -67,7 +67,7 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
               {day.spans.length === 0 && <div className="text-xs text-muted-foreground">No spans yet</div>}
               {day.spans.map((span, spanIndex) => {
                 const summary = spanSummary(span, nameOf);
-                const label = span.name || SPAN_DEFAULTS[span.type].label;
+                const label = spanLabel(span);
                 return (
                   <button
                     key={spanIndex} type="button"

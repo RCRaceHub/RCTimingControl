@@ -179,6 +179,21 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aTimedPracticeSpanIsSavedAsNotSeedingQualifyingAndOthersDefaultToSeeding() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        DayPlanSpec.Group group = new DayPlanSpec.Group("G", 1, false, List.of(a), null);
+
+        DayPlanView view = service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false, null, null, false,
+                        List.of(group)),
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false, List.of(group)))))));
+
+        assertThat(view.days().get(0).spans()).extracting(s -> s.span().isSeedsQualifying())
+                .containsExactly(false, true);
+    }
+
+    @Test
     void aPracticeSpanKeepsItsOwnHeatLengthAndStartAndOtherSpansRefuseThem() {
         Long eventId = newEvent();
         Long a = newEventClass(eventId);

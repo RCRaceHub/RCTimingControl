@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -78,6 +79,7 @@ class DayProgressServiceTest {
         when(experimental.get()).thenReturn(ExperimentalSettings.defaults());
 
         assertThat(serviceAt(9, 0).progress(EVENT).planned()).isFalse();
+        assertThat(serviceAt(9, 0).progress(EVENT).raceSpans()).isEmpty();
     }
 
     @Test
@@ -127,5 +129,28 @@ class DayProgressServiceTest {
         when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10, 0, List.of()), 3L, new SpanRaces(3, 3, 3, 0, List.of())));
 
         assertThat(serviceAt(11, 0).progress(EVENT).complete()).isTrue();
+    }
+
+    @Test
+    void listsTheRacesOfEverySpanOfEveryDayWithItsDayNumber() {
+        DayPlan day1 = new DayPlan();
+        day1.setDayNumber(1);
+        day1.setStartMinute(540);
+        DayPlan day2 = new DayPlan();
+        day2.setDayNumber(2);
+        day2.setStartMinute(540);
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(
+                new DayPlanView.Day(day1, List.of(span(1, SpanType.QUALIFYING, "Qualifying", 50, true, true))),
+                new DayPlanView.Day(day2, List.of(span(2, SpanType.FINALS, "Finals", 40, true, true))))));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(
+                1L, new SpanRaces(2, 2, 2, 0, List.of(10L, 11L)), 2L, new SpanRaces(1, 0, 0, 1, List.of(12L))));
+
+        var progress = serviceAt(10, 0).progress(EVENT);
+
+        assertThat(progress.raceSpans())
+                .extracting(DayProgressService.RaceSpan::name, DayProgressService.RaceSpan::dayNumber,
+                        DayProgressService.RaceSpan::raceIds).containsExactly(
+                tuple("Qualifying", 1, List.of(10L, 11L)),
+                tuple("Finals", 2, List.of(12L)));
     }
 }

@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig } from '@/lib/adminApi';
 import { ClassFormatSlices } from './ClassFormatSlices';
+import { PRACTICE_KINDS, practiceKind, type PracticeKind } from './dayPlanTimes';
 
 /** A choice of two or more, with the current one shown, as in the control options wireframe (D1). */
 function Segmented<T extends string | boolean>({ value, options, onChange, label, disabled }: {
@@ -34,6 +35,13 @@ function Segmented<T extends string | boolean>({ value, options, onChange, label
   );
 }
 
+/** What changing a practice span to a kind sets: free has no heats, so no heat length or start; timed and seeded do. */
+function practicePatch(kind: PracticeKind): Partial<DayPlanSpanDto> {
+  return kind === 'FREE'
+    ? { type: 'FREE_PRACTICE', seedsQualifying: true, heatMinutes: null, startType: null }
+    : { type: 'SEEDED_PRACTICE', seedsQualifying: kind === 'SEEDED' };
+}
+
 interface Props {
   span: DayPlanSpanDto;
   /** The span's place in its day, which keeps the ids of its fields apart from every other span's. */
@@ -58,6 +66,8 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
   const changeGroup = (groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
     onChange({ groups: span.groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)) });
 
+  const kind = practiceKind(span);
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1">
@@ -79,6 +89,20 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
           </>
         )}
       </div>
+
+      {kind !== null && (
+        <div className="space-y-1">
+          <div className="text-xs uppercase text-muted-foreground">Practice type</div>
+          <Segmented label="Practice type" value={kind} disabled={readOnly}
+            options={PRACTICE_KINDS}
+            onChange={kind => onChange(practicePatch(kind))} />
+          <p className="text-xs text-muted-foreground">
+            {kind === 'FREE' && 'Open track to run and set up the car: no heats are made and nothing is scored.'}
+            {kind === 'TIMED' && 'Heats with the drivers in them. The results are kept but do not seed qualifying.'}
+            {kind === 'SEEDED' && 'Heats whose results seed the qualifying heats.'}
+          </p>
+        </div>
+      )}
 
       {span.type !== 'BREAK' && (
         <>

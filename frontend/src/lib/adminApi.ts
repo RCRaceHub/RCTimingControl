@@ -1000,6 +1000,8 @@ export interface DayPlanSpanDto {
   heatMinutes?: number | null;
   /** Practice spans only: own start type; null uses the class rules. */
   startType?: StartType | null;
+  /** Seeded practice only: false makes it a timed practice whose results do not seed qualifying. Missing means true. */
+  seedsQualifying?: boolean;
   groups: DayPlanGroupDto[];
 }
 

@@ -33,19 +33,29 @@ public record DayPlanSpec(List<Day> days, Map<Long, RaceFormatConfig> classForma
     /**
      * One span; see {@link DaySpan} for what the switches mean. {@code heatMinutes} and {@code startType} are only for
      * practice spans: the heats' length and start in place of the class's format, or null to keep the class's.
+     * {@code seedsQualifying} is false for a timed practice, whose results do not seed qualifying.
      */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                       List<Group> groups) {
-        /** A missing group list means no groups. */
+                       Boolean seedsQualifying, List<Group> groups) {
+        /** A missing group list means no groups, and a missing {@code seedsQualifying} means true. */
         public Span {
             groups = groups == null ? List.of() : groups;
+            seedsQualifying = seedsQualifying == null || seedsQualifying;
+        }
+
+        /** A span with {@code seedsQualifying} defaulted to true, as every span was before timed practice. */
+        public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                    boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                    List<Group> groups) {
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
+                    startType, true, groups);
         }
 
         /** A span that keeps its classes' format, as every span did before practice could set its own. */
         public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                     boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
-            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, null, null, groups);
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, null, null, true, groups);
         }
     }
 

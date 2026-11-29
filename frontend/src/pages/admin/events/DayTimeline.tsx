@@ -3,7 +3,7 @@ import type { DragEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { DaySpanType } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
 import {
-  MAX_SPAN_MINUTES, MIN_SPAN_MINUTES, SNAP_MINUTES, SPAN_DEFAULTS, formatMinute, snapMinutes,
+  MAX_SPAN_MINUTES, MIN_SPAN_MINUTES, SNAP_MINUTES, formatMinute, snapMinutes, spanLabel,
 } from './dayPlanTimes';
 import type { SpanSummary } from './daySpanSummary';
 
@@ -27,6 +27,7 @@ interface TimelineSpan {
   type: DaySpanType;
   name: string | null;
   windowMinutes: number;
+  seedsQualifying?: boolean;
 }
 
 interface Props {
@@ -135,7 +136,7 @@ export function DayTimeline({
   return (
     <div role="group" aria-label="Day timeline" className="flex flex-col gap-1">
       {spans.map((span, index) => {
-        const label = span.name || SPAN_DEFAULTS[span.type].label;
+        const label = spanLabel(span);
         const summary = summaries[index];
         const open = openIndex === index;
         const showEditor = open && editor !== undefined;

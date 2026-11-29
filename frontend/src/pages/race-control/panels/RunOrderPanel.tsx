@@ -6,14 +6,20 @@ import { roundName } from '@/lib/format';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
+/** Where a race sits in the day plan: its span's id and name and the plan day the span is on, from 1. */
+export type RaceSpanPlace = { id: number; name: string; day: number };
+
 type Props = {
   items: RunOrderItemDto[];
   selectedRaceId: number | null;
   onSelect: (raceId: number) => void;
   /** Moves a pending final earlier or later; given only to officials who may reorder the finals. */
   onMoveFinal?: (raceId: number, direction: 'UP' | 'DOWN') => void;
-  /** The day plan span each race belongs to (#882), by race id; races with none are not grouped. */
-  spanOfRace?: Map<number, string>;
+  /**
+   * The day plan span and day each race belongs to (#882), by race id; races with none are not grouped. A change of
+   * day shows a marker, and a change of span a heading, so qualifying, finals and the days are told apart.
+   */
+  spanOfRace?: Map<number, RaceSpanPlace>;
 };
 
 function statusBadge(status: RunOrderItemDto['status']) {
@@ -59,19 +65,41 @@ export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, sp
   const busy = items.some((i) => i.status === 'GRID' || i.status === 'RUNNING' || i.status === 'STOPPED');
   const nextRaceId = busy ? null : items.find((i) => i.status === 'PENDING')?.raceId ?? null;
   const canReorder = onMoveFinal !== undefined && items.some((i) => i.finalLetter !== null && i.heatNumber > 1);
+  // The plan place of the nearest earlier race that has one, so a race with no span does not hide a day or span change
+  const previousPlaces: (RaceSpanPlace | undefined)[] = [];
+  let lastKnown: RaceSpanPlace | undefined;
+  for (const item of items) {
+    previousPlaces.push(lastKnown);
+    lastKnown = spanOfRace?.get(item.raceId) ?? lastKnown;
+  }
   return (
     <div className="flex flex-col gap-0.5 p-2">
-      {items.map((item, index) => (
+      {items.map((item, index) => {
+        const place = spanOfRace?.get(item.raceId);
+        const lastPlace = previousPlaces[index];
+        return (
         <Fragment key={item.raceId}>
-          {spanOfRace?.get(item.raceId) !== undefined
-            && (index === 0 || spanOfRace.get(items[index - 1].raceId) !== spanOfRace.get(item.raceId)) && (
-            <h3 className={cn('border-b px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide', index > 0 && 'mt-3')}
-                data-testid="run-order-span">
-              {spanOfRace.get(item.raceId)}
+          {place && lastPlace && place.day !== lastPlace.day && (
+            <div
+              role="status"
+              className="mx-1 my-3 rounded-md bg-primary px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-primary-foreground"
+              data-testid="run-order-day"
+            >
+              End of day {lastPlace.day} · Start of day {place.day}
+            </div>
+          )}
+          {place && place.id !== lastPlace?.id && (
+            <h3
+              className={cn(
+                'border-b-2 border-primary/40 px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide',
+                lastPlace && lastPlace.day === place.day && 'mt-3',
+              )}
+              data-testid="run-order-span"
+            >
+              {place.name}
             </h3>
           )}
-          {(index === 0 || roundHeading(items[index - 1]) !== roundHeading(item)
-            || spanOfRace?.get(items[index - 1].raceId) !== spanOfRace?.get(item.raceId)) && (
+          {(index === 0 || roundHeading(items[index - 1]) !== roundHeading(item) || place?.id !== lastPlace?.id) && (
             <h4 className={cn('px-3 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground', index > 0 && 'mt-2')}>
               {roundHeading(item)}
             </h4>
@@ -128,7 +156,8 @@ export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, sp
             )}
           </div>
         </Fragment>
-      ))}
+        );
+      })}
     </div>
   );
 }

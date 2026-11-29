@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.domain.round;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
@@ -37,6 +39,9 @@ import java.util.Map;
  * snake draw the heats were first made with ({@link RoundGeneratorService#snakeHeat}). Race control starts it with a
  * button, so nothing changes on its own.
  *
+ * <p>Only practice from a seeded practice span counts: a timed practice span ({@code seedsQualifying} false) runs
+ * heats whose results are kept but not used here.
+ *
  * <p>A driver's practice time is the event's practice ranking ({@link PracticeRanking}: fastest lap, or the quickest
  * 2 or 3 laps in a row) taken over each finished practice heat's lap times, the best across heats. Practice heats that
  * were never run, or were abandoned, give no times. Drivers with no practice time keep their place in the old seeding:
@@ -62,12 +67,13 @@ public class PracticeSeedingService {
     private final ResultSnapshotRepository snapshotRepository;
     private final ResultSnapshotJson snapshotJson;
     private final AuditService audit;
+    private final DaySpanRepository daySpans;
 
     public PracticeSeedingService(ExperimentalSettingsService experimental, EventRepository eventRepository,
                                   RoundRepository roundRepository, RaceRepository raceRepository,
                                   RaceEntryRepository raceEntryRepository, EntryRepository entryRepository,
                                   ResultSnapshotRepository snapshotRepository, ResultSnapshotJson snapshotJson,
-                                  AuditService audit) {
+                                  AuditService audit, DaySpanRepository daySpans) {
         this.experimental = experimental;
         this.eventRepository = eventRepository;
         this.roundRepository = roundRepository;
@@ -77,6 +83,7 @@ public class PracticeSeedingService {
         this.snapshotRepository = snapshotRepository;
         this.snapshotJson = snapshotJson;
         this.audit = audit;
+        this.daySpans = daySpans;
     }
 
     /** What seeding did: driver places dealt in qualifying heats, and how many of those had no practice time. */
@@ -98,10 +105,11 @@ public class PracticeSeedingService {
         }
         Event event = eventRepository.getOrThrow(eventId);
         List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
-        List<Round> practice = rounds.stream().filter(r -> r.getType() == RoundType.PRACTICE).toList();
+        List<Round> practice = rounds.stream().filter(r -> r.getType() == RoundType.PRACTICE && seeds(r)).toList();
         List<Round> qualifying = rounds.stream().filter(r -> r.getType() == RoundType.QUALIFIER).toList();
         if (practice.isEmpty()) {
-            throw new StateConflictException("This event has no seeded practice to seed qualifying from");
+            throw new StateConflictException("This event has no seeded practice to seed qualifying from; "
+                    + "timed practice does not count");
         }
         if (qualifying.isEmpty()) {
             throw new StateConflictException("This event has no qualifying heats to seed");
@@ -151,6 +159,12 @@ public class PracticeSeedingService {
                         + " driver places in " + seededRounds + " rounds, " + withoutTime + " with no practice time")
                 .after(after).record();
         return new Seeded(placed, withoutTime);
+    }
+
+    /** False for a practice round made by a timed practice span, whose results do not seed qualifying. */
+    private boolean seeds(Round round) {
+        return round.getDaySpanId() == null
+                || daySpans.findById(round.getDaySpanId()).map(DaySpan::isSeedsQualifying).orElse(true);
     }
 
     /**
