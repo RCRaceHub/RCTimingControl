@@ -337,7 +337,7 @@ describe('RaceHubImportDialog', () => {
 
   it('starts the day plan from the linked day template when the planner is on and the event has no plan', async () => {
     vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: true });
-    vi.mocked(adminApi.dayPlan.get).mockResolvedValue({ eventId: 5, days: [], problems: [] });
+    vi.mocked(adminApi.dayPlan.get).mockResolvedValue({ eventId: 5, days: [], problems: [], classFormats: {} });
     vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([
       { id: 9, name: 'Standard day', description: null, dayCount: 1, spanCount: 3, groupCount: 2,
         createdAt: '', updatedAt: '', body: null },
