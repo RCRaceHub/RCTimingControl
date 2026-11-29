@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils';
 import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
 import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
 import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, parseMinute } from './dayPlanTimes';
+import { DayTimeline } from './DayTimeline';
+import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -208,6 +209,15 @@ export default function DayPlannerPage() {
 
       <div className="space-y-3">
         {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
+        {day.spans.length > 0 && (
+          <DayTimeline
+            spans={day.spans}
+            startMinute={day.startMinute}
+            readOnly={readOnly}
+            onResize={(spanIndex, windowMinutes) => changeSpan(spanIndex, { windowMinutes })}
+            onMove={(from, to) => changeDay({ spans: moveSpanTo(day.spans, from, to) })}
+          />
+        )}
         {day.spans.map((span, spanIndex) => (
           <Card key={spanIndex} className={span.type === 'BREAK' ? 'bg-muted' : undefined}>
             <CardContent className="space-y-3 pt-6">

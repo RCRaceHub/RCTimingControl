@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinute, layoutDay, parseMinute } from './dayPlanTimes';
+import { MIN_SPAN_MINUTES, formatMinute, layoutDay, moveSpan, parseMinute, resizeSpan, snapMinutes } from './dayPlanTimes';
 
 describe('dayPlanTimes', () => {
   it('formats and parses times of day', () => {
@@ -20,5 +20,21 @@ describe('dayPlanTimes', () => {
     });
     expect(layout.spans).toEqual([{ start: 540, end: 660 }, { start: 660, end: 695 }]);
     expect(layout.endMinute).toBe(695);
+  });
+
+  it('snaps a drag to five minutes and never shrinks a span below the minimum', () => {
+    expect(snapMinutes(12)).toBe(10);
+    expect(snapMinutes(13)).toBe(15);
+    const spans = [{ windowMinutes: 30 }, { windowMinutes: 60 }];
+    expect(resizeSpan(spans, 0, 45)).toEqual([{ windowMinutes: 45 }, { windowMinutes: 60 }]);
+    expect(resizeSpan(spans, 1, 1)[1].windowMinutes).toBe(MIN_SPAN_MINUTES);
+  });
+
+  it('moves a span to a new place and ignores a move that goes nowhere', () => {
+    const spans = ['a', 'b', 'c'];
+    expect(moveSpan(spans, 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveSpan(spans, 2, 0)).toEqual(['c', 'a', 'b']);
+    expect(moveSpan(spans, 1, 1)).toBe(spans);
+    expect(moveSpan(spans, 1, 5)).toBe(spans);
   });
 });
