@@ -266,6 +266,7 @@ export default function DayPlannerPage() {
         planSpans={days.flatMap(d => d.spans)}
         eventClasses={eventClasses}
         readOnly={readOnly}
+        classFormats={classFormats}
         onChangeSpan={changeSpan}
       />
 
