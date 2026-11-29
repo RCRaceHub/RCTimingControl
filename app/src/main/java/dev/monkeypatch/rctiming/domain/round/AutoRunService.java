@@ -136,6 +136,8 @@ public class AutoRunService {
         volatile RoundType finishedType;
         /** The day plan span of the race that finished, or null (#881). Kept until an official releases the hold. */
         volatile Long finishedSpanId;
+        /** The span whose finals were calculated at its hand-over, so they are only calculated once for it (#881). */
+        volatile Long seededForSpanId;
         /** Auto run was switched on or resumed by an official, so the hold before the finals does not apply. */
         volatile boolean release = true;
     }
@@ -198,6 +200,7 @@ public class AutoRunService {
         plan.release = true;
         plan.finishedType = null;
         plan.finishedSpanId = null;
+        plan.seededForSpanId = null;
         plan.replan = false;
         plan(event, plan);
         record(actor, wasArmed ? "AUTO_RUN_RESUMED" : "AUTO_RUN_STARTED", event,
@@ -462,6 +465,17 @@ public class AutoRunService {
         }
         setRace(plan, item);
         Long nextSpanId = spanIdOf(item.raceId());
+        if (!plan.release && "FINAL".equals(item.roundType()) && plan.finishedSpanId != null && nextSpanId != null
+                && !plan.finishedSpanId.equals(nextSpanId) && !nextSpanId.equals(plan.seededForSpanId)
+                && spanHandover.planDriven(plan.finishedSpanId, nextSpanId)
+                && noFinalHasDrivers(items)) {
+            // The span just ended and nobody has calculated the finals: do it once, then plan again with them
+            plan.seededForSpanId = nextSpanId;
+            spanHandover.seedFinals(event.getId(),
+                    spanHandover.holdBetween(plan.finishedSpanId, nextSpanId).isEmpty());
+            plan(event, plan);
+            return;
+        }
         if (!plan.release) {
             Optional<SpanHandover.Hold> handover = spanHandover.holdBetween(plan.finishedSpanId, nextSpanId);
             if (handover.isPresent()) {
@@ -512,6 +526,15 @@ public class AutoRunService {
         return items.stream().anyMatch(other -> other.eventClassId() == item.eventClassId()
                 && "FINAL".equals(other.roundType()) && other.raceId() != item.raceId()
                 && !raceEntryRepository.findByRaceIdOrderByGridPosition(other.raceId()).isEmpty());
+    }
+
+    /**
+     * Whether every final of the event still has an empty grid, so none has been calculated or edited by hand yet and
+     * calculating all of them cannot throw an official's work away.
+     */
+    private boolean noFinalHasDrivers(List<RunOrderItemDto> items) {
+        return items.stream().filter(i -> "FINAL".equals(i.roundType()))
+                .allMatch(i -> raceEntryRepository.findByRaceIdOrderByGridPosition(i.raceId()).isEmpty());
     }
 
     /** The day plan span of a race's round, or null for a race made without a plan. */

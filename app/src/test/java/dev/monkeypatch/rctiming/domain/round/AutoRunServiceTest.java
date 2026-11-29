@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Map;
 import java.util.Optional;
 
@@ -40,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -80,11 +82,11 @@ class AutoRunServiceTest {
                 .filter(r -> r.getId().equals(i.getArgument(0))).findFirst().orElseThrow());
         when(raceEntryRepository.findByRaceIdOrderByGridPosition(anyLong())).thenReturn(List.of(new RaceEntry()));
         when(clubProfileService.audioSettings()).thenReturn(ClubAudioSettings.defaults());
-        org.mockito.Mockito.doAnswer(i -> {
+        doAnswer(i -> {
             ((Race) i.getArgument(0)).setStatus(RaceStatus.GRID);
             return null;
         }).when(stateMachine).callGrid(any());
-        org.mockito.Mockito.doAnswer(i -> {
+        doAnswer(i -> {
             ((Race) i.getArgument(0)).setStatus(RaceStatus.RUNNING);
             return null;
         }).when(stateMachine).start(any());
@@ -536,6 +538,85 @@ class AutoRunServiceTest {
 
         assertThat(state.phase()).isEqualTo(AutoRunService.Phase.WAITING);
         assertThat(state.nextRaceId()).isEqualTo(2L);
+    }
+
+    @Test
+    void seedsTheNextSpansFinalsWhenQualifyingEndsAndCarriesOn() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        AtomicBoolean seeded = new AtomicBoolean();
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L))
+                .thenAnswer(i -> seeded.get() ? List.of(new RaceEntry()) : List.of());
+        doAnswer(i -> {
+            seeded.set(true);
+            return null;
+        }).when(spanHandover).seedFinals(EVENT_ID, true);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover).seedFinals(EVENT_ID, true);
+        assertThat(service.state(EVENT_ID).phase()).isEqualTo(AutoRunService.Phase.WAITING);
+    }
+
+    @Test
+    void seedsButHoldsWhenTheEndingSpanWaitsForConfirmation() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        AtomicBoolean seeded = new AtomicBoolean();
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L))
+                .thenAnswer(i -> seeded.get() ? List.of(new RaceEntry()) : List.of());
+        doAnswer(i -> {
+            seeded.set(true);
+            return null;
+        }).when(spanHandover).seedFinals(EVENT_ID, false);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.of(new SpanHandover.Hold("Finals")));
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover).seedFinals(EVENT_ID, false);
+        assertThat(service.state(EVENT_ID).heldReason()).isEqualTo(AutoRunService.HeldReason.SPAN_HANDOVER);
+    }
+
+    @Test
+    void holdsForNoDriversInsteadOfLoopingWhenSeedingLeavesTheFinalEmpty() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L)).thenReturn(List.of());
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover, org.mockito.Mockito.times(1)).seedFinals(EVENT_ID, true);
+        assertThat(service.state(EVENT_ID).heldReason()).isEqualTo(AutoRunService.HeldReason.NO_DRIVERS);
+    }
+
+    @Test
+    void doesNotCalculateFinalsThatAnOfficialAlreadyHas() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L)).thenReturn(List.of(new RaceEntry()));
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover, never()).seedFinals(anyLong(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     @Test
