@@ -25,6 +25,7 @@ const saved = {
   closeGapMs: 1000,
   lateMarginMs: 1000,
   truncateToHundredths: false,
+  transponderHints: true,
   hiddenRowIcons: [],
 };
 
@@ -51,6 +52,19 @@ describe('LiveTimingSettingsCard', () => {
 
     await waitFor(() =>
       expect(adminApi.club.setLiveTimingSettings).toHaveBeenCalledWith({ ...saved, battleGapMs: 1500 }),
+    );
+  });
+
+  it('switches transponder suggestions off and saves it', async () => {
+    render(<LiveTimingSettingsCard />, { wrapper });
+
+    const box = await screen.findByLabelText(/Suggest who owns an unknown transponder/);
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save live timing settings' }));
+
+    await waitFor(() =>
+      expect(adminApi.club.setLiveTimingSettings).toHaveBeenCalledWith({ ...saved, transponderHints: false }),
     );
   });
 

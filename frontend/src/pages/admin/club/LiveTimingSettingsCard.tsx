@@ -10,7 +10,7 @@ import type { LiveTimingSettingsDto } from '@/lib/adminApi';
 import { ROW_ICONS, ROW_ICON_LABELS, rowIconsWithout } from '@/lib/rowIcons';
 
 /** The settings that are a number; the row icons are chosen separately. */
-type NumberKey = Exclude<keyof LiveTimingSettingsDto, 'hiddenRowIcons' | 'truncateToHundredths'>;
+type NumberKey = Exclude<keyof LiveTimingSettingsDto, 'hiddenRowIcons' | 'truncateToHundredths' | 'transponderHints'>;
 
 /** One threshold: how it is labelled, stored (milliseconds, or laps) and shown (seconds, or laps), and its range. */
 interface Field {
@@ -81,6 +81,8 @@ export default function LiveTimingSettingsCard() {
   const [iconsDraft, setIconsDraft] = useState<string[] | null>(null);
   // The time precision once the admin has changed it; null while they have not
   const [hundredthsDraft, setHundredthsDraft] = useState<boolean | null>(null);
+  // Whether to suggest owners of unknown transponders, once the admin has changed it; null while they have not
+  const [hintsDraft, setHintsDraft] = useState<boolean | null>(null);
 
   if (isLoading) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
   if (isError || !data) {
@@ -99,18 +101,22 @@ export default function LiveTimingSettingsCard() {
   const allValid = values.every((v) => v.valid) && !fastBelowTrend;
   const shownIcons: string[] = iconsDraft ?? rowIconsWithout(data.hiddenRowIcons);
   const hundredths = hundredthsDraft ?? data.truncateToHundredths;
-  const changed = Object.keys(draft).length > 0 || iconsDraft !== null || hundredthsDraft !== null;
+  const hints = hintsDraft ?? data.transponderHints;
+  const changed =
+    Object.keys(draft).length > 0 || iconsDraft !== null || hundredthsDraft !== null || hintsDraft !== null;
 
   async function onSave() {
     const settings = { ...data } as LiveTimingSettingsDto;
     for (const { field, number } of values) settings[field.key] = Math.round(number * field.unit);
     settings.truncateToHundredths = hundredths;
+    settings.transponderHints = hints;
     settings.hiddenRowIcons = ROW_ICONS.filter((icon) => !shownIcons.includes(icon));
     try {
       await save.mutateAsync(settings);
       setDraft({});
       setIconsDraft(null);
       setHundredthsDraft(null);
+      setHintsDraft(null);
       toast.success('Live timing settings saved');
     } catch {
       toast.error('Could not save the live timing settings. Try again.');
@@ -157,6 +163,21 @@ export default function LiveTimingSettingsCard() {
           <span className="block text-xs text-muted-foreground">
             Cut every lap time, total and gap to hundredths (cut, never rounded), as some rule books ask, instead of the
             decoder's thousandths. Cars with the same time then share a place. Change it between races, not during one. Times are saved cut, so switching it off later does not bring the thousandths back for races already run.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={hints}
+          onChange={(e) => setHintsDraft(e.target.checked)}
+        />
+        <span>
+          <span className="font-medium">Suggest who owns an unknown transponder</span>
+          <span className="block text-xs text-muted-foreground">
+            Race control shows who the number might belong to, from earlier entries, practice names and the cars that
+            have not crossed the line yet. Only a hint: nothing is linked until an official chooses it.
           </span>
         </span>
       </label>

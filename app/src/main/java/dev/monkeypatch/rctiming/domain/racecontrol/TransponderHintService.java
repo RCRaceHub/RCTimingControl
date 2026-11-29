@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -44,12 +45,14 @@ public class TransponderHintService {
     private final TransponderHintQuery query;
     private final RaceRepository raceRepository;
     private final LapTimingService lapTimingService;
+    private final ClubProfileService clubProfileService;
 
     public TransponderHintService(TransponderHintQuery query, RaceRepository raceRepository,
-                                  LapTimingService lapTimingService) {
+                                  LapTimingService lapTimingService, ClubProfileService clubProfileService) {
         this.query = query;
         this.raceRepository = raceRepository;
         this.lapTimingService = lapTimingService;
+        this.clubProfileService = clubProfileService;
     }
 
     /**
@@ -57,11 +60,17 @@ public class TransponderHintService {
      * race and not yet being timed comes first, with their entry to link. Other drivers who have used it follow as
      * information, then the drivers still to cross the line when only a few are left and the race is running or stopped.
      *
+     * <p>Answers an empty list, with no lookup, when the club has switched hints off ({@code transponderHints} in the
+     * live timing settings).
+     *
      * @throws EntityNotFoundException if there is no such race (HTTP 404)
      */
     public List<TransponderHintDto> hintsFor(long raceId, String transponderNumber) {
         Race race = raceRepository.findById(raceId)
                 .orElseThrow(() -> new EntityNotFoundException("Race not found: " + raceId));
+        if (!clubProfileService.liveTimingSettings().transponderHints()) {
+            return List.of();
+        }
         Set<Long> timed = lapTimingService.peek(raceId).map(LiveRaceState::timedEntryIds).orElse(Set.of());
         List<RaceCandidateDto> unseen = query.raceCandidates(raceId).stream()
                 .filter(c -> !timed.contains(c.entryId()))
