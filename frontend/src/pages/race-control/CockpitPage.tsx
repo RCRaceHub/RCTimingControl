@@ -14,6 +14,7 @@ import { useStartCountdown } from '@/hooks/race-control/useStartCountdown';
 import { useAutoRun } from '@/hooks/race-control/useAutoRun';
 import { useResultsHold } from '@/hooks/race-control/useResultsHold';
 import { AutoRunPanel } from './panels/AutoRunPanel';
+import { DayProgressBanner } from './panels/DayProgressBanner';
 import { useAnnouncements, type NextRaceCall } from '@/hooks/race-control/useAnnouncements';
 import { usePreRaceReadiness } from '@/hooks/race-control/usePreRaceReadiness';
 import { usePregeneratedClips } from '@/hooks/race-control/usePregeneratedClips';
@@ -714,6 +715,7 @@ function CockpitView() {
             </Button>
           </div>
         </div>
+        <DayProgressBanner eventId={eventId} autoRunning={autoRunArmed} />
         {sections.isShown('autoRun') && <AutoRunPanel autoRun={autoRun} canControl={canControlRace} />}
         {isLoading ? (
           <div className="p-4 space-y-2">

@@ -99,6 +99,7 @@ classDiagram
     Event "1" --> "*" DayPlan : experimental day planner
     DayPlan "1" --> "*" DaySpan
     DaySpan "1" --> "*" DayClassGroup
+    DaySpan "1" --> "*" Round : plan-driven rounds record their span
     DayClassGroup "*" --> "*" EventClass : runs together to one set of rules
     DayTemplate "1" --> "1" DayTemplateBody : the whole plan as one JSON document, classes as racing class ids
     DayTemplateBody ..> RacingClass : a template applied to an event maps racing classes onto the event's classes
@@ -204,6 +205,7 @@ erDiagram
     events ||--o{ day_plans : "day planner, experimental"
     day_plans ||--o{ day_spans : ""
     day_spans ||--o{ day_class_groups : ""
+    day_spans ||--o{ rounds : "rounds made from a plan (nullable)"
     day_class_groups ||--o{ day_group_classes : ""
     event_classes ||--o{ day_group_classes : ""
     day_templates {

@@ -7,6 +7,7 @@ package dev.monkeypatch.rctiming.jooq.generated.tables;
 import dev.monkeypatch.rctiming.jooq.generated.DefaultSchema;
 import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans.DaySpansPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Races.RacesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RoundsRecord;
@@ -103,6 +104,11 @@ public class Rounds extends TableImpl<RoundsRecord> {
      */
     public final TableField<RoundsRecord, Instant> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("CAST(unixepoch('subsec') * 1000000 AS INTEGER)"), SQLDataType.BIGINT)), this, "", new InstantMicrosConverter());
 
+    /**
+     * The column <code>rounds.day_span_id</code>.
+     */
+    public final TableField<RoundsRecord, Long> DAY_SPAN_ID = createField(DSL.name("day_span_id"), SQLDataType.BIGINT, this, "");
+
     private Rounds(Name alias, Table<RoundsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -172,7 +178,7 @@ public class Rounds extends TableImpl<RoundsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_ROUNDS_EVENT_ID);
+        return Arrays.asList(Indexes.IDX_ROUNDS_DAY_SPAN_ID, Indexes.IDX_ROUNDS_EVENT_ID);
     }
 
     @Override
@@ -187,7 +193,19 @@ public class Rounds extends TableImpl<RoundsRecord> {
 
     @Override
     public List<ForeignKey<RoundsRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.ROUNDS__ROUNDS_EVENT_ID_FKEY);
+        return Arrays.asList(Keys.ROUNDS__FK_ROUNDS_PK_DAY_SPANS, Keys.ROUNDS__ROUNDS_EVENT_ID_FKEY);
+    }
+
+    private transient DaySpansPath _daySpans;
+
+    /**
+     * Get the implicit join path to the <code>day_spans</code> table.
+     */
+    public DaySpansPath daySpans() {
+        if (_daySpans == null)
+            _daySpans = new DaySpansPath(this, Keys.ROUNDS__FK_ROUNDS_PK_DAY_SPANS, null);
+
+        return _daySpans;
     }
 
     private transient EventsPath _events;
