@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils';
 import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
 import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
 import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, parseMinute } from './dayPlanTimes';
+import { DayTimeline } from './DayTimeline';
+import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -109,11 +110,8 @@ export default function DayPlannerPage() {
     change(days.map((d, i) => (i === index ? { ...d, ...patch } : d)));
   const changeSpan = (spanIndex: number, patch: Partial<DayPlanSpanDto>) =>
     changeDay({ spans: day.spans.map((s, i) => (i === spanIndex ? { ...s, ...patch } : s)) });
-  const moveSpan = (spanIndex: number, by: number) => {
-    const spans = [...day.spans];
-    [spans[spanIndex], spans[spanIndex + by]] = [spans[spanIndex + by], spans[spanIndex]];
-    changeDay({ spans });
-  };
+  const moveSpan = (spanIndex: number, by: number) =>
+    changeDay({ spans: moveSpanTo(day.spans, spanIndex, spanIndex + by) });
   const addSpan = (type: DaySpanType) =>
     changeDay({
       spans: [...day.spans, {
@@ -208,6 +206,15 @@ export default function DayPlannerPage() {
 
       <div className="space-y-3">
         {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
+        {day.spans.length > 0 && (
+          <DayTimeline
+            spans={day.spans}
+            startMinute={day.startMinute}
+            readOnly={readOnly}
+            onResize={(spanIndex, windowMinutes) => changeDay({ spans: resizeSpan(day.spans, spanIndex, windowMinutes) })}
+            onMove={(from, to) => changeDay({ spans: moveSpanTo(day.spans, from, to) })}
+          />
+        )}
         {day.spans.map((span, spanIndex) => (
           <Card key={spanIndex} className={span.type === 'BREAK' ? 'bg-muted' : undefined}>
             <CardContent className="space-y-3 pt-6">
