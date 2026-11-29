@@ -59,7 +59,7 @@ class FinalsRoundWriter {
         return new Run(eventId, eventClasses, classFinalsConfigs, daySpanId).persist(sequenceStart);
     }
 
-    /** One call's inputs, so the moved methods read them as they did when they sat inside the generator. */
+    /** One call's inputs, shared by the methods that write the finals. */
     private class Run {
         private final Long eventId;
         private final List<EventClass> eventClasses;
