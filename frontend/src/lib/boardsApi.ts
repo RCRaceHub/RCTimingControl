@@ -25,7 +25,7 @@ export type BoardRaceDto = {
 /** Auto run as a board shows it: a count to the next start, or why it is waiting. */
 export type AutoRunBoardDto = {
   phase: 'WAITING' | 'RACING' | 'HELD';
-  heldReason: 'FINALS' | 'NO_DRIVERS' | 'REFUSED' | null;
+  heldReason: 'FINALS' | 'SPAN_HANDOVER' | 'NO_DRIVERS' | 'REFUSED' | null;
   /** When the next race starts, while waiting. */
   startAt: string | null;
   /** The server's clock when this was built. */

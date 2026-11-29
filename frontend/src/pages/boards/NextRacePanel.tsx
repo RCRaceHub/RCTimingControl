@@ -14,7 +14,9 @@ export function NextStart({ autoRun }: { autoRun: AutoRunBoardDto | null | undef
   if (autoRun.phase === 'HELD') {
     return (
       <p className="text-3xl font-semibold text-amber-400 lg:text-5xl" data-testid="board-next-start-held">
-        {autoRun.heldReason === 'FINALS' ? 'Waiting for the finals to be released' : 'Waiting for race control'}
+        {autoRun.heldReason === 'FINALS' ? 'Waiting for the finals to be released'
+          : autoRun.heldReason === 'SPAN_HANDOVER' ? 'Waiting for the next part of the day to be confirmed'
+            : 'Waiting for race control'}
       </p>
     );
   }

@@ -117,7 +117,7 @@ public class PlannedRoundGenerator {
                 }
                 List<GroupHeats> groups = heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat);
                 if (!groups.isEmpty()) {
-                    spans.add(new SpanHeats(type, span.span().isInterlaced(), groups));
+                    spans.add(new SpanHeats(span.span().getId(), type, span.span().isInterlaced(), groups));
                 }
             }
         }
@@ -182,8 +182,8 @@ public class PlannedRoundGenerator {
         }
     }
 
-    /** A span's type, ordering switch and the heats of each of its groups. */
-    private record SpanHeats(RoundType type, boolean interlaced, List<GroupHeats> groups) {}
+    /** A span's id, type, ordering switch and the heats of each of its groups. */
+    private record SpanHeats(Long spanId, RoundType type, boolean interlaced, List<GroupHeats> groups) {}
 
     private static RoundType roundType(SpanType type) {
         return switch (type) {
@@ -284,6 +284,7 @@ public class PlannedRoundGenerator {
         Round round = new Round();
         round.setEventId(eventId);
         round.setType(span.type());
+        round.setDaySpanId(span.spanId());
         round.setRoundNumber(roundNumber);
         round.setSequenceInEvent(sequence);
         round.setStatus(RoundStatus.PENDING);

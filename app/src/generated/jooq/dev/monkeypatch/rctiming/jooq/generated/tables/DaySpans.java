@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups.DayClassGroupsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses.DayGroupClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans.DayPlansPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.RoundsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DaySpansRecord;
 
 import java.util.Arrays;
@@ -228,6 +229,18 @@ public class DaySpans extends TableImpl<DaySpansRecord> {
             _dayGroupClasses = new DayGroupClassesPath(this, null, Keys.DAY_GROUP_CLASSES__DAY_GROUP_CLASSES_SPAN_ID_FKEY.getInverseKey());
 
         return _dayGroupClasses;
+    }
+
+    private transient RoundsPath _rounds;
+
+    /**
+     * Get the implicit to-many join path to the <code>rounds</code> table
+     */
+    public RoundsPath rounds() {
+        if (_rounds == null)
+            _rounds = new RoundsPath(this, null, Keys.ROUNDS__FK_ROUNDS_PK_DAY_SPANS.getInverseKey());
+
+        return _rounds;
     }
 
     @Override

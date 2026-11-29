@@ -1,0 +1,30 @@
+package dev.monkeypatch.rctiming.api.racecontrol.dto;
+
+import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService.DayProgress;
+import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService.SpanProgress;
+
+import java.util.List;
+
+/**
+ * Where the day is against its plan, for race control's day progress banner (#882). Times are minutes after
+ * midnight in the club's time zone; {@code behindMinutes} is negative when the day is ahead of the plan.
+ *
+ * @param planned whether the event has a day plan and the experimental switch is on; false means show nothing
+ */
+public record DayProgressDto(boolean planned, boolean started, boolean complete, int dayNumber, int behindMinutes,
+                             int plannedEndMinute, int estimatedEndMinute, List<Span> spans) {
+
+    /** One span of the day: its planned times, its races so far and where it stands (DONE, CURRENT or LATER). */
+    public record Span(long id, String name, String type, int plannedStart, int plannedEnd, int racesTotal,
+                       int racesFinished, boolean autoAdvance, String state) {
+        static Span from(SpanProgress s) {
+            return new Span(s.spanId(), s.name(), s.type().name(), s.plannedStart(), s.plannedEnd(), s.racesTotal(),
+                    s.racesFinished(), s.autoAdvance(), s.state().name());
+        }
+    }
+
+    public static DayProgressDto from(DayProgress p) {
+        return new DayProgressDto(p.planned(), p.started(), p.complete(), p.dayNumber(), p.behindMinutes(),
+                p.plannedEndMinute(), p.estimatedEndMinute(), p.spans().stream().map(Span::from).toList());
+    }
+}

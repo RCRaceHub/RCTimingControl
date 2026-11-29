@@ -65,7 +65,14 @@ With the Day planner on, an event gets a **Plan the day** button. It opens the p
 4. Inside a span, add class groups, name them, set how many rounds they run and tick the classes that race together. The classes in a group share its rules, but each races its own heats and has its own result. Tick **Race these classes together** only if you want mixed heats; a driver entered in two classes of a mixed group is refused. A class can be in only one group of a span. Each group also has its own **rules** (race type, heat length, start type and scoring); press **Set the rules** to start from a timed race and change what differs. A group with no rules is listed under what is missing, because heats cannot be made without them. When you generate the day, each group's rules are copied onto its classes, so race control runs them to those rules. A class that is in two groups must have the same rules in both, or generating is refused.
 5. **Save day plan**. Anything still missing, such as no qualifying or finals span, is listed under the spans. Race director or admin accounts can save; any official can look.
 
-The times are estimates from the target windows. The planner does not yet make the run order or drive race control; those pieces are still being built, and the current screens run the meeting as before.
+The times are estimates from the target windows.
+
+**On race day** (heats made from the plan):
+
+- **Auto run waits where you asked.** When the last heat of a span ends and that span is set to **Wait for me**, auto run holds and the Auto run panel shows a **Confirm** button named after the next span, such as **Confirm Finals**. Check the line-ups, then press it and the next heat counts down as usual. A span set to **Carry straight on** goes on after the usual gap with no one pressing anything. The spectator boards say "Waiting for the next part of the day to be confirmed" while it holds. With a plan driving the event, these switches replace the older "Hold after qualifying, before the finals" tick.
+- **Day plan panel.** At the top of the race control run order, it shows the span being run and how many of its races are done, the next span and its planned start, how far ahead of or behind the plan the day is, and the estimated end beside the planned end. The estimate assumes the rest of the day keeps to its plan; before the first race starts it reads "not started". It is hidden for an event with no plan.
+
+Without a plan, or with the switch off, auto run and race control work exactly as before.
 
 ---
 

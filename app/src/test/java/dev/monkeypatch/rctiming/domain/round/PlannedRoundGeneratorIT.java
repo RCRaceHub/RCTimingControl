@@ -53,6 +53,29 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired RoundRepository roundRepository;
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
+    @Autowired dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery dayProgressQuery;
+
+    @Test
+    void dayProgressQueryCountsRacesBySpan() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 2, false, List.of(classId), RULES))))))));
+        generator.generate(eventId, 4, 2);
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        Round first = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0);
+        Race race = raceRepository.findByRoundIdOrderBySequenceInRound(first.getId()).get(0);
+        race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.FINISHED);
+        raceRepository.save(race);
+
+        var counts = dayProgressQuery.racesBySpan(eventId);
+
+        assertThat(counts).containsOnlyKeys(spanId);
+        assertThat(counts.get(spanId).total()).isEqualTo(2);
+        assertThat(counts.get(spanId).started()).isEqualTo(1);
+        assertThat(counts.get(spanId).finished()).isEqualTo(1);
+    }
 
     @Test
     void qualifyingRoundsRepeatEachGroupsHeatsAndInterlaceThem() {
@@ -70,6 +93,8 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
         assertThat(rounds).extracting(Round::getType).containsOnly(RoundType.QUALIFIER);
         assertThat(rounds).extracting(Round::getRoundNumber).containsExactly(1, 2);
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        assertThat(rounds).extracting(Round::getDaySpanId).containsOnly(spanId);
         List<Race> first = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId());
         // two heats of Big and one of Small, interlaced: Big 1, Small 1, Big 2
         assertThat(first).extracting(Race::getEventClassId).containsExactly(big, small, big);
