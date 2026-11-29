@@ -117,4 +117,13 @@ class LapOrderTest {
         return new LiveTimingRowDto(r.entryId(), r.driverName(), r.carNumber(), r.position(), r.lapsCompleted(),
                 r.lastPassingTimeMs(), null, null, null, null, 0, 0, null, null, null, true, 0L, startPosition);
     }
+
+    @Test
+    void inAStaggerCarsArePlacedByTheirOwnLapTimesNotWhenTheyCrossed() {
+        // Car 1 left first and crossed first, but car 2 was quicker over its own laps
+        List<LiveTimingRowDto> rows = List.of(row(2, 1, 2, 40_000), row(1, 2, 2, 20_000));
+        LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(10_000L, 12_000L), 2L, List.of(9_000L, 9_000L)), true);
+
+        assertThat(order.placesAfterLap(2)).containsEntry(2L, 1).containsEntry(1L, 2);
+    }
 }

@@ -838,8 +838,7 @@ public class LiveRaceState {
         pos.setLastPassingTimeMs(passingTimeMs);
         if (prevPassingTime <= 0) {
             pos.setFirstPassingTimeMs(passingTimeMs);
-        }
-        if (prevPassingTime > 0) {
+        } else {
             pos.setLapsCompleted(pos.getLapsCompleted() + 1);
             long lapMs = passingTimeMs - prevPassingTime;
             if (lapMs > 0) {
@@ -890,6 +889,6 @@ public class LiveRaceState {
                 lapTimes.put(row.entryId(), lapTimesSnapshot(row.entryId()));
             }
         }
-        return LapOrder.of(rows, lapTimes);
+        return LapOrder.of(rows, lapTimes, staggered);
     }
 }
