@@ -586,6 +586,10 @@ export type DayProgressSpanDto = {
   plannedEnd: number;
   racesTotal: number;
   racesFinished: number;
+  /** Races not yet on the grid, which skipping the rest of the span would abandon. */
+  racesPending: number;
+  /** The span's races, to group the run order. */
+  raceIds: number[];
   /** True when auto run carries straight on after this span; false when it waits for the director. */
   autoAdvance: boolean;
   state: DaySpanState;
@@ -606,6 +610,13 @@ export type DayProgressDto = {
 
 export async function getDayProgress(eventId: number): Promise<DayProgressDto> {
   const { data } = await api.get<DayProgressDto>(`/api/v1/race-control/events/${eventId}/day-progress`);
+  return data;
+}
+
+/** Abandons the span's races that have not been called to the grid; 409 when none are left. */
+export async function skipDaySpan(eventId: number, spanId: number): Promise<{ abandoned: number }> {
+  const { data } = await api.post<{ abandoned: number }>(
+    `/api/v1/race-control/events/${eventId}/day-progress/spans/${spanId}/skip`);
   return data;
 }
 

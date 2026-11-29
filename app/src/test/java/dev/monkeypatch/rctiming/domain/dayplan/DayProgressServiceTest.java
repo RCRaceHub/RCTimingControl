@@ -82,7 +82,7 @@ class DayProgressServiceTest {
 
     @Test
     void isNotBehindBeforeAnyRaceHasStarted() {
-        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 0, 0)));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 0, 0, 10, List.of(1L, 2L))));
 
         var progress = serviceAt(8, 0).progress(EVENT);
 
@@ -94,7 +94,7 @@ class DayProgressServiceTest {
     @Test
     void isBehindWhenHalfTheSpanTookLongerThanPlanned() {
         // 5 of 10 heats done is due at 09:25, but it is 09:40
-        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5)));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5, 4, List.of())));
 
         var progress = serviceAt(9, 40).progress(EVENT);
 
@@ -106,14 +106,14 @@ class DayProgressServiceTest {
 
     @Test
     void isAheadWhenTheDayRunsFast() {
-        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5)));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5, 4, List.of())));
 
         assertThat(serviceAt(9, 15).progress(EVENT).behindMinutes()).isEqualTo(-10);
     }
 
     @Test
     void marksFinishedSpansDoneAndLaterOnesLater() {
-        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10), 3L, new SpanRaces(3, 1, 0)));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10, 0, List.of()), 3L, new SpanRaces(3, 1, 0, 2, List.of())));
 
         var progress = serviceAt(10, 0).progress(EVENT);
 
@@ -124,7 +124,7 @@ class DayProgressServiceTest {
 
     @Test
     void isCompleteWhenEveryRaceHasFinished() {
-        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10), 3L, new SpanRaces(3, 3, 3)));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10, 0, List.of()), 3L, new SpanRaces(3, 3, 3, 0, List.of())));
 
         assertThat(serviceAt(11, 0).progress(EVENT).complete()).isTrue();
     }

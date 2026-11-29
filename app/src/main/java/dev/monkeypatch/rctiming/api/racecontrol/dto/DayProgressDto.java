@@ -16,10 +16,11 @@ public record DayProgressDto(boolean planned, boolean started, boolean complete,
 
     /** One span of the day: its planned times, its races so far and where it stands (DONE, CURRENT or LATER). */
     public record Span(long id, String name, String type, int plannedStart, int plannedEnd, int racesTotal,
-                       int racesFinished, boolean autoAdvance, String state) {
+                       int racesFinished, int racesPending, List<Long> raceIds, boolean autoAdvance,
+                       String state) {
         static Span from(SpanProgress s) {
             return new Span(s.spanId(), s.name(), s.type().name(), s.plannedStart(), s.plannedEnd(), s.racesTotal(),
-                    s.racesFinished(), s.autoAdvance(), s.state().name());
+                    s.racesFinished(), s.racesPending(), s.raceIds(), s.autoAdvance(), s.state().name());
         }
     }
 

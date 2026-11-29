@@ -12,6 +12,8 @@ type Props = {
   onSelect: (raceId: number) => void;
   /** Moves a pending final earlier or later; given only to officials who may reorder the finals. */
   onMoveFinal?: (raceId: number, direction: 'UP' | 'DOWN') => void;
+  /** The day plan span each race belongs to (#882), by race id; races with none are not grouped. */
+  spanOfRace?: Map<number, string>;
 };
 
 function statusBadge(status: RunOrderItemDto['status']) {
@@ -45,7 +47,7 @@ function raceLabel(item: RunOrderItemDto) {
   return `${roundName(item, true)} • ${item.className}`;
 }
 
-export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal }: Props) {
+export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, spanOfRace }: Props) {
   if (items.length === 0) {
     return (
       <div className="p-4 text-sm text-muted-foreground">No races scheduled.</div>
@@ -61,7 +63,15 @@ export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal }: 
     <div className="flex flex-col gap-0.5 p-2">
       {items.map((item, index) => (
         <Fragment key={item.raceId}>
-          {(index === 0 || roundHeading(items[index - 1]) !== roundHeading(item)) && (
+          {spanOfRace?.get(item.raceId) !== undefined
+            && (index === 0 || spanOfRace.get(items[index - 1].raceId) !== spanOfRace.get(item.raceId)) && (
+            <h3 className={cn('border-b px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide', index > 0 && 'mt-3')}
+                data-testid="run-order-span">
+              {spanOfRace.get(item.raceId)}
+            </h3>
+          )}
+          {(index === 0 || roundHeading(items[index - 1]) !== roundHeading(item)
+            || spanOfRace?.get(items[index - 1].raceId) !== spanOfRace?.get(item.raceId)) && (
             <h4 className={cn('px-3 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground', index > 0 && 'mt-2')}>
               {roundHeading(item)}
             </h4>

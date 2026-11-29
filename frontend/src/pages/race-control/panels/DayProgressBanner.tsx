@@ -1,5 +1,7 @@
+import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { QueryError } from '@/components/QueryError';
-import { useDayProgress } from '@/hooks/race-control/useDayProgress';
+import { useDayProgress, useSkipDaySpan } from '@/hooks/race-control/useDayProgress';
 import type { DayProgressDto } from '@/lib/raceControlApi';
 import { behindText, clockText } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
@@ -15,8 +17,10 @@ function tone(progress: DayProgressDto): string {
  * an event with no day plan or while the experimental day planner switch is off, so a club that does not use the
  * planner sees no change.
  */
-export function DayProgressBanner({ eventId, autoRunning }: { eventId: number; autoRunning: boolean }) {
+export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventId: number; autoRunning: boolean; canControl: boolean }) {
   const { data: progress, isError, refetch } = useDayProgress(eventId, autoRunning);
+  const skip = useSkipDaySpan(eventId);
+  const { confirm, dialog } = useConfirm();
   if (isError) return <QueryError message="Could not load the day progress." onRetry={refetch} variant="banner" />;
   if (!progress?.planned) return null;
 
@@ -47,12 +51,32 @@ export function DayProgressBanner({ eventId, autoRunning }: { eventId: number; a
           {current && !current.autoAdvance && ' (waits for you to confirm)'}
         </p>
       )}
+      {canControl && current && current.racesPending > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={skip.isPending}
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Skip the rest of ${current.name}?`,
+              description: `${current.racesPending} ${current.racesPending === 1 ? 'race that has' : 'races that have'} not reached the grid will be abandoned and the day moves on. Races already on the grid, running or finished are not touched. Skipped heats have no results, and finals are seeded from the heats that were run.`,
+              confirmLabel: 'Skip',
+              destructive: true,
+            });
+            if (ok) skip.mutate(current.id);
+          }}
+        >
+          Skip rest of {current.name}
+        </Button>
+      )}
       <p className={cn('font-semibold', tone(progress))} data-testid="day-progress-behind">
         {behindText(progress.behindMinutes, progress.started)}
       </p>
       <p className="text-muted-foreground" data-testid="day-progress-end">
         Estimated end {clockText(progress.estimatedEndMinute)} (plan {clockText(progress.plannedEndMinute)})
       </p>
+      {dialog}
     </section>
   );
 }
