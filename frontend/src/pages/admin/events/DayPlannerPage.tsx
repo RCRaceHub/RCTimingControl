@@ -262,6 +262,27 @@ export default function DayPlannerPage() {
                     </div>
                   </div>
 
+                  {span.type === 'SEEDED_PRACTICE' && (
+                    <div className="flex flex-wrap items-end gap-6">
+                      <div className="space-y-1">
+                        <Label htmlFor={`heat-minutes-${spanIndex}`} className="text-xs">Practice heat length (min)</Label>
+                        <Input id={`heat-minutes-${spanIndex}`} type="number" min={1} max={240} className="w-24"
+                          placeholder="Class rules" value={span.heatMinutes ?? ''} disabled={readOnly}
+                          onChange={e => {
+                            const n = Math.round(Number(e.target.value));
+                            changeSpan(spanIndex, { heatMinutes: e.target.value === '' || !n ? null : Math.min(240, Math.max(1, n)) });
+                          }} />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-xs uppercase text-muted-foreground">Practice start</div>
+                        <Segmented label="Practice start" value={span.startType ?? 'DEFAULT'} disabled={readOnly}
+                          options={[{ value: 'DEFAULT', label: 'Class rules' }, { value: 'STAGGER', label: 'Staggered' },
+                            { value: 'GRID', label: 'Grid' }, { value: 'ROLLING', label: 'Rolling' }]}
+                          onChange={v => changeSpan(spanIndex, { startType: v === 'DEFAULT' ? null : v })} />
+                      </div>
+                    </div>
+                  )}
+
                   {span.groups.map((group, groupIndex) => (
                     <div key={groupIndex} className="rounded-md border p-3 space-y-2">
                       <div className="flex flex-wrap items-end gap-3">

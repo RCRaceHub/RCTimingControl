@@ -1,6 +1,8 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import dev.monkeypatch.rctiming.TestJson;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
+import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.scoring.ChampionshipScoringConfig;
 import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
@@ -24,17 +26,20 @@ class RaceFormatServiceTest {
     private RaceFormatService service;
     private ObjectMapper objectMapper;
     private ScoringSystemRepository scoringSystems;
+    private DaySpanRepository daySpans;
 
     @BeforeEach
     void setUp() {
         objectMapper = TestJson.mapper();
         scoringSystems = mock(ScoringSystemRepository.class);
+        daySpans = mock(DaySpanRepository.class);
         service = new RaceFormatService(
                 mock(RaceFormatTemplateRepository.class),
                 mock(EventClassRepository.class),
                 objectMapper,
                 mock(dev.monkeypatch.rctiming.domain.audit.AuditService.class),
-                scoringSystems
+                scoringSystems,
+                daySpans
         );
     }
 
@@ -207,5 +212,27 @@ class RaceFormatServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
         PointsFinalsConfig lenient = pointsWithSystem(99L);
         assertThat(service.resolveScoring(lenient, false)).isSameAs(lenient);
+    }
+
+    @Test
+    void aPracticeSpansOwnHeatLengthAndStartBeatTheClassesFormat() {
+        EventClass eventClass = new EventClass();
+        eventClass.setConfigSnapshot(new TimedRaceConfig(5, StartType.GRID, QualifyingType.FTQ, 2, 3));
+        dev.monkeypatch.rctiming.domain.dayplan.DaySpan span = new dev.monkeypatch.rctiming.domain.dayplan.DaySpan();
+        span.setHeatMinutes(4);
+        span.setStartType(StartType.STAGGER);
+        org.mockito.Mockito.when(daySpans.findById(7L)).thenReturn(java.util.Optional.of(span));
+        Round practice = new Round();
+        practice.setType(dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
+        practice.setDaySpanId(7L);
+        Round qualifying = new Round();
+        qualifying.setType(dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER);
+        qualifying.setDaySpanId(7L);
+
+        assertThat(service.raceDurationMs(eventClass, practice)).isEqualTo(240_000L);
+        assertThat(service.startType(eventClass, practice)).isEqualTo(StartType.STAGGER);
+        // Only practice takes the span's setting; qualifying keeps the class's format
+        assertThat(service.raceDurationMs(eventClass, qualifying)).isEqualTo(300_000L);
+        assertThat(service.startType(eventClass, qualifying)).isEqualTo(StartType.GRID);
     }
 }

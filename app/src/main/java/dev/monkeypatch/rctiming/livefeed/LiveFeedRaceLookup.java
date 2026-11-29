@@ -119,7 +119,7 @@ public class LiveFeedRaceLookup {
                 round.getRoundNumber(),
                 race.getHeatNumber(),
                 race.getFinalLetter(),
-                raceFormatService.raceDurationMs(eventClass, round.getType()),
+                raceFormatService.raceDurationMs(eventClass, round),
                 grid,
                 race.getFinalsRound()));
     }

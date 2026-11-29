@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.daytemplate;
 
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.StartType;
 
 import java.util.List;
 
@@ -29,8 +30,9 @@ public record DayTemplateBody(List<Day> days) {
 
     /** One span, with the same fields as {@code DaySpan}. */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
-                       boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
-        /** A missing group list means no groups. */
+                       boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                       List<Group> groups) {
+        /** A missing group list means no groups; a template saved before practice had its own length has none. */
         public Span {
             groups = groups == null ? List.of() : groups;
         }

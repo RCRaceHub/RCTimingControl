@@ -164,7 +164,8 @@ public class DayProgressService {
     private DayEstimator.SpanInput input(DayPlanView.Span span, SpanRaces raced) {
         DaySpan s = span.span();
         List<DayEstimator.GroupLoad> loads = new ArrayList<>();
-        int minutes = span.groups().stream().map(g -> heatMinutes(g.group().getRules(), s.getSpanType()))
+        int minutes = s.getSpanType().isPractice() && s.getHeatMinutes() != null ? s.getHeatMinutes()
+                : span.groups().stream().map(g -> heatMinutes(g.group().getRules(), s.getSpanType()))
                 .filter(m -> m > 0).findFirst().orElse(0);
         if (raced != null && raced.total() > 0 && minutes > 0) {
             loads.add(new DayEstimator.GroupLoad(raced.total(), minutes));

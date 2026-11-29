@@ -996,6 +996,10 @@ export interface DayPlanSpanDto {
   interlaced: boolean;
   autoAdvance: boolean;
   countEarlierDays: boolean;
+  /** Practice spans only: own heat length in minutes; null uses the class rules. */
+  heatMinutes?: number | null;
+  /** Practice spans only: own start type; null uses the class rules. */
+  startType?: StartType | null;
   groups: DayPlanGroupDto[];
 }
 

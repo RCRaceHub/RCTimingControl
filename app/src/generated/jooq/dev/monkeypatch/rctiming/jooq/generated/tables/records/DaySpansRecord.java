@@ -158,6 +158,34 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
         return (Integer) get(9);
     }
 
+    /**
+     * Setter for <code>day_spans.heat_minutes</code>.
+     */
+    public void setHeatMinutes(Integer value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>day_spans.heat_minutes</code>.
+     */
+    public Integer getHeatMinutes() {
+        return (Integer) get(10);
+    }
+
+    /**
+     * Setter for <code>day_spans.start_type</code>.
+     */
+    public void setStartType(String value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>day_spans.start_type</code>.
+     */
+    public String getStartType() {
+        return (String) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -181,7 +209,7 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
     /**
      * Create a detached, initialised DaySpansRecord
      */
-    public DaySpansRecord(Long id, Long dayPlanId, Integer position, String spanType, String name, Integer windowMinutes, Integer gapSeconds, Integer interlaced, Integer autoAdvance, Integer countEarlierDays) {
+    public DaySpansRecord(Long id, Long dayPlanId, Integer position, String spanType, String name, Integer windowMinutes, Integer gapSeconds, Integer interlaced, Integer autoAdvance, Integer countEarlierDays, Integer heatMinutes, String startType) {
         super(DaySpans.DAY_SPANS);
 
         setId(id);
@@ -194,6 +222,8 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
         setInterlaced(interlaced);
         setAutoAdvance(autoAdvance);
         setCountEarlierDays(countEarlierDays);
+        setHeatMinutes(heatMinutes);
+        setStartType(startType);
         resetTouchedOnNotNull();
     }
 }

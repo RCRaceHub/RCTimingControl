@@ -127,7 +127,7 @@ public class RaceClockService {
         EventClass eventClass = race.getEventClassId() == null ? null
                 : eventClassRepository.findById(race.getEventClassId()).orElse(null);
         return roundRepository.findById(race.getRoundId())
-                .map(round -> raceFormatService.startType(eventClass, round.getType())).orElse(null);
+                .map(round -> raceFormatService.startType(eventClass, round)).orElse(null);
     }
 
     /**
@@ -253,7 +253,7 @@ public class RaceClockService {
         }
         return roundRepository.findById(race.getRoundId())
                 .flatMap(round -> eventClassRepository.findById(race.getEventClassId())
-                        .map(eventClass -> raceFormatService.raceDurationMs(eventClass, round.getType())))
+                        .map(eventClass -> raceFormatService.raceDurationMs(eventClass, round)))
                 .orElse(null);
     }
 

@@ -153,7 +153,7 @@ public class RaceStateMachineService {
         if (eventClass == null) {
             return;
         }
-        race.setStartType(raceFormatService.startType(eventClass, round.getType()));
+        race.setStartType(raceFormatService.startType(eventClass, round));
     }
 
     /** Starts the race, or resumes a stopped one: a resume keeps the first start time, so the clock carries on. */

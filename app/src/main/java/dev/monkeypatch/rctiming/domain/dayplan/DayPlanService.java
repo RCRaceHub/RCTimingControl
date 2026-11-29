@@ -110,6 +110,8 @@ public class DayPlanService {
                 span.setInterlaced(s.interlaced());
                 span.setAutoAdvance(s.autoAdvance());
                 span.setCountEarlierDays(s.countEarlierDays());
+                span.setHeatMinutes(s.heatMinutes());
+                span.setStartType(s.startType());
                 spans.save(span);
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {
@@ -194,6 +196,7 @@ public class DayPlanService {
     private static final int MAX_GROUPS = 12;
     private static final int MAX_MINUTES = 24 * 60;
     private static final int MAX_NAME = 80;
+    private static final int MAX_HEAT_MINUTES = 240;
 
     private static void validate(DayPlanSpec spec, Set<Long> eventClassIds) {
         if (spec == null || spec.days() == null || spec.days().size() > MAX_DAYS) {
@@ -219,6 +222,12 @@ public class DayPlanService {
                 }
                 if (span.name() != null && span.name().length() > MAX_NAME) {
                     throw new IllegalArgumentException("A span name is too long");
+                }
+                if ((span.heatMinutes() != null || span.startType() != null) && !span.type().isPractice()) {
+                    throw new IllegalArgumentException("Only a practice span can set its own heat length or start");
+                }
+                if (span.heatMinutes() != null && (span.heatMinutes() < 1 || span.heatMinutes() > MAX_HEAT_MINUTES)) {
+                    throw new IllegalArgumentException("A heat is from 1 to " + MAX_HEAT_MINUTES + " minutes");
                 }
                 List<DayPlanSpec.Group> spanGroups = span.groups() == null ? List.of() : span.groups();
                 if (!span.type().holdsGroups() && !spanGroups.isEmpty()) {

@@ -111,6 +111,16 @@ public class DaySpans extends TableImpl<DaySpansRecord> {
      */
     public final TableField<DaySpansRecord, Integer> COUNT_EARLIER_DAYS = createField(DSL.name("count_earlier_days"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>day_spans.heat_minutes</code>.
+     */
+    public final TableField<DaySpansRecord, Integer> HEAT_MINUTES = createField(DSL.name("heat_minutes"), SQLDataType.INTEGER, this, "");
+
+    /**
+     * The column <code>day_spans.start_type</code>.
+     */
+    public final TableField<DaySpansRecord, String> START_TYPE = createField(DSL.name("start_type"), SQLDataType.VARCHAR(20), this, "");
+
     private DaySpans(Name alias, Table<DaySpansRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

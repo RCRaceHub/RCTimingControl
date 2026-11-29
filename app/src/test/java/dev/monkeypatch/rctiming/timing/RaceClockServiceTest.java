@@ -52,7 +52,7 @@ class RaceClockServiceTest {
         when(raceRepository.findById(RACE_ID)).thenReturn(Optional.of(race));
         when(roundRepository.findById(3L)).thenReturn(Optional.of(round));
         when(eventClassRepository.findById(4L)).thenReturn(Optional.of(eventClass));
-        when(raceFormatService.raceDurationMs(any(), eq(RoundType.QUALIFIER))).thenReturn(300_000L);
+        when(raceFormatService.raceDurationMs(any(), any(Round.class))).thenReturn(300_000L);
     }
 
     @Test

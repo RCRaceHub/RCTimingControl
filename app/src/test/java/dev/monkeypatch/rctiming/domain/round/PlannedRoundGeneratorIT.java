@@ -291,6 +291,25 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aPracticeSpansOwnStartIsUsedForItsRacesAndNotForQualifying() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false, 4, StartType.STAGGER,
+                        List.of(new DayPlanSpec.Group("P", 1, false, List.of(a), RULES))),
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        assertThat(raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId()).get(0).getStartType())
+                .isEqualTo(StartType.STAGGER);
+        assertThat(raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId()).get(0).getStartType())
+                .isEqualTo(StartType.GRID);
+    }
+
+    @Test
     void aGroupsRulesReplaceAClassesOverrideAndTemplate() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);
