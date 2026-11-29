@@ -72,6 +72,9 @@ export const adminQueryKeys = {
   audit: {
     page: (filter: object, page: number) => ['admin', 'audit', filter, page] as const,
   },
+  dayPlan: {
+    forEvent: (eventId: number) => ['admin', 'events', eventId, 'day-plan'] as const,
+  },
   experimental: {
     settings: () => ['admin', 'experimental'] as const,
   },

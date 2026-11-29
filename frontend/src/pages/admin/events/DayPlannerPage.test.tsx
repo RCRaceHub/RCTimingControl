@@ -1,0 +1,63 @@
+import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import DayPlannerPage from './DayPlannerPage';
+
+const mocks = vi.hoisted(() => ({
+  experimental: vi.fn(),
+  event: vi.fn(),
+  plan: vi.fn(),
+}));
+
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
+vi.mock('@/hooks/admin/useAdminEvents', () => ({ useAdminEventDetail: mocks.event }));
+vi.mock('@/hooks/admin/useAdminEventClasses', () => ({ useRacingClasses: () => ({ data: [{ id: 5, name: '2WD 10th' }] }) }));
+vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
+  useDayPlan: mocks.plan,
+  useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
+
+function renderPage() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/admin/events/3/planner']}>
+        <Routes><Route path="/admin/events/:id/planner" element={<DayPlannerPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('DayPlannerPage', () => {
+  beforeEach(() => {
+    mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: true } });
+    mocks.event.mockReturnValue({ isLoading: false, isError: false, data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5 }] } });
+    mocks.plan.mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        eventId: 3, problems: ['The plan has no finals span'],
+        days: [{ planDate: null, startMinute: 540, spans: [
+          { type: 'QUALIFYING', name: null, windowMinutes: 120, gapSeconds: 120, interlaced: true, autoAdvance: true, countEarlierDays: false,
+            groups: [{ name: 'Group 1', rounds: 3, eventClassIds: [9], rules: null }] },
+        ] }],
+      },
+    });
+  });
+
+  it('shows the spans with their times, the estimated end and what is missing', () => {
+    renderPage();
+
+    expect(screen.getAllByText('Qualifying').length).toBeGreaterThan(0);
+    expect(screen.getByText('Estimated end').nextElementSibling).toHaveTextContent('11:00');
+    expect(screen.getByText(/The plan has no finals span/)).toBeInTheDocument();
+    expect(screen.getByLabelText('2WD 10th')).toBeChecked();
+  });
+
+  it('says the planner is switched off when the experimental switch is off', () => {
+    mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: false } });
+    renderPage();
+
+    expect(screen.getByText(/switched off/)).toBeInTheDocument();
+  });
+});
