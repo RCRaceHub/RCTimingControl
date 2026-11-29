@@ -54,6 +54,15 @@ describe('DayPlannerPage', () => {
     });
   });
 
+  it('starts a new span on one group after the other', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /One-off race/ }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'One-off race' }));
+
+    expect(screen.getByRole('button', { name: 'One group after the other' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows the spans with their times, the estimated end and what is missing', () => {
     renderPage();
 

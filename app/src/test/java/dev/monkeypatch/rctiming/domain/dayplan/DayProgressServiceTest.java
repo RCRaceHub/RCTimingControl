@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -78,6 +79,7 @@ class DayProgressServiceTest {
         when(experimental.get()).thenReturn(ExperimentalSettings.defaults());
 
         assertThat(serviceAt(9, 0).progress(EVENT).planned()).isFalse();
+        assertThat(serviceAt(9, 0).progress(EVENT).raceSpans()).isEmpty();
     }
 
     @Test
@@ -145,9 +147,10 @@ class DayProgressServiceTest {
 
         var progress = serviceAt(10, 0).progress(EVENT);
 
-        assertThat(progress.raceSpans()).extracting(DayProgressService.RaceSpan::name, DayProgressService.RaceSpan::dayNumber,
-                DayProgressService.RaceSpan::raceIds).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("Qualifying", 1, List.of(10L, 11L)),
-                org.assertj.core.groups.Tuple.tuple("Finals", 2, List.of(12L)));
+        assertThat(progress.raceSpans())
+                .extracting(DayProgressService.RaceSpan::name, DayProgressService.RaceSpan::dayNumber,
+                        DayProgressService.RaceSpan::raceIds).containsExactly(
+                tuple("Qualifying", 1, List.of(10L, 11L)),
+                tuple("Finals", 2, List.of(12L)));
     }
 }

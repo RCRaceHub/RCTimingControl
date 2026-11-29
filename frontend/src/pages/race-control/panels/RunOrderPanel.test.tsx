@@ -107,4 +107,12 @@ describe('RunOrderPanel grouping (#770)', () => {
     expect(screen.getByTestId('run-order-day')).toHaveTextContent('End of day 1 · Start of day 2');
     expect(screen.getAllByTestId('run-order-span').map((h) => h.textContent)).toEqual(['Qualifying', 'Finals']);
   });
+
+  it('still marks the day change when a race with no span sits between the two days', () => {
+    const items = [item({ raceId: 1 }), item({ raceId: 2, roundNumber: 2 }), item({ raceId: 3, roundType: 'FINAL', roundNumber: 1 })];
+    const spanOfRace = new Map([[1, { id: 1, name: 'Qualifying', day: 1 }], [3, { id: 2, name: 'Finals', day: 2 }]]);
+    render(<RunOrderPanel items={items} selectedRaceId={null} onSelect={vi.fn()} spanOfRace={spanOfRace} />);
+
+    expect(screen.getByTestId('run-order-day')).toHaveTextContent('End of day 1 · Start of day 2');
+  });
 });
