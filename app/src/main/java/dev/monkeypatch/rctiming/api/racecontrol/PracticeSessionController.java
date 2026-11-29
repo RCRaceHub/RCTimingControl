@@ -63,7 +63,7 @@ public class PracticeSessionController {
     public ResponseEntity<PracticeSessionDto> create(
             @RequestBody @Valid PracticeSessionCreateRequest request) {
         PracticeSessionDto session = sessionService.create(CurrentOfficial.actor(), request.name(), request.eventId(),
-                request.bestLapN(), request.pauseSeconds());
+                request.bestLapN(), request.pauseSeconds(), request.daySpanId());
         return ResponseEntity.status(HttpStatus.CREATED).body(session);
     }
 

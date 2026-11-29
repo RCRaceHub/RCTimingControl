@@ -108,12 +108,6 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
         <>
           <div className="flex flex-wrap gap-6">
             <div className="space-y-1">
-              <div className="text-xs uppercase text-muted-foreground">Heat order</div>
-              <Segmented label="Heat order" value={span.interlaced} disabled={readOnly}
-                options={[{ value: true, label: 'Interlaced' }, { value: false, label: 'One group after the other' }]}
-                onChange={interlaced => onChange({ interlaced })} />
-            </div>
-            <div className="space-y-1">
               <div className="text-xs uppercase text-muted-foreground">When this span ends</div>
               <Segmented label="When this span ends" value={span.autoAdvance} disabled={readOnly}
                 options={[{ value: true, label: 'Carry straight on' }, { value: false, label: 'Wait for me' }]}

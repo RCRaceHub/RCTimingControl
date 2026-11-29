@@ -364,7 +364,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void qualifyingRoundsRepeatEachGroupsHeatsAndInterlaceThem() {
+    void qualifyingRoundsRepeatEachGroupsHeatsAndRunOneGroupAfterTheOtherEvenIfSavedInterlaced() {
         Long eventId = newEvent();
         Long big = newClassWithEntries(eventId, 7);   // splits into 2 heats at a maximum of 4 cars
         Long small = newClassWithEntries(eventId, 3); // one heat
@@ -382,9 +382,9 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
         assertThat(rounds).extracting(Round::getDaySpanId).containsOnly(spanId);
         List<Race> first = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId());
-        // two heats of Big and one of Small, interlaced: Big 1, Small 1, Big 2
-        assertThat(first).extracting(Race::getEventClassId).containsExactly(big, small, big);
-        assertThat(first).extracting(Race::getHeatNumber).containsExactly(1, 1, 2);
+        // two heats of Big and one of Small, one group after the other: Big 1, Big 2, Small 1
+        assertThat(first).extracting(Race::getEventClassId).containsExactly(big, big, small);
+        assertThat(first).extracting(Race::getHeatNumber).containsExactly(1, 2, 1);
         List<Race> second = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId());
         assertThat(second).extracting(Race::getEventClassId).containsExactly(big, big);
     }

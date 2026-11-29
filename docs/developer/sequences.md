@@ -588,3 +588,25 @@ sequenceDiagram
     S->>S: rewrite days, spans, groups (groups keep no rules)
     S-->>UI: plan with classFormats
 ```
+
+## Day plan: a free practice span runs an open practice session
+
+A free practice span makes no heats, so the day plan cannot tell it has been run from races. Race control starts an open practice session tied to the span, and the span counts as run once that session has stopped.
+
+```mermaid
+sequenceDiagram
+    actor Director
+    participant Banner as DayProgressBanner
+    participant API as PracticeSessionController
+    participant Svc as PracticeSessionService
+    participant Prog as DayProgressService
+
+    Director->>Banner: Start practice session (current span is free practice)
+    Banner->>API: POST /practice-sessions {eventId, daySpanId}
+    API->>Svc: create (the span must be a free practice span of the event)
+    Banner->>API: POST /practice-sessions/{id}/start
+    Director->>Banner: Back to the run order
+    Banner->>API: POST /practice-sessions/{id}/stop
+    Note over Prog: practice_sessions.day_span_id marks the span run once its session is STOPPED,<br/>or once a later span of the day has started a race
+    Prog-->>Banner: the next span is CURRENT
+```

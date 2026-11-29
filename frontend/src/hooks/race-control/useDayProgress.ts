@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getApiErrorMessage } from '@/lib/errors';
 import { getDayProgress, skipDaySpan, type DayProgressDto } from '@/lib/raceControlApi';
+import { createSession, startSession } from '@/lib/practiceApi';
 import { raceControlQueryKeys } from './raceControlQueryKeys';
 
 /**
@@ -29,5 +30,24 @@ export function useSkipDaySpan(eventId: number) {
       queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
     },
     onError: (err) => toast.error(`Skip failed: ${getApiErrorMessage(err, 'try again.')}`),
+  });
+}
+
+/**
+ * Starts the open practice session for a free practice span of the day plan: makes a session tied to the span and
+ * starts it, then the screen goes to it. A race running stops it with the server's message.
+ */
+export function useStartDayPractice(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ spanId, name }: { spanId: number; name: string }) => {
+      // The span keeps one open session, so this may be one already started
+      const session = await createSession({ name, eventId, daySpanId: spanId });
+      return session.status === 'IDLE' ? startSession(session.id) : session;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.dayProgress(eventId) });
+    },
+    onError: (err) => toast.error(`Could not start practice: ${getApiErrorMessage(err, 'try again.')}`),
   });
 }

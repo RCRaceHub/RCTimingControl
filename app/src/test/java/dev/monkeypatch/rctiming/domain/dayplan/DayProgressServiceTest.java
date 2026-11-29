@@ -153,4 +153,60 @@ class DayProgressServiceTest {
                 tuple("Qualifying", 1, List.of(10L, 11L)),
                 tuple("Finals", 2, List.of(12L)));
     }
+
+    private void planWithFreePracticeFirst() {
+        DayPlan plan = new DayPlan();
+        plan.setDayNumber(1);
+        plan.setStartMinute(540);
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(new DayPlanView.Day(plan, List.of(
+                span(1, SpanType.FREE_PRACTICE, "Free practice", 30, false, true),
+                span(2, SpanType.QUALIFYING, "Qualifying", 50, true, true))))));
+    }
+
+    @Test
+    void aFreePracticeSpanIsCurrentUntilItsSessionIsStopped() {
+        planWithFreePracticeFirst();
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(2L, new SpanRaces(3, 0, 0, 3, List.of(7L))));
+
+        var before = serviceAt(9, 0).progress(EVENT);
+        assertThat(before.spans().get(0).state()).isEqualTo(DayProgressService.SpanState.CURRENT);
+        assertThat(before.spans().get(0).practiceSessionId()).isNull();
+
+        when(races.practiceBySpan(EVENT)).thenReturn(Map.of(1L, new DayProgressQuery.PracticeRun(40L, true, false)));
+        var running = serviceAt(9, 10).progress(EVENT);
+        assertThat(running.spans().get(0).state()).isEqualTo(DayProgressService.SpanState.CURRENT);
+        assertThat(running.spans().get(0).practiceSessionId()).isEqualTo(40L);
+        assertThat(running.spans().get(0).practiceRunning()).isTrue();
+
+        when(races.practiceBySpan(EVENT)).thenReturn(Map.of(1L, new DayProgressQuery.PracticeRun(40L, false, true)));
+        var after = serviceAt(9, 35).progress(EVENT);
+        assertThat(after.spans().get(0).state()).isEqualTo(DayProgressService.SpanState.DONE);
+        assertThat(after.spans().get(1).state()).isEqualTo(DayProgressService.SpanState.CURRENT);
+    }
+
+    @Test
+    void aFreePracticeSpanIsLeftBehindOnceALaterSpanHasStarted() {
+        planWithFreePracticeFirst();
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(2L, new SpanRaces(3, 1, 0, 2, List.of(7L))));
+
+        assertThat(serviceAt(9, 40).progress(EVENT).spans().get(0).state())
+                .isEqualTo(DayProgressService.SpanState.DONE);
+    }
+
+    @Test
+    void aFreePracticeSpanIsNeverBehindAndKeepsTheDayOpen() {
+        DayPlan plan = new DayPlan();
+        plan.setDayNumber(1);
+        plan.setStartMinute(540);
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(new DayPlanView.Day(plan, List.of(
+                span(1, SpanType.QUALIFYING, "Qualifying", 50, true, true),
+                span(2, SpanType.FREE_PRACTICE, "Free practice", 30, false, true))))));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(3, 3, 3, 0, List.of(7L))));
+
+        var progress = serviceAt(10, 15).progress(EVENT);
+
+        assertThat(progress.spans().get(1).state()).isEqualTo(DayProgressService.SpanState.CURRENT);
+        assertThat(progress.behindMinutes()).isZero();
+        assertThat(progress.complete()).isFalse();
+    }
 }

@@ -26,7 +26,7 @@ By default each class in a group still races its own heats and has its own resul
 
 A class is in one group per span. Choosing another group in the **Classes by span** grid moves it. A class has one set of rules, so keep the rules the same for it in every span it appears in; a plan that gives one class different rules in two spans is listed under **Still to do** and heats are not made from it.
 
-**Interlaced or one after the other.** For a span with several groups, **Heat order** chooses whether round 1 of every group runs before round 2 of any (**Interlaced**), or one group runs all its rounds before the next starts (**One group after the other**). Finals spans have the same switch. A new span starts on **One group after the other**.
+**Heat order.** For a span with several groups, one group runs all its rounds before the next starts. Interlacing the groups' heats is not offered.
 
 **The run order in race control.** Race control's run order groups the heats under their span's name, for every day of a meeting. Where a meeting moves from one day to the next, a bar across the list reads "End of day 1 · Start of day 2".
 
@@ -34,7 +34,7 @@ A class is in one group per span. Choosing another group in the **Classes by spa
 
 A practice span has one button, **Practice**, and its **Practice type** chooses what it is:
 
-- **Free practice** is time on the track to run the car and set it up. It makes no heats and nothing is scored.
+- **Free practice** is time on the track to run the car and set it up. It makes no heats and nothing is scored. On the day, when the plan reaches it, race control's **Day plan** box shows **Start practice session**. It opens an open practice session (the same as under **Practice**) and takes you to it. When the time is spent, press **Back to the run order** on the session page: it stops the practice and returns to race control, and the day moves on to the next span. A race that starts stops practice by itself, and the day moves on if a later span has already started a race.
 - **Timed practice** makes timed practice heats with the drivers in them, like seeded practice. The results are kept, but they are not used to seed qualifying.
 - **Seeded practice** makes timed practice heats for every class whose results seed qualifying. Timed and seeded practice can have their own **Practice heat length** and **Practice start**, so a three minute rolling practice can sit in front of five minute staggered qualifying. Left on **Class rules**, it uses the group's rules. To seed qualifying from practice, wait until every practice heat has finished, then press **Seed qualifying from practice** under **Make the heats**. The qualifying heats that have not been called are dealt again by practice result, so the quickest drivers are spread across the heats, and each driver's car number and grid place follow the new heat. What counts as quickest is the event's **practice ranking**, the same one the practice board uses: fastest lap, or the best 2 or 3 laps in a row. Drivers with no practice time keep their place in the old seeding, so pressing it twice changes nothing. A day can hold free practice as well: it makes no heats and does not get in the way. The button does nothing on its own, leaves qualifying rounds that have already been run alone, and is refused once a qualifying heat has been called or while a practice heat is still running. Without it, qualifying is seeded from the championship standing where the event has a championship (drivers with no points at the bottom), otherwise as entered.
 

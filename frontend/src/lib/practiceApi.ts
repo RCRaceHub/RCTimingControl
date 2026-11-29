@@ -17,6 +17,8 @@ export interface PracticeSessionDto {
   stoppedAt: string | null;
   /** A race is running, so the session can't be started: practice and a race share the decoder */
   raceRunning: boolean;
+  /** The free practice span of the day plan this session runs, or null */
+  daySpanId: number | null;
 }
 
 export interface PracticeTimingRowDto {
@@ -38,6 +40,8 @@ export interface CreateSessionRequest {
   eventId?: number;
   bestLapN?: number;
   pauseSeconds?: number;
+  /** The free practice span of the event's day plan this session runs */
+  daySpanId?: number;
 }
 
 /** Name a transponder in a session: an existing competitor, or a new walk-in made from a name. */

@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { DayProgressBanner } from './DayProgressBanner';
 import { behindText, clockText } from '@/lib/dayClock';
 import { getDayProgress, skipDaySpan, type DayProgressDto } from '@/lib/raceControlApi';
+import { createSession, startSession } from '@/lib/practiceApi';
 
 vi.mock('@/lib/raceControlApi', () => ({ getDayProgress: vi.fn(), skipDaySpan: vi.fn() }));
+vi.mock('@/lib/practiceApi', () => ({ createSession: vi.fn(), startSession: vi.fn() }));
 
 const base: DayProgressDto = {
   planned: true,
@@ -19,13 +22,13 @@ const base: DayProgressDto = {
   spans: [
     { id: 1, name: 'Qualifying', type: 'QUALIFYING', plannedStart: 540, plannedEnd: 600, racesTotal: 10, racesFinished: 4,
       racesPending: 5, raceIds: [1, 2],
-      autoAdvance: false, state: 'CURRENT' },
+      autoAdvance: false, state: 'CURRENT', practiceSessionId: null, practiceRunning: false },
     { id: 2, name: 'Lunch', type: 'BREAK', plannedStart: 600, plannedEnd: 630, racesTotal: 0, racesFinished: 0,
       racesPending: 0, raceIds: [],
-      autoAdvance: true, state: 'LATER' },
+      autoAdvance: true, state: 'LATER', practiceSessionId: null, practiceRunning: false },
     { id: 3, name: 'Finals', type: 'FINALS', plannedStart: 630, plannedEnd: 720, racesTotal: 0, racesFinished: 0,
       racesPending: 0, raceIds: [],
-      autoAdvance: true, state: 'LATER' },
+      autoAdvance: true, state: 'LATER', practiceSessionId: null, practiceRunning: false },
   ],
 };
 
@@ -33,7 +36,9 @@ function renderBanner(canControl = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <DayProgressBanner eventId={5} autoRunning={false} canControl={canControl} />
+      <MemoryRouter>
+        <DayProgressBanner eventId={5} autoRunning={false} canControl={canControl} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -95,5 +100,36 @@ describe('DayProgressBanner', () => {
     expect(behindText(0, true)).toBe('on time');
     expect(behindText(-7, true)).toBe('7 min ahead');
     expect(behindText(0, false)).toBe('not started');
+  });
+
+  const freePracticeFirst = (running: boolean): DayProgressDto => ({
+    ...base,
+    spans: [
+      { id: 7, name: 'free practice', type: 'FREE_PRACTICE', plannedStart: 540, plannedEnd: 570, racesTotal: 0,
+        racesFinished: 0, racesPending: 0, raceIds: [], autoAdvance: true, state: 'CURRENT',
+        practiceSessionId: running ? 40 : null, practiceRunning: running },
+      base.spans[0],
+    ],
+  });
+
+  it('starts the open practice session from a free practice span', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(freePracticeFirst(false));
+    vi.mocked(createSession).mockResolvedValue({ id: 40, status: 'IDLE' } as never);
+    vi.mocked(startSession).mockResolvedValue({ id: 40 } as never);
+    renderBanner();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start practice session' }));
+
+    await waitFor(() => expect(startSession).toHaveBeenCalledWith(40));
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ eventId: 5, daySpanId: 7 }));
+  });
+
+  it('links to the practice session while it is running', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(freePracticeFirst(true));
+    renderBanner();
+
+    expect(await screen.findByRole('link', { name: 'Open the practice session' }))
+      .toHaveAttribute('href', '/race-control/practice/40');
+    expect(screen.queryByRole('button', { name: 'Start practice session' })).not.toBeInTheDocument();
   });
 });
