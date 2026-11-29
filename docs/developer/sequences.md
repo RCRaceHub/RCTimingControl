@@ -519,3 +519,27 @@ sequenceDiagram
 ```
 
 RaceHub is only ever asked, never called. See [racehub-expectations.md](../racehub-expectations.md#finding-events-ready-for-timing).
+
+## Auto run at the end of a day plan span
+
+With the experimental day planner on, a plan-driven round records its span (`rounds.day_span_id`). When a race finishes, auto run notes the span it belonged to. Planning the next race, it asks `SpanHandover` whether to hold between the two spans: only when the span that ended is set to wait for the director. The Auto run panel's Confirm button is the ordinary `go` call.
+
+```mermaid
+sequenceDiagram
+    participant SM as RaceStateMachineService
+    participant AR as AutoRunService
+    participant SH as SpanHandover
+    participant UI as Race control
+    SM->>AR: RaceStatusChangedEvent FINISHED
+    AR->>AR: remember the finished race's span id, replan
+    AR->>SH: holdBetween(finishedSpan, nextSpan)
+    alt span ends with autoAdvance off
+        SH-->>AR: Hold(next span name)
+        AR->>UI: HELD, SPAN_HANDOVER, Confirm button
+        UI->>AR: POST go (director confirms)
+        AR->>AR: release, count down to the next heat
+    else autoAdvance on, same span, no plan or switch off
+        SH-->>AR: no hold
+        AR->>AR: count down after the usual gap
+    end
+```
