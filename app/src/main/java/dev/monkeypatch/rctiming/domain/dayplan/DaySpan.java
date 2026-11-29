@@ -27,6 +27,7 @@ public class DaySpan {
     private Integer heatMinutes;
     private StartType startType;
     private boolean seedsQualifying = true;
+    private boolean autoLength;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -66,4 +67,6 @@ public class DaySpan {
 
     public boolean isSeedsQualifying() { return seedsQualifying; }
     public void setSeedsQualifying(boolean seedsQualifying) { this.seedsQualifying = seedsQualifying; }
+    public boolean isAutoLength() { return autoLength; }
+    public void setAutoLength(boolean autoLength) { this.autoLength = autoLength; }
 }

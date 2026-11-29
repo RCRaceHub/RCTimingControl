@@ -18,4 +18,16 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = ShikabaneConfig.class,    name = "SHIKABANE")
 })
 public sealed interface RaceFormatConfig
-    permits TimedRaceConfig, BumpUpConfig, PointsFinalsConfig, ShikabaneConfig {}
+    permits TimedRaceConfig, BumpUpConfig, PointsFinalsConfig, ShikabaneConfig {
+
+    /** The most cars in a heat a format starts with, and the number a saved config without one reads as. */
+    int DEFAULT_MAX_CARS_PER_HEAT = 6;
+
+    /**
+     * The most cars in one qualifying or practice heat (#869). The round generator and the planner's length estimate
+     * start from it; a timed format, which is one race, answers the default and nothing reads it.
+     */
+    default int maxCarsPerHeat() {
+        return DEFAULT_MAX_CARS_PER_HEAT;
+    }
+}

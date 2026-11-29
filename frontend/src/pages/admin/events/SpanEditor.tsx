@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig } from '@/lib/adminApi';
+import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassFormatSlices } from './ClassFormatSlices';
 import { PRACTICE_KINDS, practiceKind, type PracticeKind } from './dayPlanTimes';
 
@@ -52,6 +52,11 @@ interface Props {
   /** The race format each event class runs to, by event class id. */
   classFormats: Record<number, RaceFormatConfig>;
   onChangeClassFormat: (eventClassId: number, format: RaceFormatConfig) => void;
+  /** The last estimate asked for this span, or null before one has been. */
+  estimate: SpanEstimateDto | null;
+  estimating: boolean;
+  /** Asks for an estimate of the whole plan; with `apply` the suggested length is also put in this span's window. */
+  onEstimate: (apply: boolean) => void;
   onChange: (patch: Partial<DayPlanSpanDto>) => void;
   onMove: (by: number) => void;
   onRemove: () => void;
@@ -62,7 +67,7 @@ interface Props {
  * the practice heat length and start, and its class groups. Shown when a block on the timeline is opened (#873).
  * It edits the plan held by the page and saves nothing itself.
  */
-export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly, classFormats, onChangeClassFormat, onChange, onMove, onRemove }: Props) {
+export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly, classFormats, onChangeClassFormat, estimate, estimating, onEstimate, onChange, onMove, onRemove }: Props) {
   const changeGroup = (groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
     onChange({ groups: span.groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)) });
 
@@ -75,7 +80,8 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
         <Input
           id={`window-${spanIndex}`} type="number" min={0} className="w-20" value={span.windowMinutes}
           disabled={readOnly}
-          onChange={e => onChange({ windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+          // A length typed by hand takes the span off Auto, which would otherwise work it out again on opening
+          onChange={e => onChange({ windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))), autoLength: false })}
         />
         {!readOnly && (
           <>
@@ -89,6 +95,46 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
           </>
         )}
       </div>
+
+      {span.type !== 'FREE_PRACTICE' && span.type !== 'BREAK' && (
+        <div className="space-y-2 rounded-md border bg-muted/40 p-3" data-testid="span-estimate">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" variant="outline" disabled={estimating} onClick={() => onEstimate(false)}>Estimate</Button>
+            <div className="flex items-center gap-2">
+              <Checkbox id={`auto-length-${spanIndex}`} checked={span.autoLength === true} disabled={readOnly}
+                onCheckedChange={checked => (checked === true ? onEstimate(true) : onChange({ autoLength: false }))} />
+              <Label htmlFor={`auto-length-${spanIndex}`} className="text-xs">
+                Auto: keep the length up to date from the entries
+              </Label>
+            </div>
+          </div>
+          {estimate && estimate.minutes === null && (
+            <p className="text-xs text-muted-foreground">Nothing to estimate yet: none of this span's classes has entries.</p>
+          )}
+          {estimate && estimate.minutes !== null && (
+            <div className="space-y-1 text-sm">
+              <div className="font-medium text-success">
+                Suggested: {estimate.minutes} min
+                <span className="font-normal text-muted-foreground"> (now {span.windowMinutes})</span>
+              </div>
+              <ul className="space-y-0.5 text-xs text-muted-foreground">
+                {estimate.lines.map((line, i) => (
+                  <li key={i}>
+                    {line.eventClassIds.map(id => eventClasses.find(c => c.id === id)?.name ?? `Class ${id}`).join(' + ')}: {line.working}
+                  </li>
+                ))}
+                {estimate.gapMinutes > 0 && <li>Gaps between races: {estimate.gapMinutes} min</li>}
+              </ul>
+              {!readOnly && (
+                <Button size="sm" disabled={estimate.minutes === span.windowMinutes}
+                  onClick={() => onChange({ windowMinutes: Math.min(1440, Math.max(1, estimate.minutes ?? 1)) })}>
+                  Apply {estimate.minutes} min
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {kind !== null && (
         <div className="space-y-1">

@@ -21,7 +21,7 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems,
     /** One span; {@code type} is the {@code SpanType} name. */
     public record SpanDto(Long id, String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                           boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                          boolean seedsQualifying, List<GroupDto> groups) {}
+                          boolean seedsQualifying, List<GroupDto> groups, boolean autoLength) {}
 
     /** One class group: its rounds, whether its classes mix in shared heats, member event classes and rules. */
     public record GroupDto(Long id, String name, int rounds, boolean mixClasses, List<Long> eventClassIds,
@@ -36,7 +36,8 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems,
                         span.span().isAutoAdvance(), span.span().isCountEarlierDays(),
                         span.span().getHeatMinutes(), span.span().getStartType(), span.span().isSeedsQualifying(),
                         span.groups().stream().map(g -> new GroupDto(g.group().getId(), g.group().getName(),
-                                g.group().getRounds(), g.group().isMixClasses(), g.eventClassIds(), g.group().getRules())).toList())).toList()))
+                                g.group().getRounds(), g.group().isMixClasses(), g.eventClassIds(), g.group().getRules())).toList(),
+                        span.span().isAutoLength())).toList()))
                 .toList();
         return new DayPlanDto(view.eventId(), days, problems, view.classFormats());
     }

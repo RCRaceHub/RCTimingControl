@@ -11,3 +11,4 @@ POST /api/v1/admin/racehub/test | READ-ONLY: asks RaceHub whether the address an
 POST /api/v1/race-control/race/{raceId}/skip-to | READ-ONLY: checks the run order, stores nothing
 POST /api/v1/race-control/race/{raceId}/featured-driver | READ-ONLY: sends a one-off message to the stream overlay, stores nothing
 POST /api/v1/setup/decoder-config/test | READ-ONLY: tries a decoder address, saves nothing
+POST /api/v1/admin/events/{eventId}/day-plan/estimate | READ-ONLY: works out suggested span lengths from the plan sent and the entries, stores nothing

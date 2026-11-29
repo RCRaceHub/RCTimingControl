@@ -85,7 +85,7 @@ public class EventRunOrderService {
      * @throws StateConflictException (HTTP 409) when the day planner switch is off, the event already has a run order
      *                                and {@code replace} is false, or the existing one has started
      */
-    public int generateFromPlan(Actor actor, Long eventId, int maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
+    public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
         if (!experimental.get().dayPlanner()) {
             throw new StateConflictException("The day planner is switched off. An admin turns it on under "
                     + "Experimental features");
@@ -103,7 +103,7 @@ public class EventRunOrderService {
         audit.entry(actor, replace ? "RUN_ORDER_REGENERATED" : "RUN_ORDER_GENERATED")
                 .entity("event", event.getId()).event(event.getId())
                 .summary((replace ? "Regenerated" : "Generated") + " the run order for " + event.getName()
-                        + " from its day plan: " + races + " races, up to " + maxCarsPerHeat + " cars a heat")
+                        + " from its day plan: " + races + " races, " + (maxCarsPerHeat == null ? "heats sized by each class's format" : "up to " + maxCarsPerHeat + " cars a heat"))
                 .after(after).record();
         return races;
     }

@@ -1,11 +1,13 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
+import dev.monkeypatch.rctiming.api.admin.dto.DayPlanEstimateResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
+import dev.monkeypatch.rctiming.domain.dayplan.DayPlanEstimateService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
 import dev.monkeypatch.rctiming.domain.round.PracticeSeedingService;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -35,9 +38,11 @@ public class DayPlanController {
     private final DayPlanService dayPlans;
     private final EventRunOrderService runOrder;
     private final PracticeSeedingService practiceSeeding;
+    private final DayPlanEstimateService estimates;
 
     public DayPlanController(DayPlanService dayPlans, EventRunOrderService runOrder,
-                             PracticeSeedingService practiceSeeding) {
+                             PracticeSeedingService practiceSeeding, DayPlanEstimateService estimates) {
+        this.estimates = estimates;
         this.dayPlans = dayPlans;
         this.runOrder = runOrder;
         this.practiceSeeding = practiceSeeding;
@@ -58,6 +63,21 @@ public class DayPlanController {
     @DirectorOrAdmin
     public DayPlanDto save(@PathVariable Long eventId, @RequestBody @Valid SaveDayPlanRequest request) {
         return DayPlanDto.from(dayPlans.replace(CurrentOfficial.actor(), eventId, request.toSpec()), dayPlans.problems(eventId));
+    }
+
+    /**
+     * Suggests a length for each span of the plan in the body, from the event's confirmed entries and the classes'
+     * formats; nothing is saved. {@code POST /estimate}; any official; 404 when there is no such event. The optional
+     * {@code minCarsPerHeat} query value is the generator's fewest cars for a heat of their own.
+     */
+    @PostMapping("/estimate")
+    @AnyOfficial
+    public DayPlanEstimateResponse estimate(@PathVariable Long eventId, @RequestBody @Valid SaveDayPlanRequest request,
+                                            @RequestParam(required = false) Integer minCarsPerHeat) {
+        if (minCarsPerHeat != null && (minCarsPerHeat < 1 || minCarsPerHeat > 64)) {
+            throw new IllegalArgumentException("Heat sizes must be between 1 and 64 cars");
+        }
+        return DayPlanEstimateResponse.from(estimates.estimate(eventId, request.toSpec(), minCarsPerHeat));
     }
 
     /**

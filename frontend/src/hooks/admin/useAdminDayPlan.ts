@@ -12,6 +12,14 @@ export function useDayPlan(eventId: number) {
   });
 }
 
+/** Suggests each span's length from the event's entries and the classes' formats, for the plan as it stands now (#869). */
+export function useEstimateDayPlan(eventId: number) {
+  return useMutation({
+    mutationFn: (vars: { days: DayPlanDayDto[]; classFormats: Record<number, RaceFormatConfig> }) =>
+      adminApi.dayPlan.estimate(eventId, vars.days, vars.classFormats),
+  });
+}
+
 /** Saves the whole plan and the classes' formats (race director or admin) and shows the server's copy. */
 export function useSaveDayPlan(eventId: number) {
   const queryClient = useQueryClient();
@@ -26,7 +34,7 @@ export function useSaveDayPlan(eventId: number) {
 export function useGenerateFromPlan(eventId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { maxCarsPerHeat: number; replace: boolean }) =>
+    mutationFn: (vars: { maxCarsPerHeat: number | null; replace: boolean }) =>
       adminApi.dayPlan.generate(eventId, vars.maxCarsPerHeat, vars.replace),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });

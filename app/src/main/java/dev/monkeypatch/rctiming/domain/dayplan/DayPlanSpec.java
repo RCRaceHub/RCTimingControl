@@ -37,11 +37,23 @@ public record DayPlanSpec(List<Day> days, Map<Long, RaceFormatConfig> classForma
      */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                       Boolean seedsQualifying, List<Group> groups) {
-        /** A missing group list means no groups, and a missing {@code seedsQualifying} means true. */
+                       Boolean seedsQualifying, List<Group> groups, Boolean autoLength) {
+        /**
+         * A missing group list means no groups, a missing {@code seedsQualifying} means true and a missing
+         * {@code autoLength} means false: the span's length is its window, set by hand.
+         */
         public Span {
             groups = groups == null ? List.of() : groups;
             seedsQualifying = seedsQualifying == null || seedsQualifying;
+            autoLength = autoLength != null && autoLength;
+        }
+
+        /** A span whose length is set by hand. */
+        public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                    boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                    Boolean seedsQualifying, List<Group> groups) {
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
+                    startType, seedsQualifying, groups, false);
         }
 
         /** A span with {@code seedsQualifying} defaulted to true, as every span was before timed practice. */
@@ -49,13 +61,13 @@ public record DayPlanSpec(List<Day> days, Map<Long, RaceFormatConfig> classForma
                     boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
                     List<Group> groups) {
             this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
-                    startType, true, groups);
+                    startType, true, groups, false);
         }
 
         /** A span that keeps its classes' format, as every span did before practice could set its own. */
         public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                     boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
-            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, null, null, true, groups);
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, null, null, true, groups, false);
         }
     }
 

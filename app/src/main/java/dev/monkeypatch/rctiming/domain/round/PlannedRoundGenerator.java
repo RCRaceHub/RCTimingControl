@@ -99,15 +99,16 @@ public class PlannedRoundGenerator {
      * empty finals of every finals span (grids are seeded after qualifying, as for the old generator).
      *
      * @param eventId        the event whose plan to use; the caller checks it exists and records the audit entry
-     * @param maxCarsPerHeat most cars in a heat; a group is split into enough heats to stay at or under this
+     * @param maxCarsPerHeat most cars in a heat; a group is split into enough heats to stay at or under this. Null
+     *                       lets each class use the most cars per heat set on its own format (#869)
      * @param minCarsPerHeat fewest cars worth a heat of their own: a group splits in two once it has this many for each
      * @return the number of races made
      * @throws IllegalArgumentException (HTTP 400) when a heat size is below 1
      * @throws StateConflictException (HTTP 409) when the event already has a run order, has no plan, or no group
      *                                of a practice or qualifying span has a confirmed driver
      */
-    public int generate(Long eventId, int maxCarsPerHeat, int minCarsPerHeat) {
-        if (maxCarsPerHeat < 1 || minCarsPerHeat < 1) {
+    public int generate(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
+        if ((maxCarsPerHeat != null && maxCarsPerHeat < 1) || minCarsPerHeat < 1) {
             throw new IllegalArgumentException("Heat sizes must be at least 1 car");
         }
         if (roundRepository.existsByEventId(eventId)) {
@@ -286,7 +287,7 @@ public class PlannedRoundGenerator {
     /** One group's heats (each a list of entry ids, in car order) and how many rounds it runs. */
     private record GroupHeats(EventClass representative, StartType startType, int rounds, List<List<Long>> heats) {}
 
-    private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, int maxCars, int minCars) {
+    private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, Integer maxCars, int minCars) {
         List<GroupHeats> out = new ArrayList<>();
         RoundType type = roundType(span.span().getSpanType());
         // A practice span's own start beats the group's rules; every other span starts as its rules say
@@ -321,7 +322,7 @@ public class PlannedRoundGenerator {
 
     /** Deals the drivers of {@code classes} into heats and adds them as one entry of {@code out}, if any drive. */
     private void addHeats(List<GroupHeats> out, Long eventId, DayPlanView.Group group, List<EventClass> classes,
-                          EventClass representative, RoundType type, StartType ownStart, int maxCars, int minCars,
+                          EventClass representative, RoundType type, StartType ownStart, Integer maxCars, int minCars,
                           boolean mixed) {
         List<Entry> entries = new ArrayList<>();
         Map<Long, Map<Long, Integer>> standings = new HashMap<>();
@@ -346,7 +347,11 @@ public class PlannedRoundGenerator {
                 .comparingInt((Entry e) -> e.getCompetitorId() == null ? Integer.MAX_VALUE
                         : standings.get(e.getEventClassId()).getOrDefault(e.getCompetitorId(), Integer.MAX_VALUE))
                 .thenComparingLong(Entry::getId));
-        int heatCount = RoundGeneratorService.heatCount(entries.size(), maxCars, minCars);
+        // The caller's number when given; else the most the group's first class's format allows
+        int carsInHeat = maxCars != null ? maxCars
+                : representative.getConfigSnapshot() != null ? representative.getConfigSnapshot().maxCarsPerHeat()
+                : RaceFormatConfig.DEFAULT_MAX_CARS_PER_HEAT;
+        int heatCount = RoundGeneratorService.heatCount(entries.size(), carsInHeat, minCars);
         List<List<Long>> heats = new ArrayList<>();
         for (int h = 0; h < heatCount; h++) {
             heats.add(new ArrayList<>());

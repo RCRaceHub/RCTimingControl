@@ -58,8 +58,27 @@ public record PointsFinalsConfig(
     boolean fillTopFirst,
     int finalLegs,
     int legsCounted,
-    Long scoringSystemId
+    Long scoringSystemId,
+    int maxCarsPerHeat
 ) implements RaceFormatConfig {
+
+    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    public PointsFinalsConfig {
+        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+    }
+
+    /** A config without a heat size. */
+    public PointsFinalsConfig(int qualifyingHeats, int finalsCount, int finalDurationMinutes,
+                              int heatDurationMinutes, StartType qualifyingStartType, StartType finalsStartType,
+                              QualifyingType qualifyingType, int racePaddingMinutes, int staggerIntervalSeconds,
+                              int bestHeatsCount, boolean splitTiedPlaces, boolean brcaQualifying,
+                              int maxRaceWindowSeconds, int carsPerFinal, boolean fillTopFirst, int finalLegs,
+                              int legsCounted, Long scoringSystemId) {
+        this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
+                splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
+                legsCounted, scoringSystemId, 0);
+    }
 
     /** A config set by hand, with no scoring system. */
     public PointsFinalsConfig(int qualifyingHeats, int finalsCount, int finalDurationMinutes,

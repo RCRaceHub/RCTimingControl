@@ -54,10 +54,14 @@ export interface BumpUpConfig {
   finalsRounds?: number;
   /** How many rounds of finals count towards the class result; 0 or absent means all. */
   finalsRoundsCounted?: number;
+  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
+  maxCarsPerHeat?: number;
 }
 
 export interface PointsFinalsConfig {
   type: 'POINTS_FINALS';
+  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
+  maxCarsPerHeat?: number;
   qualifyingHeats: number;
   finalsCount: number;
   finalDurationMinutes: number;
@@ -123,6 +127,8 @@ export interface ScoringSystemDto {
 
 export interface ShikabaneConfig {
   type: 'SHIKABANE';
+  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
+  maxCarsPerHeat?: number;
   heatDurationMinutes: number;
   startType: StartType;
   /** Start of a main; absent in older saved formats, which then use startType. */
@@ -1002,7 +1008,31 @@ export interface DayPlanSpanDto {
   startType?: StartType | null;
   /** Seeded practice only: false makes it a timed practice whose results do not seed qualifying. Missing means true. */
   seedsQualifying?: boolean;
+  /** True keeps the window up to date from the entries and formats each time the planner opens. Missing means false. */
+  autoLength?: boolean;
   groups: DayPlanGroupDto[];
+}
+
+/** One line of a span's estimate: what a class (or a mixed group) adds, and the working in words. */
+export interface SpanEstimateLineDto {
+  eventClassIds: number[];
+  entries: number;
+  races: number;
+  raceMinutes: number;
+  minutes: number;
+  working: string;
+}
+
+/** A span's suggested length in minutes, gaps included; `minutes` is null for a span that is not measured. */
+export interface SpanEstimateDto {
+  minutes: number | null;
+  gapMinutes: number;
+  lines: SpanEstimateLineDto[];
+}
+
+export interface DayPlanEstimateDto {
+  /** One per span of the plan sent, in plan order across the days. */
+  spans: SpanEstimateDto[];
 }
 
 export interface DayPlanDayDto {
@@ -1520,8 +1550,14 @@ export const adminApi = {
       api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
     save: (eventId: number, days: DayPlanDayDto[], classFormats: Record<number, RaceFormatConfig>) =>
       api.put<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`, { days, classFormats }).then(r => r.data),
-    /** Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started. */
-    generate: (eventId: number, maxCarsPerHeat: number, replace: boolean) =>
+    /** Suggests each span's length for the plan as it stands in the planner, saved or not; saves nothing. */
+    estimate: (eventId: number, days: DayPlanDayDto[], classFormats: Record<number, RaceFormatConfig>) =>
+      api.post<DayPlanEstimateDto>(`/api/v1/admin/events/${eventId}/day-plan/estimate`, { days, classFormats }).then(r => r.data),
+    /**
+     * Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started.
+     * Without `maxCarsPerHeat` each class uses the most cars per heat set on its format.
+     */
+    generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean) =>
       api.post<{ races: number }>(
         `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
       ).then(r => r.data),

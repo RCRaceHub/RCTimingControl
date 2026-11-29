@@ -249,6 +249,7 @@ public class DayPlanService {
                 span.setStartType(s.startType());
                 // Only a seeded practice span can be a timed one; every other type keeps the default
                 span.setSeedsQualifying(s.type() != SpanType.SEEDED_PRACTICE || s.seedsQualifying());
+                span.setAutoLength(s.autoLength() && s.type().holdsGroups());
                 spans.save(span);
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {

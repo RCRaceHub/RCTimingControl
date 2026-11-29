@@ -20,7 +20,7 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days,
 
     public record Span(@NotNull String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                       Boolean seedsQualifying, List<@NotNull @Valid Group> groups) {}
+                       Boolean seedsQualifying, List<@NotNull @Valid Group> groups, Boolean autoLength) {}
 
     public record Group(@NotNull String name, Integer rounds, boolean mixClasses, List<Long> eventClassIds,
                         RaceFormatConfig rules) {}
@@ -36,7 +36,8 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days,
                         s.windowMinutes(), s.gapSeconds(), s.interlaced(), s.autoAdvance(), s.countEarlierDays(),
                         s.heatMinutes(), s.startType(), s.seedsQualifying(),
                         s.groups() == null ? List.of() : s.groups().stream().map(g -> new DayPlanSpec.Group(
-                                g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList(), classFormats);
+                                g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList(),
+                        s.autoLength())).toList())).toList(), classFormats);
     }
 
     private static SpanType spanType(String name) {
