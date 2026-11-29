@@ -91,6 +91,28 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void savingThePlanAgainKeepsRoundsLinkedToSpansThatStayInPlace() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 3);
+        DayPlanSpec.Group group = new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(group)))))));
+        generator.generate(eventId, 4, 2);
+
+        // The same span with a longer window, then a plan without any qualifying span
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 90, 120, false, true, false, List.of(group)))))));
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
+                .extracting(Round::getDaySpanId).containsOnly(spanId);
+
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.FINALS, null, 90, 120, false, true, false, List.of(group)))))));
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
+                .extracting(Round::getDaySpanId).containsOnlyNulls();
+    }
+
+    @Test
     void dayProgressQueryCountsRacesBySpan() {
         Long eventId = newEvent();
         Long classId = newClassWithEntries(eventId, 3);

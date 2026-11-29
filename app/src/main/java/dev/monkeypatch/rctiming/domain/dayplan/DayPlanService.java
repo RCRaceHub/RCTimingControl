@@ -6,6 +6,8 @@ import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository.EventClassRef;
+import dev.monkeypatch.rctiming.domain.race.Round;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,15 +39,18 @@ public class DayPlanService {
     private final EventRepository events;
     private final EventClassRepository eventClasses;
     private final RaceFormatService raceFormats;
+    private final RoundRepository rounds;
 
     public DayPlanService(DayPlanRepository plans, DaySpanRepository spans, DayClassGroupRepository groups,
-                          EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats) {
+                          EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats,
+                          RoundRepository rounds) {
         this.plans = plans;
         this.spans = spans;
         this.groups = groups;
         this.events = events;
         this.eventClasses = eventClasses;
         this.raceFormats = raceFormats;
+        this.rounds = rounds;
     }
 
     /**
@@ -73,7 +78,9 @@ public class DayPlanService {
 
     /**
      * Replaces the event's whole plan with {@code spec}: the old days, spans and groups are deleted and the new ones
-     * written, in one transaction, so a refused plan leaves the old one in place.
+     * written, in one transaction, so a refused plan leaves the old one in place. A round already made from a span keeps
+     * its link to the new span of the same type in the same place of the same day, so saving the plan during the day does
+     * not cut heats off from their span; a round whose span is gone is left unlinked.
      *
      * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule listed on the class
      * @throws EntityNotFoundException (HTTP 404) when there is no such event
@@ -87,6 +94,16 @@ public class DayPlanService {
         }
         validate(spec, eventClassIds);
 
+        // Deleting a span unlinks the rounds made from it, so note where each round's span sat to relink it below
+        Map<Long, String> oldSpanSlots = new HashMap<>();
+        for (DayPlan old : plans.findByEventId(eventId)) {
+            for (DaySpan oldSpan : spans.findByDayPlanId(old.getId())) {
+                oldSpanSlots.put(oldSpan.getId(), slot(old.getDayNumber(), oldSpan.getPosition(), oldSpan.getSpanType()));
+            }
+        }
+        List<Round> linkedRounds = rounds.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .filter(r -> r.getDaySpanId() != null && oldSpanSlots.containsKey(r.getDaySpanId())).toList();
+        Map<String, Long> newSpanBySlot = new HashMap<>();
         for (DayPlan old : plans.findByEventId(eventId)) {
             plans.deleteById(old.getId());
         }
@@ -113,6 +130,7 @@ public class DayPlanService {
                 span.setHeatMinutes(s.heatMinutes());
                 span.setStartType(s.startType());
                 spans.save(span);
+                newSpanBySlot.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType()), span.getId());
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {
                     DayClassGroup group = new DayClassGroup();
@@ -127,7 +145,17 @@ public class DayPlanService {
                 }
             }
         }
+        // A round keeps its span when the plan still has a span of the same type in the same place of the same day
+        for (Round round : linkedRounds) {
+            Long relinked = newSpanBySlot.get(oldSpanSlots.get(round.getDaySpanId()));
+            round.setDaySpanId(relinked);
+            rounds.save(round);
+        }
         return get(eventId);
+    }
+
+    private static String slot(int dayNumber, int position, SpanType type) {
+        return dayNumber + "/" + position + "/" + type;
     }
 
     /**
