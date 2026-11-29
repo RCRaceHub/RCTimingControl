@@ -96,6 +96,10 @@ classDiagram
     class IncidentReport
 
     Event "1" --> "*" EventClass
+    Event "1" --> "*" DayPlan : experimental day planner
+    DayPlan "1" --> "*" DaySpan
+    DaySpan "1" --> "*" DayClassGroup
+    DayClassGroup "*" --> "*" EventClass : runs together to one set of rules
     RaceHubClassLink "*" --> "1" RacingClass : an import finds the event class through it
     RaceHubFormatLink "*" --> "1" RaceFormatTemplate : the meeting's RaceHub format picks the template for classes the import adds
     Event "1" --> "*" Round
@@ -195,6 +199,11 @@ The core of the SQLite schema (`app/src/main/resources/db/migration/sqlite`). Au
 erDiagram
     tracks ||--o{ events : "hosts"
     events ||--o{ event_classes : ""
+    events ||--o{ day_plans : "day planner, experimental"
+    day_plans ||--o{ day_spans : ""
+    day_spans ||--o{ day_class_groups : ""
+    day_class_groups ||--o{ day_group_classes : ""
+    event_classes ||--o{ day_group_classes : ""
     events ||--o{ rounds : ""
     events ||--o{ entries : ""
     events ||--o{ results_outbox : ""

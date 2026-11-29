@@ -16,11 +16,12 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ClubProfiles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
-import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayScreens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries;
@@ -31,8 +32,10 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties;
@@ -48,8 +51,8 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceFormatTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassLinks;
-import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubFormatLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassMappings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubFormatLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Races;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacingClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens;
@@ -57,6 +60,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Tracks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
@@ -146,6 +150,26 @@ public class DefaultSchema extends SchemaImpl {
     public final Competitors COMPETITORS = Competitors.COMPETITORS;
 
     /**
+     * The table <code>day_class_groups</code>.
+     */
+    public final DayClassGroups DAY_CLASS_GROUPS = DayClassGroups.DAY_CLASS_GROUPS;
+
+    /**
+     * The table <code>day_group_classes</code>.
+     */
+    public final DayGroupClasses DAY_GROUP_CLASSES = DayGroupClasses.DAY_GROUP_CLASSES;
+
+    /**
+     * The table <code>day_plans</code>.
+     */
+    public final DayPlans DAY_PLANS = DayPlans.DAY_PLANS;
+
+    /**
+     * The table <code>day_spans</code>.
+     */
+    public final DaySpans DAY_SPANS = DaySpans.DAY_SPANS;
+
+    /**
      * The table <code>decoder_loops</code>.
      */
     public final DecoderLoops DECODER_LOOPS = DecoderLoops.DECODER_LOOPS;
@@ -154,21 +178,6 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>display_message_settings</code>.
      */
     public final DisplayMessageSettings DISPLAY_MESSAGE_SETTINGS = DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS;
-
-    /**
-     * The table <code>experimental_settings</code>.
-     */
-    public final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
-
-    /**
-     * The table <code>split_decoders</code>.
-     */
-    public final SplitDecoders SPLIT_DECODERS = SplitDecoders.SPLIT_DECODERS;
-
-    /**
-     * The table <code>lap_sectors</code>.
-     */
-    public final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
 
     /**
      * The table <code>display_playlists</code>.
@@ -221,6 +230,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Events EVENTS = Events.EVENTS;
 
     /**
+     * The table <code>experimental_settings</code>.
+     */
+    public final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
+
+    /**
      * The table <code>governing_body_affiliations</code>.
      */
     public final GoverningBodyAffiliations GOVERNING_BODY_AFFILIATIONS = GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS;
@@ -229,6 +243,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>incident_reports</code>.
      */
     public final IncidentReports INCIDENT_REPORTS = IncidentReports.INCIDENT_REPORTS;
+
+    /**
+     * The table <code>lap_sectors</code>.
+     */
+    public final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
 
     /**
      * The table <code>marshal_absences</code>.
@@ -306,14 +325,14 @@ public class DefaultSchema extends SchemaImpl {
     public final RacehubClassLinks RACEHUB_CLASS_LINKS = RacehubClassLinks.RACEHUB_CLASS_LINKS;
 
     /**
-     * The table <code>racehub_format_links</code>.
-     */
-    public final RacehubFormatLinks RACEHUB_FORMAT_LINKS = RacehubFormatLinks.RACEHUB_FORMAT_LINKS;
-
-    /**
      * The table <code>racehub_class_mappings</code>.
      */
     public final RacehubClassMappings RACEHUB_CLASS_MAPPINGS = RacehubClassMappings.RACEHUB_CLASS_MAPPINGS;
+
+    /**
+     * The table <code>racehub_format_links</code>.
+     */
+    public final RacehubFormatLinks RACEHUB_FORMAT_LINKS = RacehubFormatLinks.RACEHUB_FORMAT_LINKS;
 
     /**
      * The table <code>races</code>.
@@ -349,6 +368,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>scoring_systems</code>.
      */
     public final ScoringSystems SCORING_SYSTEMS = ScoringSystems.SCORING_SYSTEMS;
+
+    /**
+     * The table <code>split_decoders</code>.
+     */
+    public final SplitDecoders SPLIT_DECODERS = SplitDecoders.SPLIT_DECODERS;
 
     /**
      * The table <code>track_lap_thresholds</code>.
@@ -403,11 +427,12 @@ public class DefaultSchema extends SchemaImpl {
             CompetitorAuditLog.COMPETITOR_AUDIT_LOG,
             CompetitorMedia.COMPETITOR_MEDIA,
             Competitors.COMPETITORS,
+            DayClassGroups.DAY_CLASS_GROUPS,
+            DayGroupClasses.DAY_GROUP_CLASSES,
+            DayPlans.DAY_PLANS,
+            DaySpans.DAY_SPANS,
             DecoderLoops.DECODER_LOOPS,
             DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS,
-            ExperimentalSettings.EXPERIMENTAL_SETTINGS,
-            SplitDecoders.SPLIT_DECODERS,
-            LapSectors.LAP_SECTORS,
             DisplayPlaylists.DISPLAY_PLAYLISTS,
             DisplayScreens.DISPLAY_SCREENS,
             Entries.ENTRIES,
@@ -418,8 +443,10 @@ public class DefaultSchema extends SchemaImpl {
             EventClasses.EVENT_CLASSES,
             EventSponsors.EVENT_SPONSORS,
             Events.EVENTS,
+            ExperimentalSettings.EXPERIMENTAL_SETTINGS,
             GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS,
             IncidentReports.INCIDENT_REPORTS,
+            LapSectors.LAP_SECTORS,
             MarshalAbsences.MARSHAL_ABSENCES,
             MarshalAdjustments.MARSHAL_ADJUSTMENTS,
             MarshalPenalties.MARSHAL_PENALTIES,
@@ -435,8 +462,8 @@ public class DefaultSchema extends SchemaImpl {
             RaceFormatTemplates.RACE_FORMAT_TEMPLATES,
             RacePointPenalties.RACE_POINT_PENALTIES,
             RacehubClassLinks.RACEHUB_CLASS_LINKS,
-            RacehubFormatLinks.RACEHUB_FORMAT_LINKS,
             RacehubClassMappings.RACEHUB_CLASS_MAPPINGS,
+            RacehubFormatLinks.RACEHUB_FORMAT_LINKS,
             Races.RACES,
             RacingClasses.RACING_CLASSES,
             RefreshTokens.REFRESH_TOKENS,
@@ -444,6 +471,7 @@ public class DefaultSchema extends SchemaImpl {
             ResultsOutbox.RESULTS_OUTBOX,
             Rounds.ROUNDS,
             ScoringSystems.SCORING_SYSTEMS,
+            SplitDecoders.SPLIT_DECODERS,
             TrackLapThresholds.TRACK_LAP_THRESHOLDS,
             Tracks.TRACKS,
             UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK,

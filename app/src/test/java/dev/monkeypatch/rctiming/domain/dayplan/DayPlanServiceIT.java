@@ -1,0 +1,162 @@
+package dev.monkeypatch.rctiming.domain.dayplan;
+
+import dev.monkeypatch.rctiming.AbstractIntegrationTest;
+import dev.monkeypatch.rctiming.domain.event.Event;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.QualifyingType;
+import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Storing, reading back and checking an event's day plan (#870). */
+class DayPlanServiceIT extends AbstractIntegrationTest {
+
+    private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+
+    @Autowired DayPlanService service;
+    @Autowired EventRepository eventRepository;
+    @Autowired RacingClassRepository racingClassRepository;
+    @Autowired EventClassRepository eventClassRepository;
+
+    @Test
+    void aSavedPlanReadsBackWithItsSpansGroupsAndClasses() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        Long b = newEventClass(eventId);
+
+        DayPlanView view = service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                span(SpanType.QUALIFYING, 120, List.of(new DayPlanSpec.Group("Group 1", List.of(a, b), RULES))),
+                span(SpanType.BREAK, 35, List.of()),
+                span(SpanType.FINALS, 150, List.of(new DayPlanSpec.Group("Group 1", List.of(a, b), null))))))));
+
+        assertThat(view.days()).hasSize(1);
+        DayPlanView.Day day = view.days().get(0);
+        assertThat(day.plan().getDayNumber()).isEqualTo(1);
+        assertThat(day.plan().getStartMinute()).isEqualTo(540);
+        assertThat(day.spans()).extracting(s -> s.span().getSpanType())
+                .containsExactly(SpanType.QUALIFYING, SpanType.BREAK, SpanType.FINALS);
+        DayPlanView.Group group = day.spans().get(0).groups().get(0);
+        assertThat(group.eventClassIds()).containsExactlyInAnyOrder(a, b);
+        assertThat(group.group().getRules()).isEqualTo(RULES);
+        assertThat(day.spans().get(0).span().isInterlaced()).isTrue();
+        assertThat(service.problems(eventId)).isEmpty();
+    }
+
+    @Test
+    void savingAgainReplacesThePreviousPlan() {
+        Long eventId = newEvent();
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60, List.of()))))));
+
+        DayPlanView view = service.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day("2026-11-29", 600, List.of(span(SpanType.FINALS, 90, List.of()))),
+                new DayPlanSpec.Day("2026-11-30", 540, List.of(span(SpanType.FINALS, 60, List.of()))))));
+
+        assertThat(view.days()).extracting(d -> d.plan().getDayNumber()).containsExactly(1, 2);
+        assertThat(view.days().get(0).spans()).hasSize(1);
+        assertThat(view.days().get(0).spans().get(0).span().getSpanType()).isEqualTo(SpanType.FINALS);
+    }
+
+    @Test
+    void aClassInTwoGroupsOfOneSpanIsRefusedAndTheOldPlanStays() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60, List.of()))))));
+
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60, List.of(
+                        new DayPlanSpec.Group("G1", List.of(a), null),
+                        new DayPlanSpec.Group("G2", List.of(a), null))))))))
+        ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("one group per span");
+
+        assertThat(service.get(eventId).days().get(0).spans().get(0).groups()).isEmpty();
+    }
+
+    @Test
+    void aClassFromAnotherEventAndAGroupInABreakAreRefused() {
+        Long eventId = newEvent();
+        Long foreign = newEventClass(newEvent());
+
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60,
+                        List.of(new DayPlanSpec.Group("G1", List.of(foreign), null))))))))
+        ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not entered");
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.BREAK, 30, List.of(new DayPlanSpec.Group("G1", List.of(), null)))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("break");
+    }
+
+    @Test
+    void problemsListsMissingSpansAndUngroupedClasses() {
+        Long eventId = newEvent();
+        newEventClass(eventId);
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60, List.of()))))));
+
+        assertThat(service.problems(eventId)).containsExactly(
+                "1 class is not in a group in day 1 qualifying", "The plan has no finals span");
+    }
+
+    @Test
+    void anEmptyPlanClearsTheDaysAndAMissingGroupListIsAccepted() {
+        Long eventId = newEvent();
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, null))))));
+        assertThat(service.get(eventId).days().get(0).spans().get(0).groups()).isEmpty();
+
+        assertThat(service.replace(eventId, new DayPlanSpec(List.of())).days()).isEmpty();
+    }
+
+    @Test
+    void aBadDateAndAnOutOfRangeStartAreRefused() {
+        Long eventId = newEvent();
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day("not a date", 540, List.of())))))
+                .isInstanceOf(java.time.format.DateTimeParseException.class);
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day(null, 1440, List.of())))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static DayPlanSpec.Span span(SpanType type, int minutes, List<DayPlanSpec.Group> groups) {
+        return new DayPlanSpec.Span(type, null, minutes, 120, true, true, false, groups);
+    }
+
+    private Long newEvent() {
+        Instant now = Instant.now();
+        Event event = new Event();
+        event.setName("Day plan " + UUID.randomUUID().toString().substring(0, 8));
+        event.setEventDate(LocalDate.of(2026, 11, 29));
+        event.setCreatedAt(now);
+        event.setUpdatedAt(now);
+        return eventRepository.save(event).getId();
+    }
+
+    private Long newEventClass(Long eventId) {
+        Instant now = Instant.now();
+        RacingClass racingClass = new RacingClass();
+        racingClass.setName("Class-" + UUID.randomUUID().toString().substring(0, 8));
+        racingClass.setCreatedAt(now);
+        racingClass.setUpdatedAt(now);
+        racingClass = racingClassRepository.save(racingClass);
+        EventClass eventClass = new EventClass();
+        eventClass.setEventId(eventId);
+        eventClass.setRacingClassId(racingClass.getId());
+        eventClass.setConfigSnapshot(RULES);
+        return eventClassRepository.save(eventClass).getId();
+    }
+}

@@ -16,11 +16,12 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ClubProfiles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
-import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayScreens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries;
@@ -31,8 +32,10 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties;
@@ -48,8 +51,8 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceFormatTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassLinks;
-import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubFormatLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassMappings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubFormatLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Races;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacingClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens;
@@ -57,6 +60,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Tracks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
@@ -131,6 +135,26 @@ public class Tables {
     public static final Competitors COMPETITORS = Competitors.COMPETITORS;
 
     /**
+     * The table <code>day_class_groups</code>.
+     */
+    public static final DayClassGroups DAY_CLASS_GROUPS = DayClassGroups.DAY_CLASS_GROUPS;
+
+    /**
+     * The table <code>day_group_classes</code>.
+     */
+    public static final DayGroupClasses DAY_GROUP_CLASSES = DayGroupClasses.DAY_GROUP_CLASSES;
+
+    /**
+     * The table <code>day_plans</code>.
+     */
+    public static final DayPlans DAY_PLANS = DayPlans.DAY_PLANS;
+
+    /**
+     * The table <code>day_spans</code>.
+     */
+    public static final DaySpans DAY_SPANS = DaySpans.DAY_SPANS;
+
+    /**
      * The table <code>decoder_loops</code>.
      */
     public static final DecoderLoops DECODER_LOOPS = DecoderLoops.DECODER_LOOPS;
@@ -139,21 +163,6 @@ public class Tables {
      * The table <code>display_message_settings</code>.
      */
     public static final DisplayMessageSettings DISPLAY_MESSAGE_SETTINGS = DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS;
-
-    /**
-     * The table <code>experimental_settings</code>.
-     */
-    public static final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
-
-    /**
-     * The table <code>split_decoders</code>.
-     */
-    public static final SplitDecoders SPLIT_DECODERS = SplitDecoders.SPLIT_DECODERS;
-
-    /**
-     * The table <code>lap_sectors</code>.
-     */
-    public static final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
 
     /**
      * The table <code>display_playlists</code>.
@@ -206,6 +215,11 @@ public class Tables {
     public static final Events EVENTS = Events.EVENTS;
 
     /**
+     * The table <code>experimental_settings</code>.
+     */
+    public static final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
+
+    /**
      * The table <code>governing_body_affiliations</code>.
      */
     public static final GoverningBodyAffiliations GOVERNING_BODY_AFFILIATIONS = GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS;
@@ -214,6 +228,11 @@ public class Tables {
      * The table <code>incident_reports</code>.
      */
     public static final IncidentReports INCIDENT_REPORTS = IncidentReports.INCIDENT_REPORTS;
+
+    /**
+     * The table <code>lap_sectors</code>.
+     */
+    public static final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
 
     /**
      * The table <code>marshal_absences</code>.
@@ -291,14 +310,14 @@ public class Tables {
     public static final RacehubClassLinks RACEHUB_CLASS_LINKS = RacehubClassLinks.RACEHUB_CLASS_LINKS;
 
     /**
-     * The table <code>racehub_format_links</code>.
-     */
-    public static final RacehubFormatLinks RACEHUB_FORMAT_LINKS = RacehubFormatLinks.RACEHUB_FORMAT_LINKS;
-
-    /**
      * The table <code>racehub_class_mappings</code>.
      */
     public static final RacehubClassMappings RACEHUB_CLASS_MAPPINGS = RacehubClassMappings.RACEHUB_CLASS_MAPPINGS;
+
+    /**
+     * The table <code>racehub_format_links</code>.
+     */
+    public static final RacehubFormatLinks RACEHUB_FORMAT_LINKS = RacehubFormatLinks.RACEHUB_FORMAT_LINKS;
 
     /**
      * The table <code>races</code>.
@@ -334,6 +353,11 @@ public class Tables {
      * The table <code>scoring_systems</code>.
      */
     public static final ScoringSystems SCORING_SYSTEMS = ScoringSystems.SCORING_SYSTEMS;
+
+    /**
+     * The table <code>split_decoders</code>.
+     */
+    public static final SplitDecoders SPLIT_DECODERS = SplitDecoders.SPLIT_DECODERS;
 
     /**
      * The table <code>track_lap_thresholds</code>.

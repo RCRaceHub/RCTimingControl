@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks.ChampionshipEventLinksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipExclusions.ChampionshipExclusionsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans.DayPlansPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries.EntriesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryFeeds.EntryFeedsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
@@ -293,6 +294,18 @@ public class Events extends TableImpl<EventsRecord> {
             _championshipExclusions = new ChampionshipExclusionsPath(this, null, Keys.CHAMPIONSHIP_EXCLUSIONS__CHAMPIONSHIP_EXCLUSIONS_EVENT_ID_FKEY.getInverseKey());
 
         return _championshipExclusions;
+    }
+
+    private transient DayPlansPath _dayPlans;
+
+    /**
+     * Get the implicit to-many join path to the <code>day_plans</code> table
+     */
+    public DayPlansPath dayPlans() {
+        if (_dayPlans == null)
+            _dayPlans = new DayPlansPath(this, null, Keys.DAY_PLANS__DAY_PLANS_EVENT_ID_FKEY.getInverseKey());
+
+        return _dayPlans;
     }
 
     private transient EntriesPath _entries;

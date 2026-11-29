@@ -1,0 +1,35 @@
+package dev.monkeypatch.rctiming.domain.dayplan;
+
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+
+import java.util.List;
+
+/**
+ * An event's whole plan as the planner screen edits it: the days, each with its spans, each with its class groups
+ * (#870). {@link DayPlanService#replace} stores it in one go, so a screen can save the plan as it stands.
+ * Positions are taken from list order and ids are left to the database.
+ *
+ * @param days the days in order; day numbers are 1, 2, 3 and so on
+ */
+public record DayPlanSpec(List<Day> days) {
+
+    /** One day: {@code startMinute} is minutes after midnight, {@code planDate} an ISO date or null. */
+    public record Day(String planDate, int startMinute, List<Span> spans) {}
+
+    /** One span; see {@link DaySpan} for what the switches mean. */
+    public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                       boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
+        /** A missing group list means no groups. */
+        public Span {
+            groups = groups == null ? List.of() : groups;
+        }
+    }
+
+    /** One class group: the event classes it holds and the rules they run to (null for none yet). */
+    public record Group(String name, List<Long> eventClassIds, RaceFormatConfig rules) {
+        /** A missing class list means no classes. */
+        public Group {
+            eventClassIds = eventClassIds == null ? List.of() : eventClassIds;
+        }
+    }
+}
