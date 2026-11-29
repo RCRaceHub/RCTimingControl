@@ -100,6 +100,8 @@ classDiagram
     DayPlan "1" --> "*" DaySpan
     DaySpan "1" --> "*" DayClassGroup
     DayClassGroup "*" --> "*" EventClass : runs together to one set of rules
+    DayTemplate "1" --> "1" DayTemplateBody : the whole plan as one JSON document, classes as racing class ids
+    DayTemplateBody ..> RacingClass : a template applied to an event maps racing classes onto the event's classes
     RaceHubClassLink "*" --> "1" RacingClass : an import finds the event class through it
     RaceHubFormatLink "*" --> "1" RaceFormatTemplate : the meeting's RaceHub format picks the template for classes the import adds
     Event "1" --> "*" Round
@@ -204,6 +206,9 @@ erDiagram
     day_spans ||--o{ day_class_groups : ""
     day_class_groups ||--o{ day_group_classes : ""
     event_classes ||--o{ day_group_classes : ""
+    day_templates {
+        text body "the whole plan as JSON, classes as racing class ids"
+    }
     events ||--o{ rounds : ""
     events ||--o{ entries : ""
     events ||--o{ results_outbox : ""
