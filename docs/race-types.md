@@ -104,6 +104,13 @@ reports the first early crossing of each car to the referee, who decides whether
 still timed as normal and nothing is applied automatically. An entry added after the race was set up has no slot and is never flagged. Other start types have no jump start. The list is kept
 with the race's live timing, so it is gone once the race finishes.
 
+**Total time, places and gaps in a stagger.** Each car is timed over its own window: its total time runs from its own
+first counted crossing (the one that starts its time, see above) to its last crossing, plus any time penalties. It shows
+a dash until the car has completed a lap. Drivers are placed by laps and then by that time, and the gaps are the
+differences between those times, so a car that left later is not put behind for the seconds it waited to be called. The
+stored result and the results export use the same time. Other start types are unchanged: every car's time runs from the
+race start (or the first car's first crossing in a rolling start).
+
 ### Rolling start in detail
 
 When the director presses Start on a rolling start race, the race is running but its **clock is held at zero**. It

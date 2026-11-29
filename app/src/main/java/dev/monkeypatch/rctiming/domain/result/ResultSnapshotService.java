@@ -50,6 +50,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -163,7 +164,10 @@ public class ResultSnapshotService {
             }
             for (LiveTimingRowDto row : rows) {
                 EntryInfo info = entryInfo.getOrDefault(row.entryId(), EntryInfo.UNKNOWN);
-                long totalTimeMs = (raceStartMs > 0 && row.lastPassingTimeMs() > raceStartMs)
+                // A stagger start times each car from its own first crossing, which the live state works out
+                long totalTimeMs = state.isStaggered()
+                        ? Objects.requireNonNullElse(row.totalTimeMs(), 0L)
+                        : (raceStartMs > 0 && row.lastPassingTimeMs() > raceStartMs)
                         ? row.lastPassingTimeMs() - raceStartMs : 0L;
                 positions.add(new ResultSnapshotDto.ResultRow(
                         row.position(),

@@ -37,7 +37,7 @@ A few things help at the track:
 - A board never scrolls. When a long field (say 20 cars) would run off the bottom of the screen, the board shrinks everything evenly until it fits, so a Full HD (1920 × 1080) TV always shows the whole table; a board that already fits stays at full size.
 - Use the laptop's network address from the About page. `localhost` only works on the laptop itself.
 - The QR codes on the boards and printouts hold the same address, so a phone on the venue wifi opens the live page. A phone that is not on the venue wifi can't reach it.
-- Live timing, the pit boards, the overlay and the results screens also show each driver's **total time**: the time from the start (the first car's crossing, for a rolling start) to the driver's last crossing. It reads a dash before the driver has crossed the line.
+- Live timing, the pit boards, the overlay and the results screens also show each driver's **total time**: the time from the start (the first car's crossing, for a rolling start) to the driver's last crossing. In a staggered start it runs from the driver's own first counted crossing instead, so every driver is timed over their own window. It reads a dash before the driver has crossed the line (in a stagger, before they have completed a lap).
 - Every screen that shows a position also shows the car number beside it: live timing and the pit boards, the overlay, the qualifying tables, the race control, referee and cockpit screens, and the driver pickers for incidents and penalties. A car with no number recorded shows a dash.
 - Names on every public screen follow each competitor's public name setting (full name, initials only, or hidden with the car number standing in), so a junior's name can be kept off the screens.
 

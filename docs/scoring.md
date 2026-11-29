@@ -10,7 +10,8 @@ it says so under [Known gaps](#known-gaps). The sources are `QualifyingStandings
 Within a heat or final, drivers are ordered by:
 
 1. most laps completed, then
-2. earliest finish (the lower total time).
+2. earliest finish (the lower total time). In a staggered start the total time runs from each car's own first
+   counted crossing, so a car that left later is not put behind for the wait.
 
 Ties on laps and total time keep the timed order. Corrections are applied before the result is stored:
 
