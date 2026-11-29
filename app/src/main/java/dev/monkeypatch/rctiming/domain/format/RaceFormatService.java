@@ -1,9 +1,9 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
-import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
@@ -35,7 +35,8 @@ import java.util.Optional;
  * <p>The methods that only work on a class they are handed ({@code getEffectiveConfig}, {@code startType} and the
  * like) read no table, so they are {@code SUPPORTS}: they join a transaction if there is one and take none
  * otherwise, instead of taking the write connection the class-level {@code @Transactional} would. The template reads
- * use {@code @ReadTransaction}.
+ * use {@code @ReadTransaction}. The two overloads that take a {@link Round} look up the round's practice span, so
+ * they do read one row when the round is a planned practice heat.
  */
 @Service
 @Transactional

@@ -262,7 +262,7 @@ export default function DayPlannerPage() {
                     </div>
                   </div>
 
-                  {(span.type === 'FREE_PRACTICE' || span.type === 'SEEDED_PRACTICE') && (
+                  {span.type === 'SEEDED_PRACTICE' && (
                     <div className="flex flex-wrap items-end gap-6">
                       <div className="space-y-1">
                         <Label htmlFor={`heat-minutes-${spanIndex}`} className="text-xs">Practice heat length (min)</Label>

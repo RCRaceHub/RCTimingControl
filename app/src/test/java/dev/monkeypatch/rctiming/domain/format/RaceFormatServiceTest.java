@@ -1,6 +1,8 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import dev.monkeypatch.rctiming.TestJson;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
+import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.scoring.ChampionshipScoringConfig;
 import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
@@ -24,13 +26,13 @@ class RaceFormatServiceTest {
     private RaceFormatService service;
     private ObjectMapper objectMapper;
     private ScoringSystemRepository scoringSystems;
-    private dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository daySpans;
+    private DaySpanRepository daySpans;
 
     @BeforeEach
     void setUp() {
         objectMapper = TestJson.mapper();
         scoringSystems = mock(ScoringSystemRepository.class);
-        daySpans = mock(dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository.class);
+        daySpans = mock(DaySpanRepository.class);
         service = new RaceFormatService(
                 mock(RaceFormatTemplateRepository.class),
                 mock(EventClassRepository.class),
@@ -220,10 +222,10 @@ class RaceFormatServiceTest {
         span.setHeatMinutes(4);
         span.setStartType(StartType.STAGGER);
         org.mockito.Mockito.when(daySpans.findById(7L)).thenReturn(java.util.Optional.of(span));
-        dev.monkeypatch.rctiming.domain.race.Round practice = new dev.monkeypatch.rctiming.domain.race.Round();
+        Round practice = new Round();
         practice.setType(dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
         practice.setDaySpanId(7L);
-        dev.monkeypatch.rctiming.domain.race.Round qualifying = new dev.monkeypatch.rctiming.domain.race.Round();
+        Round qualifying = new Round();
         qualifying.setType(dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER);
         qualifying.setDaySpanId(7L);
 

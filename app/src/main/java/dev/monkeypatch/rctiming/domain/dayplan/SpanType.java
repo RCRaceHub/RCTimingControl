@@ -16,9 +16,12 @@ public enum SpanType {
     /** Lunch or a track repair: only takes time. */
     BREAK;
 
-    /** True for the two kinds of practice, which can set their own heat length and start type. */
+    /**
+     * True for the timed practice that makes heats, which can set its own heat length and start type. Free practice
+     * makes no heats, so it has nothing to set.
+     */
     public boolean isPractice() {
-        return this == FREE_PRACTICE || this == SEEDED_PRACTICE;
+        return this == SEEDED_PRACTICE;
     }
 
     /** True for a type that runs heats for class groups, that is every type but a break. */

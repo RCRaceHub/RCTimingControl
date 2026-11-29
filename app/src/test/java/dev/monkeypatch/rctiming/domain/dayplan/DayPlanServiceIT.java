@@ -152,7 +152,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
                         List.of(group))))))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("practice");
         assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
-                List.of(new DayPlanSpec.Span(SpanType.FREE_PRACTICE, null, 30, 120, true, true, false, 0, null,
+                List.of(new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false, 0, null,
                         List.of(group))))))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("minutes");
     }
