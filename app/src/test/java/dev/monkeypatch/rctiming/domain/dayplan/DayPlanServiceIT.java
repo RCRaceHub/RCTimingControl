@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
 import dev.monkeypatch.rctiming.domain.format.StartType;
@@ -111,6 +112,26 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
 
         assertThat(service.problems(eventId)).containsExactly(
                 "1 class is not in a group in day 1 qualifying", "The plan has no finals span");
+    }
+
+    @Test
+    void rulesTheFormatsPageWouldRefuseAreRefusedAndAClassWithTwoDifferentRulesIsReported() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        BumpUpConfig tooManyRounds = new BumpUpConfig(3, 5, 2, 10, 3, StartType.GRID, StartType.GRID,
+                QualifyingType.FASTEST_LAP, 1, 0, 50, 0);
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(span(SpanType.QUALIFYING, 60,
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a), tooManyRounds)))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Rounds of finals");
+
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                span(SpanType.QUALIFYING, 60, List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))),
+                span(SpanType.FINALS, 60, List.of(new DayPlanSpec.Group("F", 1, false, List.of(a),
+                        new TimedRaceConfig(9, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0))))))))); 
+
+        assertThat(service.problems(eventId)).contains(
+                "1 class is in more than one group with different rules; a class runs to one set of rules");
     }
 
     @Test

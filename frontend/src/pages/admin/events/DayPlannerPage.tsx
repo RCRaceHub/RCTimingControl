@@ -283,11 +283,14 @@ export default function DayPlannerPage() {
                         <div className="text-xs uppercase text-muted-foreground">Rules for this group</div>
                         {group.rules ? (
                           <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
-                            <FormatConfigFields value={group.rules} onChange={rules => changeGroup(spanIndex, groupIndex, { rules })} />
+                            <FormatConfigFields
+                              value={group.rules}
+                              onChange={rules => changeGroup(spanIndex, groupIndex, { rules })}
+                            />
                           </fieldset>
                         ) : (
                           <div className="flex items-center gap-3 text-sm">
-                            <span className="text-muted-foreground">No rules yet, so heats cannot be made.</span>
+                            <span className="text-muted-foreground">No rules yet, so its classes keep the format they already have.</span>
                             {!readOnly && (
                               <Button size="sm" variant="outline"
                                 onClick={() => changeGroup(spanIndex, groupIndex, { rules: defaultTimedConfig() })}>

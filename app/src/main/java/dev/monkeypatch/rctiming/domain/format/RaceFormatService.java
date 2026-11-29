@@ -340,6 +340,18 @@ public class RaceFormatService {
         }
     }
 
+    /**
+     * Checks a format that does not come from a template, such as a day plan group's rules, the way a template is
+     * checked on save, and returns it with any scoring system's options filled in.
+     *
+     * @throws IllegalArgumentException (400) when the rounds of finals are out of range or the scoring system is not a
+     *                                  race scoring system
+     */
+    public RaceFormatConfig checked(RaceFormatConfig config) {
+        requireValid(config);
+        return resolveScoring(config, true);
+    }
+
     /** Changes a template. Events that already use it keep their own snapshot (FORMAT-06). */
     public RaceFormatTemplate update(Actor actor, Long id, String name, RaceFormatConfig config) {
         requireValid(config);

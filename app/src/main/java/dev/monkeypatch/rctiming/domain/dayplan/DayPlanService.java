@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.domain.dayplan;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository.EventClassRef;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.stereotype.Service;
@@ -10,9 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -32,14 +36,16 @@ public class DayPlanService {
     private final DayClassGroupRepository groups;
     private final EventRepository events;
     private final EventClassRepository eventClasses;
+    private final RaceFormatService raceFormats;
 
     public DayPlanService(DayPlanRepository plans, DaySpanRepository spans, DayClassGroupRepository groups,
-                          EventRepository events, EventClassRepository eventClasses) {
+                          EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats) {
         this.plans = plans;
         this.spans = spans;
         this.groups = groups;
         this.events = events;
         this.eventClasses = eventClasses;
+        this.raceFormats = raceFormats;
     }
 
     /**
@@ -113,7 +119,7 @@ public class DayPlanService {
                     group.setName(g.name());
                     group.setRounds(g.rounds());
                     group.setMixClasses(g.mixClasses());
-                    group.setRules(g.rules());
+                    group.setRules(g.rules() == null ? null : raceFormats.checked(g.rules()));
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());
                 }
@@ -151,6 +157,28 @@ public class DayPlanService {
                             + day.plan().getDayNumber() + " " + type.name().toLowerCase(Locale.ROOT));
                 }
             }
+        }
+        Map<Long, RaceFormatConfig> rulesOfClass = new HashMap<>();
+        Set<Long> clashing = new HashSet<>();
+        for (DayPlanView.Day day : view.days()) {
+            for (DayPlanView.Span span : day.spans()) {
+                for (DayPlanView.Group group : span.groups()) {
+                    RaceFormatConfig rules = group.group().getRules();
+                    if (rules == null) {
+                        continue;
+                    }
+                    for (Long classId : group.eventClassIds()) {
+                        RaceFormatConfig earlier = rulesOfClass.putIfAbsent(classId, rules);
+                        if (earlier != null && !earlier.equals(rules)) {
+                            clashing.add(classId);
+                        }
+                    }
+                }
+            }
+        }
+        if (!clashing.isEmpty()) {
+            problems.add(clashing.size() + (clashing.size() == 1 ? " class is" : " classes are")
+                    + " in more than one group with different rules; a class runs to one set of rules");
         }
         if (!hasQualifying) {
             problems.add("The plan has no qualifying span");

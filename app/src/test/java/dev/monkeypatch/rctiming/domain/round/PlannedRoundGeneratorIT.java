@@ -161,6 +161,26 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aGroupsRulesReplaceAClassesOverrideAndTemplate() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        EventClass ec = eventClassRepository.findById(a).orElseThrow();
+        ec.setConfigSnapshot(RULES);
+        ec.setConfigOverride(java.util.Map.of("durationMinutes", 7));
+        eventClassRepository.save(ec);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G", 1, false, List.of(a), RULES))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        EventClass after = eventClassRepository.findById(a).orElseThrow();
+        assertThat(after.getConfigSnapshot()).isEqualTo(RULES);
+        assertThat(after.getConfigOverride()).isNullOrEmpty();
+        assertThat(after.getTemplateId()).isNull();
+    }
+
+    @Test
     void aClassInTwoGroupsWithDifferentRulesIsRefusedAndNothingIsWritten() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);

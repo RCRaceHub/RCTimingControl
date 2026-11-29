@@ -3,8 +3,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
-import { TIMED_DEFAULTS } from './formatDefaults';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
+import { TIMED_DEFAULTS } from './formatDefaults';
 
 const NO_SYSTEM = 'none';
 
