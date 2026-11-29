@@ -200,6 +200,20 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
         return (Integer) get(12);
     }
 
+    /**
+     * Setter for <code>day_spans.auto_length</code>.
+     */
+    public void setAutoLength(Integer value) {
+        set(13, value);
+    }
+
+    /**
+     * Getter for <code>day_spans.auto_length</code>.
+     */
+    public Integer getAutoLength() {
+        return (Integer) get(13);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -223,7 +237,7 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
     /**
      * Create a detached, initialised DaySpansRecord
      */
-    public DaySpansRecord(Long id, Long dayPlanId, Integer position, String spanType, String name, Integer windowMinutes, Integer gapSeconds, Integer interlaced, Integer autoAdvance, Integer countEarlierDays, Integer heatMinutes, String startType, Integer seedsQualifying) {
+    public DaySpansRecord(Long id, Long dayPlanId, Integer position, String spanType, String name, Integer windowMinutes, Integer gapSeconds, Integer interlaced, Integer autoAdvance, Integer countEarlierDays, Integer heatMinutes, String startType, Integer seedsQualifying, Integer autoLength) {
         super(DaySpans.DAY_SPANS);
 
         setId(id);
@@ -239,6 +253,7 @@ public class DaySpansRecord extends UpdatableRecordImpl<DaySpansRecord> {
         setHeatMinutes(heatMinutes);
         setStartType(startType);
         setSeedsQualifying(seedsQualifying);
+        setAutoLength(autoLength);
         resetTouchedOnNotNull();
     }
 }

@@ -31,7 +31,7 @@ public record DayTemplateBody(List<Day> days) {
     /** One span, with the same fields as {@code DaySpan}. */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
-                       Boolean seedsQualifying, List<Group> groups) {
+                       Boolean seedsQualifying, List<Group> groups, Boolean autoLength) {
         /**
          * A missing group list means no groups; a template saved before practice had its own length has none, and one
          * saved before timed practice seeds qualifying.
@@ -39,6 +39,15 @@ public record DayTemplateBody(List<Day> days) {
         public Span {
             groups = groups == null ? List.of() : groups;
             seedsQualifying = seedsQualifying == null || seedsQualifying;
+            autoLength = autoLength != null && autoLength;
+        }
+
+        /** A span whose length is set by hand. */
+        public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                    boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                    Boolean seedsQualifying, List<Group> groups) {
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
+                    startType, seedsQualifying, groups, false);
         }
 
         /** A span with {@code seedsQualifying} defaulted to true. */
@@ -46,7 +55,7 @@ public record DayTemplateBody(List<Day> days) {
                     boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
                     List<Group> groups) {
             this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, heatMinutes,
-                    startType, true, groups);
+                    startType, true, groups, false);
         }
     }
 

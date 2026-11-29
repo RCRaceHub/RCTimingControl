@@ -114,7 +114,7 @@ public class DayTemplateService {
                 var s = span.span();
                 spans.add(new DayTemplateBody.Span(s.getSpanType(), s.getName(), s.getWindowMinutes(),
                         s.getGapSeconds(), s.isInterlaced(), s.isAutoAdvance(), s.isCountEarlierDays(),
-                        s.getHeatMinutes(), s.getStartType(), s.isSeedsQualifying(), groups));
+                        s.getHeatMinutes(), s.getStartType(), s.isSeedsQualifying(), groups, s.isAutoLength()));
             }
             days.add(new DayTemplateBody.Day(day.plan().getStartMinute(), spans));
         }
@@ -214,7 +214,7 @@ public class DayTemplateService {
                 }
                 spans.add(new DayPlanSpec.Span(span.type(), span.name(), span.windowMinutes(), span.gapSeconds(),
                         span.interlaced(), span.autoAdvance(), span.countEarlierDays(),
-                        span.heatMinutes(), span.startType(), span.seedsQualifying(), groups));
+                        span.heatMinutes(), span.startType(), span.seedsQualifying(), groups, span.autoLength()));
             }
             days.add(new DayPlanSpec.Day(existingDates.get(dayNumber++), day.startMinute(), spans));
         }
@@ -286,7 +286,7 @@ public class DayTemplateService {
                 var sp = span.span();
                 spans.add(new DayPlanSpec.Span(sp.getSpanType(), sp.getName(), sp.getWindowMinutes(), sp.getGapSeconds(),
                         sp.isInterlaced(), sp.isAutoAdvance(), sp.isCountEarlierDays(), sp.getHeatMinutes(),
-                        sp.getStartType(), sp.isSeedsQualifying(), groups));
+                        sp.getStartType(), sp.isSeedsQualifying(), groups, sp.isAutoLength()));
             }
             days.add(new DayPlanSpec.Day(day.plan().getPlanDate(), day.plan().getStartMinute(), spans));
         }

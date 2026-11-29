@@ -238,7 +238,7 @@ public class RoundGeneratorService {
      * {@code minCarsPerHeat} cars for each, since the drivers of one heat marshal the next and a lone
      * heat has no marshals. The snake draft then splits the class evenly.
      */
-    static int heatCount(int cars, int maxCarsPerHeat, int minCarsPerHeat) {
+    public static int heatCount(int cars, int maxCarsPerHeat, int minCarsPerHeat) {
         if (cars == 0) {
             return 0;
         }

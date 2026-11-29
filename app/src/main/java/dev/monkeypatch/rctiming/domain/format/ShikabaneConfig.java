@@ -33,8 +33,22 @@ public record ShikabaneConfig(
     int mainGridSize,
     int promotionSpots,
     boolean zombieRound,
-    StartType finalsStartType
+    StartType finalsStartType,
+    int maxCarsPerHeat
 ) implements RaceFormatConfig {
+
+    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    public ShikabaneConfig {
+        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+    }
+
+    /** A config without a heat size. */
+    public ShikabaneConfig(int heatDurationMinutes, StartType startType, int staggerIntervalSeconds,
+                           int falseStartPenaltyPoints, int zombieBonusPoints, int heatLaps, int mains,
+                           int mainGridSize, int promotionSpots, boolean zombieRound, StartType finalsStartType) {
+        this(heatDurationMinutes, startType, staggerIntervalSeconds, falseStartPenaltyPoints, zombieBonusPoints,
+                heatLaps, mains, mainGridSize, promotionSpots, zombieRound, finalsStartType, 0);
+    }
 
     /** A config with no separate finals start: mains use {@code startType}. */
     public ShikabaneConfig(int heatDurationMinutes, StartType startType, int staggerIntervalSeconds,

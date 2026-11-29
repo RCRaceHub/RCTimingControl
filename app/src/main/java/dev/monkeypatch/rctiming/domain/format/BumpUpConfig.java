@@ -35,8 +35,23 @@ public record BumpUpConfig(
     int racePaddingMinutes,
     int staggerIntervalSeconds,
     int finalsRounds,
-    int finalsRoundsCounted
+    int finalsRoundsCounted,
+    int maxCarsPerHeat
 ) implements RaceFormatConfig {
+
+    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    public BumpUpConfig {
+        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+    }
+
+    /** A config without a heat size. */
+    public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int bumpSpots,
+                        StartType qualifyingStartType, StartType finalsStartType, QualifyingType qualifyingType,
+                        int racePaddingMinutes, int staggerIntervalSeconds, int finalsRounds, int finalsRoundsCounted) {
+        this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
+                finalsRoundsCounted, 0);
+    }
 
     /** A config whose finals are run once. */
     public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int bumpSpots,

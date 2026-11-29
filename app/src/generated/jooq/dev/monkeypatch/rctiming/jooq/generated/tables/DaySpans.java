@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups.DayClassGroupsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses.DayGroupClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans.DayPlansPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeSessions.PracticeSessionsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.RoundsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DaySpansRecord;
 
@@ -125,6 +126,11 @@ public class DaySpans extends TableImpl<DaySpansRecord> {
      * The column <code>day_spans.seeds_qualifying</code>.
      */
     public final TableField<DaySpansRecord, Integer> SEEDS_QUALIFYING = createField(DSL.name("seeds_qualifying"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("1"), SQLDataType.INTEGER)), this, "");
+
+    /**
+     * The column <code>day_spans.auto_length</code>.
+     */
+    public final TableField<DaySpansRecord, Integer> AUTO_LENGTH = createField(DSL.name("auto_length"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
 
     private DaySpans(Name alias, Table<DaySpansRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -244,6 +250,19 @@ public class DaySpans extends TableImpl<DaySpansRecord> {
             _dayGroupClasses = new DayGroupClassesPath(this, null, Keys.DAY_GROUP_CLASSES__DAY_GROUP_CLASSES_SPAN_ID_FKEY.getInverseKey());
 
         return _dayGroupClasses;
+    }
+
+    private transient PracticeSessionsPath _practiceSessions;
+
+    /**
+     * Get the implicit to-many join path to the <code>practice_sessions</code>
+     * table
+     */
+    public PracticeSessionsPath practiceSessions() {
+        if (_practiceSessions == null)
+            _practiceSessions = new PracticeSessionsPath(this, null, Keys.PRACTICE_SESSIONS__FK_PRACTICE_SESSIONS_PK_DAY_SPANS.getInverseKey());
+
+        return _practiceSessions;
     }
 
     private transient RoundsPath _rounds;
