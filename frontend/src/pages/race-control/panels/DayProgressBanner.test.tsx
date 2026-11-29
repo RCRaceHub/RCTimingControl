@@ -114,7 +114,7 @@ describe('DayProgressBanner', () => {
 
   it('starts the open practice session from a free practice span', async () => {
     vi.mocked(getDayProgress).mockResolvedValue(freePracticeFirst(false));
-    vi.mocked(createSession).mockResolvedValue({ id: 40 } as never);
+    vi.mocked(createSession).mockResolvedValue({ id: 40, status: 'IDLE' } as never);
     vi.mocked(startSession).mockResolvedValue({ id: 40 } as never);
     renderBanner();
 

@@ -68,7 +68,8 @@ public class DayProgressService {
      * @param racesPending  races not yet on the grid, which a skip would abandon
      * @param raceIds       the span's races, so race control can group its run order
      * @param autoAdvance whether auto run carries on into the next span by itself or waits for the director
-     * @param practiceSessionId the open practice session started from a free practice span, or null for none
+     * @param practiceSessionId the open practice session started from a free practice span (idle, running or
+     *                          stopped), or null for none
      * @param practiceRunning   whether that session is running now
      */
     public record SpanProgress(long spanId, String name, SpanType type, int plannedStart, int plannedEnd,
@@ -116,7 +117,7 @@ public class DayProgressService {
         }
         Map<Long, SpanRaces> counts = races.racesBySpan(eventId);
         Map<Long, PracticeRun> practice = races.practiceBySpan(eventId);
-        DayPlanView.Day day = currentDay(view, counts);
+        DayPlanView.Day day = currentDay(view, counts, practice);
         List<DayEstimator.SpanInput> inputs = new ArrayList<>();
         for (DayPlanView.Span span : day.spans()) {
             inputs.add(input(span, counts.get(span.span().getId())));
@@ -134,7 +135,9 @@ public class DayProgressService {
             }
         }
         int behind = 0;
-        if (started && current >= 0) {
+        // A free practice has no races to be behind on: its time is the track being open
+        boolean freeIsCurrent = current >= 0 && day.spans().get(current).span().getSpanType() == SpanType.FREE_PRACTICE;
+        if (started && current >= 0 && !freeIsCurrent) {
             DayEstimator.SpanEstimate at = estimate.spans().get(current);
             SpanRaces raced = counts.get(day.spans().get(current).span().getId());
             double share = raced == null || raced.total() == 0 ? 0 : (double) raced.finished() / raced.total();
@@ -174,11 +177,14 @@ public class DayProgressService {
     }
 
     /** The first day with a race still to run, else the last day. */
-    private static DayPlanView.Day currentDay(DayPlanView view, Map<Long, SpanRaces> counts) {
+    private static DayPlanView.Day currentDay(DayPlanView view, Map<Long, SpanRaces> counts,
+                                              Map<Long, PracticeRun> practice) {
         for (DayPlanView.Day day : view.days()) {
-            for (DayPlanView.Span span : day.spans()) {
+            for (int i = 0; i < day.spans().size(); i++) {
+                DayPlanView.Span span = day.spans().get(i);
                 SpanRaces raced = counts.get(span.span().getId());
                 if (raced == null ? span.span().getSpanType().holdsGroups() && !span.groups().isEmpty()
+                        || freePracticeToRun(day, i, counts, practice)
                         : raced.finished() < raced.total()) {
                     return day;
                 }

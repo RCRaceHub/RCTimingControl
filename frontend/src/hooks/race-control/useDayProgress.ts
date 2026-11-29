@@ -41,8 +41,9 @@ export function useStartDayPractice(eventId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ spanId, name }: { spanId: number; name: string }) => {
+      // The span keeps one open session, so this may be one already started
       const session = await createSession({ name, eventId, daySpanId: spanId });
-      return startSession(session.id);
+      return session.status === 'IDLE' ? startSession(session.id) : session;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.dayProgress(eventId) });

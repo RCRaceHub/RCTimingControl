@@ -105,9 +105,9 @@ public class DayProgressQuery {
                     PracticeRun before = out.get(r.get(PRACTICE_SESSIONS.DAY_SPAN_ID));
                     boolean running = status.equals("RUNNING") || (before != null && before.running());
                     boolean stopped = status.equals("STOPPED") || (before != null && before.stopped());
-                    // A running session is the one to show; otherwise the latest
-                    long id = status.equals("RUNNING") || before == null || !before.running()
-                            ? r.get(PRACTICE_SESSIONS.ID) : before.sessionId();
+                    // The latest session is the one to show, but a running one is kept over a later idle one
+                    long id = before != null && before.running() && !status.equals("RUNNING")
+                            ? before.sessionId() : r.get(PRACTICE_SESSIONS.ID);
                     out.put(r.get(PRACTICE_SESSIONS.DAY_SPAN_ID), new PracticeRun(id, running, stopped));
                 });
         return out;

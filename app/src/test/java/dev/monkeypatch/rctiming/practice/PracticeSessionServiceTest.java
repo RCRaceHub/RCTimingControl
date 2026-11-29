@@ -81,6 +81,8 @@ class PracticeSessionServiceTest {
         var qualifying = new dev.monkeypatch.rctiming.domain.dayplan.DaySpan();
         qualifying.setSpanType(dev.monkeypatch.rctiming.domain.dayplan.SpanType.QUALIFYING);
         qualifying.setDayPlanId(5L);
+        var event = new dev.monkeypatch.rctiming.domain.event.Event();
+        when(events.findById(3L)).thenReturn(Optional.of(event));
         when(spans.findById(9L)).thenReturn(Optional.of(qualifying));
         var plan = new dev.monkeypatch.rctiming.domain.dayplan.DayPlan();
         plan.setEventId(3L);

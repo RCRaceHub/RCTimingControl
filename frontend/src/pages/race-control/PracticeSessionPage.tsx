@@ -137,11 +137,15 @@ export function PracticeSessionPage() {
             variant="secondary"
             disabled={stopMutation.isPending}
             onClick={async () => {
-              if (session.status === 'RUNNING') await stopMutation.mutateAsync().catch(() => undefined);
+              if (session.status === 'RUNNING') {
+                // A failed stop says why and leaves the session running, so stay here
+                const stopped = await stopMutation.mutateAsync().then(() => true, () => false);
+                if (!stopped) return;
+              }
               navigate(`/race-control/event/${session.eventId}`);
             }}
           >
-            Back to the run order
+            {session.status === 'RUNNING' ? 'Stop practice and go back to the run order' : 'Back to the run order'}
           </Button>
         )}
         {session.eventName && (

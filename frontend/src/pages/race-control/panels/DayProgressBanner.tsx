@@ -55,7 +55,7 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
         </p>
       )}
       {current?.type === 'FREE_PRACTICE' && canControl && (
-        current.practiceRunning && current.practiceSessionId !== null ? (
+        current.practiceSessionId !== null ? (
           <Button size="sm" variant="outline" className="self-start" asChild>
             <Link to={`/race-control/practice/${current.practiceSessionId}`}>Open the practice session</Link>
           </Button>
@@ -64,10 +64,12 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
             size="sm"
             className="self-start"
             disabled={startPractice.isPending}
-            onClick={() => startPractice.mutate(
-              { spanId: current.id, name: `${current.name} ${clockText(current.plannedStart)}` },
-              { onSuccess: (session) => navigate(`/race-control/practice/${session.id}`) },
-            )}
+            onClick={async () => {
+              const session = await startPractice.mutateAsync(
+                { spanId: current.id, name: `${current.name} ${clockText(current.plannedStart)}` },
+              ).catch(() => null);
+              if (session) navigate(`/race-control/practice/${session.id}`);
+            }}
           >
             Start practice session
           </Button>

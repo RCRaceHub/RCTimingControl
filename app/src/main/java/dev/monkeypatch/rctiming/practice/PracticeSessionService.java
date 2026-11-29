@@ -93,30 +93,41 @@ public class PracticeSessionService {
     /**
      * As {@link #create(Actor, String, Long, Integer, Integer)}, for a session run from a free practice span of the
      * event's day plan ({@code daySpanId}, or null): the day plan then counts the span as run once the session stops.
+     * A span keeps one open session: while one of its sessions is idle or running, that one is returned instead of a
+     * new one.
      *
-     * @throws EntityNotFoundException (404) for an unknown span
-     * @throws IllegalArgumentException (400) when the span is not a free practice span of the given event
+     * @throws EntityNotFoundException (404) for an unknown event or span
+     * @throws IllegalArgumentException (400) when the span is not a free practice span of the given event, or an
+     *                                        event is not given with a span
      */
     @Transactional
     public PracticeSessionDto create(Actor actor, String name, Long eventId, Integer bestLapN, Integer pauseSeconds,
                                      Long daySpanId) {
         PracticeSession session = new PracticeSession();
-        if (daySpanId != null) {
-            DaySpan span = daySpans.findById(daySpanId)
-                    .orElseThrow(() -> new EntityNotFoundException("Day plan span not found: " + daySpanId));
-            boolean ofEvent = eventId != null && dayPlans.findById(span.getDayPlanId())
-                    .map(plan -> eventId.equals(plan.getEventId())).orElse(false);
-            if (span.getSpanType() != SpanType.FREE_PRACTICE || !ofEvent) {
-                throw new IllegalArgumentException("That span is not a free practice span of this event");
-            }
-            session.setDaySpanId(daySpanId);
-        }
         session.setName(name);
 
         if (eventId != null) {
             Event event = eventRepository.findById(eventId)
                     .orElseThrow(() -> new EntityNotFoundException("Event not found: " + eventId));
             session.setEventId(event.getId());
+        }
+
+        if (daySpanId != null) {
+            DaySpan span = daySpans.findById(daySpanId)
+                    .orElseThrow(() -> new EntityNotFoundException("Day plan span not found: " + daySpanId));
+            Long sessionEventId = session.getEventId();
+            boolean ofEvent = sessionEventId != null && dayPlans.findById(span.getDayPlanId())
+                    .map(plan -> sessionEventId.equals(plan.getEventId())).orElse(false);
+            if (span.getSpanType() != SpanType.FREE_PRACTICE || !ofEvent) {
+                throw new IllegalArgumentException("That span is not a free practice span of this event");
+            }
+            // One session at a time per span: pressing Start again, or after a failed start, reuses the open one
+            Optional<PracticeSession> open = sessionRepository.findByDaySpanId(daySpanId).stream()
+                    .filter(s -> s.getStatus() != PracticeStatus.STOPPED).findFirst();
+            if (open.isPresent()) {
+                return toDto(open.get());
+            }
+            session.setDaySpanId(daySpanId);
         }
 
         if (bestLapN != null) {
