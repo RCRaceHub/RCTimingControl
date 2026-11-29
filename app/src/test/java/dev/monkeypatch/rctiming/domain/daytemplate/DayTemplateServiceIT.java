@@ -17,12 +17,17 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
+import dev.monkeypatch.rctiming.domain.user.Role;
+import dev.monkeypatch.rctiming.domain.user.User;
+import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,13 +37,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DayTemplateServiceIT extends AbstractIntegrationTest {
 
     private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
-    private static final Actor ACTOR = Actor.official(1L);
+    private Actor ACTOR;
 
     @Autowired DayTemplateService service;
     @Autowired DayPlanService plans;
+    @Autowired UserRepository userRepository;
     @Autowired EventRepository eventRepository;
     @Autowired RacingClassRepository racingClassRepository;
     @Autowired EventClassRepository eventClassRepository;
+
+    @BeforeEach
+    void anOfficial() {
+        // The audit rows point at a real user
+        User user = new User();
+        user.setEmail("template-" + UUID.randomUUID() + "@test.com");
+        user.setPasswordHash("x");
+        user.setFirstName("Staff");
+        user.setLastName("User");
+        user.setRoles(Set.of(Role.ADMIN));
+        user.setCreatedAt(Instant.now());
+        user.setUpdatedAt(Instant.now());
+        ACTOR = Actor.official(userRepository.save(user).getId());
+    }
 
     @Test
     void aTemplateSavedFromOneEventStartsAnotherEventsPlanOnItsOwnClasses() {
