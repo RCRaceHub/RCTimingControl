@@ -21,6 +21,7 @@ import {
   Tag,
   Timer,
   FlaskConical,
+  CalendarClock,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,6 +34,7 @@ import { BoardsMenu } from '@/components/BoardsMenu';
 import { HelpSidebarButton } from '@/components/HelpSidebarButton';
 import PageLoading from '@/components/PageLoading';
 import { useRoles } from '@/hooks/useRoles';
+import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useUnlinkedRaceHubClassCount } from '@/hooks/admin/useRaceHubClasses';
 
 interface NavEntry {
@@ -128,6 +130,7 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const { user, logout } = useAuth();
   const { isAdmin, canRunEvent } = useRoles();
   const eventId = useMatch('/admin/events/:id/*')?.params.id;
+  const dayPlanner = useExperimentalSettings().data?.dayPlanner === true;
 
   return (
     <div className="flex flex-col h-full">
@@ -143,6 +146,10 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
         {visibleTo(eventsGroup, isAdmin).map(({ to, label, Icon }) => (
           <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
         ))}
+        {/* Experimental: shown only while the Day planner switch is on (#886) */}
+        {dayPlanner && (
+          <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
+        )}
 
         <div className="pt-4">
           <Separator />

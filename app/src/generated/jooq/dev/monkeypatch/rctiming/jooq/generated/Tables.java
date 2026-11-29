@@ -20,6 +20,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
@@ -153,6 +154,11 @@ public class Tables {
      * The table <code>day_spans</code>.
      */
     public static final DaySpans DAY_SPANS = DaySpans.DAY_SPANS;
+
+    /**
+     * The table <code>day_templates</code>.
+     */
+    public static final DayTemplates DAY_TEMPLATES = DayTemplates.DAY_TEMPLATES;
 
     /**
      * The table <code>decoder_loops</code>.

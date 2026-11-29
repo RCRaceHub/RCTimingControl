@@ -20,6 +20,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
@@ -82,6 +83,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayClassGroupsReco
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayGroupClassesRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayPlansRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DaySpansRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayTemplatesRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DecoderLoopsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DisplayMessageSettingsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DisplayPlaylistsRecord;
@@ -166,6 +168,8 @@ public class Keys {
     public static final UniqueKey<DayGroupClassesRecord> DAY_GROUP_CLASSES__PK_DAY_GROUP_CLASSES = Internal.createUniqueKey(DayGroupClasses.DAY_GROUP_CLASSES, DSL.name("pk_day_group_classes"), new TableField[] { DayGroupClasses.DAY_GROUP_CLASSES.GROUP_ID, DayGroupClasses.DAY_GROUP_CLASSES.EVENT_CLASS_ID }, true);
     public static final UniqueKey<DayPlansRecord> DAY_PLANS__PK_DAY_PLANS = Internal.createUniqueKey(DayPlans.DAY_PLANS, DSL.name("pk_day_plans"), new TableField[] { DayPlans.DAY_PLANS.ID }, true);
     public static final UniqueKey<DaySpansRecord> DAY_SPANS__PK_DAY_SPANS = Internal.createUniqueKey(DaySpans.DAY_SPANS, DSL.name("pk_day_spans"), new TableField[] { DaySpans.DAY_SPANS.ID }, true);
+    public static final UniqueKey<DayTemplatesRecord> DAY_TEMPLATES__PK_DAY_TEMPLATES = Internal.createUniqueKey(DayTemplates.DAY_TEMPLATES, DSL.name("pk_day_templates"), new TableField[] { DayTemplates.DAY_TEMPLATES.ID }, true);
+    public static final UniqueKey<DayTemplatesRecord> DAY_TEMPLATES__UQ_DAY_TEMPLATES_NAME = Internal.createUniqueKey(DayTemplates.DAY_TEMPLATES, DSL.name("uq_day_templates_name"), new TableField[] { DayTemplates.DAY_TEMPLATES.NAME }, true);
     public static final UniqueKey<DecoderLoopsRecord> DECODER_LOOPS__PK_DECODER_LOOPS = Internal.createUniqueKey(DecoderLoops.DECODER_LOOPS, DSL.name("pk_decoder_loops"), new TableField[] { DecoderLoops.DECODER_LOOPS.ID }, true);
     public static final UniqueKey<DisplayMessageSettingsRecord> DISPLAY_MESSAGE_SETTINGS__PK_DISPLAY_MESSAGE_SETTINGS = Internal.createUniqueKey(DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS, DSL.name("pk_display_message_settings"), new TableField[] { DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS.ID }, true);
     public static final UniqueKey<DisplayPlaylistsRecord> DISPLAY_PLAYLISTS__DISPLAY_PLAYLISTS_NAME_KEY = Internal.createUniqueKey(DisplayPlaylists.DISPLAY_PLAYLISTS, DSL.name("display_playlists_name_key"), new TableField[] { DisplayPlaylists.DISPLAY_PLAYLISTS.NAME }, true);

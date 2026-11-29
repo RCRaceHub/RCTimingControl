@@ -74,6 +74,8 @@ The times are estimates from the target windows.
 
 Without a plan, or with the switch off, auto run and race control work exactly as before.
 
+**Day templates** (while the Day planner is on, under **Day templates** in the admin menu): save an event's day plan as a template, then start another event's plan from it. A template keeps the days, spans, class groups, rounds and rules, and holds its classes by racing class, so it fits any event that enters those classes; classes the new event does not enter are left out, and classes the event enters that no group holds are for you to place. Starting a plan from a template replaces that event's whole plan with a copy, and editing or deleting a template never changes plans already made from it. A race director or admin saves, starts and renames; only an admin deletes. Template names are unique. It all works with no RaceHub.
+
 ---
 
 ## Race types and formats

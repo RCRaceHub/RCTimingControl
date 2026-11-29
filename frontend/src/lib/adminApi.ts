@@ -950,6 +950,28 @@ export interface TlsStatusDto {
   restartNeeded: boolean;
 }
 
+/**
+ * A day template (#871): a saved day plan to start an event's plan from. The list answers the counts with
+ * {@code body} null; reading one also gives its plan.
+ */
+export interface DayTemplateDto {
+  id: number;
+  name: string;
+  description: string | null;
+  dayCount: number;
+  spanCount: number;
+  groupCount: number;
+  createdAt: string;
+  updatedAt: string;
+  body: unknown | null;
+}
+
+/** What applying a template did: the days the plan now has, and template classes the event does not enter. */
+export interface AppliedDayTemplateDto {
+  dayCount: number;
+  skippedClasses: number;
+}
+
 /** One class group of a span in the day planner (#873); `rules` is the group's race format, or null for none yet. */
 export interface DayPlanGroupDto {
   id?: number | null;
@@ -1467,6 +1489,18 @@ export const adminApi = {
   retention: {
     policy: () => api.get<RetentionPolicyDto>('/api/v1/admin/retention').then(r => r.data),
   },
+  // Day templates (#871)
+  dayTemplates: {
+    list: () => api.get<DayTemplateDto[]>('/api/v1/admin/day-templates').then(r => r.data),
+    save: (body: { eventId: number; name: string; description?: string; replaceExisting?: boolean }) =>
+      api.post<DayTemplateDto>('/api/v1/admin/day-templates', body).then(r => r.data),
+    update: (id: number, body: { name: string; description?: string }) =>
+      api.put<DayTemplateDto>(`/api/v1/admin/day-templates/${id}`, body).then(r => r.data),
+    delete: (id: number) => api.delete(`/api/v1/admin/day-templates/${id}`),
+    apply: (id: number, eventId: number) =>
+      api.post<AppliedDayTemplateDto>(`/api/v1/admin/day-templates/${id}/apply`, { eventId }).then(r => r.data),
+  },
+
   // Experimental feature switches (#886)
   dayPlan: {
     get: (eventId: number) =>

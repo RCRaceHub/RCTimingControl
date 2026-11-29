@@ -20,6 +20,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayPlans;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
@@ -168,6 +169,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>day_spans</code>.
      */
     public final DaySpans DAY_SPANS = DaySpans.DAY_SPANS;
+
+    /**
+     * The table <code>day_templates</code>.
+     */
+    public final DayTemplates DAY_TEMPLATES = DayTemplates.DAY_TEMPLATES;
 
     /**
      * The table <code>decoder_loops</code>.
@@ -431,6 +437,7 @@ public class DefaultSchema extends SchemaImpl {
             DayGroupClasses.DAY_GROUP_CLASSES,
             DayPlans.DAY_PLANS,
             DaySpans.DAY_SPANS,
+            DayTemplates.DAY_TEMPLATES,
             DecoderLoops.DECODER_LOOPS,
             DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS,
             DisplayPlaylists.DISPLAY_PLAYLISTS,
