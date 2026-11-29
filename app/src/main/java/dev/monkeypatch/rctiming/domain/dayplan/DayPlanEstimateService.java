@@ -16,7 +16,8 @@ import java.util.Map;
  * Works out a suggested length for every measured span of an event's plan (#869), from the confirmed entries of
  * the span's classes and the classes' formats, by {@link SpanLengthEstimator}. Read only. Called by
  * {@code DayPlanController} for the planner's Estimate button and its Auto spans, on a request thread, in one
- * transaction on the write connection so it sees a plan saved a moment before.
+ * transaction. It reads the event's current class formats and the entries of the classes in the plan, never the plan
+ * itself, which arrives in the request.
  */
 @Service
 public class DayPlanEstimateService {
@@ -59,7 +60,8 @@ public class DayPlanEstimateService {
                                 current.getOrDefault(classId, group.rules()));
                         classes.add(new SpanLengthEstimator.ClassLoad(classId, count, format));
                     }
-                    groups.add(new SpanLengthEstimator.GroupInput(group.rounds(), group.mixClasses(), classes));
+                    // A plan sent by hand could ask for any number of rounds
+                    groups.add(new SpanLengthEstimator.GroupInput(Math.min(group.rounds(), 100), group.mixClasses(), classes));
                 }
                 out.add(new SpanSuggestion(SpanLengthEstimator.estimate(span.type(), span.gapSeconds(),
                         span.heatMinutes(), minCars, groups)));

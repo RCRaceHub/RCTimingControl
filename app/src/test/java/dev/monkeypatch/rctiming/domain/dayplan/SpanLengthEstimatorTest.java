@@ -86,6 +86,18 @@ class SpanLengthEstimatorTest {
     }
 
     @Test
+    void bumpUpFinalsLeaveRoomForTheBumpSpots() {
+        // 25 entries, grid 10, 3 bump spots: 10 + 7 + 7 = 24 is one short, so four finals; once only: 4 x 5 min
+        BumpUpConfig once = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 6);
+
+        Estimate e = SpanLengthEstimator.estimate(SpanType.FINALS, 0, null, 2,
+                List.of(group(1, false, new ClassLoad(1L, 25, once))));
+
+        assertThat(e.minutes()).isEqualTo(4 * 5);
+    }
+
+    @Test
     void pointsFinalsAddTheAFinalsExtraLegs() {
         PointsFinalsConfig points = new PointsFinalsConfig(3, 3, 8, 5, StartType.STAGGER, StartType.GRID,
                 QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 3, 2);

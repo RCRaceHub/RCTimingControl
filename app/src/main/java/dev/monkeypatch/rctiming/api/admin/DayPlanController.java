@@ -74,6 +74,9 @@ public class DayPlanController {
     @AnyOfficial
     public DayPlanEstimateResponse estimate(@PathVariable Long eventId, @RequestBody @Valid SaveDayPlanRequest request,
                                             @RequestParam(required = false) Integer minCarsPerHeat) {
+        if (minCarsPerHeat != null && (minCarsPerHeat < 1 || minCarsPerHeat > 64)) {
+            throw new IllegalArgumentException("Heat sizes must be between 1 and 64 cars");
+        }
         return DayPlanEstimateResponse.from(estimates.estimate(eventId, request.toSpec(), minCarsPerHeat));
     }
 

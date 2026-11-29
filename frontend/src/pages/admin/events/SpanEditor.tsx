@@ -80,7 +80,8 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
         <Input
           id={`window-${spanIndex}`} type="number" min={0} className="w-20" value={span.windowMinutes}
           disabled={readOnly}
-          onChange={e => onChange({ windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+          // A length typed by hand takes the span off Auto, which would otherwise work it out again on opening
+          onChange={e => onChange({ windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))), autoLength: false })}
         />
         {!readOnly && (
           <>

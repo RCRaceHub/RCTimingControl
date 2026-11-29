@@ -271,7 +271,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
           {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
-          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.max(1, v))} />}
+          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />}
           {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
@@ -312,7 +312,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('finalsCount') && <NumField label="Finals Count" value={value.finalsCount} onChange={v => patch('finalsCount', v)} />}
           {show('finalDurationMinutes') && <NumField label="Final Duration (min)" value={value.finalDurationMinutes} onChange={v => patch('finalDurationMinutes', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
-          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.max(1, v))} />}
+          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
@@ -358,7 +358,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
           {show('heatLaps') && <NumField label="Heat Laps (0 = timed)" value={value.heatLaps} onChange={v => patch('heatLaps', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min, if timed)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
-          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.max(1, v))} />}
+          {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
           {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Mains Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}

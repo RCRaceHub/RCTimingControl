@@ -32,15 +32,15 @@ import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMi
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
-/**
- * The experimental day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from
- * an event while the Experimental features switch is on. The plan is edited here and saved in one go.
- */
 /** A span's place counting every span of every day, which is how the estimate answers. */
 function flatIndex(days: DayPlanDayDto[], dayIndex: number, spanIndex: number): number {
   return days.slice(0, dayIndex).reduce((n, d) => n + d.spans.length, 0) + spanIndex;
 }
 
+/**
+ * The experimental day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from
+ * an event while the Experimental features switch is on. The plan is edited here and saved in one go.
+ */
 export default function DayPlannerPage() {
   const eventId = Number(useParams().id);
   const { canRunEvent } = useRoles();
@@ -79,23 +79,29 @@ export default function DayPlannerPage() {
     autoRan.current = true;
     estimateMutation.mutate({ days: data.days, classFormats: {} }, {
       onSuccess: result => {
-        setEstimates(result.spans);
-        let at = 0;
         let changed = 0;
-        const next = data.days.map(d => ({
-          ...d,
-          spans: d.spans.map(s => {
-            const minutes = result.spans[at++]?.minutes;
-            if (!s.autoLength || minutes == null || minutes === s.windowMinutes) return s;
-            changed++;
-            return { ...s, windowMinutes: Math.min(1440, Math.max(1, minutes)) };
-          }),
-        }));
+        // Applied to whatever the official has on screen by now, matching spans by place and type, so an edit made
+        // while the answer was on its way is kept
+        setEdited(current => {
+          const base = current ?? data.days;
+          let at = 0;
+          const next = base.map((d, di) => ({
+            ...d,
+            spans: d.spans.map((s, si) => {
+              const minutes = result.spans[at++]?.minutes;
+              const original = data.days[di]?.spans[si];
+              if (!s.autoLength || minutes == null || minutes === s.windowMinutes || original?.type !== s.type) return s;
+              changed++;
+              return { ...s, windowMinutes: Math.min(1440, Math.max(1, minutes)) };
+            }),
+          }));
+          return changed > 0 ? next : current;
+        });
         if (changed > 0) {
-          setEdited(next);
           toast.info(`Auto changed the length of ${changed} ${changed === 1 ? 'span' : 'spans'} to fit the entries. Save to keep it.`);
         }
       },
+      onError: () => toast.error('Could not work out the lengths of the Auto spans. Open the planner again to retry.'),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.data, canRunEvent]);
@@ -129,11 +135,17 @@ export default function DayPlannerPage() {
   const layout = layoutDay(day);
   const readOnly = !canRunEvent;
 
-  const change = (next: DayPlanDayDto[]) => setEdited(next);
-  const changeDay = (patch: Partial<DayPlanDayDto>) =>
-    change(days.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+  // Estimates are by position in the plan, so a change of layout or classes makes them stale
+  const change = (next: DayPlanDayDto[], keepEstimates = false) => {
+    if (!keepEstimates) setEstimates(null);
+    setEdited(next);
+  };
+  const changeDay = (patch: Partial<DayPlanDayDto>, keepEstimates = false) =>
+    change(days.map((d, i) => (i === index ? { ...d, ...patch } : d)), keepEstimates);
+  // Setting a span's own length (or its switches) leaves the estimates as they are; groups and classes do not
   const changeSpan = (spanIndex: number, patch: Partial<DayPlanSpanDto>) =>
-    changeDay({ spans: day.spans.map((s, i) => (i === spanIndex ? { ...s, ...patch } : s)) });
+    changeDay({ spans: day.spans.map((s, i) => (i === spanIndex ? { ...s, ...patch } : s)) },
+      !('groups' in patch) && !('type' in patch));
   const moveSpan = (spanIndex: number, by: number) =>
     changeDay({ spans: moveSpanTo(day.spans, spanIndex, spanIndex + by) });
   const addSpan = (type: DaySpanType) =>
@@ -154,7 +166,7 @@ export default function DayPlannerPage() {
       eventClasses={eventClasses}
       readOnly={readOnly}
       classFormats={classFormats}
-      onChangeClassFormat={(id, format) => setEditedFormats(current => ({ ...(current ?? {}), [id]: format }))}
+      onChangeClassFormat={(id, format) => { setEstimates(null); setEditedFormats(current => ({ ...(current ?? {}), [id]: format })); }}
       estimate={estimates?.[flatIndex(days, index, openSpan)] ?? null}
       estimating={estimateMutation.isPending}
       onEstimate={apply => estimateMutation.mutate({ days, classFormats: editedFormats ?? {} }, {
@@ -288,7 +300,9 @@ export default function DayPlannerPage() {
               readOnly={readOnly}
               openIndex={openSpan}
               onOpen={setOpenIndex}
-              onResize={(spanIndex, windowMinutes) => changeDay({ spans: resizeSpan(day.spans, spanIndex, windowMinutes) })}
+              onResize={(spanIndex, windowMinutes) => changeDay({
+                spans: resizeSpan(day.spans, spanIndex, windowMinutes).map((s, i) => (i === spanIndex ? { ...s, autoLength: false } : s)),
+              }, true)}
               onMove={(from, to) => {
                 changeDay({ spans: moveSpanTo(day.spans, from, to) });
                 setOpenIndex(null);

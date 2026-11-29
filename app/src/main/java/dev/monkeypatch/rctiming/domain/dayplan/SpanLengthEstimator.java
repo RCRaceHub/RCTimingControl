@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.domain.round.RoundGeneratorService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Suggests how long a span should be from the entries of its classes and their race formats (#869), before any race
@@ -18,7 +19,7 @@ import java.util.List;
  * <p>A heat span (practice, qualifying, a one-off race) needs, for each class (or each group that races its classes
  * together), {@code heats per round} times its rounds, where the heats per round are the entries split under the
  * format's most cars per heat the way the round generator splits them. A finals span needs each class's finals as
- * its format lays them out: Bump Up the entries over the grid size, run once or in rounds; Points Finals the finals
+ * its format lays them out: Bump Up the entries over the grid size less the bump spots, run once or in rounds; Points Finals the finals
  * count or cars per final, with the A final's extra legs; Shikabane its mains and zombie round; Timed its single race.
  * The gap between races is added after every race but the last. Free practice and breaks are not measured: they last
  * as long as the window says. Minutes are whole minutes, rounded up.
@@ -75,32 +76,32 @@ public final class SpanLengthEstimator {
         }
         int races = lines.stream().mapToInt(Line::races).sum();
         int content = lines.stream().mapToInt(Line::minutes).sum();
-        if (races == 0 || content == 0) {
+        if (races == 0) {
             return null;
         }
         int gap = (int) Math.ceil((races - 1) * gapSeconds / 60.0);
         return new Estimate(content + gap, gap, List.copyOf(lines));
     }
 
-    private static java.util.Optional<Line> heatLine(SpanType type, Integer practiceHeatMinutes, int minCars, int rounds,
+    private static Optional<Line> heatLine(SpanType type, Integer practiceHeatMinutes, int minCars, int rounds,
                                                      int entries, List<Long> ids, RaceFormatConfig format) {
         if (entries == 0 || format == null) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         int heatMinutes = type.isPractice() && practiceHeatMinutes != null ? practiceHeatMinutes
                 : DayProgressService.heatMinutes(format, type);
         int heats = RoundGeneratorService.heatCount(entries, format.maxCarsPerHeat(), minCars);
-        int races = heats * Math.max(1, rounds);
+        int races = Math.min(heats, 1_000) * Math.max(1, Math.min(rounds, 1_000));
         int minutes = races * heatMinutes;
         String working = entries + " entries, " + heats + (heats == 1 ? " heat" : " heats") + " a round × "
                 + Math.max(1, rounds) + (rounds <= 1 ? " round" : " rounds") + " × " + heatMinutes + " min = " + minutes + " min"
                 + (heatMinutes == 0 ? " (heats set by laps, no fixed length)" : "");
-        return java.util.Optional.of(new Line(ids, entries, races, heatMinutes, minutes, working));
+        return Optional.of(new Line(ids, entries, races, heatMinutes, minutes, working));
     }
 
-    private static java.util.Optional<Line> finalsLine(ClassLoad c) {
+    private static Optional<Line> finalsLine(ClassLoad c) {
         if (c.entries() == 0 || c.format() == null) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         int entries = c.entries();
         int finals;
@@ -113,7 +114,11 @@ public final class SpanLengthEstimator {
                 minutes = timed.durationMinutes();
             }
             case BumpUpConfig bump -> {
-                finals = Math.max(1, (int) Math.ceil((double) entries / Math.max(1, bump.gridSize())));
+                // The lowest final takes a full grid and each higher one its grid less the bump spots, as the finals
+                // seeding lays them out
+                int grid = Math.max(1, bump.gridSize());
+                int fresh = Math.max(1, grid - Math.max(0, Math.min(bump.bumpSpots(), grid - 1)));
+                finals = entries <= grid ? 1 : 1 + (int) Math.ceil((double) (entries - grid) / fresh);
                 rounds = Math.max(1, bump.finalsRounds());
                 minutes = bump.heatDurationMinutes();
             }
@@ -131,11 +136,11 @@ public final class SpanLengthEstimator {
         }
         int races = finals * rounds + extraLegs;
         if (races == 0) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         String working = entries + " entries, " + finals + (finals == 1 ? " final" : " finals")
                 + (rounds > 1 ? " × " + rounds + " rounds" : "") + (extraLegs > 0 ? " + " + extraLegs + " extra legs" : "")
                 + " × " + minutes + " min = " + races * minutes + " min";
-        return java.util.Optional.of(new Line(List.of(c.eventClassId()), entries, races, minutes, races * minutes, working));
+        return Optional.of(new Line(List.of(c.eventClassId()), entries, races, minutes, races * minutes, working));
     }
 }

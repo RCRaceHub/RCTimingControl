@@ -19,6 +19,7 @@ public record DayPlanEstimateResponse(List<SpanEstimateDto> spans) {
     public record LineDto(List<Long> eventClassIds, int entries, int races, int raceMinutes, int minutes,
                           String working) {}
 
+    /** The response for the service's suggestions, one span each, in the same order. */
     public static DayPlanEstimateResponse from(List<DayPlanEstimateService.SpanSuggestion> suggestions) {
         return new DayPlanEstimateResponse(suggestions.stream().map(s -> {
             SpanLengthEstimator.Estimate e = s.estimate();

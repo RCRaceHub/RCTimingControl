@@ -205,6 +205,17 @@ describe('DayPlannerPage', () => {
     expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
   });
 
+  it('typing a length by hand takes the span off Auto', () => {
+    mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    fireEvent.click(screen.getByLabelText(/Auto: keep the length up to date/));
+    fireEvent.change(screen.getByLabelText('Window (min)'), { target: { value: '90' } });
+
+    expect(screen.getByLabelText(/Auto: keep the length up to date/)).not.toBeChecked();
+  });
+
   it('asks before seeding qualifying from practice', async () => {
     renderPage();
 
