@@ -778,6 +778,8 @@ export type FinalsLineupFinalDto = {
   bumpSlots: number;
   editable: boolean;
   drivers: FinalsLineupDriverDto[];
+  /** Which round of finals it is; null or absent when the class has one. */
+  finalsRound?: number | null;
 };
 
 export type FinalsLineupDto = {

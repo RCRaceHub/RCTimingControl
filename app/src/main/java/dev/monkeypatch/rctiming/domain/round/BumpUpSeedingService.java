@@ -18,9 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.TreeMap;
-import java.util.Collection;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -428,8 +428,7 @@ public class BumpUpSeedingService {
         }
         String nextFinalLetter = String.valueOf(nextChar);
 
-        // Find the next final race for the same EventClass
-        // Drivers move up within their own round of finals only
+        // The next final of the same EventClass; drivers move up within their own round of finals only
         List<Race> nextFinals = raceRepository.findByEventClassIdAndFinalLetter(
                         finishedRace.getEventClassId(), nextFinalLetter).stream()
                 .filter(f -> Objects.equals(f.getFinalsRound(), finishedRace.getFinalsRound()))

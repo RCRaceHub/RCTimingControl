@@ -41,9 +41,6 @@ first, with bump-ups inside the round.
 All stages are built. The combined result is `FinalsRoundsService`, shared by the championship, the finals board, the
 podium and race control.
 
-The generated jOOQ code for `finals_round` was edited by hand. A local `generateJooq` rewrites many unrelated files
-(for example `BIGINT` columns become `Integer`) and then fails to compile, so build with `-x generateJooq`.
-
 ## Known gap, not changed here
 
 For a class with one round of finals, the championship places finals by `round_id`, and the generator makes a round for

@@ -208,7 +208,8 @@ public class PreRaceReadinessQuery {
 
     /**
      * Whether {@code marshalRaceId} is a final of the same class lower than the one lettered {@code targetLetter}
-     * (B under A, and the zombie round's Z under A) in the same round of finals, so the drivers who move up from it are the target's bump-ups.
+     * (B under A, and the zombie round's Z under A) in the same round of finals, so the drivers
+     * who move up from it are the target's bump-ups.
      * Runs in the caller's read snapshot.
      */
     private boolean isLowerFinalOfSameClass(long marshalRaceId, String targetLetter, long eventClassId,

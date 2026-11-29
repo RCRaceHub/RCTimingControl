@@ -173,7 +173,8 @@ public class ChampionshipStandingsQuery {
      * round of finals, see {@link #overallFinalPositions}), and the points are the championship's points scale at
      * that place, nil for a driver excluded from the event. Bonuses are not included. A final is left out until it
      * is placed, and so is a class the championship does not score. Where several championships include the event,
-     * the lowest-numbered one that scores the class is used. A final run in legs is left out, since its places come from the combined order, and
+     * the lowest-numbered one that scores the class is used. A final run in legs is left out, since its places come from the combined order,
+     * and
      * so are the finals of a class run in rounds of finals (#865). Empty when the event is in no championship.
      */
     public Map<Long, Map<Long, Integer>> finalPointsFor(Long eventId) {

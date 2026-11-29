@@ -9,11 +9,13 @@ import dev.monkeypatch.rctiming.domain.race.RoundType;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Helpers for a final run in several legs, as the BRCA A final is (#427). The legs are races of one final's round:
  * leg 1 has heat number 1, the others 2, 3 and so on, and all carry the final's letter. Leg 1 is "the final" for
- * everything that lays out or edits finals (seeding, the line-up panel); the later legs only copy its grid.
+ * everything that lays out or edits finals (seeding, the line-up panel); the later legs only copy its grid. The same
+ * copying keeps the later rounds of finals (#865) in step with the first.
  *
  * <p>Static and Spring-free so the seeding and line-up services can call it without taking another dependency. The
  * caller owns the transaction.
@@ -41,7 +43,8 @@ final class FinalLegs {
                 if (later.getFinalsRound() != null && later.getFinalsRound() > 1 && later.getHeatNumber() == 1
                         && later.getStatus() == RaceStatus.PENDING
                         && Objects.equals(later.getFinalLetter(), first.getFinalLetter())) {
-                    copyGrid(raceEntryRepository, first, later);
+                    // Anyone bumped up (left by a restarted final) moved up in round 1 only
+                    copyGrid(raceEntryRepository, first, later, entry -> !entry.isBumped());
                 }
             }
         }
@@ -49,7 +52,8 @@ final class FinalLegs {
 
     /**
      * Copies each final's leg 1 grid onto its later legs that have not been called yet, so a seed or an edit of the
-     * line-up reaches every leg. Legs already called or started are left alone.
+     * line-up reaches every leg. Each final's first round is also copied to its later rounds of finals first. Races
+     * already called or started are left alone.
      */
     static void syncGrids(RaceRepository raceRepository, RaceEntryRepository raceEntryRepository, Long eventClassId) {
         List<Race> finals = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
@@ -64,15 +68,17 @@ final class FinalLegs {
                 if (!laterLeg || leg.getStatus() != RaceStatus.PENDING) {
                     continue;
                 }
-                copyGrid(raceEntryRepository, first, leg);
+                copyGrid(raceEntryRepository, first, leg, entry -> true);
             }
         }
     }
 
-    /** Replaces the target race's grid with a copy of the source race's. */
-    private static void copyGrid(RaceEntryRepository raceEntryRepository, Race from, Race to) {
+    /** Replaces the target race's grid with a copy of the entries of the source race's grid that are included. */
+    private static void copyGrid(RaceEntryRepository raceEntryRepository, Race from, Race to,
+                                 Predicate<RaceEntry> included) {
         raceEntryRepository.deleteAll(raceEntryRepository.findByRaceIdOrderByGridPosition(to.getId()));
-        for (RaceEntry source : raceEntryRepository.findByRaceIdOrderByGridPosition(from.getId())) {
+        for (RaceEntry source : raceEntryRepository.findByRaceIdOrderByGridPosition(from.getId()).stream()
+                .filter(included).toList()) {
             RaceEntry copy = new RaceEntry();
             copy.setRaceId(to.getId());
             copy.setEntryId(source.getEntryId());

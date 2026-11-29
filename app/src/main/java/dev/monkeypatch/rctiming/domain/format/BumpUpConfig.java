@@ -14,7 +14,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * car number calls in a stagger start and {@code qualifyingType} is how qualifying is ranked (see
  * {@link QualifyingType}). Unknown JSON properties are ignored, so older saved configs still load.
  *
- * <p>{@code finalsRounds} is how many times the whole set of finals is run, lowest final first with bump-ups inside each
+ * <p>{@code finalsRounds} is how many times the whole set of finals is run, lowest final first with bump-ups
+ * inside each
  * round (0 or 1 for once, at most 10), and {@code finalsRoundsCounted} how many of those rounds count towards the
  * class's finals result (0 for all). Both are 0 in configs saved before they existed (#865).
  *

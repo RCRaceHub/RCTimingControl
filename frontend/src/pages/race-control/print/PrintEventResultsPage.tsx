@@ -8,9 +8,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Printer } from 'lucide-react';
 import { useEventResults } from '@/hooks/race-control/useEventResults';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
-import { getFinalLegs, getFinalRounds, getQualifying, type EventResultsRace, type QualifyingTable } from '@/lib/raceControlApi';
+import { getFinalLegs, getQualifying, type EventResultsRace, type QualifyingTable } from '@/lib/raceControlApi';
 import type { FinalLegs, FinalsRounds } from '@/lib/boardsApi';
 import { finalsRoundsSummary } from '@/lib/finalsRounds';
+import { useFinalRounds } from '@/hooks/race-control/useFinalRounds';
+import { QueryError } from '@/components/QueryError';
 import { FinalsRoundsTable } from '@/pages/finals/FinalsRoundsTable';
 import { finalsInReadingOrder, groupByClass, heatTitle, qualifyingRounds, racesOfRound } from '@/lib/eventPrint';
 import { fmtMs } from '@/lib/format';
@@ -170,12 +172,7 @@ export default function PrintEventResultsPage() {
     staleTime: 30_000,
   });
 
-  const finalRounds = useQuery({
-    queryKey: raceControlQueryKeys.finalRounds(eventId),
-    queryFn: () => getFinalRounds(eventId),
-    enabled: legsWanted,
-    staleTime: 30_000,
-  });
+  const finalRounds = useFinalRounds(eventId, { enabled: legsWanted });
 
   const title = view === 'round'
     ? `Round summary — ${roundType === 'PRACTICE' ? 'Practice' : 'Qualifier'} ${roundNumber}`
@@ -227,6 +224,12 @@ export default function PrintEventResultsPage() {
           Print
         </Button>
       </div>
+
+      {finalRounds.isError && (
+        <div className="mb-4 print:hidden">
+          <QueryError message="Could not load the combined finals results." onRetry={finalRounds.refetch} />
+        </div>
+      )}
 
       {sections.length === 0 ? (
         <>

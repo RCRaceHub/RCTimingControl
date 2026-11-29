@@ -4,6 +4,8 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto.ResultRow;
 import dev.monkeypatch.rctiming.query.boards.FinalsBoardDto;
 import dev.monkeypatch.rctiming.query.boards.PodiumBoardDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -43,6 +45,24 @@ class PodiumBoardServiceTest {
                         PodiumBoardDto.CategoryLeader::driverName, PodiumBoardDto.CategoryLeader::overallPosition)
                 .containsExactly(tuple("Junior", "Di", 4),
                         tuple("Vet", "Cy", 3));
+    }
+
+    /** Finals run in rounds are placed from the combined result, and a driver who never started takes no place. */
+    @Test
+    void aClassRunInRoundsOfFinalsTakesItsPodiumFromTheCombinedResult() {
+        var rounds = new FinalsRoundsDto(1L, "Stock", 2, 0, List.of(1, 2), true, List.of(
+                combined(1, "Bob", 20), combined(2, "Ann", 20), combined(3, "Cy", 0)));
+        var cls = new FinalsBoardDto.ClassFinals(1L, "Stock", 2, 2,
+                List.of(done("A", row(1, 1, "Ann"), row(2, 2, "Bob"))), rounds);
+
+        PodiumBoardDto.ClassPodium out = PodiumBoardService.build(List.of(cls), Map.of()).get(0);
+
+        assertThat(out.podium()).extracting(PodiumBoardDto.Place::driverName).containsExactly("Bob", "Ann");
+    }
+
+    private static FinalLegsDto.Row combined(int position, String name, int laps) {
+        return new FinalLegsDto.Row(position, position, (long) position, name, null, position, laps, 300_000L,
+                List.of(position, position), List.of(true, true));
     }
 
     @Test

@@ -22,6 +22,8 @@ import dev.monkeypatch.rctiming.domain.race.RoundType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -168,10 +170,13 @@ public class AutoFinalsSeedingService {
         EventClass eventClass = eventClassRepository.getOrThrow(eventClassId);
         Event event = eventRepository.getOrThrow(eventClass.getEventId());
         // The zombie round is not one of the A, B, C mains the field is split over
-        int existing = (int) finals.stream()
+        // Counted per round of finals: a final kept in one round but dropped from another must still be put back (#865)
+        int existing = finals.stream()
                 .filter(f -> !BumpUpSeedingService.ZOMBIE_LETTER.equals(f.getFinalLetter()))
                 .filter(f -> !FinalLegs.isExtraLeg(f))
-                .map(Race::getFinalLetter).distinct().count();
+                .collect(Collectors.groupingBy(f -> Objects.requireNonNullElse(f.getFinalsRound(), 1),
+                        Collectors.counting()))
+                .values().stream().mapToInt(Long::intValue).min().orElse(0);
         // Finals an earlier calculation dropped as unused come back, so fewer cars per final can use them again
         int finalsCount = eventClass.getFinalsCount() != null && eventClass.getFinalsCount() > existing
                 ? bumpUpSeedingService.restoreFinals(eventClassId, eventClass.getFinalsCount(),

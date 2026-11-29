@@ -171,10 +171,11 @@ export function FinalsLineupPanel({ eventId, eventClassId, canEdit, hideCalculat
             // A drag may come from another tab or a stale page: the source must be an editable final listed here
             const ownsDrag = (d: { raceId: number; entryId: number }) => lineup.finals.some((f) => f.raceId === d.raceId
               && canEdit && f.editable && f.letter !== 'Z' && f.drivers.some((x) => x.entryId === d.entryId));
+            const name = fin.finalsRound ? `${fin.letter} final, round ${fin.finalsRound}` : `${fin.letter} final`;
             return (
             <section
               key={fin.raceId}
-              aria-label={`${fin.letter} final`}
+              aria-label={name}
               className={`rounded border p-2 space-y-1 ${dropTarget === fin.raceId ? 'outline outline-2 outline-primary' : ''}`}
               onDragOver={editable ? (ev) => {
                 if (!isEntryDrag(ev)) return;
@@ -196,7 +197,7 @@ export function FinalsLineupPanel({ eventId, eventClassId, canEdit, hideCalculat
               } : undefined}
             >
               <h3 className="text-sm font-medium">
-                {fin.letter} final
+                {name}
                 <span className="ml-2 text-xs text-muted-foreground">
                   {fin.drivers.length} {fin.drivers.length === 1 ? 'driver' : 'drivers'}
                   {fin.bumpSlots > 0 && ` + ${fin.bumpSlots} to bump up`}

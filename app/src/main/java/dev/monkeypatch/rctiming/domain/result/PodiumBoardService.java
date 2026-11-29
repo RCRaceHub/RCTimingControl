@@ -58,7 +58,8 @@ public class PodiumBoardService {
     record Placing(Long competitorId, String driverName, String carNumber, boolean dnf) {}
 
     /**
-     * Works out each class's podium and category leaders; pure, so it is tested without a database.
+     * Works out each class's podium and category leaders; pure, so it is tested without a database. A class run in
+     * rounds of finals is placed from its combined result, and only once that is complete.
      *
      * @param classes the finals board
      * @param tagsByCompetitor the category tags each competitor holds
@@ -70,13 +71,19 @@ public class PodiumBoardService {
             List<Placing> overall = new ArrayList<>();
             List<Placing> aFinal = List.of();
             boolean aAbandoned = false;
+            List<FinalsBoardDto.Final> singles = cls.finals();
             // A class run in rounds of finals (#865) has one order, the combined one, once every round is over
-            if (cls.rounds() != null && cls.rounds().complete()) {
-                aFinal = cls.rounds().rows().stream()
-                        .map(r -> new Placing(r.competitorId(), r.driverName(), r.carNumber(), false)).toList();
-                overall.addAll(aFinal);
+            if (cls.rounds() != null) {
+                singles = List.of();
+                if (cls.rounds().complete()) {
+                    // A driver with no laps in any counting round did not start, so takes no place
+                    aFinal = cls.rounds().rows().stream()
+                            .map(r -> new Placing(r.competitorId(), r.driverName(), r.carNumber(), r.laps() == 0))
+                            .toList();
+                    overall.addAll(aFinal);
+                }
             }
-            for (FinalsBoardDto.Final f : cls.rounds() != null ? List.<FinalsBoardDto.Final>of() : cls.finals()) {
+            for (FinalsBoardDto.Final f : singles) {
                 if (f.abandoned()) {
                     aAbandoned |= "A".equals(f.letter());
                     continue;

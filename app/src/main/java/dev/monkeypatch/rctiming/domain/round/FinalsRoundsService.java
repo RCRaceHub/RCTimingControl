@@ -1,6 +1,9 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.domain.competitor.Competitor;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.competitor.PublicNames;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
@@ -40,6 +43,8 @@ import java.util.TreeMap;
 @Service
 public class FinalsRoundsService {
 
+    private final EntryRepository entryRepository;
+    private final CompetitorRepository competitorRepository;
     private final EventClassRepository eventClassRepository;
     private final RacingClassRepository racingClassRepository;
     private final RaceRepository raceRepository;
@@ -49,7 +54,9 @@ public class FinalsRoundsService {
     private final RaceFormatService raceFormatService;
     private final PublicNames publicNames;
 
-    public FinalsRoundsService(EventClassRepository eventClassRepository,
+    public FinalsRoundsService(EntryRepository entryRepository,
+                               CompetitorRepository competitorRepository,
+                               EventClassRepository eventClassRepository,
                                RacingClassRepository racingClassRepository,
                                RaceRepository raceRepository,
                                RaceEntryRepository raceEntryRepository,
@@ -57,6 +64,8 @@ public class FinalsRoundsService {
                                ResultSnapshotJson snapshotJson,
                                RaceFormatService raceFormatService,
                                PublicNames publicNames) {
+        this.entryRepository = entryRepository;
+        this.competitorRepository = competitorRepository;
         this.eventClassRepository = eventClassRepository;
         this.racingClassRepository = racingClassRepository;
         this.raceRepository = raceRepository;
@@ -106,26 +115,32 @@ public class FinalsRoundsService {
         List<Map<Long, FinalLegScoring.Placed>> scored = new ArrayList<>();
         boolean complete = true;
         for (Map.Entry<Integer, List<Race>> round : byRound.entrySet()) {
-            List<Race> finals = round.getValue();
-            boolean finished = finals.stream().allMatch(r -> r.getStatus() == RaceStatus.FINISHED);
-            complete &= finished;
-            boolean counts = finished && finals.stream().noneMatch(r -> r.getAbandonedAt() != null);
-            List<FinalsPlacing.Final> results = new ArrayList<>();
-            for (Race race : finals) {
+            Map<Race, Set<Long>> grids = new LinkedHashMap<>();
+            for (Race race : round.getValue()) {
                 Set<Long> grid = new LinkedHashSet<>();
                 raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId())
                         .stream().map(RaceEntry::getEntryId).forEach(grid::add);
-                // Everyone on a grid of any round is in the class's finals, so they score for a round they missed
-                drivers.addAll(grid);
-                if (counts) {
-                    List<ResultSnapshotDto.ResultRow> rows = resultSnapshotRepository.findByRaceId(race.getId())
-                            .map(s -> snapshotJson.positions(race.getId(), s.getPositionsJson()))
-                            .orElse(List.of());
-                    results.add(new FinalsPlacing.Final(race.getId(), race.getFinalLetter(), rows, grid));
+                // A final nobody is on (kept only for its records) is never run, so it holds nothing up
+                if (!grid.isEmpty()) {
+                    grids.put(race, grid);
+                    // Everyone on a grid of any round is in the class's finals, so they score for a round they missed
+                    drivers.addAll(grid);
                 }
             }
+            Set<Race> finals = grids.keySet();
+            boolean finished = !finals.isEmpty()
+                    && finals.stream().allMatch(r -> r.getStatus() == RaceStatus.FINISHED);
+            complete &= finished;
+            boolean counts = finished && finals.stream().noneMatch(r -> r.getAbandonedAt() != null);
+            List<FinalsPlacing.Final> results = new ArrayList<>();
             if (!counts) {
                 continue;
+            }
+            for (Race race : finals) {
+                List<ResultSnapshotDto.ResultRow> rows = resultSnapshotRepository.findByRaceId(race.getId())
+                        .map(snapshot -> snapshotJson.positions(race.getId(), snapshot.getPositionsJson()))
+                        .orElse(List.of());
+                results.add(new FinalsPlacing.Final(race.getId(), race.getFinalLetter(), rows, grids.get(race)));
             }
             Map<Long, Map<Long, Integer>> places = FinalsPlacing.places(results, null);
             Map<Long, FinalLegScoring.Placed> inRound = new LinkedHashMap<>();
@@ -147,8 +162,12 @@ public class FinalsRoundsService {
         if (!scored.isEmpty()) {
             for (FinalLegScoring.Standing s : FinalLegScoring.rankPlaced(scored, drivers, roundsCounted)) {
                 ResultSnapshotDto.ResultRow row = sample.get(s.entryId());
-                Long competitorId = row == null ? null : row.competitorId();
-                String name = row == null ? "Entry " + s.entryId() : row.driverName();
+                // A driver with no result row in a scored round is still named from their entry
+                Competitor competitor = row != null ? null : entryRepository.findById(s.entryId())
+                        .flatMap(e -> competitorRepository.findById(e.getCompetitorId())).orElse(null);
+                Long competitorId = row != null ? row.competitorId() : competitor == null ? null : competitor.getId();
+                String name = row != null ? row.driverName()
+                        : competitor == null ? "Entry " + s.entryId() : competitor.getDisplayName();
                 String car = row == null ? null : row.carNumber();
                 rows.add(new FinalLegsDto.Row(rows.size() + 1, s.entryId(), competitorId,
                         restricted == null ? name : restricted.of(competitorId, name, car), car,

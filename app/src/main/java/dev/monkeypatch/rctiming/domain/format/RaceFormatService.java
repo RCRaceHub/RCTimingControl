@@ -312,6 +312,7 @@ public class RaceFormatService {
     private RaceFormatTemplate create(Actor actor, String action, String summary, String name,
                                       RaceFormatConfig config) {
         RaceFormatTemplate template = new RaceFormatTemplate();
+        requireValid(config);
         template.setName(name);
         template.setConfig(resolveScoring(config, true));
         RaceFormatTemplate saved = templateRepository.save(template);
@@ -321,8 +322,27 @@ public class RaceFormatService {
         return saved;
     }
 
+    /**
+     * Refuses a format whose rounds of finals are out of range, so what is saved is what runs.
+     *
+     * @throws IllegalArgumentException (400) when a Bump Up format asks for fewer than 0 or more than
+     *                                  {@value #MAX_FINALS_ROUNDS} rounds of finals, or counts more rounds than it runs
+     */
+    void requireValid(RaceFormatConfig config) {
+        if (!(config instanceof BumpUpConfig c)) {
+            return;
+        }
+        if (c.finalsRounds() < 0 || c.finalsRounds() > MAX_FINALS_ROUNDS) {
+            throw new IllegalArgumentException("Rounds of finals must be from 1 to " + MAX_FINALS_ROUNDS);
+        }
+        if (c.finalsRoundsCounted() < 0 || c.finalsRoundsCounted() > Math.max(1, c.finalsRounds())) {
+            throw new IllegalArgumentException("Rounds counted must be from 0 (all) to the number of rounds of finals");
+        }
+    }
+
     /** Changes a template. Events that already use it keep their own snapshot (FORMAT-06). */
     public RaceFormatTemplate update(Actor actor, Long id, String name, RaceFormatConfig config) {
+        requireValid(config);
         RaceFormatTemplate template = findById(id);
         Map<String, Object> before = values(template);
         template.setName(name);
