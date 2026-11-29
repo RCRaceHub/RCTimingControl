@@ -19,7 +19,8 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
     public record Span(@NotNull String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                        boolean autoAdvance, boolean countEarlierDays, List<@NotNull @Valid Group> groups) {}
 
-    public record Group(@NotNull String name, Integer rounds, List<Long> eventClassIds, RaceFormatConfig rules) {}
+    public record Group(@NotNull String name, Integer rounds, boolean mixClasses, List<Long> eventClassIds,
+                        RaceFormatConfig rules) {}
 
     /**
      * The domain form of the request.
@@ -31,6 +32,6 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
                 d.spans().stream().map(s -> new DayPlanSpec.Span(SpanType.valueOf(s.type()), s.name(),
                         s.windowMinutes(), s.gapSeconds(), s.interlaced(), s.autoAdvance(), s.countEarlierDays(),
                         s.groups() == null ? List.of() : s.groups().stream().map(g -> new DayPlanSpec.Group(
-                                g.name(), g.rounds(), g.eventClassIds(), g.rules())).toList())).toList())).toList());
+                                g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList());
     }
 }

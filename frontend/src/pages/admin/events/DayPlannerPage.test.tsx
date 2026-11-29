@@ -39,7 +39,7 @@ describe('DayPlannerPage', () => {
         eventId: 3, problems: ['The plan has no finals span'],
         days: [{ planDate: null, startMinute: 540, spans: [
           { type: 'QUALIFYING', name: null, windowMinutes: 120, gapSeconds: 120, interlaced: true, autoAdvance: true, countEarlierDays: false,
-            groups: [{ name: 'Group 1', rounds: 3, eventClassIds: [9], rules: null }] },
+            groups: [{ name: 'Group 1', rounds: 3, mixClasses: false, eventClassIds: [9], rules: null }] },
         ] }],
       },
     });

@@ -245,6 +245,9 @@ export default function DayPlannerPage() {
                           </Button>
                         )}
                       </div>
+                      <p className="text-xs text-muted-foreground">
+                        Classes in a group share the group's rules. Each races its own heats and has its own result.
+                      </p>
                       <div className="flex flex-wrap gap-4">
                         {eventClasses.map(ec => (
                           <label key={ec.id} className="flex items-center gap-2 text-sm">
@@ -260,12 +263,21 @@ export default function DayPlannerPage() {
                           </label>
                         ))}
                       </div>
+                      {group.eventClassIds.length > 1 && (
+                        <label className="flex items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={group.mixClasses} disabled={readOnly}
+                            onCheckedChange={checked => changeGroup(spanIndex, groupIndex, { mixClasses: checked === true })}
+                          />
+                          Race these classes together (mixed heats)
+                        </label>
+                      )}
                     </div>
                   ))}
                   {!readOnly && (
                     <Button size="sm" variant="outline"
                       onClick={() => changeSpan(spanIndex, {
-                        groups: [...span.groups, { name: `Group ${span.groups.length + 1}`, rounds: 1, eventClassIds: [], rules: null }],
+                        groups: [...span.groups, { name: `Group ${span.groups.length + 1}`, rounds: 1, mixClasses: false, eventClassIds: [], rules: null }],
                       })}>
                       <Plus className="h-4 w-4 mr-1" />Add class group
                     </Button>

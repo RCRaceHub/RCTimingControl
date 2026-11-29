@@ -16,6 +16,8 @@ public class DayClassGroup {
     private String name;
     /** Rounds of heats the group runs in its span, 1 to 10. */
     private Integer rounds = 1;
+    /** True to race the group's classes in shared, mixed heats; false (the default) gives each class its own heats. */
+    private boolean mixClasses;
     private RaceFormatConfig rules;
 
     public Long getId() { return id; }
@@ -32,6 +34,9 @@ public class DayClassGroup {
 
     public Integer getRounds() { return rounds; }
     public void setRounds(Integer rounds) { this.rounds = rounds; }
+
+    public boolean isMixClasses() { return mixClasses; }
+    public void setMixClasses(boolean mixClasses) { this.mixClasses = mixClasses; }
 
     public RaceFormatConfig getRules() { return rules; }
     public void setRules(RaceFormatConfig rules) { this.rules = rules; }

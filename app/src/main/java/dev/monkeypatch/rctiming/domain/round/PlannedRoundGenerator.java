@@ -42,15 +42,17 @@ import java.util.Map;
 /**
  * Makes an event's practice and qualifying heats from its saved day plan instead of the old per-class formats
  * (#872). It is a separate path beside {@link RoundGeneratorService}, used only while the experimental day planner
- * switch is on, and leaves the old generator alone. Not yet carried over: the Shikabane random first draw, and a
- * group's own rules beyond the start type (heat length, scoring), which still come from the race's first class.
+ * switch is on, and leaves the old generator alone. A group's classes share its rules but each races its own heats
+ * and has its own result, unless the group is marked to race together. Not yet carried over: the Shikabane random
+ * first draw, and a group's own rules beyond the start type (heat length, scoring), which still come from the
+ * race's class.
  *
- * <p>Each seeded practice or qualifying span becomes rounds. A class group's drivers (every confirmed entry in its
- * classes) are dealt into heats by the same championship-seeded snake draft the old generator uses, and its heats
- * repeat for the group's {@code rounds}. Inside a round the groups' heats run in the order the span's interlaced
- * switch gives ({@link HeatOrdering}). A heat is recorded against the first class of its group; each driver keeps
- * their own class through their entry. Finals, free practice, one-off races and breaks make no heats here: finals
- * placeholders follow in a later change.
+ * <p>Each seeded practice or qualifying span becomes rounds. Each class's drivers (every confirmed entry) are dealt
+ * into heats by the same championship-seeded snake draft the old generator uses, and the heats repeat for the group's
+ * {@code rounds}. A group marked to race together deals all its classes into shared heats instead, recorded against
+ * the group's first class; each driver keeps their own class through their entry. Inside a round the heats run in the
+ * order the span's interlaced switch gives ({@link HeatOrdering}). Finals, free practice, one-off races and breaks
+ * make no heats here: finals placeholders follow in a later change.
  *
  * <p>Runs in the caller's write transaction. Heat sizes are fixed by the caller for now; the planner screen will
  * supply them.
@@ -152,49 +154,66 @@ public class PlannedRoundGenerator {
 
     private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, int maxCars, int minCars) {
         List<GroupHeats> out = new ArrayList<>();
+        RoundType type = roundType(span.span().getSpanType());
         for (DayPlanView.Group group : span.groups()) {
             if (group.eventClassIds().isEmpty()) {
                 continue;
             }
             List<EventClass> classes = eventClassRepository.findAllById(group.eventClassIds());
-            List<Entry> entries = new ArrayList<>();
-            Map<Long, Map<Long, Integer>> standings = new HashMap<>();
-            for (EventClass ec : classes) {
-                standings.put(ec.getId(), championshipSeeding.positionsFor(eventId, ec.getRacingClassId()));
-                entries.addAll(entryRepository.findByEventClassIdAndStatus(ec.getId(), EntryStatus.CONFIRMED));
+            if (group.group().isMixClasses()) {
+                // The classes race in shared heats, recorded against the group's first class
+                Long firstClassId = group.eventClassIds().get(0);
+                EventClass representative = classes.stream().filter(c -> c.getId().equals(firstClassId)).findFirst()
+                        .orElse(classes.get(0));
+                addHeats(out, eventId, group, classes, representative, type, maxCars, minCars, true);
+            } else {
+                // The default: the classes share the group's rules but each races its own heats
+                for (EventClass ec : classes) {
+                    addHeats(out, eventId, group, List.of(ec), ec, type, maxCars, minCars, false);
+                }
             }
-            if (entries.isEmpty()) {
-                continue;
-            }
+        }
+        return out;
+    }
+
+    /** Deals the drivers of {@code classes} into heats and adds them as one entry of {@code out}, if any drive. */
+    private void addHeats(List<GroupHeats> out, Long eventId, DayPlanView.Group group, List<EventClass> classes,
+                          EventClass representative, RoundType type, int maxCars, int minCars, boolean mixed) {
+        List<Entry> entries = new ArrayList<>();
+        Map<Long, Map<Long, Integer>> standings = new HashMap<>();
+        for (EventClass ec : classes) {
+            standings.put(ec.getId(), championshipSeeding.positionsFor(eventId, ec.getRacingClassId()));
+            entries.addAll(entryRepository.findByEventClassIdAndStatus(ec.getId(), EntryStatus.CONFIRMED));
+        }
+        if (entries.isEmpty()) {
+            return;
+        }
+        if (mixed) {
             Set<Long> competitors = new HashSet<>();
             for (Entry e : entries) {
                 if (e.getCompetitorId() != null && !competitors.add(e.getCompetitorId())) {
-                    throw new StateConflictException("Group \"" + group.group().getName() + "\" has a driver entered in "
-                            + "more than one of its classes; put those classes in different groups or withdraw one entry");
+                    throw new StateConflictException("Group \"" + group.group().getName() + "\" has a driver entered "
+                            + "in more than one of its classes, which can't race in mixed heats; untick \"Race these "
+                            + "classes together\" or withdraw one entry");
                 }
             }
-            entries.sort(Comparator
-                    .comparingInt((Entry e) -> e.getCompetitorId() == null ? Integer.MAX_VALUE
-                            : standings.get(e.getEventClassId()).getOrDefault(e.getCompetitorId(), Integer.MAX_VALUE))
-                    .thenComparingLong(Entry::getId));
-            int heatCount = RoundGeneratorService.heatCount(entries.size(), maxCars, minCars);
-            List<List<Long>> heats = new ArrayList<>();
-            for (int h = 0; h < heatCount; h++) {
-                heats.add(new ArrayList<>());
-            }
-            for (int i = 0; i < entries.size(); i++) {
-                int pass = i / heatCount;
-                int offset = i % heatCount;
-                heats.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(entries.get(i).getId());
-            }
-            Long firstClassId = group.eventClassIds().get(0);
-            EventClass representative = classes.stream().filter(c -> c.getId().equals(firstClassId)).findFirst()
-                    .orElse(classes.get(0));
-            RoundType type = roundType(span.span().getSpanType());
-            out.add(new GroupHeats(representative, startType(group.group().getRules(), representative, type),
-                    group.group().getRounds(), heats));
         }
-        return out;
+        entries.sort(Comparator
+                .comparingInt((Entry e) -> e.getCompetitorId() == null ? Integer.MAX_VALUE
+                        : standings.get(e.getEventClassId()).getOrDefault(e.getCompetitorId(), Integer.MAX_VALUE))
+                .thenComparingLong(Entry::getId));
+        int heatCount = RoundGeneratorService.heatCount(entries.size(), maxCars, minCars);
+        List<List<Long>> heats = new ArrayList<>();
+        for (int h = 0; h < heatCount; h++) {
+            heats.add(new ArrayList<>());
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            int pass = i / heatCount;
+            int offset = i % heatCount;
+            heats.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(entries.get(i).getId());
+        }
+        out.add(new GroupHeats(representative, startType(group.group().getRules(), representative, type),
+                group.group().getRounds(), heats));
     }
 
     /** The group's own rules decide the start; a group with none uses its first class's old format. */

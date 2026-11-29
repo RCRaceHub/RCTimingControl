@@ -18,8 +18,9 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems)
     public record SpanDto(Long id, String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                           boolean autoAdvance, boolean countEarlierDays, List<GroupDto> groups) {}
 
-    /** One class group: its rounds, member event classes and rules (null for none yet). */
-    public record GroupDto(Long id, String name, int rounds, List<Long> eventClassIds, RaceFormatConfig rules) {}
+    /** One class group: its rounds, whether its classes mix in shared heats, member event classes and rules. */
+    public record GroupDto(Long id, String name, int rounds, boolean mixClasses, List<Long> eventClassIds,
+                           RaceFormatConfig rules) {}
 
     public static DayPlanDto from(DayPlanView view, List<String> problems) {
         List<DayDto> days = view.days().stream().map(day -> new DayDto(
@@ -29,7 +30,7 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems)
                         span.span().getWindowMinutes(), span.span().getGapSeconds(), span.span().isInterlaced(),
                         span.span().isAutoAdvance(), span.span().isCountEarlierDays(),
                         span.groups().stream().map(g -> new GroupDto(g.group().getId(), g.group().getName(),
-                                g.group().getRounds(), g.eventClassIds(), g.group().getRules())).toList())).toList()))
+                                g.group().getRounds(), g.group().isMixClasses(), g.eventClassIds(), g.group().getRules())).toList())).toList()))
                 .toList();
         return new DayPlanDto(view.eventId(), days, problems);
     }

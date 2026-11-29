@@ -955,6 +955,8 @@ export interface DayPlanGroupDto {
   id?: number | null;
   name: string;
   rounds: number;
+  /** True to race the group's classes in shared, mixed heats; false gives each class its own heats and result. */
+  mixClasses: boolean;
   eventClassIds: number[];
   rules: RaceFormatConfig | null;
 }

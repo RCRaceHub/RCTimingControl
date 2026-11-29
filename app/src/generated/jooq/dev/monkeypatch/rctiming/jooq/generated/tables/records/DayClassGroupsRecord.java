@@ -102,6 +102,20 @@ public class DayClassGroupsRecord extends UpdatableRecordImpl<DayClassGroupsReco
         return (Integer) get(5);
     }
 
+    /**
+     * Setter for <code>day_class_groups.mix_classes</code>.
+     */
+    public void setMixClasses(Integer value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>day_class_groups.mix_classes</code>.
+     */
+    public Integer getMixClasses() {
+        return (Integer) get(6);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -125,7 +139,7 @@ public class DayClassGroupsRecord extends UpdatableRecordImpl<DayClassGroupsReco
     /**
      * Create a detached, initialised DayClassGroupsRecord
      */
-    public DayClassGroupsRecord(Long id, Long spanId, Integer position, String name, String rulesConfig, Integer rounds) {
+    public DayClassGroupsRecord(Long id, Long spanId, Integer position, String name, String rulesConfig, Integer rounds, Integer mixClasses) {
         super(DayClassGroups.DAY_CLASS_GROUPS);
 
         setId(id);
@@ -134,6 +148,7 @@ public class DayClassGroupsRecord extends UpdatableRecordImpl<DayClassGroupsReco
         setName(name);
         setRulesConfig(rulesConfig);
         setRounds(rounds);
+        setMixClasses(mixClasses);
         resetTouchedOnNotNull();
     }
 }

@@ -61,8 +61,8 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         Long small = newClassWithEntries(eventId, 3); // one heat
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
-                        new DayPlanSpec.Group("Big", 2, List.of(big), RULES),
-                        new DayPlanSpec.Group("Small", 1, List.of(small), null))))))));
+                        new DayPlanSpec.Group("Big", 2, false, List.of(big), RULES),
+                        new DayPlanSpec.Group("Small", 1, false, List.of(small), null))))))));
 
         int races = generator.generate(eventId, 4, 2);
 
@@ -79,6 +79,25 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void classesInAGroupRaceTheirOwnHeatsUnlessTheGroupIsMixed() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        Long b = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a, b), null))))))));
+
+        generator.generate(eventId, 10, 4);
+
+        Round round = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0);
+        List<Race> races = raceRepository.findByRoundIdOrderBySequenceInRound(round.getId());
+        assertThat(races).extracting(Race::getEventClassId).containsExactly(a, b);
+        for (Race race : races) {
+            assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId())).hasSize(3);
+        }
+    }
+
+    @Test
     void aSecondGenerationAndAnEventWithoutAPlanAreRefused() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);
@@ -86,7 +105,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
 
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))))))));
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a), null))))))));
         generator.generate(eventId, 10, 2);
 
         assertThatThrownBy(() -> generator.generate(eventId, 10, 2)).isInstanceOf(StateConflictException.class);
@@ -98,10 +117,10 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         Long a = newClassWithEntries(eventId, 4);
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))),
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a), null))),
                 new DayPlanSpec.Span(SpanType.BREAK, null, 30, 120, true, true, false, List.of()),
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))))))));
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a), null))))))));
 
         generator.generate(eventId, 10, 2);
 
@@ -125,7 +144,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         entryRepository.save(other);
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a, b), null))))))));
+                        List.of(new DayPlanSpec.Group("G1", 1, true, List.of(a, b), null))))))));
 
         assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
                 .isInstanceOf(StateConflictException.class).hasMessageContaining("more than one of its classes");
