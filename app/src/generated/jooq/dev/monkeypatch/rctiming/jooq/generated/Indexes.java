@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipExclusions;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
@@ -54,6 +55,7 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index AUDIO_TEMPLATES_NAME_KEY = Internal.createIndex(DSL.name("audio_templates_name_key"), AudioTemplates.AUDIO_TEMPLATES, new OrderField[] { AudioTemplates.AUDIO_TEMPLATES.NAME }, true);
+    public static final Index DAY_GROUP_CLASSES_EVENT_CLASS_IDX = Internal.createIndex(DSL.name("day_group_classes_event_class_idx"), DayGroupClasses.DAY_GROUP_CLASSES, new OrderField[] { DayGroupClasses.DAY_GROUP_CLASSES.EVENT_CLASS_ID }, false);
     public static final Index IDX_AUDIT_LOG_ENTITY = Internal.createIndex(DSL.name("idx_audit_log_entity"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.ENTITY_TYPE, AuditLog.AUDIT_LOG.ENTITY_ID }, false);
     public static final Index IDX_AUDIT_LOG_EVENT = Internal.createIndex(DSL.name("idx_audit_log_event"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.EVENT_ID }, false);
     public static final Index IDX_AUDIT_LOG_OCCURRED_AT = Internal.createIndex(DSL.name("idx_audit_log_occurred_at"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.OCCURRED_AT }, false);
