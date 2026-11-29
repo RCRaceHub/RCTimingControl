@@ -278,7 +278,6 @@ public class DayTemplateService {
                                     placed.add(eventClassId);
                                 }
                             });
-                            break;
                         }
                     }
                     groups.add(new DayPlanSpec.Group(g.group().getName(), g.group().getRounds(), g.group().isMixClasses(),
