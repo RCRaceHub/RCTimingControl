@@ -67,7 +67,14 @@ class SpanHandoverTest {
         span(2, SpanType.FINALS, "Finals", false);
 
         assertThat(handover.holdBetween(1L, 2L)).isEmpty();
-        assertThat(handover.planDriven(2L)).isFalse();
+        assertThat(handover.planDriven(1L, 2L)).isFalse();
+    }
+
+    @Test
+    void isOnlyPlanDrivenWhenBothRacesHaveASpan() {
+        assertThat(handover.planDriven(1L, 2L)).isTrue();
+        assertThat(handover.planDriven(null, 2L)).isFalse();
+        assertThat(handover.planDriven(1L, null)).isFalse();
     }
 
     @Test

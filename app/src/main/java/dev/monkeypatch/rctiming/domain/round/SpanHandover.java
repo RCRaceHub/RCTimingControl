@@ -54,10 +54,11 @@ public class SpanHandover {
     }
 
     /**
-     * Whether the next race belongs to a day plan span, in which case the span's own switch replaces the event's
-     * older "hold before the finals" setting.
+     * Whether the day plan decides the hand-over between the two spans, in which case the span's own switch replaces
+     * the event's older "hold before the finals" setting. False when either race has no span, so a race made without
+     * the plan keeps the old behaviour.
      */
-    public boolean planDriven(Long nextSpanId) {
-        return nextSpanId != null && experimental.get().dayPlanner();
+    public boolean planDriven(Long finishedSpanId, Long nextSpanId) {
+        return finishedSpanId != null && nextSpanId != null && experimental.get().dayPlanner();
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.Map;
 
+import static dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RACE_ENTRIES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Races.RACES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.ROUNDS;
 
@@ -36,7 +37,7 @@ public class DayProgressQuery {
 
     /**
      * The race counts of every span of the event that has rounds. Rounds made without a day plan have no span and are
-     * left out; a span with no rounds yet, such as finals not generated, is absent from the map.
+     * left out; a span with no rounds yet, such as finals not generated, is absent from the map. Races with no drivers are not counted.
      *
      * @param eventId the event
      * @return span id to its counts
@@ -49,7 +50,9 @@ public class DayProgressQuery {
                         DSL.count().filterWhere(RACES.STATUS.eq("FINISHED")).as("finished"))
                 .from(ROUNDS)
                 .join(RACES).on(RACES.ROUND_ID.eq(ROUNDS.ID))
-                .where(ROUNDS.EVENT_ID.eq(eventId).and(ROUNDS.DAY_SPAN_ID.isNotNull()))
+                .where(ROUNDS.EVENT_ID.eq(eventId).and(ROUNDS.DAY_SPAN_ID.isNotNull())
+                        // A race nobody is in, such as a final left empty by a small field, never runs
+                        .and(DSL.exists(DSL.selectOne().from(RACE_ENTRIES).where(RACE_ENTRIES.RACE_ID.eq(RACES.ID)))))
                 .groupBy(ROUNDS.DAY_SPAN_ID)
                 .forEach(r -> out.put(r.get(ROUNDS.DAY_SPAN_ID), new SpanRaces(
                         r.get("total", Integer.class), r.get("started", Integer.class),

@@ -545,7 +545,7 @@ class AutoRunServiceTest {
         inSpan(last, 10, 100);
         inSpan(first, 11, 200);
         when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
-        when(spanHandover.planDriven(200L)).thenReturn(true);
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
         service.go(Actor.system("test"), EVENT_ID);
         finishInSpan(last, 100);
         service.tick();

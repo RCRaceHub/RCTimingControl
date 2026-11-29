@@ -44,10 +44,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * one waits the event's gap, is called to the grid 30 seconds before it starts, gets its lead-in count, and
  * starts. An official switches it on for an event with {@link #go} and off with {@link #stop}.
  *
- * <p>With a day plan (experimental, #881) it also holds at the end of a span whose {@code autoAdvance} switch is off,
- * see {@link SpanHandover}. It holds, rather than carrying on, after the last qualifier when the event asks for that, so the finals can
+ * <p>It holds, rather than carrying on, after the last qualifier when the event asks for that, so the finals can
  * be checked and seeded again before an official lets them run, and when the next race has no drivers or a
- * command is refused. It also stops by itself when the run order is finished.
+ * command is refused. With a day plan (experimental, #881) it instead holds at the end of a span whose
+ * {@code autoAdvance} switch is off, see {@link SpanHandover}. It also stops by itself when the run order is
+ * finished.
  *
  * <p>The plan lives in memory only: a restart of the app switches auto run off. Races are started through
  * {@link RaceStateMachineService}, as the race control commands are, so every listener reacts as it does to a
@@ -472,7 +473,7 @@ public class AutoRunService {
             }
         }
         boolean finalsNext = "FINAL".equals(item.roundType());
-        if (!plan.release && event.isAutoRunHoldBeforeFinals() && !spanHandover.planDriven(nextSpanId) && finalsNext
+        if (!plan.release && event.isAutoRunHoldBeforeFinals() && !spanHandover.planDriven(plan.finishedSpanId, nextSpanId) && finalsNext
                 && plan.finishedType != null && plan.finishedType != RoundType.FINAL) {
             hold(plan, HeldReason.FINALS, null);
             cue(item.raceId(), Map.of("type", "auto-run-held",

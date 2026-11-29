@@ -180,6 +180,7 @@ public class BumpUpSeedingService {
             Round round = new Round();
             round.setEventId(aboveRound.getEventId());
             round.setType(RoundType.FINAL);
+            round.setDaySpanId(aboveRound.getDaySpanId());
             round.setRoundNumber(f + 1);
             round.setSequenceInEvent(sequence);
             round.setStatus(RoundStatus.PENDING);
