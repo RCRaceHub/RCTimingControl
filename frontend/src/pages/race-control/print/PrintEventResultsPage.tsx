@@ -8,8 +8,10 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Printer } from 'lucide-react';
 import { useEventResults } from '@/hooks/race-control/useEventResults';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
-import { getFinalLegs, getQualifying, type EventResultsRace, type QualifyingTable } from '@/lib/raceControlApi';
-import type { FinalLegs } from '@/lib/boardsApi';
+import { getFinalLegs, getFinalRounds, getQualifying, type EventResultsRace, type QualifyingTable } from '@/lib/raceControlApi';
+import type { FinalLegs, FinalsRounds } from '@/lib/boardsApi';
+import { finalsRoundsSummary } from '@/lib/finalsRounds';
+import { FinalsRoundsTable } from '@/pages/finals/FinalsRoundsTable';
 import { finalsInReadingOrder, groupByClass, heatTitle, qualifyingRounds, racesOfRound } from '@/lib/eventPrint';
 import { fmtMs } from '@/lib/format';
 import { HeatResultTable } from '@/components/print/HeatResultTable';
@@ -111,6 +113,17 @@ function LegsBlock({ legs }: { legs: FinalLegs }) {
   );
 }
 
+/** The combined result of a class run in rounds of finals. */
+function RoundsBlock({ rounds }: { rounds: FinalsRounds }) {
+  return (
+    <section className="mb-6 break-inside-avoid" aria-label="Finals overall">
+      <h3 className="mb-1 text-base font-semibold">Finals overall</h3>
+      <FinalsRoundsTable rounds={rounds} />
+      <p className="mt-1 text-xs text-muted-foreground">{finalsRoundsSummary(rounds)}</p>
+    </section>
+  );
+}
+
 /** The scoring system a class's format was set from, as the printouts say it, or null when it was set by hand. */
 function scoringSystemOf(races: EventResultsRace[]): string | null {
   return races.find((r) => r.scoringSystem)?.scoringSystem ?? null;
@@ -153,6 +166,13 @@ export default function PrintEventResultsPage() {
   const finalLegs = useQuery({
     queryKey: raceControlQueryKeys.finalLegs(eventId),
     queryFn: () => getFinalLegs(eventId),
+    enabled: legsWanted,
+    staleTime: 30_000,
+  });
+
+  const finalRounds = useQuery({
+    queryKey: raceControlQueryKeys.finalRounds(eventId),
+    queryFn: () => getFinalRounds(eventId),
     enabled: legsWanted,
     staleTime: 30_000,
   });
@@ -243,6 +263,9 @@ export default function PrintEventResultsPage() {
                 {(finalLegs.data ?? [])
                   .filter((l) => l.eventClassId === group.eventClassId)
                   .map((l) => <LegsBlock key={l.finalLetter} legs={l} />)}
+                {(finalRounds.data ?? [])
+                  .filter((r) => r.eventClassId === group.eventClassId && r.rows.length > 0)
+                  .map((r) => <RoundsBlock key={r.eventClassId} rounds={r} />)}
                 {finals.map((race) => <HeatBlock key={race.raceId} race={race} />)}
               </div>
             )}

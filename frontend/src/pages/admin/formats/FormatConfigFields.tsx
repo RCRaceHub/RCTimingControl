@@ -30,6 +30,8 @@ const BUMP_UP_DEFAULTS: Omit<import('@/lib/adminApi').BumpUpConfig, 'type'> = {
   qualifyingType: 'ROUND_BY_ROUND',
   racePaddingMinutes: 2,
   staggerIntervalSeconds: 5,
+  finalsRounds: 1,
+  finalsRoundsCounted: 0,
 };
 
 const POINTS_FINALS_DEFAULTS: Omit<import('@/lib/adminApi').PointsFinalsConfig, 'type'> = {
@@ -205,6 +207,9 @@ export function FormatConfigFields({ value, onChange }: Props) {
           <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />
           <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />
           <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />
+          <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />
+          <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds || 1} onChange={v => patch('finalsRounds', v)} />
+          <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', v)} />
           <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />
           <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />
           <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />

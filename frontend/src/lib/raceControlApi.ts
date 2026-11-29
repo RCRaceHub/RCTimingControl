@@ -1,6 +1,6 @@
 import api from './api';
 import type { StandingsRowDto } from './adminApi';
-import type { FinalLegs } from './boardsApi';
+import type { FinalLegs, FinalsRounds } from './boardsApi';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -47,6 +47,8 @@ export type RunOrderItemDto = {
   className: string;
   heatNumber: number;
   finalLetter: string | null;
+  /** Which round of finals a final is; null or absent when its class has one. */
+  finalsRound?: number | null;
   status: 'PENDING' | 'GRID' | 'RUNNING' | 'STOPPED' | 'FINISHED';
   sequenceInRound: number;
   startedAt: string | null;
@@ -658,6 +660,8 @@ export type EventResultsRace = {
   roundType: 'PRACTICE' | 'QUALIFIER' | 'FINAL';
   heatNumber: number;
   finalLetter: string | null;
+  /** Which round of finals it is; null or absent when the class has one. */
+  finalsRound?: number | null;
   result: ResultSnapshotDto;
   /** Grid position by entry id; an entry with no grid position is missing. */
   startPositions: Record<string, number>;
@@ -724,6 +728,12 @@ export async function getQualifying(eventId: number): Promise<QualifyingTable[]>
 /** The combined result of each class's A final that is run in legs; empty when no class has legs. */
 export async function getFinalLegs(eventId: number): Promise<FinalLegs[]> {
   const { data } = await api.get<FinalLegs[]>(`/api/v1/race-control/event/${eventId}/final-legs`);
+  return data;
+}
+
+/** The combined result of each class that runs its finals in rounds. */
+export async function getFinalRounds(eventId: number): Promise<FinalsRounds[]> {
+  const { data } = await api.get<FinalsRounds[]>(`/api/v1/race-control/event/${eventId}/final-rounds`);
   return data;
 }
 
