@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FormatConfigFields } from './FormatConfigFields';
+import { FormatTimeline } from './FormatTimeline';
 import {
   useFormatsList,
   useCreateFormat,
@@ -88,7 +88,7 @@ function FormatDialog({
             <Controller
               control={form.control}
               name="config"
-              render={({ field }) => <FormatConfigFields value={field.value} onChange={field.onChange} />}
+              render={({ field }) => <FormatTimeline value={field.value} onChange={field.onChange} />}
             />
             <DialogFooter>
               <Button type="submit" disabled={form.formState.isSubmitting}>
