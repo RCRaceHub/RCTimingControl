@@ -147,7 +147,10 @@ public class RaceFormatService {
     @Transactional(propagation = Propagation.SUPPORTS)
     public Long raceDurationMs(EventClass eventClass, Round round) {
         Integer minutes = practiceSpan(round).map(DaySpan::getHeatMinutes).orElse(null);
-        return minutes != null ? minutes * 60_000L : raceDurationMs(eventClass, round.getType());
+        if (minutes != null) {
+            return minutes * 60_000L;
+        }
+        return raceDurationMs(eventClass, round.getType());
     }
 
     /**
