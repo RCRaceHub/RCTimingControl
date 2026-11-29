@@ -224,6 +224,16 @@ public class RoundGeneratorService {
     }
 
     /**
+     * The heat (0-based) that the {@code index}th car of a ranked list goes to in the snake draft: across the heats on
+     * the first pass, back on the second, and so on. Shared by every generator and by seeding from practice.
+     */
+    static int snakeHeat(int index, int heatCount) {
+        int pass = index / heatCount;
+        int offset = index % heatCount;
+        return pass % 2 == 0 ? offset : heatCount - 1 - offset;
+    }
+
+    /**
      * Heats for a class: enough to keep each under the maximum, and at least two once the class has
      * {@code minCarsPerHeat} cars for each, since the drivers of one heat marshal the next and a lone
      * heat has no marshals. The snake draft then splits the class evenly.

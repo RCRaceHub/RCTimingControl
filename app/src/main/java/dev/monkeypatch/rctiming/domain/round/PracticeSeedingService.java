@@ -5,6 +5,9 @@ import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.entry.Entry;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
+import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.event.PracticeRanking;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
@@ -29,18 +32,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Seeded practice seeds qualifying (#875): once the event's practice has finished, re-deals the qualifying heats that
- * have not been called yet, fastest practice lap first, so the quickest drivers in practice are spread across the heats
- * by the same snake draw the heats were first made with. Race control starts it with a button (Dave's choice), so
- * nothing changes on its own.
+ * Seeded practice seeds qualifying (#875): once the event's practice has been run, re-deals the qualifying heats that
+ * have not been called yet, quickest practice driver first, so the fastest are spread across the heats by the same
+ * snake draw the heats were first made with ({@link RoundGeneratorService#snakeHeat}). Race control starts it with a
+ * button, so nothing changes on its own.
  *
- * <p>A driver's practice time is the event's practice ranking ({@link PracticeRanking}: fastest lap, or the quickest 2 or 3
- * laps in a row) taken over each finished practice heat's lap times, the best across heats. Drivers with no
- * practice lap keep their old relative order after those with one. Each qualifying round is dealt separately but by the
- * same ranking, so a class's rounds keep one line-up, and the round that had grid positions keeps having them. A
- * class's heats in a round keep their number and their place in the run order; only who is in them changes, by moving
- * the existing race entries. Runs in one write transaction, on the request thread. Needs the experimental day planner
- * switch.
+ * <p>A driver's practice time is the event's practice ranking ({@link PracticeRanking}: fastest lap, or the quickest
+ * 2 or 3 laps in a row) taken over each finished practice heat's lap times, the best across heats. Practice heats that
+ * were never run, or were abandoned, give no times. Drivers with no practice time keep their place in the old seeding:
+ * the old order is rebuilt from the heats by undoing the snake, and the ranked drivers are placed ahead of them, so
+ * pressing the button twice, or for a class nobody practised, changes nothing. Only qualifying rounds whose heats are
+ * all still waiting are dealt; a round that has finished is left alone, and one that is part way through refuses the
+ * whole request. Withdrawn drivers are left where they are and not dealt. A class's heats in a round keep their number
+ * and place in the run order; only who is in them changes, by moving the existing race entries, and each moved driver
+ * takes the car number of the new place (and the grid place, in the round that had grid places).
+ *
+ * <p>Runs on the request thread in one write transaction. Needs the experimental day planner switch.
  */
 @Service
 @Transactional
@@ -51,33 +58,40 @@ public class PracticeSeedingService {
     private final RoundRepository roundRepository;
     private final RaceRepository raceRepository;
     private final RaceEntryRepository raceEntryRepository;
+    private final EntryRepository entryRepository;
     private final ResultSnapshotRepository snapshotRepository;
     private final ResultSnapshotJson snapshotJson;
     private final AuditService audit;
 
     public PracticeSeedingService(ExperimentalSettingsService experimental, EventRepository eventRepository,
                                   RoundRepository roundRepository, RaceRepository raceRepository,
-                                  RaceEntryRepository raceEntryRepository, ResultSnapshotRepository snapshotRepository,
-                                  ResultSnapshotJson snapshotJson, AuditService audit) {
+                                  RaceEntryRepository raceEntryRepository, EntryRepository entryRepository,
+                                  ResultSnapshotRepository snapshotRepository, ResultSnapshotJson snapshotJson,
+                                  AuditService audit) {
         this.experimental = experimental;
         this.eventRepository = eventRepository;
         this.roundRepository = roundRepository;
         this.raceRepository = raceRepository;
         this.raceEntryRepository = raceEntryRepository;
+        this.entryRepository = entryRepository;
         this.snapshotRepository = snapshotRepository;
         this.snapshotJson = snapshotJson;
         this.audit = audit;
     }
 
+    /** What seeding did: driver places dealt in qualifying heats, and how many of those had no practice time. */
+    public record Seeded(int drivers, int withoutTime) {}
+
     /**
-     * Re-deals the event's qualifying heats by practice result and records {@code QUALIFYING_SEEDED_FROM_PRACTICE}.
+     * Re-deals the event's waiting qualifying heats by practice result and records
+     * {@code QUALIFYING_SEEDED_FROM_PRACTICE}.
      *
-     * @return how many drivers were placed
      * @throws StateConflictException (HTTP 409) when the planner switch is off, the event has no practice or no
-     *                                qualifying, a practice heat has not finished, or a qualifying heat has been called
+     *                                qualifying, a practice heat is on the grid or running, no practice lap time
+     *                                exists, a qualifying round is part way through, or none is left waiting
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
      */
-    public int seedQualifyingFromPractice(Actor actor, Long eventId) {
+    public Seeded seedQualifyingFromPractice(Actor actor, Long eventId) {
         if (!experimental.get().dayPlanner()) {
             throw new StateConflictException("The day planner is switched off. An admin turns it on under "
                     + "Experimental features");
@@ -87,19 +101,75 @@ public class PracticeSeedingService {
         List<Round> practice = rounds.stream().filter(r -> r.getType() == RoundType.PRACTICE).toList();
         List<Round> qualifying = rounds.stream().filter(r -> r.getType() == RoundType.QUALIFIER).toList();
         if (practice.isEmpty()) {
-            throw new StateConflictException("This event has no practice to seed qualifying from");
+            throw new StateConflictException("This event has no seeded practice to seed qualifying from");
         }
         if (qualifying.isEmpty()) {
             throw new StateConflictException("This event has no qualifying heats to seed");
         }
-        // The event's practice ranking (fastest lap, or best 2 or 3 laps in a row) decides what counts as quickest
-        PracticeRanking ranking = event.getPracticeRanking();
-        Map<Long, Long> bestLapByEntry = new HashMap<>();
+        Map<Long, Long> bestByEntry = practiceTimes(practice, event.getPracticeRanking());
+        if (bestByEntry.isEmpty()) {
+            throw new StateConflictException("No practice lap times are stored yet, so there is nothing to seed "
+                    + "qualifying from");
+        }
+        int placed = 0;
+        int withoutTime = 0;
+        int seededRounds = 0;
+        for (Round round : qualifying) {
+            List<Race> races = raceRepository.findByRoundIdOrderBySequenceInRound(round.getId());
+            boolean allWaiting = races.stream().allMatch(r -> r.getStatus() == RaceStatus.PENDING);
+            boolean allDone = races.stream().allMatch(r -> r.getStatus() == RaceStatus.FINISHED);
+            if (allDone) {
+                continue;
+            }
+            if (!allWaiting) {
+                throw new StateConflictException("A qualifying heat has already been called or started, so "
+                        + "qualifying can no longer be seeded from practice");
+            }
+            seededRounds++;
+            // A class's heats are dealt among themselves: a mixed group's heats are recorded against its first class
+            Map<Long, List<Race>> heatsByClass = new LinkedHashMap<>();
+            for (Race race : races) {
+                heatsByClass.computeIfAbsent(race.getEventClassId(), k -> new ArrayList<>()).add(race);
+            }
+            for (List<Race> heats : heatsByClass.values()) {
+                int[] counts = redeal(heats, bestByEntry);
+                placed += counts[0];
+                withoutTime += counts[1];
+            }
+        }
+        if (seededRounds == 0) {
+            throw new StateConflictException("Every qualifying heat has already been run, so there is nothing left "
+                    + "to seed");
+        }
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("drivers", placed);
+        after.put("withoutPracticeTime", withoutTime);
+        after.put("rounds", seededRounds);
+        after.put("practiceRanking", event.getPracticeRanking().name());
+        audit.entry(actor, "QUALIFYING_SEEDED_FROM_PRACTICE").entity("event", event.getId()).event(event.getId())
+                .summary("Seeded the qualifying heats of " + event.getName() + " from practice: " + placed
+                        + " driver places in " + seededRounds + " rounds, " + withoutTime + " with no practice time")
+                .after(after).record();
+        return new Seeded(placed, withoutTime);
+    }
+
+    /**
+     * Each driver's quickest practice time under {@code ranking} across the finished practice heats, in
+     * milliseconds. Practice heats that were never run give nothing.
+     *
+     * @throws StateConflictException (HTTP 409) when a practice heat is on the grid, running or stopped
+     */
+    private Map<Long, Long> practiceTimes(List<Round> practice, PracticeRanking ranking) {
+        Map<Long, Long> bestByEntry = new HashMap<>();
         for (Round round : practice) {
             for (Race race : raceRepository.findByRoundIdOrderBySequenceInRound(round.getId())) {
+                if (race.getStatus() == RaceStatus.GRID || race.getStatus() == RaceStatus.RUNNING
+                        || race.getStatus() == RaceStatus.STOPPED) {
+                    throw new StateConflictException("A practice heat is still on the grid or running, so qualifying "
+                            + "cannot be seeded from practice yet");
+                }
                 if (race.getStatus() != RaceStatus.FINISHED) {
-                    throw new StateConflictException("Practice has not finished yet, so qualifying cannot be "
-                            + "seeded from it");
+                    continue;
                 }
                 snapshotRepository.findByRaceId(race.getId()).ifPresent(snapshot -> {
                     Map<Long, List<ResultSnapshotDto.PositionAtLap>> lapsByEntry = new HashMap<>();
@@ -113,59 +183,54 @@ public class PracticeSeedingService {
                         laps.sort(Comparator.comparingInt(ResultSnapshotDto.PositionAtLap::lapNumber));
                         Long best = ranking.best(laps.stream().map(ResultSnapshotDto.PositionAtLap::lapTimeMs).toList());
                         if (best != null && best > 0) {
-                            bestLapByEntry.merge(entryId, best, Math::min);
+                            bestByEntry.merge(entryId, best, Math::min);
                         }
                     });
                 });
             }
         }
-        int placed = 0;
-        for (Round round : qualifying) {
-            List<Race> races = raceRepository.findByRoundIdOrderBySequenceInRound(round.getId());
-            for (Race race : races) {
-                if (race.getStatus() != RaceStatus.PENDING) {
-                    throw new StateConflictException("A qualifying heat has already been called or started, so "
-                            + "qualifying can no longer be seeded from practice");
-                }
-            }
-            // A class's heats are dealt among themselves: a mixed group's heats are recorded against its first class
-            Map<Long, List<Race>> heatsByClass = new LinkedHashMap<>();
-            for (Race race : races) {
-                heatsByClass.computeIfAbsent(race.getEventClassId(), k -> new ArrayList<>()).add(race);
-            }
-            for (List<Race> heats : heatsByClass.values()) {
-                placed += redeal(heats, bestLapByEntry);
-            }
-        }
-        audit.entry(actor, "QUALIFYING_SEEDED_FROM_PRACTICE").entity("event", event.getId()).event(event.getId())
-                .summary("Seeded the qualifying heats of " + event.getName() + " from practice: " + placed
-                        + " driver places in " + qualifying.size() + " rounds")
-                .record();
-        return placed;
+        return bestByEntry;
     }
 
-    /** Moves the race entries of {@code heats} so the fastest practice laps are spread by a snake draw. */
-    private int redeal(List<Race> heats, Map<Long, Long> bestLapByEntry) {
-        List<RaceEntry> current = new ArrayList<>();
-        for (Race heat : heats) {
-            current.addAll(raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId()));
-        }
-        if (current.isEmpty()) {
-            return 0;
-        }
-        boolean hadGrid = current.stream().anyMatch(e -> e.getGridPosition() != null);
-        // Stable: drivers with no practice lap, or an equal one, keep their old order
-        List<RaceEntry> ranked = new ArrayList<>(current);
-        ranked.sort(Comparator.comparingLong(e -> bestLapByEntry.getOrDefault(e.getEntryId(), Long.MAX_VALUE)));
+    /**
+     * Moves the race entries of {@code heats} (one class's heats of a round, in heat order) so the quickest practice
+     * times are spread by the snake draft. Runs inside the caller's write transaction.
+     *
+     * @return {@code [drivers dealt, drivers with no practice time]}; a class nobody practised is left as it is
+     */
+    private int[] redeal(List<Race> heats, Map<Long, Long> bestByEntry) {
         int heatCount = heats.size();
+        boolean hadGrid = false;
+        Map<RaceEntry, Integer> seedOf = new HashMap<>();
+        for (int h = 0; h < heatCount; h++) {
+            List<RaceEntry> inHeat = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heats.get(h).getId()));
+            inHeat.sort(Comparator.comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder())));
+            for (int pos = 0; pos < inHeat.size(); pos++) {
+                RaceEntry re = inHeat.get(pos);
+                hadGrid |= re.getGridPosition() != null;
+                Entry entry = entryRepository.findById(re.getEntryId()).orElse(null);
+                if (entry == null || entry.getStatus() != EntryStatus.CONFIRMED) {
+                    continue; // a withdrawn driver stays where they are and is not dealt
+                }
+                // The place in the old seeding this row came from, by undoing the snake
+                int seed = pos * heatCount + (pos % 2 == 0 ? h : heatCount - 1 - h);
+                seedOf.put(re, seed);
+            }
+        }
+        List<RaceEntry> ranked = new ArrayList<>(seedOf.keySet());
+        ranked.sort(Comparator.comparingInt(seedOf::get));
+        // Stable, so drivers with no time (or an equal one) stay in their old seeding order
+        ranked.sort(Comparator.comparingLong(e -> bestByEntry.getOrDefault(e.getEntryId(), Long.MAX_VALUE)));
+        int withoutTime = (int) ranked.stream().filter(e -> !bestByEntry.containsKey(e.getEntryId())).count();
+        if (ranked.size() == withoutTime) {
+            return new int[] {0, 0};
+        }
         List<List<RaceEntry>> dealt = new ArrayList<>();
         for (int h = 0; h < heatCount; h++) {
             dealt.add(new ArrayList<>());
         }
         for (int i = 0; i < ranked.size(); i++) {
-            int pass = i / heatCount;
-            int offset = i % heatCount;
-            dealt.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(ranked.get(i));
+            dealt.get(RoundGeneratorService.snakeHeat(i, heatCount)).add(ranked.get(i));
         }
         for (int h = 0; h < heatCount; h++) {
             List<RaceEntry> inHeat = dealt.get(h);
@@ -177,6 +242,6 @@ public class PracticeSeedingService {
                 raceEntryRepository.save(entry);
             }
         }
-        return ranked.size();
+        return new int[] {ranked.size(), withoutTime};
     }
 }

@@ -3,8 +3,8 @@ package dev.monkeypatch.rctiming.api.admin;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
-import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
@@ -93,7 +93,8 @@ public class DayPlanController {
     @PostMapping("/seed-from-practice")
     @DirectorOrAdmin
     public SeedFromPracticeResponse seedFromPractice(@PathVariable Long eventId) {
-        return new SeedFromPracticeResponse(practiceSeeding.seedQualifyingFromPractice(CurrentOfficial.actor(), eventId));
+        PracticeSeedingService.Seeded seeded = practiceSeeding.seedQualifyingFromPractice(CurrentOfficial.actor(), eventId);
+        return new SeedFromPracticeResponse(seeded.drivers(), seeded.withoutTime());
     }
 
     private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {

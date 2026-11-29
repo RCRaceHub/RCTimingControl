@@ -154,12 +154,12 @@ export default function DayPlannerPage() {
   const runSeedFromPractice = async () => {
     const ok = await confirm({
       title: 'Seed qualifying from practice?',
-      description: "The qualifying heats that have not been called are dealt again, quickest practice drivers spread across the heats. Practice is ranked as the event's practice ranking says (fastest lap, or best 2 or 3 laps in a row).",
+      description: "The qualifying heats that have not been called are dealt again, quickest practice drivers spread across the heats, as the event's practice ranking says (fastest lap, or best 2 or 3 laps in a row). Drivers moved by hand in those heats are dealt again too, and cars are renumbered by their new place.",
       confirmLabel: 'Seed qualifying',
     });
     if (!ok) return;
     seedFromPractice.mutate(undefined, {
-      onSuccess: result => toast.success(`Qualifying seeded from practice: ${result.drivers} drivers placed.`),
+      onSuccess: result => toast.success(`Qualifying seeded from practice: ${result.drivers} drivers placed${result.withoutTime > 0 ? `, ${result.withoutTime} with no practice time kept their place` : ''}.`),
       onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not seed qualifying from practice.'),
     });
   };
@@ -439,7 +439,7 @@ export default function DayPlannerPage() {
             <Button variant="outline" disabled={dirty || generate.isPending} onClick={() => runGenerate(true)}>
               Replace the run order
             </Button>
-            <Button variant="outline" disabled={dirty || seedFromPractice.isPending} onClick={runSeedFromPractice}>
+            <Button variant="outline" disabled={seedFromPractice.isPending} onClick={runSeedFromPractice}>
               Seed qualifying from practice
             </Button>
           </div>

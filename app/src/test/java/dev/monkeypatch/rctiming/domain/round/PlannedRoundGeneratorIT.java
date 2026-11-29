@@ -139,6 +139,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     private List<dev.monkeypatch.rctiming.domain.entry.Entry> practiceAndQualifying(Long eventId) {
         Long classId = newClassWithEntries(eventId, 4);
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.FREE_PRACTICE, null, 20, 120, false, true, false, List.of()),
                 new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, false, true, false, List.of(
                         new DayPlanSpec.Group("P", 1, false, List.of(classId), RULES))),
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
@@ -205,7 +206,8 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
             finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
                     e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
 
-            assertThat(practiceSeeding.seedQualifyingFromPractice(actor, eventId)).isEqualTo(4);
+            assertThat(practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                    .isEqualTo(new PracticeSeedingService.Seeded(4, 0));
 
             assertThat(qualifyingHeats(eventId)).containsExactly(
                     List.of(e.get(1).getId(), e.get(3).getId()), List.of(e.get(0).getId(), e.get(2).getId()));
@@ -248,7 +250,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
             Long eventId = newEvent();
             var e = practiceAndQualifying(eventId);
             assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
-                    .isInstanceOf(StateConflictException.class).hasMessageContaining("not finished");
+                    .isInstanceOf(StateConflictException.class).hasMessageContaining("No practice lap times");
 
             finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
                     e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
@@ -261,6 +263,36 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
 
             assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
                     .isInstanceOf(StateConflictException.class).hasMessageContaining("called or started");
+        } finally {
+            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
+        }
+    }
+
+    @Test
+    void seedingTwiceChangesNothingAndAWithdrawnDriverIsLeftOutOfTheDeal() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
+        try {
+            Long eventId = newEvent();
+            var e = practiceAndQualifying(eventId);
+            // e4 is the fastest in practice but has withdrawn since the heats were made
+            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {40_000}));
+            var withdrawn = e.get(3);
+            withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
+            entryRepository.save(withdrawn);
+
+            var first = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+            List<List<Long>> afterFirst = qualifyingHeats(eventId);
+            var second = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+
+            assertThat(first.drivers()).isEqualTo(3);
+            assertThat(second).isEqualTo(first);
+            assertThat(qualifyingHeats(eventId)).isEqualTo(afterFirst);
+            assertThat(afterFirst.stream().flatMap(List::stream).toList())
+                    .contains(e.get(0).getId(), e.get(1).getId(), e.get(2).getId());
+            // The quickest of those three, e2, leads heat 1
+            assertThat(afterFirst.get(0).get(0)).isEqualTo(e.get(1).getId());
         } finally {
             experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
         }

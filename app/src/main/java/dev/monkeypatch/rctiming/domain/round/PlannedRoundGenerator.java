@@ -335,9 +335,7 @@ public class PlannedRoundGenerator {
             heats.add(new ArrayList<>());
         }
         for (int i = 0; i < entries.size(); i++) {
-            int pass = i / heatCount;
-            int offset = i % heatCount;
-            heats.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(entries.get(i).getId());
+            heats.get(RoundGeneratorService.snakeHeat(i, heatCount)).add(entries.get(i).getId());
         }
         out.add(new GroupHeats(representative,
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),

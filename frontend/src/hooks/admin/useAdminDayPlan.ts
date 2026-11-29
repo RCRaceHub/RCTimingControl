@@ -41,6 +41,7 @@ export function useSeedFromPractice(eventId: number) {
   return useMutation({
     mutationFn: () => adminApi.dayPlan.seedFromPractice(eventId),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
       queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
     },
   });

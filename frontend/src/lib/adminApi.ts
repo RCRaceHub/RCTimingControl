@@ -1520,7 +1520,7 @@ export const adminApi = {
       ).then(r => r.data),
     /** Re-deals the uncalled qualifying heats by the event's practice ranking, once practice has finished. */
     seedFromPractice: (eventId: number) =>
-      api.post<{ drivers: number }>(`/api/v1/admin/events/${eventId}/day-plan/seed-from-practice`).then(r => r.data),
+      api.post<{ drivers: number; withoutTime: number }>(`/api/v1/admin/events/${eventId}/day-plan/seed-from-practice`).then(r => r.data),
   },
   experimental: {
     get: () => api.get<ExperimentalSettingsDto>('/api/v1/admin/experimental').then(r => r.data),
