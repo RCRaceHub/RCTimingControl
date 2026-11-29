@@ -19,6 +19,9 @@ import { useFormatsList } from '@/hooks/admin/useAdminFormats';
 import { useRaceHubImport, useResolveRaceHubClasses } from '@/hooks/admin/useRaceHubImport';
 import { useRaceHubClasses } from '@/hooks/admin/useRaceHubClasses';
 import { useEntryFeedImport } from '@/hooks/admin/useEntryFeed';
+import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
+import { useDayPlan } from '@/hooks/admin/useAdminDayPlan';
+import { useApplyDayTemplate, useDayTemplates } from '@/hooks/admin/useAdminDayTemplates';
 import { getApiErrorMessage } from '@/lib/errors';
 import type { EventClassDto, ImportedPhotoLink, RaceHubImportResult, ResolveRaceHubClassRequest } from '@/lib/adminApi';
 import { ClassMappingPanel, ImportProblems, ImportWarnings } from './ImportPanels';
@@ -70,6 +73,13 @@ export default function RaceHubImportDialog({
   const raceHubClasses = useRaceHubClasses(false);
   const resolveClasses = useResolveRaceHubClasses(eventId);
   const { data: formats = [] } = useFormatsList();
+  // The experimental day planner (#871): a meeting whose RaceHub format is linked to a day template offers it as the
+  // event's plan, only while the event has no plan yet, so an import never replaces a plan someone made
+  const dayPlannerOn = useExperimentalSettings().data?.dayPlanner === true;
+  const { data: dayPlan } = useDayPlan(dayPlannerOn ? eventId : 0);
+  const { data: dayTemplates = [] } = useDayTemplates();
+  const applyDayTemplate = useApplyDayTemplate();
+  const [useDayTemplate, setUseDayTemplate] = useState(true);
   // Each file choice (and closing the dialog) starts a new request generation. A preview
   // response from an older generation is ignored, so the preview on screen always belongs to
   // the file that "Import entries" will send.
@@ -85,6 +95,7 @@ export default function RaceHubImportDialog({
       setClassChoices({});
       setFormatChoices({});
       setPhotoLinks([]);
+      setUseDayTemplate(true);
     }
     onOpenChange(next);
   }
@@ -103,6 +114,9 @@ export default function RaceHubImportDialog({
     if (!choice.startsWith('rc:')) return false;
     return racingClasses.find(rc => rc.id === Number(choice.slice(3)))?.lastTemplateId != null;
   }
+
+  const linkedDayTemplate = dayTemplates.find(t => t.id === preview?.raceFormat?.linkedDayTemplateId);
+  const offerDayTemplate = dayPlannerOn && linkedDayTemplate != null && dayPlan != null && dayPlan.days.length === 0;
 
   /** The template the club linked to the meeting's RaceHub race format, when it still exists. */
   const meetingFormat = formats.find(f => f.id === preview?.raceFormat?.linkedTemplateId)?.id;
@@ -269,6 +283,14 @@ export default function RaceHubImportDialog({
         toast.error('The import is blocked. Fix the problems listed and try again.');
         return;
       }
+      if (offerDayTemplate && useDayTemplate && linkedDayTemplate) {
+        try {
+          await applyDayTemplate.mutateAsync({ id: linkedDayTemplate.id, eventId, onlyIfEmpty: true });
+          toast.success(`Day plan started from ${linkedDayTemplate.name}.`);
+        } catch {
+          toast.error('The entries were imported, but the day plan was not started from the template (the event may already have a plan). Start it from Day templates.');
+        }
+      }
       const { created, updated, withdrawn } = result.summary;
       toast.success(
         `Imported from ${feed ? 'the entry feed' : 'RaceHub'}: ${created} new, ${updated} updated, ${withdrawn} withdrawn.`,
@@ -346,6 +368,21 @@ export default function RaceHubImportDialog({
             </dl>
 
             <ImportProblems errors={preview.errors} />
+
+            {offerDayTemplate && linkedDayTemplate && (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={useDayTemplate}
+                  onChange={e => setUseDayTemplate(e.target.checked)}
+                />
+                <span>
+                  Start this event&apos;s day plan from the day template <strong>{linkedDayTemplate.name}</strong>, the one
+                  linked to RaceHub&apos;s race format for this meeting. You can change the plan afterwards.
+                </span>
+              </label>
+            )}
 
             <ClassMappingPanel
               unmapped={unmapped}

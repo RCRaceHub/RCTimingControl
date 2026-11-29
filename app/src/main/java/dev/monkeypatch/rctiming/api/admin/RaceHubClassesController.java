@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.api.admin.dto.LinkRaceHubClassRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.LinkRaceHubDayTemplateRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.LinkRaceHubFormatRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.RaceHubClassesDto;
 import dev.monkeypatch.rctiming.api.admin.dto.RaceHubFormatsDto;
@@ -8,6 +9,7 @@ import dev.monkeypatch.rctiming.api.admin.dto.ResolvedRaceHubClassDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.racehub.RaceHubClassLinkService;
 import dev.monkeypatch.rctiming.domain.racehub.RaceHubClassesService;
+import dev.monkeypatch.rctiming.domain.racehub.RaceHubDayTemplateLinkService;
 import dev.monkeypatch.rctiming.domain.racehub.RaceHubFormatsService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * The "RaceHub classes" screen: the club's classes as RaceHub lists them, and linking each to a racing class once for
@@ -34,12 +37,15 @@ public class RaceHubClassesController {
     private final RaceHubClassesService classesService;
     private final RaceHubClassLinkService linkService;
     private final RaceHubFormatsService formatsService;
+    private final RaceHubDayTemplateLinkService dayTemplateLinks;
 
     public RaceHubClassesController(RaceHubClassesService classesService, RaceHubClassLinkService linkService,
-                                    RaceHubFormatsService formatsService) {
+                                    RaceHubFormatsService formatsService,
+                                    RaceHubDayTemplateLinkService dayTemplateLinks) {
         this.classesService = classesService;
         this.linkService = linkService;
         this.formatsService = formatsService;
+        this.dayTemplateLinks = dayTemplateLinks;
     }
 
     /**
@@ -84,6 +90,29 @@ public class RaceHubClassesController {
             formatsService.unlink(CurrentOfficial.actor(), request.formatId());
         } else {
             formatsService.link(CurrentOfficial.actor(), request.formatId(), request.templateId());
+        }
+    }
+
+    /**
+     * The day template linked to each RaceHub race format, as format id to day template id (#871). Asks RaceHub for
+     * nothing, so it answers with RaceHub unreachable or not set up.
+     */
+    @GetMapping("/day-template-links")
+    public Map<String, Long> dayTemplateLinks() {
+        return dayTemplateLinks.list();
+    }
+
+    /**
+     * Links a RaceHub race format to a day template for the whole club, or removes the link when
+     * {@code dayTemplateId} is null. 404 for an unknown template. Audited.
+     */
+    @Audited("audit_log")
+    @PutMapping("/day-template-links")
+    public void linkDayTemplate(@RequestBody @Valid LinkRaceHubDayTemplateRequest request) {
+        if (request.dayTemplateId() == null) {
+            dayTemplateLinks.unlink(CurrentOfficial.actor(), request.formatId());
+        } else {
+            dayTemplateLinks.link(CurrentOfficial.actor(), request.formatId(), request.dayTemplateId());
         }
     }
 }

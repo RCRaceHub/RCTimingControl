@@ -21,6 +21,9 @@ vi.mock('@/lib/adminApi', () => ({
     listRacingClasses: vi.fn(),
     resolveRaceHubClasses: vi.fn(),
     formats: { list: vi.fn() },
+    experimental: { get: vi.fn() },
+    dayPlan: { get: vi.fn() },
+    dayTemplates: { list: vi.fn(), apply: vi.fn() },
   },
 }));
 
@@ -89,6 +92,8 @@ describe('RaceHubImportDialog', () => {
     // Reset, not just clear: an unused mockResolvedValueOnce must not leak into the next test
     vi.resetAllMocks();
     vi.mocked(adminApi.formats.list).mockResolvedValue([]);
+    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: false });
+    vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([]);
     api.listRacingClasses.mockResolvedValue([
       { id: 101, name: '2WD Buggy', description: null },
       { id: 102, name: 'Stadium Truck', description: null },
@@ -328,6 +333,49 @@ describe('RaceHubImportDialog', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Set the RaceHub address first.'));
     expect(screen.getAllByRole('combobox')[0]).toHaveValue('');
+  });
+
+  it('starts the day plan from the linked day template when the planner is on and the event has no plan', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: true });
+    vi.mocked(adminApi.dayPlan.get).mockResolvedValue({ eventId: 5, days: [], problems: [] });
+    vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([
+      { id: 9, name: 'Standard day', description: null, dayCount: 1, spanCount: 3, groupCount: 2,
+        createdAt: '', updatedAt: '', body: null },
+    ]);
+    vi.mocked(adminApi.dayTemplates.apply).mockResolvedValue({ dayCount: 1, skippedClasses: 0 });
+    const withFormat = { id: 'f1', name: 'Club day', linkedTemplateId: null, linkedDayTemplateId: 9 };
+    api.importRaceHubEntries
+      .mockResolvedValueOnce(result({ raceFormat: withFormat }))
+      .mockResolvedValueOnce(result({ dryRun: false, applied: true, raceFormat: withFormat }));
+    renderDialog();
+
+    chooseFile(exportFile());
+    await screen.findByText(/Standard day/);
+    const importButton = screen.getByRole('button', { name: 'Import entries' });
+    await waitFor(() => expect(importButton).toBeEnabled());
+    fireEvent.click(importButton);
+
+    await waitFor(() => expect(adminApi.dayTemplates.apply).toHaveBeenCalledWith(9, 5, true));
+  });
+
+  it('does not offer the day template when the event already has a plan', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: true });
+    vi.mocked(adminApi.dayPlan.get).mockResolvedValue({
+      eventId: 5, problems: [],
+      days: [{ planDate: null, startMinute: 540, spans: [] }],
+    });
+    vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([
+      { id: 9, name: 'Standard day', description: null, dayCount: 1, spanCount: 3, groupCount: 2,
+        createdAt: '', updatedAt: '', body: null },
+    ]);
+    api.importRaceHubEntries.mockResolvedValue(
+      result({ raceFormat: { id: 'f1', name: 'Club day', linkedTemplateId: null, linkedDayTemplateId: 9 } }));
+    renderDialog();
+
+    chooseFile(exportFile());
+    await screen.findByTestId('racehub-preview');
+
+    expect(screen.queryByText(/Standard day/)).not.toBeInTheDocument();
   });
 
   it('confirms the import and closes', async () => {

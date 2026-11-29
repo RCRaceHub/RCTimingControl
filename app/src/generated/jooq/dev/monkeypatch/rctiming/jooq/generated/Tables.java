@@ -53,6 +53,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RaceFormatTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassMappings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubDayTemplateLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubFormatLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Races;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacingClasses;
@@ -319,6 +320,11 @@ public class Tables {
      * The table <code>racehub_class_mappings</code>.
      */
     public static final RacehubClassMappings RACEHUB_CLASS_MAPPINGS = RacehubClassMappings.RACEHUB_CLASS_MAPPINGS;
+
+    /**
+     * The table <code>racehub_day_template_links</code>.
+     */
+    public static final RacehubDayTemplateLinks RACEHUB_DAY_TEMPLATE_LINKS = RacehubDayTemplateLinks.RACEHUB_DAY_TEMPLATE_LINKS;
 
     /**
      * The table <code>racehub_format_links</code>.

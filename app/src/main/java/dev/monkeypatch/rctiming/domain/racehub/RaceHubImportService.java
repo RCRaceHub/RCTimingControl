@@ -74,6 +74,7 @@ public class RaceHubImportService {
     private final EntryImports entryImports;
     private final EntryMediaImport mediaImport;
     private final RaceHubFormatLinkRepository formatLinkRepository;
+    private final RaceHubDayTemplateLinkRepository dayTemplateLinkRepository;
     private final AuditService audit;
 
     public RaceHubImportService(EventRepository eventRepository,
@@ -85,6 +86,7 @@ public class RaceHubImportService {
                                 EntryImports entryImports,
                                 EntryMediaImport mediaImport,
                                 RaceHubFormatLinkRepository formatLinkRepository,
+                                RaceHubDayTemplateLinkRepository dayTemplateLinkRepository,
                                 AuditService audit) {
         this.eventRepository = eventRepository;
         this.eventClassRepository = eventClassRepository;
@@ -95,6 +97,7 @@ public class RaceHubImportService {
         this.entryImports = entryImports;
         this.mediaImport = mediaImport;
         this.formatLinkRepository = formatLinkRepository;
+        this.dayTemplateLinkRepository = dayTemplateLinkRepository;
         this.audit = audit;
     }
 
@@ -203,14 +206,20 @@ public class RaceHubImportService {
                 raceFormatOf(export));
     }
 
-    /** The meeting's race format and the template the club linked to it; null when the file names no format. */
+    /**
+     * The meeting's race format and the format template and day template the club linked to it; null when the file
+     * names no format.
+     */
     private RaceHubImportResult.RaceFormat raceFormatOf(RaceHubEntryExport export) {
         if (export.event() == null || blankToNull(export.event().raceFormatId()) == null) {
             return null;
         }
         String id = export.event().raceFormatId().strip();
         Long templateId = formatLinkRepository.findByFormatKey(id).map(RaceHubFormatLink::getTemplateId).orElse(null);
-        return new RaceHubImportResult.RaceFormat(id, blankToNull(export.event().raceFormatName()), templateId);
+        Long dayTemplateId = dayTemplateLinkRepository.findByFormatKey(id)
+                .map(RaceHubDayTemplateLink::getDayTemplateId).orElse(null);
+        return new RaceHubImportResult.RaceFormat(id, blankToNull(export.event().raceFormatName()), templateId,
+                dayTemplateId);
     }
 
     /** A RaceHub file must name its event, and one event takes one RaceHub event's entries. */

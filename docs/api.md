@@ -449,6 +449,8 @@ The body is an Entry Export. Requires `ADMIN`. Answers `{ "eventId": 12, "name":
 
 `GET /admin/racehub/formats` asks RaceHub for the club's race formats (`GET /api/rctc/v1/formats`, same key and address rule as the class list) and answers `{ "formats": [ { "id", "name", "active", "linkedTemplateId" } ], "error": null }`. As with classes, an unreachable RaceHub is **200** with `error` set. `PUT /admin/racehub/format-links` with `{ "formatId", "templateId" }` links a RaceHub format to one of RCTC's format templates for the whole club; a null `templateId` removes the link. 404 for an unknown template; audited as `RACEHUB_FORMAT_LINKED` / `RACEHUB_FORMAT_UNLINKED`. Requires `ADMIN`. An import preview carries `raceFormat: { id, name, linkedTemplateId }` (null when the file names no format) so the held-classes panel can default each class it adds to that template. A format with no link, or a file with no format, changes nothing.
 
+While the experimental Day planner is on (#871), a format links to a **day template** instead. `GET /admin/racehub/day-template-links` answers `{ "<format id>": <day template id> }` and asks RaceHub for nothing. `PUT /admin/racehub/day-template-links` with `{ "formatId", "dayTemplateId" }` links a format to a day template for the whole club (null removes the link; 404 for an unknown template; audited as `RACEHUB_DAY_TEMPLATE_LINKED` / `RACEHUB_DAY_TEMPLATE_UNLINKED`; `ADMIN`). The import preview's `raceFormat` also carries `linkedDayTemplateId`. This changes no RaceHub-facing API.
+
 ### The club's RaceHub classes
 
 ```http

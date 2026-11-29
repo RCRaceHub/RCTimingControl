@@ -6,6 +6,7 @@ package dev.monkeypatch.rctiming.jooq.generated.tables;
 
 import dev.monkeypatch.rctiming.jooq.generated.DefaultSchema;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
+import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubDayTemplateLinks.RacehubDayTemplateLinksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayTemplatesRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
 
@@ -17,10 +18,14 @@ import java.util.List;
 import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.ForeignKey;
 import org.jooq.Identity;
+import org.jooq.InverseForeignKey;
 import org.jooq.Name;
+import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
+import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -115,6 +120,39 @@ public class DayTemplates extends TableImpl<DayTemplatesRecord> {
         this(DSL.name("day_templates"), null);
     }
 
+    public <O extends Record> DayTemplates(Table<O> path, ForeignKey<O, DayTemplatesRecord> childPath, InverseForeignKey<O, DayTemplatesRecord> parentPath) {
+        super(path, childPath, parentPath, DAY_TEMPLATES);
+    }
+
+    /**
+     * A subtype implementing {@link Path} for simplified path-based joins.
+     */
+    public static class DayTemplatesPath extends DayTemplates implements Path<DayTemplatesRecord> {
+
+        private static final long serialVersionUID = 1L;
+        public <O extends Record> DayTemplatesPath(Table<O> path, ForeignKey<O, DayTemplatesRecord> childPath, InverseForeignKey<O, DayTemplatesRecord> parentPath) {
+            super(path, childPath, parentPath);
+        }
+        private DayTemplatesPath(Name alias, Table<DayTemplatesRecord> aliased) {
+            super(alias, aliased);
+        }
+
+        @Override
+        public DayTemplatesPath as(String alias) {
+            return new DayTemplatesPath(DSL.name(alias), this);
+        }
+
+        @Override
+        public DayTemplatesPath as(Name alias) {
+            return new DayTemplatesPath(alias, this);
+        }
+
+        @Override
+        public DayTemplatesPath as(Table<?> alias) {
+            return new DayTemplatesPath(alias.getQualifiedName(), this);
+        }
+    }
+
     @Override
     public Schema getSchema() {
         return aliased() ? null : DefaultSchema.DEFAULT_SCHEMA;
@@ -133,6 +171,19 @@ public class DayTemplates extends TableImpl<DayTemplatesRecord> {
     @Override
     public List<UniqueKey<DayTemplatesRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.DAY_TEMPLATES__UQ_DAY_TEMPLATES_NAME);
+    }
+
+    private transient RacehubDayTemplateLinksPath _racehubDayTemplateLinks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>racehub_day_template_links</code> table
+     */
+    public RacehubDayTemplateLinksPath racehubDayTemplateLinks() {
+        if (_racehubDayTemplateLinks == null)
+            _racehubDayTemplateLinks = new RacehubDayTemplateLinksPath(this, null, Keys.RACEHUB_DAY_TEMPLATE_LINKS__RACEHUB_DAY_TEMPLATE_LINKS_TEMPLATE_FKEY.getInverseKey());
+
+        return _racehubDayTemplateLinks;
     }
 
     @Override

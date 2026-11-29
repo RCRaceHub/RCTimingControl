@@ -21,6 +21,9 @@ vi.mock('@/lib/adminApi', () => ({
     listRacingClasses: vi.fn(),
     resolveRaceHubClasses: vi.fn(),
     formats: { list: vi.fn() },
+    experimental: { get: vi.fn() },
+    dayPlan: { get: vi.fn() },
+    dayTemplates: { list: vi.fn(), apply: vi.fn() },
   },
 }));
 
@@ -58,6 +61,8 @@ describe('EntryFeedSection', () => {
     vi.resetAllMocks();
     api.listRacingClasses.mockResolvedValue([]);
     vi.mocked(adminApi.formats.list).mockResolvedValue([]);
+    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: false });
+    vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([]);
   });
 
   it('saves a new feed with its token', async () => {
