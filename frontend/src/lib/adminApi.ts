@@ -243,6 +243,8 @@ export interface RaceHubImportResult {
     name: string | null;
     /** The format template the club linked to it, or null when not linked yet */
     linkedTemplateId: number | null;
+    /** The day template the club linked to it for the day planner (#871), or null when not linked */
+    linkedDayTemplateId?: number | null;
   } | null;
 }
 
@@ -1592,6 +1594,14 @@ export const adminApi = {
     /** Asks RaceHub now, so calling it again re-fetches */
     list: () => api.get<RaceHubFormatsDto>('/api/v1/admin/racehub/formats').then(r => r.data),
     link: (request: LinkRaceHubFormatRequest) => api.put<void>('/api/v1/admin/racehub/format-links', request),
+  },
+
+  // Club-wide links from a RaceHub race format to a day template (#871); they ask RaceHub for nothing
+  raceHubDayTemplateLinks: {
+    /** RaceHub format id to day template id */
+    list: () => api.get<Record<string, number>>('/api/v1/admin/racehub/day-template-links').then(r => r.data),
+    link: (formatId: string, dayTemplateId: number | null) =>
+      api.put<void>('/api/v1/admin/racehub/day-template-links', { formatId, dayTemplateId }),
   },
 
   // Results sent to RaceHub (#27)

@@ -16,6 +16,7 @@ export const adminQueryKeys = {
       (query ? ['admin', 'racehub', 'events', query] : ['admin', 'racehub', 'events']) as readonly unknown[],
     classes: () => ['admin', 'racehub', 'classes'] as const,
     formats: () => ['admin', 'racehub', 'formats'] as const,
+    dayTemplateLinks: () => ['admin', 'racehub', 'day-template-links'] as const,
   },
   entries: {
     history: (entryId: number) => ['admin', 'entries', entryId, 'history'] as const,

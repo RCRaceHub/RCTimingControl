@@ -362,6 +362,7 @@ class RaceHubImportIT extends AbstractIntegrationTest {
                 "/api/v1/admin/events/" + eventId + "/racehub-import?dryRun=true", HttpMethod.POST,
                 new HttpEntity<>(body, adminHeaders()), JsonNode.class);
         assertThat(linked.getBody().get("raceFormat").get("linkedTemplateId").asLong()).isEqualTo(templateId);
+        assertThat(linked.getBody().get("raceFormat").get("linkedDayTemplateId").isNull()).isTrue();
     }
 
     @Test
