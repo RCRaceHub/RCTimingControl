@@ -6,7 +6,7 @@ export interface SpanSummary {
   rules: string;
 }
 
-const RULE_NAMES: Record<string, string> = {
+const RULE_NAMES: Record<RaceFormatConfig['type'], string> = {
   TIMED: 'Timed',
   BUMP_UP: 'Bump-up',
   POINTS_FINALS: 'Points finals',
@@ -41,4 +41,34 @@ export function spanSummary(
   }
   parts.push(`${span.windowMinutes} min`);
   return { classes, rules: parts.join(' · ') };
+}
+
+/**
+ * A class's format in a few words for one span of a day: how its qualifying runs in a qualifying span, how its
+ * finals do in a finals span, and nothing for any other span. For a cell of the classes-by-span grid.
+ */
+export function formatBrief(spanType: DayPlanSpanDto['type'], format: RaceFormatConfig | undefined): string {
+  if (!format || (spanType !== 'QUALIFYING' && spanType !== 'FINALS')) return '';
+  const name = RULE_NAMES[format.type];
+  const qualifying = spanType === 'QUALIFYING';
+  const heats = (count: number, minutes: number) => `${count} ${count === 1 ? 'heat' : 'heats'} of ${minutes} min`;
+  switch (format.type) {
+    case 'TIMED':
+      return `${name} · ${format.durationMinutes} min`;
+    case 'BUMP_UP':
+      return qualifying
+        ? `${name} · ${heats(format.qualifyingHeats, format.heatDurationMinutes)}`
+        : `${name} · grid ${format.gridSize}, bump ${format.bumpSpots}`;
+    case 'POINTS_FINALS':
+      return qualifying
+        ? `${name} · ${heats(format.qualifyingHeats, format.heatDurationMinutes)}`
+        : `${name} · ${format.finalsCount} ${format.finalsCount === 1 ? 'final' : 'finals'} of ${format.finalDurationMinutes} min`;
+    case 'SHIKABANE':
+      if (qualifying) {
+        return `${name} · ${format.heatLaps > 0 ? `${format.heatLaps} ${format.heatLaps === 1 ? 'lap' : 'laps'}` : `${format.heatDurationMinutes} min heats`}`;
+      }
+      return format.mains > 0 ? `${name} · ${format.mains} ${format.mains === 1 ? 'main' : 'mains'}` : `${name} · no mains`;
+    default:
+      return '';
+  }
 }

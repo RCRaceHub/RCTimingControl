@@ -566,3 +566,25 @@ sequenceDiagram
         end
     end
 ```
+
+## Day plan: a class's format is edited from the planner
+
+A class has one race format (`event_classes.config_snapshot`, with an optional override). The planner reads it as `classFormats` on the plan, shows each span only its slice (qualifying settings in a qualifying span, finals settings in a finals span, none in practice), and sends back only the classes the official changed. `DayPlanService.replace` writes a changed format as the class's own snapshot, clears its override and template, and audits it. Rules still held by a group (a plan saved before this) are copied to the class once and the group keeps none. A class that already has races is refused (409).
+
+```mermaid
+sequenceDiagram
+    participant UI as Planner (span editor)
+    participant C as DayPlanController
+    participant S as DayPlanService
+    participant E as EventClassRepository
+    UI->>C: PUT day-plan {days, classFormats: edited only}
+    C->>S: replace(actor, eventId, spec)
+    S->>S: validate plan, collect formats (edited, then legacy group rules)
+    loop each listed class
+        S->>S: skip when equal to the effective format
+        S->>E: races exist? refuse with 409
+        S->>E: save snapshot, clear override and template, audit row
+    end
+    S->>S: rewrite days, spans, groups (groups keep no rules)
+    S-->>UI: plan with classFormats
+```
