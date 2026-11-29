@@ -1505,6 +1505,9 @@ export const adminApi = {
     delete: (id: number) => api.delete(`/api/v1/admin/day-templates/${id}`),
     apply: (id: number, eventId: number, onlyIfEmpty = false) =>
       api.post<AppliedDayTemplateDto>(`/api/v1/admin/day-templates/${id}/apply`, { eventId, onlyIfEmpty }).then(r => r.data),
+    /** Puts classes no plan group holds (such as ones an import added) into the plan groups the template gives them. */
+    placeClasses: (id: number, eventId: number) =>
+      api.post<{ placed: number; unplaced: number }>(`/api/v1/admin/day-templates/${id}/place-classes`, { eventId }).then(r => r.data),
   },
 
   // Experimental feature switches (#886)

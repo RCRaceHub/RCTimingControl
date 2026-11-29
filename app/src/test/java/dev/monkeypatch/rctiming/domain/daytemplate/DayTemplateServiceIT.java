@@ -132,6 +132,59 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aClassAddedLaterJoinsTheGroupOfTheSameNameAndGroupedClassesStayPut() {
+        Long racingA = newRacingClass();
+        Long racingB = newRacingClass();
+        Long racingC = newRacingClass();
+        Long source = newEvent();
+        Long sourceA = newEventClass(source, racingA);
+        Long sourceB = newEventClass(source, racingB);
+        Long sourceC = newEventClass(source, racingC);
+        plans.replace(source, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 600, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, "Quali", 90, 120, false, false, false, List.of(
+                        new DayPlanSpec.Group("Buggies", 3, false, List.of(sourceA, sourceC), RULES),
+                        new DayPlanSpec.Group("Others", 1, false, List.of(sourceB), RULES))))))));
+        DayTemplate template = service.saveFromEvent(ACTOR, source, "Late " + UUID.randomUUID(), null, false);
+
+        // The target event starts with class A and B, then C is added the way an import adds it
+        Long target = newEvent();
+        Long targetA = newEventClass(target, racingA);
+        Long targetB = newEventClass(target, racingB);
+        service.apply(ACTOR, target, template.getId(), false);
+        Long targetC = newEventClass(target, racingC);
+
+        DayTemplateService.Placed placed = service.placeNewClasses(ACTOR, target, template.getId());
+
+        assertThat(placed.placed()).isEqualTo(1);
+        assertThat(placed.unplaced()).isZero();
+        List<DayPlanView.Group> groups = plans.get(target).days().get(0).spans().get(0).groups();
+        assertThat(groups.get(0).eventClassIds()).containsExactlyInAnyOrder(targetA, targetC);
+        assertThat(groups.get(1).eventClassIds()).containsExactly(targetB);
+        // Running it again changes nothing
+        assertThat(service.placeNewClasses(ACTOR, target, template.getId()).placed()).isZero();
+    }
+
+    @Test
+    void aClassTheTemplateDoesNotHoldIsLeftWithoutAGroup() {
+        Long racingA = newRacingClass();
+        Long source = newEvent();
+        Long sourceA = newEventClass(source, racingA);
+        plans.replace(source, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 600, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, "Quali", 90, 120, false, false, false, List.of(
+                        new DayPlanSpec.Group("Buggies", 3, false, List.of(sourceA), RULES))))))));
+        DayTemplate template = service.saveFromEvent(ACTOR, source, "Unknown " + UUID.randomUUID(), null, false);
+        Long target = newEvent();
+        newEventClass(target, racingA);
+        service.apply(ACTOR, target, template.getId(), false);
+        newEventClass(target, newRacingClass());
+
+        DayTemplateService.Placed placed = service.placeNewClasses(ACTOR, target, template.getId());
+
+        assertThat(placed.placed()).isZero();
+        assertThat(placed.unplaced()).isEqualTo(1);
+    }
+
+    @Test
     void applyingOnlyIfEmptyIsRefusedForAnEventThatHasAPlan() {
         Long event = eventWithPlan();
         DayTemplate saved = service.saveFromEvent(ACTOR, event, "Guard " + UUID.randomUUID(), null, false);

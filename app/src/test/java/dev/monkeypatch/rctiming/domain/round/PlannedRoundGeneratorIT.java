@@ -116,6 +116,25 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aSpanThatOnlyGainsAClassKeepsItsRounds() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 3);
+        Long lateClass = newClassWithEntries(eventId, 2);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+        generator.generate(eventId, 4, 2);
+
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId, lateClass), RULES))))))));
+
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
+                .extracting(Round::getDaySpanId).containsOnly(spanId);
+    }
+
+    @Test
     void swappingTwoSpansOfOneTypeLeavesTheirRoundsUnlinkedRatherThanCrossed() {
         Long eventId = newEvent();
         Long classA = newClassWithEntries(eventId, 3);

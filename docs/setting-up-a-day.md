@@ -57,4 +57,4 @@ A new event starts blank. To start from a day you have used before, save a finis
 
 Nothing here needs RaceHub. Entries come from a CSV or walk-ins, classes and templates are local, and the whole planner works on the venue network alone.
 
-With RaceHub connected, a RaceHub format can be linked to a day template once for the club, and an import then offers that template as the event's plan while the event has none. An import never changes a plan that already exists.
+With RaceHub connected, a RaceHub format can be linked to a day template once for the club, and an import then offers that template as the event's plan while the event has none. An import never changes a plan that already exists, except that a class the import adds is put into the plan group of the same name that the template holds it in, in each span where the template has one. A class already in a group is never moved, and a class the template does not cover is left in the planner's "needs a group" list for you to place. A CSV import has no template link, so its new classes are placed by hand.

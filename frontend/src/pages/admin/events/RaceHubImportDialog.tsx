@@ -21,7 +21,7 @@ import { useRaceHubClasses } from '@/hooks/admin/useRaceHubClasses';
 import { useEntryFeedImport } from '@/hooks/admin/useEntryFeed';
 import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useDayPlan } from '@/hooks/admin/useAdminDayPlan';
-import { useApplyDayTemplate, useDayTemplates } from '@/hooks/admin/useAdminDayTemplates';
+import { useApplyDayTemplate, useDayTemplates, usePlaceDayTemplateClasses } from '@/hooks/admin/useAdminDayTemplates';
 import { getApiErrorMessage } from '@/lib/errors';
 import type { EventClassDto, ImportedPhotoLink, RaceHubImportResult, ResolveRaceHubClassRequest } from '@/lib/adminApi';
 import { ClassMappingPanel, ImportProblems, ImportWarnings } from './ImportPanels';
@@ -79,6 +79,7 @@ export default function RaceHubImportDialog({
   const { data: dayPlan } = useDayPlan(dayPlannerOn ? eventId : 0);
   const { data: dayTemplates = [] } = useDayTemplates();
   const applyDayTemplate = useApplyDayTemplate();
+  const placeClasses = usePlaceDayTemplateClasses();
   const [useDayTemplate, setUseDayTemplate] = useState(true);
   // Each file choice (and closing the dialog) starts a new request generation. A preview
   // response from an older generation is ignored, so the preview on screen always belongs to
@@ -117,6 +118,8 @@ export default function RaceHubImportDialog({
 
   const linkedDayTemplate = dayTemplates.find(t => t.id === preview?.raceFormat?.linkedDayTemplateId);
   const offerDayTemplate = dayPlannerOn && linkedDayTemplate != null && dayPlan != null && dayPlan.days.length === 0;
+  // An event that already has a plan keeps it, but classes the import adds are put into its groups from the template
+  const placeIntoPlan = dayPlannerOn && linkedDayTemplate != null && dayPlan != null && dayPlan.days.length > 0;
 
   /** The template the club linked to the meeting's RaceHub race format, when it still exists. */
   const meetingFormat = formats.find(f => f.id === preview?.raceFormat?.linkedTemplateId)?.id;
@@ -291,6 +294,15 @@ export default function RaceHubImportDialog({
           toast.error('The entries were imported, but the day plan was not started from the template (the event may already have a plan). Start it from Day templates.');
         }
       }
+      if (placeIntoPlan && linkedDayTemplate) {
+        try {
+          const { placed, unplaced } = await placeClasses.mutateAsync({ id: linkedDayTemplate.id, eventId });
+          if (placed > 0) toast.success(`${placed} new class(es) put into the day plan's groups.`);
+          if (unplaced > 0) toast.info(`${unplaced} class(es) still need a group in the day plan.`);
+        } catch {
+          toast.error('The entries were imported, but the new classes were not put into the day plan. Place them in the planner.');
+        }
+      }
       const { created, updated, withdrawn } = result.summary;
       toast.success(
         `Imported from ${feed ? 'the entry feed' : 'RaceHub'}: ${created} new, ${updated} updated, ${withdrawn} withdrawn.`,
@@ -382,6 +394,14 @@ export default function RaceHubImportDialog({
                   linked to RaceHub&apos;s race format for this meeting. You can change the plan afterwards.
                 </span>
               </label>
+            )}
+
+            {placeIntoPlan && linkedDayTemplate && (
+              <p className="text-sm text-muted-foreground">
+                This event already has a day plan, so it stays as it is. Classes the import adds are put into the plan
+                groups of the day template <strong>{linkedDayTemplate.name}</strong>; any it does not cover are left for
+                you to place in the planner.
+              </p>
             )}
 
             <ClassMappingPanel

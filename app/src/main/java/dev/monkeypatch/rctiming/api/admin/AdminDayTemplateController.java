@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.api.admin;
 import dev.monkeypatch.rctiming.api.admin.dto.AppliedDayTemplateDto;
 import dev.monkeypatch.rctiming.api.admin.dto.ApplyDayTemplateRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.DayTemplateDto;
+import dev.monkeypatch.rctiming.api.admin.dto.PlaceDayTemplateClassesRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.PlacedDayTemplateClassesDto;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayTemplateRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.UpdateDayTemplateRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
@@ -94,5 +96,17 @@ public class AdminDayTemplateController {
     @DirectorOrAdmin
     public AppliedDayTemplateDto apply(@PathVariable Long id, @RequestBody @Valid ApplyDayTemplateRequest request) {
         return AppliedDayTemplateDto.from(service.apply(CurrentOfficial.actor(), request.eventId(), id, Boolean.TRUE.equals(request.onlyIfEmpty())));
+    }
+
+    /**
+     * Puts the event's classes that no plan group holds into the plan groups the template gives them.
+     * {@code POST /{id}/place-classes}; director or admin; 404 for an unknown template or event. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/{id}/place-classes")
+    @DirectorOrAdmin
+    public PlacedDayTemplateClassesDto placeClasses(@PathVariable Long id,
+                                                    @RequestBody @Valid PlaceDayTemplateClassesRequest request) {
+        return PlacedDayTemplateClassesDto.from(service.placeNewClasses(CurrentOfficial.actor(), request.eventId(), id));
     }
 }

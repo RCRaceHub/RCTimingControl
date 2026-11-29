@@ -82,7 +82,7 @@ public class DayPlanService {
      * written, in one transaction, so a refused plan leaves the old one in place. A round already made from a span keeps
      * its link to the new span of the same type, in the same place of the same day, holding the same classes, so
      * saving the plan during the day does not cut heats off from their span. A round whose span moved, changed type
-     * or changed classes is left unlinked rather than tied to a different span.
+     * or lost classes is left unlinked rather than tied to a different span.
      *
      * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule listed on the class
      * @throws EntityNotFoundException (HTTP 404) when there is no such event
@@ -98,11 +98,13 @@ public class DayPlanService {
 
         // Deleting a span unlinks the rounds made from it, so note what each span was to relink its rounds below
         Map<Long, String> oldSpanSlots = new HashMap<>();
+        Map<Long, Set<Long>> oldSpanClasses = new HashMap<>();
         for (DayPlanView.Day oldDay : get(eventId).days()) {
             int oldPosition = 0;
             for (DayPlanView.Span oldSpan : oldDay.spans()) {
                 Set<Long> oldClasses = new TreeSet<>();
                 oldSpan.groups().forEach(g -> oldClasses.addAll(g.eventClassIds()));
+                oldSpanClasses.put(oldSpan.span().getId(), oldClasses);
                 oldSpanSlots.put(oldSpan.span().getId(),
                         slot(oldDay.plan().getDayNumber(), oldPosition++, oldSpan.span().getSpanType(), oldClasses));
             }
@@ -110,6 +112,8 @@ public class DayPlanService {
         List<Round> linkedRounds = rounds.findByEventIdOrderBySequenceInEvent(eventId).stream()
                 .filter(r -> r.getDaySpanId() != null && oldSpanSlots.containsKey(r.getDaySpanId())).toList();
         Map<String, Long> newSpanBySlot = new HashMap<>();
+        Map<String, Long> newSpanByPlace = new HashMap<>();
+        Map<Long, Set<Long>> newSpanClasses = new HashMap<>();
         for (DayPlan old : plans.findByEventId(eventId)) {
             plans.deleteById(old.getId());
         }
@@ -150,13 +154,24 @@ public class DayPlanService {
                 }
                 Set<Long> newClasses = new TreeSet<>();
                 s.groups().forEach(g -> newClasses.addAll(g.eventClassIds()));
+                newSpanByPlace.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType(), Set.of()), span.getId());
+                newSpanClasses.put(span.getId(), newClasses);
                 newSpanBySlot.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType(), newClasses),
                         span.getId());
             }
         }
-        // A round keeps its span only when the plan still has the same span: same day, place, type and classes
+        // A round keeps its span when the plan still has the same span: same day, place and type, with the same classes or more
         for (Round round : linkedRounds) {
-            Long relinked = newSpanBySlot.get(oldSpanSlots.get(round.getDaySpanId()));
+            String oldSlot = oldSpanSlots.get(round.getDaySpanId());
+            Long relinked = newSpanBySlot.get(oldSlot);
+            if (relinked == null) {
+                // The same place and type that only gained classes (an import added one) is still the same span
+                Long sameplace = newSpanByPlace.get(oldSlot.substring(0, oldSlot.indexOf('['))
+                        + "[]");
+                if (sameplace != null && newSpanClasses.get(sameplace).containsAll(oldSpanClasses.get(round.getDaySpanId()))) {
+                    relinked = sameplace;
+                }
+            }
             if (relinked != null) {
                 round.setDaySpanId(relinked);
                 rounds.save(round);
