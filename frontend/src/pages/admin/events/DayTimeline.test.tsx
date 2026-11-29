@@ -1,4 +1,5 @@
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { DayTimeline } from './DayTimeline';
 
@@ -19,11 +20,22 @@ function dataTransfer() {
   };
 }
 
-function setup(readOnly = false) {
+const summaries = [
+  { classes: '2WD 10th · 4WD 10th', rules: 'Timed · 60 min' },
+  { classes: '2WD 10th', rules: 'Bump-up · 120 min' },
+];
+
+function setup(readOnly = false, openIndex: number | null = null, editor?: ReactNode) {
   const onResize = vi.fn();
   const onMove = vi.fn();
-  render(<DayTimeline spans={spans} startMinute={540} readOnly={readOnly} onResize={onResize} onMove={onMove} />);
-  return { onResize, onMove };
+  const onOpen = vi.fn();
+  render(
+    <DayTimeline
+      spans={spans} summaries={summaries} startMinute={540} readOnly={readOnly} openIndex={openIndex}
+      onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor}
+    />,
+  );
+  return { onResize, onMove, onOpen };
 }
 
 describe('DayTimeline', () => {
@@ -35,11 +47,40 @@ describe('DayTimeline', () => {
     expect(screen.getByText('10:00')).toBeInTheDocument();
   });
 
+  it('says what is in each block', () => {
+    setup();
+
+    expect(screen.getByText('2WD 10th · 4WD 10th')).toBeInTheDocument();
+    expect(screen.getByText('Bump-up · 120 min')).toBeInTheDocument();
+  });
+
+  it('opens a span when its block is clicked and closes it when it is clicked again', () => {
+    const { onOpen } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Qualifying' }));
+    expect(onOpen).toHaveBeenCalledWith(0);
+
+    onOpen.mockClear();
+    render(
+      <DayTimeline spans={spans} summaries={summaries} startMinute={540} readOnly={false} openIndex={1}
+        onOpen={onOpen} onResize={vi.fn()} onMove={vi.fn()} />,
+    );
+    fireEvent.keyDown(screen.getAllByRole('button', { name: 'Finals' }).at(-1)!, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledWith(null);
+  });
+
+  it('puts the editor inside the open block and folds the others', () => {
+    setup(false, 1, <div>Editor for finals</div>);
+
+    expect(screen.getByText('Editor for finals')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Qualifying' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Change the length of Qualifying')).not.toBeInTheDocument();
+  });
+
   it('changes a span by five minutes with the arrow keys on its edge', () => {
     const { onResize } = setup();
 
-    fireEvent.keyDown(screen.getByLabelText('Change the length of Qualifying'), { key: 'ArrowRight' });
-    fireEvent.keyDown(screen.getByLabelText('Change the length of Finals'), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByLabelText('Change the length of Qualifying'), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByLabelText('Change the length of Finals'), { key: 'ArrowUp' });
 
     expect(onResize).toHaveBeenNthCalledWith(1, 0, 65);
     expect(onResize).toHaveBeenNthCalledWith(2, 1, 115);
@@ -47,7 +88,7 @@ describe('DayTimeline', () => {
 
   it('moves a span when it is dropped on another', () => {
     const { onMove } = setup();
-    const blocks = screen.getByLabelText('Day timeline').children;
+    const blocks = screen.getAllByRole('button');
 
     const transfer = dataTransfer();
     fireEvent(blocks[0], createEvent.dragStart(blocks[0], { dataTransfer: transfer }));
@@ -59,7 +100,7 @@ describe('DayTimeline', () => {
 
   it('does not move a span dropped on itself, and ignores other drags', () => {
     const { onMove } = setup();
-    const blocks = screen.getByLabelText('Day timeline').children;
+    const blocks = screen.getAllByRole('button');
 
     const transfer = dataTransfer();
     fireEvent(blocks[0], createEvent.dragStart(blocks[0], { dataTransfer: transfer }));
@@ -73,20 +114,21 @@ describe('DayTimeline', () => {
     render(
       <DayTimeline
         spans={[{ type: 'BREAK' as const, name: null, windowMinutes: 5 }, { type: 'BREAK' as const, name: null, windowMinutes: 1440 }]}
+        summaries={[{ classes: '', rules: '' }, { classes: '', rules: '' }]} openIndex={null} onOpen={vi.fn()}
         startMinute={540} readOnly={false} onResize={onResize} onMove={vi.fn()}
       />,
     );
 
     const handles = screen.getAllByRole('separator');
-    fireEvent.keyDown(handles[0], { key: 'ArrowLeft' });
-    fireEvent.keyDown(handles[1], { key: 'ArrowRight' });
+    fireEvent.keyDown(handles[0], { key: 'ArrowUp' });
+    fireEvent.keyDown(handles[1], { key: 'ArrowDown' });
 
     expect(onResize).not.toHaveBeenCalled();
   });
 
   it('cannot be changed by a referee', () => {
     const { onResize, onMove } = setup(true);
-    const blocks = screen.getByLabelText('Day timeline').children;
+    const blocks = screen.getAllByRole('button');
 
     expect(screen.queryByLabelText('Change the length of Qualifying')).not.toBeInTheDocument();
     expect(blocks[0]).toHaveAttribute('draggable', 'false');
