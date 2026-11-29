@@ -21,7 +21,7 @@ describe('MeetingOverview', () => {
     const onJump = vi.fn();
     render(<MeetingOverview days={days} eventClasses={eventClasses} activeDay={0} onJump={onJump} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Day 2: Finals' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Day 2: Finals · 4WD' }));
 
     expect(onJump).toHaveBeenCalledWith(1, 0);
     expect(screen.getByText(/Day 1 09:00 to 11:00/)).toBeInTheDocument();

@@ -32,11 +32,11 @@ const STAGE_NAMES: Partial<Record<DaySpanType, string>> = {
 /**
  * The whole meeting at a glance, shown above the day buttons once the plan has two or more days (#869). One view
  * puts every day side by side as a small timeline to the same scale, the other has a row per class and a column per
- * day saying what the class does on each. Either way a click goes to that day.
+ * day saying what the class does on each. Either way a click goes to that day; in the class view it opens the class's finals span, or its first span.
  */
 export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props) {
   const [view, setView] = useState<View>('days');
-  const className = (id: number) => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`;
+  const nameOf = (id: number) => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`;
   const layouts = days.map(layoutDay);
 
   return (
@@ -57,7 +57,8 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
       </div>
 
       {view === 'days' ? (
-        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div className="overflow-x-auto">
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(9rem, 1fr))` }}>
           {days.map((day, dayIndex) => (
             <div key={dayIndex} className="min-w-0 space-y-1">
               <div className={cn('text-xs font-semibold uppercase tracking-wide', dayIndex === activeDay ? 'text-primary' : 'text-muted-foreground')}>
@@ -65,12 +66,14 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
               </div>
               {day.spans.length === 0 && <div className="text-xs text-muted-foreground">No spans yet</div>}
               {day.spans.map((span, spanIndex) => {
-                const summary = spanSummary(span, className);
+                const summary = spanSummary(span, nameOf);
                 const label = span.name || SPAN_DEFAULTS[span.type].label;
                 return (
                   <button
                     key={spanIndex} type="button"
-                    aria-label={`Day ${dayIndex + 1}: ${label}`}
+                    aria-label={`Day ${dayIndex + 1}: ${label}${summary.classes && ` · ${summary.classes}`}`}
+                    title={`${label}${summary.classes && ` · ${summary.classes}`}`}
+                    aria-current={dayIndex === activeDay ? 'true' : undefined}
                     onClick={() => onJump(dayIndex, spanIndex)}
                     style={{ minHeight: Math.max(MIN_BLOCK_PIXELS, span.windowMinutes * PIXELS_PER_MINUTE) }}
                     className={cn('block w-full min-w-0 rounded border px-2 py-1 text-left text-xs', TYPE_COLOURS[span.type],
@@ -83,6 +86,7 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
             </div>
           ))}
         </div>
+        </div>
       ) : (
         <div className="overflow-x-auto">
           <div className="grid items-center gap-1 text-xs" style={{ gridTemplateColumns: `minmax(6rem, 9rem) repeat(${days.length}, minmax(8rem, 1fr))` }}>
@@ -90,6 +94,7 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
             {days.map((_, dayIndex) => (
               <b key={dayIndex} className={dayIndex === activeDay ? 'text-primary' : undefined}>Day {dayIndex + 1}</b>
             ))}
+            {eventClasses.length === 0 && <span className="col-span-full text-muted-foreground">No classes entered yet</span>}
             {eventClasses.map(ec => (
               <ClassRow key={ec.id} name={ec.name} eventClassId={ec.id} days={days} onJump={onJump} />
             ))}
@@ -120,7 +125,7 @@ function ClassRow({ name, eventClassId, days, onJump }: {
         const stages = [...new Set(spans.map(({ span }) => STAGE_NAMES[span.type]))].join(' · ');
         const main = spans.find(({ span }) => span.type === 'FINALS') ?? spans[0];
         return (
-          <button key={dayIndex} type="button" aria-label={`${name}, day ${dayIndex + 1}: ${stages}`}
+          <button key={dayIndex} type="button" aria-label={`${name}, day ${dayIndex + 1}: ${stages}`} title={stages}
             onClick={() => onJump(dayIndex, main.spanIndex)}
             className={cn('truncate rounded border px-2 py-0.5 text-left', TYPE_COLOURS[main.span.type])}>
             {stages}
