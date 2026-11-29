@@ -41,6 +41,8 @@ Add a **Break** for lunch or a track repair: it only takes time, so the estimate
 
 A span's window is a target. The day's times are estimates: real heats stretch or shrink a span, and the **Day plan** panel in race control shows how far ahead or behind the plan the day is. The day is a timeline down the page, each span a block as tall as its window that says what is in it. Click a block to open its settings (beside the timeline on a wide window, inside the block on a narrow one). Drag a block's bottom edge to change its window, or type the minutes.
 
+On a meeting of two or more days, the **Meeting overview** above the day buttons shows every day side by side (**By day**) or one row per class with what it does on each day (**By class**). Click any block to jump to it.
+
 ## Carry straight on, or wait for me
 
 Each span has **When this span ends**. **Carry straight on** starts the next span after the usual gap with no one pressing anything. **Wait for me** holds auto run when the span's last heat ends, and race control shows a **Confirm** button named after the next span. Use it where you want to check line-ups first, typically before the finals.

@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
+import { MeetingOverview } from './MeetingOverview';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
 import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
@@ -164,6 +165,13 @@ export default function DayPlannerPage() {
         </div>
         <p className="text-muted-foreground">{event.data.name}</p>
       </div>
+
+      {days.length > 1 && (
+        <MeetingOverview
+          days={days} eventClasses={eventClasses} activeDay={index}
+          onJump={(dayIndex, spanIndex) => { setDayIndex(dayIndex); setOpenIndex(spanIndex); }}
+        />
+      )}
 
       <div className="flex flex-wrap items-end gap-3">
         {days.map((_, i) => (

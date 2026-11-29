@@ -14,7 +14,7 @@ const SPAN_DRAG_TYPE = 'application/x-rctc-day-span';
 const PIXELS_PER_MINUTE = 1.2;
 const MIN_BLOCK_PIXELS = 56;
 
-const TYPE_COLOURS: Record<DaySpanType, string> = {
+export const TYPE_COLOURS: Record<DaySpanType, string> = {
   FREE_PRACTICE: 'border-info/40 bg-info/10',
   SEEDED_PRACTICE: 'border-info/40 bg-info/15',
   QUALIFYING: 'border-success/40 bg-success/15',
