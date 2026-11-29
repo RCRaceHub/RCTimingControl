@@ -18,6 +18,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DecoderLoops;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayMessageSettings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DisplayPlaylists;
@@ -138,6 +139,11 @@ public class Tables {
      * The table <code>display_message_settings</code>.
      */
     public static final DisplayMessageSettings DISPLAY_MESSAGE_SETTINGS = DisplayMessageSettings.DISPLAY_MESSAGE_SETTINGS;
+
+    /**
+     * The table <code>experimental_settings</code>.
+     */
+    public static final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
 
     /**
      * The table <code>split_decoders</code>.

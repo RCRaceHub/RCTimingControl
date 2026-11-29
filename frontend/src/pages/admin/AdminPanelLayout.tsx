@@ -20,6 +20,7 @@ import {
   Tv,
   Tag,
   Timer,
+  FlaskConical,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -63,6 +64,7 @@ const adminOnlyOperations: NavEntry[] = [
   { to: '/admin/racehub', label: 'RaceHub', Icon: CloudUpload },
   { to: '/admin/officials', label: 'Officials', Icon: UserCog },
   { to: '/admin/audit', label: 'Audit log', Icon: ScrollText },
+  { to: '/admin/experimental', label: 'Experimental', Icon: FlaskConical },
 ];
 
 const configGroup: NavEntry[] = [
