@@ -44,9 +44,9 @@ import java.util.Objects;
  * Makes an event's practice and qualifying heats from its saved day plan instead of the old per-class formats
  * (#872). It is a separate path beside {@link RoundGeneratorService}, used only while the experimental day planner
  * switch is on, and leaves the old generator alone. A group's classes share its rules but each races its own heats
- * and has its own result, unless the group is marked to race together. Not yet carried over: the Shikabane random
- * first draw, and a group's own rules beyond the start type (heat length, scoring), which still come from the
- * race's class.
+ * and has its own result, unless the group is marked to race together. A group's rules are copied onto its
+ * classes' formats when heats are made, because race control, scoring and finals read the class's format. Not yet
+ * carried over: the Shikabane random first draw.
  *
  * <p>Each seeded practice or qualifying span becomes rounds. Each class's drivers (every confirmed entry) are dealt
  * into heats by the same championship-seeded snake draft the old generator uses, and the heats repeat for the group's
@@ -125,6 +125,7 @@ public class PlannedRoundGenerator {
             throw new StateConflictException("No drivers are entered in any class of a practice or qualifying "
                     + "span, so there is nothing to generate heats for");
         }
+        applyGroupRules(plan);
         Map<RoundType, Integer> roundNumbers = new EnumMap<>(RoundType.class);
         int sequence = 1;
         int races = 0;
@@ -137,6 +138,48 @@ public class PlannedRoundGenerator {
             }
         }
         return races;
+    }
+
+    /**
+     * Copies each group's rules onto its classes' formats. Race control, scoring, finals and seeding all read the
+     * class's format, so this is how a group's heat length, scoring and finals style take effect. A class that sits
+     * in two groups with different rules has no single format to take, so that is refused before anything is written.
+     * A group with no rules leaves its classes' formats as they are, and a changed rule clears the class's override
+     * patch, since the patch was written against the old format.
+     *
+     * @throws StateConflictException (HTTP 409) when a class is in two groups whose rules differ
+     */
+    private void applyGroupRules(DayPlanView plan) {
+        Map<Long, RaceFormatConfig> rulesByClass = new HashMap<>();
+        Map<Long, String> groupOfClass = new HashMap<>();
+        for (DayPlanView.Day day : plan.days()) {
+            for (DayPlanView.Span span : day.spans()) {
+                for (DayPlanView.Group group : span.groups()) {
+                    RaceFormatConfig rules = group.group().getRules();
+                    if (rules == null) {
+                        continue;
+                    }
+                    for (Long classId : group.eventClassIds()) {
+                        RaceFormatConfig earlier = rulesByClass.putIfAbsent(classId, rules);
+                        if (earlier != null && !earlier.equals(rules)) {
+                            throw new StateConflictException("A class is in two groups with different rules (\""
+                                    + groupOfClass.get(classId) + "\" and \"" + group.group().getName()
+                                    + "\"). A class runs to one set of rules, so give both groups the same rules");
+                        }
+                        groupOfClass.putIfAbsent(classId, group.group().getName());
+                    }
+                }
+            }
+        }
+        for (Map.Entry<Long, RaceFormatConfig> e : rulesByClass.entrySet()) {
+            eventClassRepository.findById(e.getKey()).ifPresent(ec -> {
+                if (!e.getValue().equals(ec.getConfigSnapshot())) {
+                    ec.setConfigSnapshot(e.getValue());
+                    ec.setConfigOverride(null);
+                    eventClassRepository.save(ec);
+                }
+            });
+        }
     }
 
     /** A span's type, ordering switch and the heats of each of its groups. */
