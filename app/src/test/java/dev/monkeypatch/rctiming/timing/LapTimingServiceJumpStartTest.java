@@ -112,7 +112,7 @@ class LapTimingServiceJumpStartTest {
 
     @Test
     void aCrossingAtTheEdgeOfTheGraceIsCounted() {
-        elapsedMs = 4_750;
+        elapsedMs = 9_750;
         pass("2000", 100);
 
         assertThat(service.jumpStartsOf(RACE)).isEmpty();
