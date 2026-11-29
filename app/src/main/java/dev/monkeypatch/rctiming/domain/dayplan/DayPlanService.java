@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Stores and checks an event's day plan (#870). The plan is additive to the old per-class formats: nothing here
@@ -79,8 +80,9 @@ public class DayPlanService {
     /**
      * Replaces the event's whole plan with {@code spec}: the old days, spans and groups are deleted and the new ones
      * written, in one transaction, so a refused plan leaves the old one in place. A round already made from a span keeps
-     * its link to the new span of the same type in the same place of the same day, so saving the plan during the day does
-     * not cut heats off from their span; a round whose span is gone is left unlinked.
+     * its link to the new span of the same type, in the same place of the same day, holding the same classes, so
+     * saving the plan during the day does not cut heats off from their span. A round whose span moved, changed type
+     * or changed classes is left unlinked rather than tied to a different span.
      *
      * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule listed on the class
      * @throws EntityNotFoundException (HTTP 404) when there is no such event
@@ -94,11 +96,15 @@ public class DayPlanService {
         }
         validate(spec, eventClassIds);
 
-        // Deleting a span unlinks the rounds made from it, so note where each round's span sat to relink it below
+        // Deleting a span unlinks the rounds made from it, so note what each span was to relink its rounds below
         Map<Long, String> oldSpanSlots = new HashMap<>();
-        for (DayPlan old : plans.findByEventId(eventId)) {
-            for (DaySpan oldSpan : spans.findByDayPlanId(old.getId())) {
-                oldSpanSlots.put(oldSpan.getId(), slot(old.getDayNumber(), oldSpan.getPosition(), oldSpan.getSpanType()));
+        for (DayPlanView.Day oldDay : get(eventId).days()) {
+            int oldPosition = 0;
+            for (DayPlanView.Span oldSpan : oldDay.spans()) {
+                Set<Long> oldClasses = new TreeSet<>();
+                oldSpan.groups().forEach(g -> oldClasses.addAll(g.eventClassIds()));
+                oldSpanSlots.put(oldSpan.span().getId(),
+                        slot(oldDay.plan().getDayNumber(), oldPosition++, oldSpan.span().getSpanType(), oldClasses));
             }
         }
         List<Round> linkedRounds = rounds.findByEventIdOrderBySequenceInEvent(eventId).stream()
@@ -130,7 +136,6 @@ public class DayPlanService {
                 span.setHeatMinutes(s.heatMinutes());
                 span.setStartType(s.startType());
                 spans.save(span);
-                newSpanBySlot.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType()), span.getId());
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {
                     DayClassGroup group = new DayClassGroup();
@@ -143,19 +148,26 @@ public class DayPlanService {
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());
                 }
+                Set<Long> newClasses = new TreeSet<>();
+                s.groups().forEach(g -> newClasses.addAll(g.eventClassIds()));
+                newSpanBySlot.put(slot(plan.getDayNumber(), span.getPosition(), span.getSpanType(), newClasses),
+                        span.getId());
             }
         }
-        // A round keeps its span when the plan still has a span of the same type in the same place of the same day
+        // A round keeps its span only when the plan still has the same span: same day, place, type and classes
         for (Round round : linkedRounds) {
             Long relinked = newSpanBySlot.get(oldSpanSlots.get(round.getDaySpanId()));
-            round.setDaySpanId(relinked);
-            rounds.save(round);
+            if (relinked != null) {
+                round.setDaySpanId(relinked);
+                rounds.save(round);
+            }
         }
         return get(eventId);
     }
 
-    private static String slot(int dayNumber, int position, SpanType type) {
-        return dayNumber + "/" + position + "/" + type;
+    /** What identifies a span across a save: its day, place in the day, type and the classes its groups hold. */
+    private static String slot(int dayNumber, int position, SpanType type, Set<Long> classes) {
+        return dayNumber + "/" + position + "/" + type + "/" + classes;
     }
 
     /**
