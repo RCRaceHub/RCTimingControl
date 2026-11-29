@@ -250,7 +250,8 @@ public class PlannedRoundGenerator {
 
     /**
      * The classes of a finals span's groups that have confirmed drivers, in group order, with the number of finals
-     * a Points Finals group's rules ask for. Other rules leave the count to the class, as the old generator does.
+     * the class's Points Finals format asks for (or the group's, for a plan saved before classes carried the format).
+     * Other formats leave the count to the class, as the old generator does.
      */
     private FinalsSpan finalsFor(DayPlanView.Span span) {
         List<Long> classIds = new ArrayList<>();

@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
@@ -150,6 +151,21 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
         assertThat(saved.getConfigSnapshot()).isEqualTo(edited);
         assertThat(saved.getConfigOverride()).isNull();
         assertThat(saved.getTemplateId()).isNull();
+    }
+
+    @Test
+    void aFormatThatIsTheClassesCurrentOneLeavesItsOverrideAndTemplateAlone() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        EventClass ec = eventClassRepository.findById(a).orElseThrow();
+        ec.setConfigOverride(java.util.Map.of("durationMinutes", 9));
+        eventClassRepository.save(ec);
+        DayPlanView before = service.replace(eventId, new DayPlanSpec(List.of()));
+        RaceFormatConfig current = before.classFormats().get(a);
+
+        service.replace(eventId, new DayPlanSpec(List.of(), java.util.Map.of(a, current)));
+
+        assertThat(eventClassRepository.findById(a).orElseThrow().getConfigOverride()).containsEntry("durationMinutes", 9);
     }
 
     @Test

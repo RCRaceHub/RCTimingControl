@@ -14,6 +14,11 @@ const TYPE_NAMES: Record<RaceFormatConfig['type'], string> = {
   SHIKABANE: 'Shikabane',
 };
 
+/** A format as text that does not depend on the order its keys were written in. */
+function stableKey(format: RaceFormatConfig): string {
+  return JSON.stringify(Object.entries(format).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 interface Props {
   slice: FormatSlice;
   /** The classes of one group, in order, each with the name shown for it. */
@@ -38,7 +43,7 @@ export function ClassFormatSlices({ slice, classes, formats, readOnly, onChange 
   // Classes whose whole format matches are edited once
   const clusters: { key: string; classes: typeof known }[] = [];
   for (const c of known) {
-    const key = JSON.stringify(formats[c.id]);
+    const key = stableKey(formats[c.id]);
     const cluster = clusters.find(k => k.key === key);
     if (cluster) cluster.classes.push(c);
     else clusters.push({ key, classes: [c] });

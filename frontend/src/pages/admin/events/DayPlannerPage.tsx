@@ -122,11 +122,8 @@ export default function DayPlannerPage() {
   );
 
   const onSave = () =>
-    save.mutate({
-      // A class carries its format now, so a group keeps no rules of its own
-      days: days.map(d => ({ ...d, spans: d.spans.map(sp => ({ ...sp, groups: sp.groups.map(g => ({ ...g, rules: null })) })) })),
-      classFormats,
-    }, {
+    // Only the formats changed here go back, so a save cannot overwrite a format changed elsewhere meanwhile
+    save.mutate({ days, classFormats: editedFormats ?? {} }, {
       onSuccess: () => {
         setEdited(null);
         setEditedFormats(null);
