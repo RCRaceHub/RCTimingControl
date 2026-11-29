@@ -21,7 +21,7 @@ import { usePreRaceReadiness } from '@/hooks/race-control/usePreRaceReadiness';
 import { usePregeneratedClips } from '@/hooks/race-control/usePregeneratedClips';
 import { lapPace, raceEndsAt } from '@/hooks/race-control/raceAudioCues';
 import { getAudioSettings } from '@/lib/audioApi';
-import { RunOrderPanel } from './panels/RunOrderPanel';
+import { RunOrderPanel, type RaceSpanPlace } from './panels/RunOrderPanel';
 import { GridEditorPanel } from './panels/GridEditorPanel';
 import { LiveTimingPanel } from './panels/LiveTimingPanel';
 import { FeaturedDriverPanel } from './panels/FeaturedDriverPanel';
@@ -109,9 +109,9 @@ function CockpitView() {
   const { data: dayProgress } = useDayProgress(eventId || null, autoRunArmed);
   // Which day plan span each race belongs to, so the run order can group its heats under the span's name
   const spanOfRace = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const span of dayProgress?.planned ? dayProgress.spans : []) {
-      for (const raceId of span.raceIds) map.set(raceId, span.name);
+    const map = new Map<number, RaceSpanPlace>();
+    for (const span of dayProgress?.planned ? dayProgress.raceSpans : []) {
+      for (const raceId of span.raceIds) map.set(raceId, { id: span.id, name: span.name, day: span.dayNumber });
     }
     return map;
   }, [dayProgress]);

@@ -6,14 +6,20 @@ import { roundName } from '@/lib/format';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
+/** Where a race sits in the day plan: its span's id and name and the plan day the span is on, from 1. */
+export type RaceSpanPlace = { id: number; name: string; day: number };
+
 type Props = {
   items: RunOrderItemDto[];
   selectedRaceId: number | null;
   onSelect: (raceId: number) => void;
   /** Moves a pending final earlier or later; given only to officials who may reorder the finals. */
   onMoveFinal?: (raceId: number, direction: 'UP' | 'DOWN') => void;
-  /** The day plan span each race belongs to (#882), by race id; races with none are not grouped. */
-  spanOfRace?: Map<number, string>;
+  /**
+   * The day plan span and day each race belongs to (#882), by race id; races with none are not grouped. A change of
+   * day shows a marker, and a change of span a heading, so qualifying, finals and the days are told apart.
+   */
+  spanOfRace?: Map<number, RaceSpanPlace>;
 };
 
 function statusBadge(status: RunOrderItemDto['status']) {
@@ -47,6 +53,14 @@ function raceLabel(item: RunOrderItemDto) {
   return `${roundName(item, true)} • ${item.className}`;
 }
 
+/** True when this race is on a later plan day than the one before it, where a day marker goes. */
+function newDay(items: RunOrderItemDto[], index: number, spanOfRace?: Map<number, RaceSpanPlace>) {
+  if (index === 0 || !spanOfRace) return false;
+  const before = spanOfRace.get(items[index - 1].raceId);
+  const here = spanOfRace.get(items[index].raceId);
+  return before !== undefined && here !== undefined && before.day !== here.day;
+}
+
 export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, spanOfRace }: Props) {
   if (items.length === 0) {
     return (
@@ -63,15 +77,25 @@ export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, sp
     <div className="flex flex-col gap-0.5 p-2">
       {items.map((item, index) => (
         <Fragment key={item.raceId}>
+          {newDay(items, index, spanOfRace) && (
+            <div
+              role="separator"
+              className="mx-1 my-3 rounded-md bg-primary px-3 py-1.5 text-center text-xs font-bold uppercase tracking-wide text-primary-foreground"
+              data-testid="run-order-day"
+            >
+              End of day {spanOfRace?.get(items[index - 1].raceId)?.day} · Start of day {spanOfRace?.get(item.raceId)?.day}
+            </div>
+          )}
           {spanOfRace?.get(item.raceId) !== undefined
-            && (index === 0 || spanOfRace.get(items[index - 1].raceId) !== spanOfRace.get(item.raceId)) && (
-            <h3 className={cn('border-b px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide', index > 0 && 'mt-3')}
+            && (index === 0 || spanOfRace.get(items[index - 1].raceId)?.id !== spanOfRace.get(item.raceId)?.id
+              || newDay(items, index, spanOfRace)) && (
+            <h3 className={cn('border-b-2 border-primary/40 px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide', index > 0 && !newDay(items, index, spanOfRace) && 'mt-3')}
                 data-testid="run-order-span">
-              {spanOfRace.get(item.raceId)}
+              {spanOfRace.get(item.raceId)?.name}
             </h3>
           )}
           {(index === 0 || roundHeading(items[index - 1]) !== roundHeading(item)
-            || spanOfRace?.get(items[index - 1].raceId) !== spanOfRace?.get(item.raceId)) && (
+            || spanOfRace?.get(items[index - 1].raceId)?.id !== spanOfRace?.get(item.raceId)?.id) && (
             <h4 className={cn('px-3 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground', index > 0 && 'mt-2')}>
               {roundHeading(item)}
             </h4>

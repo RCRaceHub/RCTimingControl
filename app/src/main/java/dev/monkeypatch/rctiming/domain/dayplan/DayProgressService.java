@@ -73,6 +73,14 @@ public class DayProgressService {
                                boolean autoAdvance, SpanState state) {}
 
     /**
+     * The races of one span of any day of the plan, so race control can group its whole run order by span and mark
+     * where one day ends and the next begins.
+     *
+     * @param dayNumber the plan day the span belongs to, from 1
+     */
+    public record RaceSpan(long spanId, String name, int dayNumber, List<Long> raceIds) {}
+
+    /**
      * The day's progress; {@code planned} is false when the switch is off or the event has no plan, and then the
      * other fields are empty.
      *
@@ -81,12 +89,13 @@ public class DayProgressService {
      * @param estimatedEndMinute when the day now looks like ending
      * @param started           whether any race has started, since before that the plan cannot be behind
      * @param dayNumber         which day of the plan the figures are for
+     * @param raceSpans         the races of every span of every day, in plan order, for the run order's headings
      */
     public record DayProgress(boolean planned, boolean started, int dayNumber, int behindMinutes,
                               int plannedEndMinute, int estimatedEndMinute, boolean complete,
-                              List<SpanProgress> spans) {
+                              List<SpanProgress> spans, List<RaceSpan> raceSpans) {
         static DayProgress none() {
-            return new DayProgress(false, false, 0, 0, 0, 0, false, List.of());
+            return new DayProgress(false, false, 0, 0, 0, 0, false, List.of(), List.of());
         }
     }
 
@@ -138,7 +147,22 @@ public class DayProgressService {
                     span.isAutoAdvance(), state));
         }
         return new DayProgress(true, started, day.plan().getDayNumber(), behind, estimate.endMinute(),
-                estimate.endMinute() + behind, current < 0 && started, List.copyOf(out));
+                estimate.endMinute() + behind, current < 0 && started, List.copyOf(out), raceSpans(view, counts));
+    }
+
+    /** Every span of every day that has races, in plan order. */
+    private static List<RaceSpan> raceSpans(DayPlanView view, Map<Long, SpanRaces> counts) {
+        List<RaceSpan> out = new ArrayList<>();
+        for (DayPlanView.Day day : view.days()) {
+            for (DayPlanView.Span span : day.spans()) {
+                SpanRaces raced = counts.get(span.span().getId());
+                if (raced != null && !raced.raceIds().isEmpty()) {
+                    out.add(new RaceSpan(span.span().getId(), spanName(span.span()), day.plan().getDayNumber(),
+                            raced.raceIds()));
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     /** The first day with a race still to run, else the last day. */

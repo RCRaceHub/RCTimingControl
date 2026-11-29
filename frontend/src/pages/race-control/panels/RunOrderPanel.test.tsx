@@ -90,9 +90,21 @@ describe('RunOrderPanel grouping (#770)', () => {
 
   it('groups heats under the day plan span they belong to', () => {
     const items = [item({ raceId: 1 }), item({ raceId: 2, roundNumber: 2 }), item({ raceId: 3, roundType: 'FINAL', roundNumber: 1 })];
-    const spanOfRace = new Map([[1, 'Qualifying'], [2, 'Qualifying'], [3, 'Finals']]);
+    const spanOfRace = new Map([
+      [1, { id: 1, name: 'Qualifying', day: 1 }], [2, { id: 1, name: 'Qualifying', day: 1 }], [3, { id: 2, name: 'Finals', day: 1 }],
+    ]);
     render(<RunOrderPanel items={items} selectedRaceId={null} onSelect={vi.fn()} spanOfRace={spanOfRace} />);
 
+    expect(screen.getAllByTestId('run-order-span').map((h) => h.textContent)).toEqual(['Qualifying', 'Finals']);
+    expect(screen.queryByTestId('run-order-day')).not.toBeInTheDocument();
+  });
+
+  it('marks where one plan day ends and the next begins', () => {
+    const items = [item({ raceId: 1 }), item({ raceId: 2, roundType: 'FINAL', roundNumber: 1 })];
+    const spanOfRace = new Map([[1, { id: 1, name: 'Qualifying', day: 1 }], [2, { id: 2, name: 'Finals', day: 2 }]]);
+    render(<RunOrderPanel items={items} selectedRaceId={null} onSelect={vi.fn()} spanOfRace={spanOfRace} />);
+
+    expect(screen.getByTestId('run-order-day')).toHaveTextContent('End of day 1 · Start of day 2');
     expect(screen.getAllByTestId('run-order-span').map((h) => h.textContent)).toEqual(['Qualifying', 'Finals']);
   });
 });

@@ -15,6 +15,7 @@ const base: DayProgressDto = {
   behindMinutes: 12,
   plannedEndMinute: 16 * 60,
   estimatedEndMinute: 16 * 60 + 12,
+  raceSpans: [],
   spans: [
     { id: 1, name: 'Qualifying', type: 'QUALIFYING', plannedStart: 540, plannedEnd: 600, racesTotal: 10, racesFinished: 4,
       racesPending: 5, raceIds: [1, 2],

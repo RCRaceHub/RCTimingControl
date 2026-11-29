@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.api.racecontrol.dto;
 
 import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService.DayProgress;
+import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService.RaceSpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService.SpanProgress;
 
 import java.util.List;
@@ -9,10 +10,19 @@ import java.util.List;
  * Where the day is against its plan, for race control's day progress banner (#882). Times are minutes after
  * midnight in the club's time zone; {@code behindMinutes} is negative when the day is ahead of the plan.
  *
+ * @param raceSpans every span of every day with its races, in plan order
  * @param planned whether the event has a day plan and the experimental switch is on; false means show nothing
  */
 public record DayProgressDto(boolean planned, boolean started, boolean complete, int dayNumber, int behindMinutes,
-                             int plannedEndMinute, int estimatedEndMinute, List<Span> spans) {
+                             int plannedEndMinute, int estimatedEndMinute, List<Span> spans,
+                             List<RaceSpanDto> raceSpans) {
+
+    /** A span of any day with its races, for grouping the run order and marking where a day ends. */
+    public record RaceSpanDto(long id, String name, int dayNumber, List<Long> raceIds) {
+        static RaceSpanDto from(RaceSpan s) {
+            return new RaceSpanDto(s.spanId(), s.name(), s.dayNumber(), s.raceIds());
+        }
+    }
 
     /** One span of the day: its planned times, its races so far and where it stands (DONE, CURRENT or LATER). */
     public record Span(long id, String name, String type, int plannedStart, int plannedEnd, int racesTotal,
@@ -26,6 +36,7 @@ public record DayProgressDto(boolean planned, boolean started, boolean complete,
 
     public static DayProgressDto from(DayProgress p) {
         return new DayProgressDto(p.planned(), p.started(), p.complete(), p.dayNumber(), p.behindMinutes(),
-                p.plannedEndMinute(), p.estimatedEndMinute(), p.spans().stream().map(Span::from).toList());
+                p.plannedEndMinute(), p.estimatedEndMinute(), p.spans().stream().map(Span::from).toList(),
+                p.raceSpans().stream().map(RaceSpanDto::from).toList());
     }
 }

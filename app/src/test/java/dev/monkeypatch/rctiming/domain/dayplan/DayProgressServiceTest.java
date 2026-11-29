@@ -128,4 +128,26 @@ class DayProgressServiceTest {
 
         assertThat(serviceAt(11, 0).progress(EVENT).complete()).isTrue();
     }
+
+    @Test
+    void listsTheRacesOfEverySpanOfEveryDayWithItsDayNumber() {
+        DayPlan day1 = new DayPlan();
+        day1.setDayNumber(1);
+        day1.setStartMinute(540);
+        DayPlan day2 = new DayPlan();
+        day2.setDayNumber(2);
+        day2.setStartMinute(540);
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(
+                new DayPlanView.Day(day1, List.of(span(1, SpanType.QUALIFYING, "Qualifying", 50, true, true))),
+                new DayPlanView.Day(day2, List.of(span(2, SpanType.FINALS, "Finals", 40, true, true))))));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(
+                1L, new SpanRaces(2, 2, 2, 0, List.of(10L, 11L)), 2L, new SpanRaces(1, 0, 0, 1, List.of(12L))));
+
+        var progress = serviceAt(10, 0).progress(EVENT);
+
+        assertThat(progress.raceSpans()).extracting(DayProgressService.RaceSpan::name, DayProgressService.RaceSpan::dayNumber,
+                DayProgressService.RaceSpan::raceIds).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("Qualifying", 1, List.of(10L, 11L)),
+                org.assertj.core.groups.Tuple.tuple("Finals", 2, List.of(12L)));
+    }
 }

@@ -595,6 +595,14 @@ export type DayProgressSpanDto = {
   state: DaySpanState;
 };
 
+/** A span of any day of the plan with its races, to group the run order and mark where one day ends. */
+export type DayProgressRaceSpanDto = {
+  id: number;
+  name: string;
+  dayNumber: number;
+  raceIds: number[];
+};
+
 /** Where the day is against its plan. `planned` is false when there is no plan or the experiment is off. */
 export type DayProgressDto = {
   planned: boolean;
@@ -606,6 +614,8 @@ export type DayProgressDto = {
   plannedEndMinute: number;
   estimatedEndMinute: number;
   spans: DayProgressSpanDto[];
+  /** Every span of every day with its races, in plan order. */
+  raceSpans: DayProgressRaceSpanDto[];
 };
 
 export async function getDayProgress(eventId: number): Promise<DayProgressDto> {
