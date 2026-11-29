@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -24,9 +25,9 @@ class ExperimentalSettingsServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-29T12:00:00Z");
 
     private final ExperimentalSettingsRepository repository = mock(ExperimentalSettingsRepository.class);
-    private final ExperimentalSettingsService service = new ExperimentalSettingsService(repository,
-            mock(AuditService.class, RETURNS_DEEP_STUBS), JsonMapper.builder().build(),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final AuditService audit = mock(AuditService.class, RETURNS_DEEP_STUBS);
+    private final ExperimentalSettingsService service = new ExperimentalSettingsService(repository, audit,
+            JsonMapper.builder().build(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void aClubThatSavedNothingHasEveryExperimentalFeatureOff() {
@@ -44,6 +45,7 @@ class ExperimentalSettingsServiceTest {
         verify(repository).save(captured.capture(), eq(NOW));
         when(repository.find()).thenReturn(Optional.of(captured.getValue()));
         assertThat(saved.dayPlanner()).isTrue();
+        verify(audit).entry(any(Actor.class), eq("EXPERIMENTAL_SETTINGS_SAVED"));
         assertThat(service.get()).isEqualTo(saved);
     }
 

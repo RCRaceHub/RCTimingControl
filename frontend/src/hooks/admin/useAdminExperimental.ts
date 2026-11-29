@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type ExperimentalSettingsDto } from '@/lib/adminApi';
 import { adminQueryKeys } from './adminQueryKeys';
 
-/** Which experimental features are on (#886). Any official may read it, because the menu depends on it. */
+/** Which experimental features are on (#886). Any official may read it, so menus can follow it as features arrive. */
 export function useExperimentalSettings() {
   return useQuery({
     queryKey: adminQueryKeys.experimental.settings(),

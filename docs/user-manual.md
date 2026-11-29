@@ -57,6 +57,8 @@ A championship adds up results from several events with a best-X-from-Y rule, a 
 
 Features still being tried out sit behind switches under **Experimental** in the admin menu (admins only). Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The first one is the **Day planner**, which lays out a meeting as a day of practice, qualifying and finals; at present the switch only records your choice, and the planner page arrives in later releases.
 
+---
+
 ## Race types and formats
 
 A class races to a **format**, which you pick in step 4 and again for each class in step 5. The full rules, with the details of how each one starts and ends, are in [race-types.md](race-types.md); how results are ranked is in [scoring.md](scoring.md). In short:

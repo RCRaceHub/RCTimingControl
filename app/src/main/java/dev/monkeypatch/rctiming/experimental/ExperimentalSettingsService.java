@@ -67,9 +67,10 @@ public class ExperimentalSettingsService {
     public ExperimentalSettings save(Actor actor, ExperimentalSettings settings) {
         ExperimentalSettings before = get();
         repository.save(json.writeValueAsString(settings), clock.instant());
-        audit.entry(actor, "EXPERIMENTAL_SETTINGS_SAVED").summary("Saved the experimental features: day planner "
-                + (settings.dayPlanner() ? "on" : "off") + (before.dayPlanner() == settings.dayPlanner()
-                ? " (unchanged)" : "")).record();
+        String state = settings.dayPlanner() ? "on" : "off";
+        String changed = before.dayPlanner() == settings.dayPlanner() ? " (unchanged)" : "";
+        audit.entry(actor, "EXPERIMENTAL_SETTINGS_SAVED")
+                .summary("Saved the experimental features: day planner " + state + changed).record();
         return settings;
     }
 }
