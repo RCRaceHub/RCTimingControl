@@ -63,7 +63,7 @@ public class LiveFeedRaceLookup {
      */
     public record RaceInfo(long raceId, String status, boolean feedOn, String racehubEventId, LiveFeedV1.Event event,
                            String className, String roundType, int roundNumber, int heatNumber, String finalLetter,
-                           Long durationMs, List<GridCar> grid) {
+                           Long durationMs, List<GridCar> grid, Integer finalsRound) {
 
         Integer carNumber(long entryId) {
             return grid.stream().filter(car -> car.entryId() == entryId).findFirst()
@@ -120,6 +120,7 @@ public class LiveFeedRaceLookup {
                 race.getHeatNumber(),
                 race.getFinalLetter(),
                 raceFormatService.raceDurationMs(eventClass, round.getType()),
-                grid));
+                grid,
+                race.getFinalsRound()));
     }
 }

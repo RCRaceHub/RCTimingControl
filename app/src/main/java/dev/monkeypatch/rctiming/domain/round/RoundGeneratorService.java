@@ -318,7 +318,25 @@ public class RoundGeneratorService {
             // sequenceInEvent; the round number still follows the letter (A is 1).
             FinalLegsScope legsScope = eventRepository.findById(request.eventId())
                     .map(Event::getFinalLegsScope).orElse(FinalLegsScope.A_ONLY);
+            // Every class runs a round of finals before any class starts its next one (#865)
+            int mostRounds = eventClasses.stream().mapToInt(this::finalsRounds).max().orElse(1);
+            for (int finalsRound = 1; finalsRound <= mostRounds; finalsRound++) {
+                sequenceStart = persistFinalsRound(finalsRound, legsScope, sequenceStart);
+            }
+        }
+
+        private int finalsRounds(EventClass ec) {
+            return Math.max(1, raceFormatService.finalsRounds(ec));
+        }
+
+        /** The finals of every class that has this round of finals; returns the next free sequence in the event. */
+        private int persistFinalsRound(int finalsRound, FinalLegsScope legsScope, int sequenceStart) {
             for (EventClass ec : eventClasses) {
+                int rounds = finalsRounds(ec);
+                if (finalsRound > rounds) {
+                    continue;
+                }
+                Integer marker = rounds > 1 ? finalsRound : null;
                 int finalsCount = resolveFinalsCount(ec);
                 // Remembered so a later finals calculation can put back a final it dropped as unused
                 if (!Integer.valueOf(finalsCount).equals(ec.getFinalsCount())) {
@@ -331,20 +349,23 @@ public class RoundGeneratorService {
                     // The zombie round runs after the lower mains and just before A
                     if (zombie && f == 0) {
                         sequenceStart = persistFinal(ec, BumpUpSeedingService.ZOMBIE_LETTER, finalsCount + 1,
-                                sequenceStart, 1);
+                                sequenceStart, 1, marker);
                     }
                     // The A final, or every final when the event says so, is run in legs
                     int legs = legsScope.appliesTo(f) ? Math.max(1, raceFormatService.finalLegs(ec)) : 1;
-                    sequenceStart = persistFinal(ec, String.valueOf((char) ('A' + f)), f + 1, sequenceStart, legs);
+                    sequenceStart = persistFinal(ec, String.valueOf((char) ('A' + f)), f + 1, sequenceStart, legs,
+                            marker);
                 }
             }
+            return sequenceStart;
         }
 
         /**
          * One final in a round of its own, with an empty grid; returns the next free sequence in the event. A final
          * of {@code legs} legs has that many races in its round, numbered as heats 1 to {@code legs}.
          */
-        private int persistFinal(EventClass ec, String finalLetter, int roundNumber, int sequence, int legs) {
+        private int persistFinal(EventClass ec, String finalLetter, int roundNumber, int sequence, int legs,
+                                 Integer finalsRound) {
             Round round = new Round();
             round.setEventId(request.eventId());
             round.setType(RoundType.FINAL);
@@ -360,6 +381,7 @@ public class RoundGeneratorService {
                 race.setHeatNumber(leg);
                 race.setSequenceInRound(leg);
                 race.setFinalLetter(finalLetter);
+                race.setFinalsRound(finalsRound);
                 race.setStartType(raceFormatService.startType(ec, RoundType.FINAL));
                 race.setStatus(RaceStatus.PENDING);
                 // Finals start with an empty grid: BumpUpSeedingService seeds it from the

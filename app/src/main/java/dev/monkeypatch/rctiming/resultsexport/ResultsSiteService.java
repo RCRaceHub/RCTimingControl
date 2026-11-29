@@ -144,7 +144,7 @@ public class ResultsSiteService {
                                         r.rctcCompetitorId(),
                                         names.of(r.rctcCompetitorId(), r.displayName(), r.carNumber()),
                                         r.carNumber(), r.laps(), r.totalTimeMs(), r.bestLapMs(), r.penalties()))
-                                .toList()))
+                                .toList(), race.finalsRound()))
                 .toList();
         List<ResultsExportV1.Championship> championships = export.championships().stream()
                 .map(c -> new ResultsExportV1.Championship(c.rctcChampionshipId(), c.name(), c.roundNumber(),

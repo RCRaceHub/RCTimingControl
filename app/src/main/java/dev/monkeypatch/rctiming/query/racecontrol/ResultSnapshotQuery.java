@@ -78,6 +78,7 @@ public class ResultSnapshotQuery {
                         ROUNDS.TYPE,
                         RACES.HEAT_NUMBER,
                         RACES.FINAL_LETTER,
+                        RACES.FINALS_ROUND,
                         RACING_CLASSES.NAME.as("className"))
                 .from(RESULT_SNAPSHOTS)
                 .join(RACES).on(RACES.ID.eq(RESULT_SNAPSHOTS.RACE_ID))
@@ -96,7 +97,8 @@ public class ResultSnapshotQuery {
         String className = row.get(RACING_CLASSES.NAME.as("className"), String.class);
         int heatNumber = row.get(RACES.HEAT_NUMBER);
         String finalLetter = row.get(RACES.FINAL_LETTER);
-        String raceLabel = RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter);
+        String raceLabel = RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter,
+                row.get(RACES.FINALS_ROUND));
 
         Instant finishedAt = row.get(RESULT_SNAPSHOTS.FINISHED_AT);
 

@@ -498,7 +498,7 @@ public class AutoRunService {
     private void setRace(Plan plan, RunOrderItemDto item) {
         plan.raceId = item.raceId();
         plan.label = RaceLabel.of(item.roundType(), item.roundNumber(), item.className(), item.heatNumber(),
-                item.finalLetter());
+                item.finalLetter(), item.finalsRound());
     }
 
     private void hold(Plan plan, HeldReason reason, String message) {

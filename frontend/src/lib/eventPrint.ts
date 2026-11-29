@@ -35,7 +35,8 @@ export function finalsInReadingOrder(races: EventResultsRace[]): EventResultsRac
   const rank = (letter: string | null) => (letter === null ? 998 : letter === 'Z' ? 999 : letter.charCodeAt(0));
   return races
     .filter((r) => r.roundType === 'FINAL')
-    .sort((a, b) => a.roundNumber - b.roundNumber || rank(a.finalLetter) - rank(b.finalLetter) || a.heatNumber - b.heatNumber);
+    .sort((a, b) => (a.finalsRound ?? 0) - (b.finalsRound ?? 0) || a.roundNumber - b.roundNumber
+      || rank(a.finalLetter) - rank(b.finalLetter) || a.heatNumber - b.heatNumber);
 }
 
 /** The grid position a driver started from in a race, or null when none was recorded. */
@@ -48,6 +49,7 @@ export function heatTitle(race: EventResultsRace): string {
   if (race.roundType === 'FINAL') {
     if (race.finalLetter === 'Z') return 'Zombie round';
     const final = `Final${race.finalLetter ? ` ${race.finalLetter}` : ''}`;
+    if (race.finalsRound) return `${final}, round ${race.finalsRound}`;
     // Leg 1 of a final in legs is the plain final; later legs are numbered
     return race.finalLetter && race.heatNumber > 1 ? `${final}, leg ${race.heatNumber}` : final;
   }

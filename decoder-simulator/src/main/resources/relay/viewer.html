@@ -63,7 +63,7 @@
         const section = document.createElement('section');
         section.className = 'race';
         const title = document.createElement('h2');
-        const round = race.round_type === 'FINAL' ? `Final ${race.final_letter ?? ''}` : `${race.round_type.toLowerCase()} round ${race.round_number}, heat ${race.heat_number}`;
+        const round = race.round_type === 'FINAL' ? `Final ${race.final_letter ?? ''}${race.finals_round ? `, round ${race.finals_round}` : ''}` : `${race.round_type.toLowerCase()} round ${race.round_number}, heat ${race.heat_number}`;
         title.textContent = `${race.class_name ?? 'Race'}: ${round}`;
         const meta = document.createElement('div');
         meta.className = 'meta';

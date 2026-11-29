@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
@@ -130,7 +131,8 @@ public class FinalsRunOrderService {
     }
 
     private static boolean sameFinal(RunOrderItemDto a, RunOrderItemDto b) {
-        return a.eventClassId() == b.eventClassId() && Objects.equals(a.finalLetter(), b.finalLetter());
+        return a.eventClassId() == b.eventClassId() && Objects.equals(a.finalLetter(), b.finalLetter())
+                && Objects.equals(a.finalsRound(), b.finalsRound());
     }
 
     private static int indexOf(List<RunOrderItemDto> order, Long raceId) {
@@ -147,6 +149,7 @@ public class FinalsRunOrderService {
             return "Heat " + item.heatNumber() + " of " + item.className();
         }
         return "Final " + item.finalLetter() + " (" + item.className()
-                + (item.heatNumber() > 1 ? ", leg " + item.heatNumber() : "") + ")";
+                + (item.heatNumber() > 1 ? ", leg " + item.heatNumber() : "")
+                + RaceLabel.finalsRoundSuffix(item.finalsRound()) + ")";
     }
 }

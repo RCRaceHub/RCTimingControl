@@ -18,7 +18,7 @@ class ResultsSiteGeneratorTest {
     private static ResultsExportV1.Race race(String className, String type, int heat, String letter,
                                              List<ResultsExportV1.Row> rows) {
         return new ResultsExportV1.Race(10, 1, List.of(), className, type, 1, heat, letter, "FINISHED",
-                "2026-10-24T10:00:00Z", rows);
+                "2026-10-24T10:00:00Z", rows, null);
     }
 
     private static ResultsExportV1.Row row(int position, String name, Long bestLapMs,

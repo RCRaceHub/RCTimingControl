@@ -50,6 +50,10 @@ export interface BumpUpConfig {
   qualifyingType: QualifyingType;
   racePaddingMinutes: number;
   staggerIntervalSeconds: number;
+  /** How many times the finals are run; 0, 1 or absent (older saved formats) means once. */
+  finalsRounds?: number;
+  /** How many rounds of finals count towards the class result; 0 or absent means all. */
+  finalsRoundsCounted?: number;
 }
 
 export interface PointsFinalsConfig {
@@ -916,6 +920,8 @@ export interface LiveTimingSettingsDto {
   lateMarginMs: number;
   /** Cut times to hundredths of a second (truncated, never rounded) instead of showing the decoder's thousandths. */
   truncateToHundredths: boolean;
+  /** Suggest who owns an unknown transponder in race control (#836); on unless the club switches it off. */
+  transponderHints: boolean;
   /** Row icons switched off on race control and the boards (#696): pace, flying, lap, close, lapped, penalty, signal. */
   hiddenRowIcons: string[];
 }

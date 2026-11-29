@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.resultsexport;
 
+import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -154,7 +155,8 @@ public final class ResultsSiteGenerator {
     static String raceTitle(ResultsExportV1.Race race) {
         return switch (race.roundType()) {
             case "QUALIFIER" -> "Qualifying round " + race.roundNumber() + ", heat " + race.heatNumber();
-            case "FINAL" -> race.finalLetter() == null ? "Final" : race.finalLetter() + " final";
+            case "FINAL" -> (race.finalLetter() == null ? "Final" : race.finalLetter() + " final")
+                    + RaceLabel.finalsRoundSuffix(race.finalsRound());
             case "PRACTICE" -> "Practice";
             default -> race.roundType();
         };

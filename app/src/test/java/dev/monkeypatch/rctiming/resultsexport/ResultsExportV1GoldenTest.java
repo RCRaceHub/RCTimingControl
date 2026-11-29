@@ -96,10 +96,10 @@ class ResultsExportV1GoldenTest {
                                 "club-class-buggy", 1202L, 89L, "Grace Hopper", "2", 21, 300_990L, 13_250L,
                                 List.of(new ResultsExportV1.Penalty("LAP", new BigDecimal("1"), "Short cut at the chicane", true))),
                         new ResultsExportV1.Row(3, null, null, null, null, 1250L, 140L, "Walk-in Wendy", "3", 20,
-                                302_004L, 14_011L, List.of())));
+                                302_004L, 14_011L, List.of())), 1);
         var abandonedHeat = new ResultsExportV1.Race(
                 398, 37, List.of("club-class-buggy"), "2WD Buggy", "QUALIFIER", 2, 1, null, "ABANDONED",
-                "2026-10-18T11:05:33Z", List.of());
+                "2026-10-18T11:05:33Z", List.of(), null);
         var standings = List.of(
                 new ResultsExportV1.Standing(1, "RACEHUB", "drv-ada", 88, "Ada Lovelace", 96, 1, 25, false, false),
                 new ResultsExportV1.Standing(2, "RACEHUB", "drv-grace", 89, "Grace Hopper", 90, 2, 22, false, false),

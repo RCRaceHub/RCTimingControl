@@ -239,6 +239,7 @@ public class BoardQuery {
                         RACING_CLASSES.NAME.as("className"),
                         RACES.HEAT_NUMBER,
                         RACES.FINAL_LETTER,
+                        RACES.FINALS_ROUND,
                         RACES.STATUS,
                         RACING_CLASSES.COLOUR,
                         RACES.EVENT_CLASS_ID)
@@ -294,7 +295,8 @@ public class BoardQuery {
         String finalLetter = r.get(RACES.FINAL_LETTER);
         return new BoardRaceDto(
                 r.get(RACES.ID),
-                RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter),
+                RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter,
+                        r.get(RACES.FINALS_ROUND)),
                 roundType,
                 roundNumber,
                 className,
@@ -302,6 +304,7 @@ public class BoardQuery {
                 finalLetter,
                 r.get(RACES.STATUS),
                 r.get(RACING_CLASSES.COLOUR),
-                bumpUpPlaces(r.get(RACES.EVENT_CLASS_ID), finalLetter));
+                bumpUpPlaces(r.get(RACES.EVENT_CLASS_ID), finalLetter),
+                r.get(RACES.FINALS_ROUND));
     }
 }

@@ -85,10 +85,13 @@ In a staggered start the driver in grid position 1 leaves first, position 2 N se
 gives each car its own start offset (position × N seconds) and works out each car's own time on the track from it. A
 driver with no grid position is called last.
 
-A car's time starts at its **first crossing of the line** when that is later than its slot, so a driver who crosses late
-still gets the full race length. How late is limited by the format's max race window: a car's start can slip past its slot
-by at most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A
-car that crosses before its slot keeps the slot (and is flagged as a jump start). Only the first crossing counts. A car
+A car's time starts at its **first crossing of the line at or after its slot**, so a driver who crosses late still gets
+the full race length. How late is limited by the format's max race window: a car's start can slip past its slot by at
+most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A car
+that crosses more than a quarter of a second before its slot is flagged as a jump start for the referee, but that
+crossing is not counted at all (it stays in the passing history), so the car's time and its first lap both start at its
+next crossing. A car that only ever crosses before its slot has no counted crossing, so a qualifier marks it as not started
+after the heat. A car
 that has not crossed yet is counted at its slot, so the race can finish before a car that never crosses. Finals start
 every car together and are not affected. So a car's flag comes N seconds after the car before it, and the race is
 over for everyone only when the last car to leave has had its full time (section 3).
@@ -100,6 +103,13 @@ the start. A quarter of a second of slack is allowed for the gap between the clo
 reports the first early crossing of each car to the referee, who decides whether to give a penalty or to take no action. Either choice removes the alert box (so does a penalty given by any route), but the car keeps its JUMP START mark in the timing table, and the audit log (and the race history) records the jump start as `JUMP_START_DETECTED` when it happens and the referee's decision as `JUMP_START_DISMISSED` (no action) or `JUMP_START_PENALISED`; the passing is
 still timed as normal and nothing is applied automatically. An entry added after the race was set up has no slot and is never flagged. Other start types have no jump start. The list is kept
 with the race's live timing, so it is gone once the race finishes.
+
+**Total time, places and gaps in a stagger.** Each car is timed over its own window: its total time runs from its own
+first counted crossing (the one that starts its time, see above) to its last crossing, plus any time penalties. It shows
+a dash until the car has completed a lap. Drivers are placed by laps and then by that time, and the gaps are the
+differences between those times, so a car that left later is not put behind for the seconds it waited to be called. The
+stored result and the results export use the same time. Other start types are unchanged: every car's time runs from the
+race start (or the first car's first crossing in a rolling start).
 
 ### Rolling start in detail
 
@@ -185,11 +195,9 @@ has the best qualifiers, and its last places are filled by the best finishers fr
 | Grid size | Cars per final |
 | Bump spots | Places in each higher final filled by the final below (at most grid size - 1) |
 | Best heats count | How many of a driver's qualifying rounds count (low-points qualifying only; 0 means all) |
+| Rounds of finals | How many times the finals are run, 1 to 10. See [Rounds of finals](#rounds-of-finals) |
+| Rounds counted | How many of a driver's rounds of finals count towards the class result; 0 counts all |
 | Stagger interval (s), qualifying type | As above |
-| A final legs, legs counted | Run the A final as several races (BRCA: 3) and add each driver's best legs (BRCA: 2). See [Scoring](scoring.md#a-final-in-legs) |
-| Cars per final, fill A first | Cars per final (0 splits the field evenly) and whether the finals are filled from the top: A takes ranks 1 to that number, B the next block and the lowest final what is left. See [Scoring](scoring.md#3-seeding-the-finals) |
-| Max race window (s) | A hard limit on how long a race runs from its start (390 for BRCA's 6:30), 0 for none. When it is reached the race finishes and a car still on its last lap keeps only its completed laps. See [Scoring](scoring.md#maximum-race-window) |
-| Best heats count, tied cars do not share a place, BRCA qualifying | How round by round qualifying is scored; see [Scoring](scoring.md#brca-qualifying-points-finals) |
 
 How the finals run:
 
@@ -215,6 +223,19 @@ How the finals run:
    a bump-up alert so the director sees it before starting the next final. The A final is never bumped from.
 5. A driver who bumped up is on the grid of the higher final and is classed there. A driver who bumped up and did not
    start the higher final is classed last in it (see [Scoring, section 5](scoring.md#5-championship-points)).
+
+#### Rounds of finals
+
+With **Rounds of finals** above 1, the finals are run more than once, as qualifying is. A round of finals is every
+final run once, lowest first, with bump-ups inside that round only.
+
+- Every class runs its first round of finals before any class starts its second.
+- Every round starts from the same calculated line-ups. Edit round 1's line-ups; the later rounds follow. Line-ups
+  lock once any of the class's finals has been called.
+- The run order, race control, the boards and the printouts name a final with its round, for example
+  "A Final, round 2".
+- Each round places the whole class: the A final's finishers, then the drivers left in the B final, and so on. See
+  [Scoring](scoring.md#finals-in-rounds) for how the rounds are added up.
 
 The grid size and bump spots shape the seeding. The number of finals comes from the round generator (below), not from
 the format.

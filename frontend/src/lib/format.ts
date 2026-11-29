@@ -47,12 +47,15 @@ export function resultGapLabel(
   return gapLabel(row.position, leaderLaps - row.lapsCompleted, row.gapToLeaderMs);
 }
 
-type RaceRound = Pick<RunOrderItemDto, 'roundType' | 'roundNumber' | 'finalLetter'>;
+type RaceRound = Pick<RunOrderItemDto, 'roundType' | 'roundNumber' | 'finalLetter' | 'finalsRound'>;
 
 /** The round a race belongs to: "Final A", "Qualifier 2" ("Q2" when short) or "Practice". */
 export function roundName(race: RaceRound, short = false): string {
   if (race.roundType === 'FINAL' && race.finalLetter === 'Z') return 'Zombie round';
-  if (race.roundType === 'FINAL') return `Final${race.finalLetter ? ` ${race.finalLetter}` : ''}`;
+  if (race.roundType === 'FINAL') {
+    const final = `Final${race.finalLetter ? ` ${race.finalLetter}` : ''}`;
+    return race.finalsRound ? `${final}, round ${race.finalsRound}` : final;
+  }
   if (race.roundType === 'QUALIFIER') return short ? `Q${race.roundNumber}` : `Qualifier ${race.roundNumber}`;
   return 'Practice';
 }

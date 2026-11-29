@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.livefeed;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -40,11 +41,12 @@ public record LiveFeedV1(
     /**
      * @param roundType   PRACTICE, QUALIFIER or FINAL
      * @param finalLetter A, B, ... for a final; null otherwise
+     * @param finalsRound which round of finals, left out unless the class runs its finals in rounds
      * @param status      GRID, RUNNING, STOPPED or FINISHED; PENDING if race control restarted it
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonPropertyOrder({"rctcRaceId", "className", "roundType", "roundNumber", "heatNumber", "finalLetter", "status",
-            "clock"})
+            "clock", "finalsRound"})
     public record Race(
             long rctcRaceId,
             String className,
@@ -53,7 +55,8 @@ public record LiveFeedV1(
             int heatNumber,
             String finalLetter,
             String status,
-            Clock clock) {
+            Clock clock,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer finalsRound) {
     }
 
     /**

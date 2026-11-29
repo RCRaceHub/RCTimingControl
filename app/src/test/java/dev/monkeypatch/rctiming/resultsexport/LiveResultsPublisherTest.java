@@ -168,7 +168,7 @@ class LiveResultsPublisherTest {
     private LiveFeedRaceLookup.RaceInfo race() {
         return new LiveFeedRaceLookup.RaceInfo(7, raceStatus, false, racehubEventId,
                 new LiveFeedV1.Event(1, "Club day", "2026-11-26"), "2WD", "QUALIFIER", 1, 1, null, 300000L,
-                List.of(new LiveFeedRaceLookup.GridCar(100, "Alex", 5)));
+                List.of(new LiveFeedRaceLookup.GridCar(100, "Alex", 5)), null);
     }
 
     private static final class MutableClock extends Clock {

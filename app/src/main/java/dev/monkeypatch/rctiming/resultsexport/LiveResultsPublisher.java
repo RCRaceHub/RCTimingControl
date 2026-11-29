@@ -251,7 +251,8 @@ public class LiveResultsPublisher implements SmartLifecycle {
                     LiveResultsV1.SCHEMA_VERSION, LiveResultsV1.TYPE, sequence.incrementAndGet(), now.toString(),
                     true, race.racehubEventId(), race.event(),
                     new LiveFeedV1.Race(race.raceId(), race.className(), race.roundType(), race.roundNumber(),
-                            race.heatNumber(), race.finalLetter(), content.status(), content.clock()),
+                            race.heatNumber(), race.finalLetter(), content.status(), content.clock(),
+                            race.finalsRound()),
                     content.standings()));
         } catch (JacksonException e) {
             log.warn("Could not write a live results snapshot", e);

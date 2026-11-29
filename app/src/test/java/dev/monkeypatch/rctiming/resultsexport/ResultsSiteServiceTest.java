@@ -18,7 +18,7 @@ class ResultsSiteServiceTest {
         var hidden = new ResultsExportV1.Row(2, null, null, null, null, 2L, 20L, "Young Driver", "7", 9, 1100L, null,
                 List.of());
         var race = new ResultsExportV1.Race(1, 1, List.of(), "2WD", "QUALIFIER", 1, 1, null, "FINISHED", "t",
-                List.of(shown, hidden));
+                List.of(shown, hidden), null);
         var standing = new ResultsExportV1.Standing(1, null, null, 20L, "Young Driver", 10, null, null, false, false);
         var championship = new ResultsExportV1.Championship(1, "Club", 1, List.of(
                 new ResultsExportV1.ChampionshipClass(1, "2WD", List.of(standing))));

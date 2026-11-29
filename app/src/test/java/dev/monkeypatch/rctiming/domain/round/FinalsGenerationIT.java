@@ -14,6 +14,8 @@ import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest.ClassFinalsConfig;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +48,7 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
     @Autowired FinalsLineupService finalsLineupService;
     @Autowired QualifyingTableService qualifyingTableService;
     @Autowired FinalLegsService finalLegsService;
+    @Autowired FinalsRoundsService finalsRoundsService;
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
     @Autowired JdbcTemplate jdbc;
@@ -147,6 +150,208 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
                 left join entries e on e.id = re.entry_id
                 where ro.event_id = ? and e.id is null""", Integer.class, eventId);
         assertThat(orphans).isZero();
+    }
+
+    /** Each round of finals starts from the same line-ups, and drivers move up within their own round (#865). */
+    @Test
+    void runsBumpUpFinalsInRoundsThatShareLineUpsAndBumpWithinTheRound() {
+        long racingClassId = jdbc.queryForObject(
+                "insert into racing_classes (name) values (?) returning id", Long.class, "Rounds " + run);
+        racingClassIds.add(racingClassId);
+        long roundsClass = jdbc.queryForObject("""
+                insert into event_classes (event_id, racing_class_id, config_snapshot)
+                values (?, ?, '{"type":"BUMP_UP","gridSize":4,"bumpSpots":1,"finalsRounds":2}')
+                returning id""", Long.class, eventId, racingClassId);
+        List<Long> drivers = addEntries(roundsClass, 7);
+
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+
+        List<String> runOrder = jdbc.queryForList("""
+                select r.final_letter || r.finals_round from races r join rounds ro on ro.id = r.round_id
+                where ro.event_id = ? and r.final_letter is not null order by ro.sequence_in_event""",
+                String.class, eventId);
+        assertThat(runOrder).containsExactly("B1", "A1", "B2", "A2");
+
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+
+        for (int finalsRound : new int[] {1, 2}) {
+            assertThat(gridOf(finalOf(roundsClass, "A", finalsRound))).extracting(RaceEntry::getEntryId)
+                    .containsExactlyElementsOf(drivers.subList(0, 3));
+            assertThat(gridOf(finalOf(roundsClass, "B", finalsRound))).extracting(RaceEntry::getEntryId)
+                    .containsExactlyElementsOf(drivers.subList(3, 7));
+        }
+
+        bumpUpSeedingService.applyBumpUpResults(finalOf(roundsClass, "B", 2).getId(),
+                List.of(drivers.get(6), drivers.get(5)));
+
+        assertThat(gridOf(finalOf(roundsClass, "A", 2))).extracting(RaceEntry::getEntryId)
+                .containsExactly(drivers.get(0), drivers.get(1), drivers.get(2), drivers.get(6));
+        assertThat(gridOf(finalOf(roundsClass, "A", 1))).hasSize(3);
+    }
+
+    /** Later rounds follow the first round's line-up, which locks once any final of the class is called (#865). */
+    @Test
+    void editsToTheFirstRoundsLineUpReachEveryRoundAndLockOnceAFinalIsCalled() {
+        long roundsClass = addRoundsClass();
+        List<Long> drivers = addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+
+        finalsLineupService.swapDrivers(Actor.system("test"), finalOf(roundsClass, "A", 1).getId(), drivers.get(0),
+                finalOf(roundsClass, "B", 1).getId(), drivers.get(3));
+
+        assertThat(gridOf(finalOf(roundsClass, "A", 2))).extracting(RaceEntry::getEntryId)
+                .containsExactly(drivers.get(3), drivers.get(1), drivers.get(2));
+
+        jdbc.update("update races set status = 'GRID' where id = ?", finalOf(roundsClass, "B", 1).getId());
+
+        assertThatThrownBy(() -> finalsLineupService.swapDrivers(Actor.system("test"),
+                finalOf(roundsClass, "A", 1).getId(),
+                drivers.get(3), finalOf(roundsClass, "B", 1).getId(), drivers.get(0)))
+                .isInstanceOf(StateConflictException.class);
+    }
+
+    /** The combined result places the whole class in each round and adds the places up (#865). */
+    @Test
+    void combinesTheRoundsIntoOneClassResultOnceTheyHaveFinished() {
+        long roundsClass = addRoundsClass();
+        List<Long> drivers = addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+
+        FinalsRoundsDto before = finalsRoundsService.forEventClass(roundsClass).orElseThrow();
+        assertThat(before.complete()).isFalse();
+        assertThat(before.rows()).isEmpty();
+
+        // The grid order wins every final
+        for (int finalsRound : new int[] {1, 2}) {
+            for (String letter : new String[] {"B", "A"}) {
+                finishInGridOrder(finalOf(roundsClass, letter, finalsRound));
+            }
+        }
+
+        FinalsRoundsDto after = finalsRoundsService.forEventClass(roundsClass).orElseThrow();
+        assertThat(after.complete()).isTrue();
+        assertThat(after.scoredRounds()).containsExactly(1, 2);
+        assertThat(after.rows()).extracting(FinalLegsDto.Row::entryId).containsExactlyElementsOf(drivers);
+        assertThat(after.rows()).extracting(FinalLegsDto.Row::points).containsExactly(2, 4, 6, 8, 10, 12, 14);
+        // Rounds of a final are not its legs
+        assertThat(finalLegsService.forEvent(eventId)).isEmpty();
+
+        // A round with an abandoned final does not count
+        jdbc.update("update races set abandoned_at = 1 where id = ?", finalOf(roundsClass, "B", 2).getId());
+        assertThat(finalsRoundsService.forEventClass(roundsClass).orElseThrow().scoredRounds()).containsExactly(1);
+    }
+
+    /** Once racing starts each round shows its own grids, and a restarted final's bump-ups stay in round 1 (#865). */
+    @Test
+    void showsEveryRoundOnceStartedAndKeepsBumpUpsOutOfLaterRounds() {
+        long roundsClass = addRoundsClass();
+        List<Long> drivers = addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+        assertThat(finalsLineupService.forEvent(eventId).get(0).finals())
+                .extracting(f -> f.letter() + f.finalsRound()).containsExactly("A1", "B1");
+
+        bumpUpSeedingService.applyBumpUpResults(finalOf(roundsClass, "B", 1).getId(), List.of(drivers.get(6)));
+        // As after a restart of B: every final is pending again, with the bump-up still on A's grid
+        finalsLineupService.swapDrivers(Actor.system("test"), finalOf(roundsClass, "A", 1).getId(), drivers.get(0),
+                finalOf(roundsClass, "A", 1).getId(), drivers.get(1));
+        assertThat(gridOf(finalOf(roundsClass, "A", 2))).extracting(RaceEntry::getEntryId)
+                .containsExactly(drivers.get(1), drivers.get(0), drivers.get(2));
+
+        jdbc.update("update races set status = 'GRID' where id = ?", finalOf(roundsClass, "B", 1).getId());
+        assertThat(finalsLineupService.forEvent(eventId).get(0).finals())
+                .extracting(f -> f.letter() + f.finalsRound()).containsExactly("A1", "B1", "A2", "B2");
+    }
+
+    /** A final nobody is on, kept for its records, does not stop its round counting (#865). */
+    @Test
+    void anEmptyFinalDoesNotHoldUpTheCombinedResult() {
+        long roundsClass = addRoundsClass();
+        List<Long> drivers = addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 4, 1);
+        jdbc.update("delete from race_entries where race_id = ?", finalOf(roundsClass, "B", 1).getId());
+        finishInGridOrder(finalOf(roundsClass, "A", 1));
+        finishInGridOrder(finalOf(roundsClass, "B", 2));
+        finishInGridOrder(finalOf(roundsClass, "A", 2));
+
+        FinalsRoundsDto result = finalsRoundsService.forEventClass(roundsClass).orElseThrow();
+
+        assertThat(result.complete()).isTrue();
+        assertThat(result.scoredRounds()).containsExactly(1, 2);
+    }
+
+    private void finishInGridOrder(Race race) {
+        List<String> rows = new ArrayList<>();
+        for (RaceEntry entry : gridOf(race)) {
+            rows.add("{\"position\":" + (rows.size() + 1) + ",\"entryId\":" + entry.getEntryId()
+                    + ",\"driverName\":\"Driver\",\"lapsCompleted\":10,\"totalTimeMs\":300000}");
+        }
+        jdbc.update("update races set status = 'FINISHED' where id = ?", race.getId());
+        jdbc.update("""
+                insert into result_snapshots (race_id, finished_at, positions_json, lap_history_json)
+                values (?, CAST(unixepoch('subsec') * 1000000 AS INTEGER), ?, '[]')""",
+                race.getId(), "[" + String.join(",", rows) + "]");
+    }
+
+    /** A final dropped from only one round of finals is put back by the next calculation (#865). */
+    @Test
+    void recalculatingRestoresAFinalDroppedFromOnlyOneRound() {
+        long roundsClass = addRoundsClass();
+        addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 1, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        jdbc.update("update races set status = 'FINISHED' where final_letter is null and round_id in "
+                + "(select id from rounds where event_id = ?)", eventId);
+        jdbc.update("delete from rounds where id = ?", finalOf(roundsClass, "B", 2).getRoundId());
+
+        autoFinalsSeedingService.reseed(Actor.system("test"), eventId, roundsClass, 4);
+
+        assertThat(raceRepository.findByEventClassIdAndRoundType(roundsClass, RoundType.FINAL))
+                .extracting(r -> r.getFinalLetter() + r.getFinalsRound())
+                .containsExactlyInAnyOrder("A1", "B1", "A2", "B2");
+    }
+
+    /** A finals calculation puts a dropped final back in every round of finals (#865). */
+    @Test
+    void restoresADroppedFinalInEveryRoundOfFinals() {
+        long roundsClass = addRoundsClass();
+        List<Long> drivers = addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 2))));
+        // Everyone fits in the A final, so the B finals are dropped
+        bumpUpSeedingService.seedFinals(roundsClass, drivers, 2, 8, 1);
+        assertThat(raceRepository.findByEventClassIdAndRoundType(roundsClass, RoundType.FINAL)).hasSize(2);
+
+        bumpUpSeedingService.restoreFinals(roundsClass, 2, StartType.GRID);
+
+        assertThat(raceRepository.findByEventClassIdAndRoundType(roundsClass, RoundType.FINAL))
+                .extracting(r -> r.getFinalLetter() + r.getFinalsRound())
+                .containsExactlyInAnyOrder("A1", "B1", "A2", "B2");
+    }
+
+    private long addRoundsClass() {
+        long racingClassId = jdbc.queryForObject(
+                "insert into racing_classes (name) values (?) returning id", Long.class, "Rounds " + run);
+        racingClassIds.add(racingClassId);
+        return jdbc.queryForObject("""
+                insert into event_classes (event_id, racing_class_id, config_snapshot)
+                values (?, ?, '{"type":"BUMP_UP","gridSize":4,"bumpSpots":1,"finalsRounds":2}')
+                returning id""", Long.class, eventId, racingClassId);
+    }
+
+    private Race finalOf(long eventClassId, String letter, int finalsRound) {
+        return raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL).stream()
+                .filter(r -> letter.equals(r.getFinalLetter())
+                        && Integer.valueOf(finalsRound).equals(r.getFinalsRound()))
+                .findFirst().orElseThrow();
     }
 
     /** Races take their start from the class's format, and a rolling start can now be stored on a race (#142). */

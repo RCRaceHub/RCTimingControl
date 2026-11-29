@@ -27,6 +27,12 @@ public class Race implements CreatedAt, UpdatedAt {
 
     private String finalLetter;
 
+    /**
+     * Which round of finals this final belongs to, 1 first, when its class runs its finals more than once (#865);
+     * null for heats and for a class with a single round of finals.
+     */
+    private Integer finalsRound;
+
     /** How the race starts; refreshed from the class's format when the grid is called. */
     private StartType startType;
 
@@ -73,6 +79,9 @@ public class Race implements CreatedAt, UpdatedAt {
 
     public String getFinalLetter() { return finalLetter; }
     public void setFinalLetter(String finalLetter) { this.finalLetter = finalLetter; }
+
+    public Integer getFinalsRound() { return finalsRound; }
+    public void setFinalsRound(Integer finalsRound) { this.finalsRound = finalsRound; }
 
     public StartType getStartType() { return startType; }
     public void setStartType(StartType startType) { this.startType = startType; }

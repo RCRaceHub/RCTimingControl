@@ -7,6 +7,7 @@ import type { LiveTimingRowDto, QualifyingRoundPlace, ResultRow } from './raceCo
 // trips the 401 → /login redirect in the shared axios client.
 
 export type BoardRaceDto = {
+  finalsRound?: number | null;
   raceId: number;
   label: string;
   roundType: string;
@@ -67,6 +68,22 @@ export type FinalLegs = {
   rows: FinalLegsRow[];
 };
 
+/**
+ * The combined result of a class that runs its finals in rounds. Each row's legPoints and counted hold one value for
+ * each of scoredRounds.
+ */
+export type FinalsRounds = {
+  eventClassId: number;
+  className: string;
+  rounds: number;
+  roundsCounted: number;
+  /** The round numbers in the table: those finished with no final abandoned. */
+  scoredRounds: number[];
+  /** False until every final of every round has finished, so the order is provisional. */
+  complete: boolean;
+  rows: FinalLegsRow[];
+};
+
 export type ResultsBoardDto = {
   eventId: number | null;
   eventName: string | null;
@@ -109,6 +126,8 @@ export type QualifyingBoardDto = {
 };
 
 export type FinalsBoardFinal = {
+  /** Which round of finals it is; null or absent when the class has one. */
+  finalsRound?: number | null;
   letter: string;
   status: BoardRaceDto['status'];
   /** The final was abandoned: no result is coming. */
@@ -120,6 +139,8 @@ export type FinalsBoardFinal = {
 };
 
 export type FinalsBoardClass = {
+  /** The combined result of a class run in rounds of finals; null or absent otherwise. */
+  rounds?: FinalsRounds | null;
   eventClassId: number;
   className: string;
   finalsFinished: number;

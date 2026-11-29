@@ -2,6 +2,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { getFinalsBoard, type FinalLegs, type FinalsBoardClass, type FinalsBoardFinal } from '@/lib/boardsApi';
 import { fmtMs } from '@/lib/format';
+import { finalsRoundsSummary } from '@/lib/finalsRounds';
+import { FinalsRoundsTable } from './FinalsRoundsTable';
 import { BOARD_POLL_MS } from '@/pages/boards/boardFormat';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
 import { DnfBadge } from '@/components/DnfBadge';
@@ -55,7 +57,7 @@ function LegsTable({ legs }: { legs: FinalLegs }) {
 function ResultsTable({ final }: { final: FinalsBoardFinal }) {
   const hasPoints = final.results.some((r) => r.championshipPoints != null);
   return (
-    <table className="w-full text-sm" aria-label={`Final ${final.letter}`}>
+    <table className="w-full text-sm" aria-label={`Final ${final.letter}${final.finalsRound ? ` round ${final.finalsRound}` : ''}`}>
       <thead>
         <tr className="border-b bg-muted/50 text-left text-muted-foreground">
           <th className={TH}>Pos</th>
@@ -89,7 +91,9 @@ function FinalBlock({ final }: { final: FinalsBoardFinal }) {
   const hasOrder = legs !== null || final.results.length > 0;
   return (
     <div className="space-y-1">
-      <h3 className="font-semibold">Final {final.letter}</h3>
+      <h3 className="font-semibold">
+        Final {final.letter}{final.finalsRound ? `, round ${final.finalsRound}` : ''}
+      </h3>
       {!hasOrder ? (
         <p className="text-sm text-muted-foreground">
           {final.abandoned ? 'Abandoned.' : final.status === 'PENDING' || final.status === 'GRID' ? 'Not run yet.' : 'No result yet.'}
@@ -112,7 +116,16 @@ function ClassSection({ cls }: { cls: FinalsBoardClass }) {
           {cls.finalsFinished} of {cls.finalsTotal} finals finished
         </p>
       </div>
-      {cls.finals.map((final) => <FinalBlock key={final.letter} final={final} />)}
+      {cls.rounds && cls.rounds.rows.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="font-semibold">Overall</h3>
+          <div className="overflow-x-auto rounded-lg border">
+            <FinalsRoundsTable rounds={cls.rounds} />
+          </div>
+          <p className="text-xs text-muted-foreground">{finalsRoundsSummary(cls.rounds)}</p>
+        </div>
+      )}
+      {cls.finals.map((final) => <FinalBlock key={`${final.finalsRound ?? 0}-${final.letter}`} final={final} />)}
     </section>
   );
 }

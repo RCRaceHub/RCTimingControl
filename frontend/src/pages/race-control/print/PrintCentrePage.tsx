@@ -20,7 +20,7 @@ const PARTS = [
 /** What a heat or final is called on its button, such as "Buggy heat 2" or "Buggy final A". */
 function raceLabel(race: EventResultsRace): string {
   return race.roundType === 'FINAL'
-    ? `${race.className} final ${race.finalLetter ?? ''}`.trim()
+    ? `${race.className} final ${race.finalLetter ?? ''}`.trim() + (race.finalsRound ? `, round ${race.finalsRound}` : '')
     : `${race.className} heat ${race.heatNumber}`;
 }
 

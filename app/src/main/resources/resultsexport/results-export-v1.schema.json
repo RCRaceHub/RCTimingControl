@@ -50,6 +50,7 @@
         "round_number": { "type": "integer" },
         "heat_number": { "type": "integer" },
         "final_letter": { "type": ["string", "null"] },
+        "finals_round": { "type": "integer", "minimum": 1 },
         "status": { "enum": ["FINISHED", "ABANDONED"] },
         "finished_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
         "results": { "type": "array", "items": { "$ref": "#/$defs/row" } }

@@ -26,10 +26,21 @@ class LiveRaceStateStaggerStartTest {
     }
 
     @Test
-    void aCarCrossingBeforeItsSlotKeepsTheSlot() {
+    void aJumpStartDoesNotStartItsTimeAndTheNextCrossingDoes() {
         assertThat(state.onStaggerCrossing(2, 3_000, null)).isFalse();
+        assertThat(state.startOffsetMs(2)).isEqualTo(5_000);
+        assertThat(state.hasCrossedStart(2)).isFalse();
+
+        assertThat(state.onStaggerCrossing(2, 70_000, null)).isTrue();
+        assertThat(state.startOffsetMs(2)).isEqualTo(70_000);
+    }
+
+    @Test
+    void aCrossingJustInsideTheGraceSettlesAtTheSlot() {
+        assertThat(state.onStaggerCrossing(2, 4_900, null)).isFalse();
 
         assertThat(state.startOffsetMs(2)).isEqualTo(5_000);
+        assertThat(state.hasCrossedStart(2)).isTrue();
     }
 
     @Test

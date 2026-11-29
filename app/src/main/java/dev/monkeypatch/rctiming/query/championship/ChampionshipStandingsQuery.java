@@ -8,6 +8,9 @@ import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotJson;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.domain.round.FinalLegScoring;
+import dev.monkeypatch.rctiming.domain.round.FinalsPlacing;
+import dev.monkeypatch.rctiming.domain.round.FinalsRoundsService;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 import dev.monkeypatch.rctiming.domain.result.QualifyingStandingsService;
 import org.jooq.DSLContext;
 import org.slf4j.Logger;
@@ -77,16 +80,19 @@ public class ChampionshipStandingsQuery {
     private final QualifyingStandingsService qualifyingStandings;
     private final RaceFormatService raceFormatService;
     private final EventClassRepository eventClassRepository;
+    private final FinalsRoundsService finalsRounds;
 
     public ChampionshipStandingsQuery(DSLContext dsl, ResultSnapshotJson snapshotJson,
                                       QualifyingStandingsService qualifyingStandings,
                                       RaceFormatService raceFormatService,
-                                      EventClassRepository eventClassRepository) {
+                                      EventClassRepository eventClassRepository,
+                                      FinalsRoundsService finalsRounds) {
         this.dsl = dsl;
         this.snapshotJson = snapshotJson;
         this.qualifyingStandings = qualifyingStandings;
         this.raceFormatService = raceFormatService;
         this.eventClassRepository = eventClassRepository;
+        this.finalsRounds = finalsRounds;
     }
 
     /**
@@ -167,8 +173,8 @@ public class ChampionshipStandingsQuery {
      * round of finals, see {@link #overallFinalPositions}), and the points are the championship's points scale at
      * that place, nil for a driver excluded from the event. Bonuses are not included. A final is left out until it
      * is placed, and so is a class the championship does not score. Where several championships include the event,
-     * the lowest-numbered one that scores the class is used. A final run in legs is left out, since its places come from the combined order. Each round of finals is paid on
-     * its own here, as the standings pay the driver's best. Empty when the event is in no championship.
+     * the lowest-numbered one that scores the class is used. A final run in legs is left out, since its places come
+     * from the combined order, and so are the finals of a class run in rounds of finals (#865). Empty when the event is in no championship.
      */
     public Map<Long, Map<Long, Integer>> finalPointsFor(Long eventId) {
         List<Long> championshipIds = dsl.select(CHAMPIONSHIP_EVENT_LINKS.CHAMPIONSHIP_ID)
@@ -188,9 +194,12 @@ public class ChampionshipStandingsQuery {
             EventResults results = results(List.of(round)).getOrDefault(eventId, EventResults.NONE);
             Map<Long, Map<Long, Integer>> places = overallFinalPositions(results.races(), results.firstOpenFinal());
             Set<RoundClass> inLegs = finalsInLegs(eventId);
+            Set<Long> inRounds = roundsFinals(List.of(eventId)).stream().map(RoundsFinal::raceId)
+                    .collect(Collectors.toSet());
             Set<Long> classesScored = new HashSet<>();
             for (FinishedRace race : results.races()) {
                 if (!race.scores() || classesDone.contains(race.racingClassId())
+                        || inRounds.contains(race.raceId())
                         || !rules.scores(race.racingClassId())
                         || inLegs.contains(new RoundClass(race.roundId(), race.racingClassId()))) {
                     continue;
@@ -459,6 +468,7 @@ public class ChampionshipStandingsQuery {
                     }
                 });
         combineFinalLegs(eventIds, results);
+        combineFinalRounds(eventIds, results);
         loadQualifying(eventIds, results);
         loadOpenFinals(eventIds, results);
         return results;
@@ -537,6 +547,55 @@ public class ChampionshipStandingsQuery {
         }
         return new FinishedRace(first.raceId(), first.roundId(), first.eventId(), first.roundType(),
                 first.finalLetter(), first.racingClassId(), first.scores(), false, rows, first.grid());
+    }
+
+    /** A final that is one of several rounds of finals. */
+    private record RoundsFinal(Long raceId, Long eventClassId, Long eventId) {}
+
+    /** The finals at the events that belong to a class run in rounds of finals (#865). */
+    private List<RoundsFinal> roundsFinals(List<Long> eventIds) {
+        return dsl.select(RACES.ID, RACES.EVENT_CLASS_ID, ROUNDS.EVENT_ID)
+                .from(RACES)
+                .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
+                .where(ROUNDS.EVENT_ID.in(eventIds))
+                .and(RACES.FINALS_ROUND.isNotNull())
+                .orderBy(RACES.ID)
+                .fetch(r -> new RoundsFinal(r.get(RACES.ID), r.get(RACES.EVENT_CLASS_ID),
+                        r.get(ROUNDS.EVENT_ID)));
+    }
+
+    /**
+     * Replaces the finals of a class run in rounds (#865) with one race that carries the combined result, placed as
+     * the A final, so the class scores its places and pays the winner bonus once per event. Until every round has
+     * finished the finals are left out altogether, as the legs of an unfinished final are.
+     */
+    private void combineFinalRounds(List<Long> eventIds, Map<Long, EventResults> results) {
+        Map<Long, List<RoundsFinal>> byClass = roundsFinals(eventIds).stream()
+                .collect(Collectors.groupingBy(RoundsFinal::eventClassId, LinkedHashMap::new, Collectors.toList()));
+        byClass.forEach((eventClassId, finals) -> {
+            EventResults event = results.get(finals.get(0).eventId());
+            if (event == null) {
+                return;
+            }
+            Set<Long> raceIds = finals.stream().map(RoundsFinal::raceId).collect(Collectors.toSet());
+            List<FinishedRace> finished = event.races().stream().filter(r -> raceIds.contains(r.raceId()))
+                    .sorted(Comparator.comparing(FinishedRace::raceId))
+                    .toList();
+            event.races().removeAll(finished);
+            FinalsRoundsDto combined = finalsRounds.forEventClass(eventClassId).orElse(null);
+            if (finished.isEmpty() || combined == null || !combined.complete() || combined.rows().isEmpty()) {
+                return;
+            }
+            Set<Long> grid = new LinkedHashSet<>();
+            finished.forEach(r -> grid.addAll(r.grid()));
+            List<ResultSnapshotDto.ResultRow> rows = combined.rows().stream()
+                    .map(r -> new ResultSnapshotDto.ResultRow(r.position(), r.entryId(), r.competitorId(),
+                            r.driverName(), r.carNumber(), r.laps(), r.timeMs(), null, null))
+                    .toList();
+            FinishedRace first = finished.get(0);
+            event.races().add(new FinishedRace(first.raceId(), first.roundId(), first.eventId(), first.roundType(),
+                    "A", first.racingClassId(), first.scores(), false, rows, grid));
+        });
     }
 
     /**
@@ -762,79 +821,22 @@ public class ChampionshipStandingsQuery {
     }
 
     /**
-     * Each driver's place across a round of finals, by race and entry: the A final's order, then the B final's
-     * without those who bumped up into the A, and so on down the letters, so that the winner of the B final is
-     * placed after everyone in the A. A final's own places are kept, so a lone finisher's 4th stays 4th. A driver who
-     * raced two finals of the round has the place from the higher one only, and one who bumped up and then did not
-     * start it is classed last in the higher final. Rounds and classes are kept apart; a race with no letter comes
-     * first. A final is not placed until every final above it has finished.
+     * Each driver's place across a round of finals, by race and entry, as {@link FinalsPlacing} works it out. Rounds
+     * and classes are kept apart.
      */
     private static Map<Long, Map<Long, Integer>> overallFinalPositions(List<FinishedRace> races,
                                                                        Map<RoundClass, String> firstOpenFinal) {
-        Map<RoundClass, List<FinishedRace>> finalsByRound = new LinkedHashMap<>();
+        Map<RoundClass, List<FinalsPlacing.Final>> finalsByRound = new LinkedHashMap<>();
         for (FinishedRace race : races) {
             if ("FINAL".equals(race.roundType())) {
                 finalsByRound.computeIfAbsent(new RoundClass(race.roundId(), race.racingClassId()),
-                        k -> new ArrayList<>()).add(race);
+                        k -> new ArrayList<>()).add(new FinalsPlacing.Final(race.raceId(), race.finalLetter(),
+                        race.positions(), race.grid()));
             }
         }
         Map<Long, Map<Long, Integer>> overall = new HashMap<>();
-        finalsByRound.forEach((roundClass, finals) -> {
-            finals.sort(Comparator.comparing(FinishedRace::finalLetter,
-                    Comparator.nullsFirst(Comparator.naturalOrder())));
-            String open = firstOpenFinal.get(roundClass);
-            Set<Long> placed = new HashSet<>();
-            Set<Long> onHigherGrid = new HashSet<>();
-            int placesAbove = 0;
-            for (int i = 0; i < finals.size(); i++) {
-                FinishedRace race = finals.get(i);
-                Map<Long, Integer> positions = new HashMap<>();
-                overall.put(race.raceId(), positions);
-                if (open != null && race.finalLetter() != null && race.finalLetter().compareTo(open) > 0) {
-                    continue; // a final above this one is still to run
-                }
-                List<ResultSnapshotDto.ResultRow> rows = new ArrayList<>(race.positions());
-                rows.sort(Comparator.comparingInt(ResultSnapshotDto.ResultRow::position));
-                int bumped = 0;
-                for (ResultSnapshotDto.ResultRow row : rows) {
-                    if (onHigherGrid.contains(row.entryId()) || !placed.add(row.entryId())) {
-                        bumped++; // placed in a final above, so not here
-                        continue;
-                    }
-                    positions.put(row.entryId(), placesAbove + row.position() - bumped);
-                }
-                int lastPlace = Math.max(placesAbove,
-                        positions.values().stream().mapToInt(Integer::intValue).max().orElse(0));
-                // A driver bumped up who did not start this final is classed last in it, in the order they
-                // finished the final below. Nobody is classed if no one raced this final.
-                if (!rows.isEmpty()) {
-                    Set<Long> started = new HashSet<>();
-                    rows.forEach(row -> started.add(row.entryId()));
-                    Map<Long, Integer> belowPlace = new HashMap<>();
-                    for (FinishedRace lower : finals.subList(i + 1, finals.size())) {
-                        lower.positions().forEach(row -> belowPlace.putIfAbsent(row.entryId(), row.position()));
-                    }
-                    List<Long> noStart = new ArrayList<>();
-                    for (Long entryId : race.grid()) {
-                        if (!started.contains(entryId) && !onHigherGrid.contains(entryId)
-                                && belowPlace.containsKey(entryId) && placed.add(entryId)) {
-                            noStart.add(entryId);
-                        }
-                    }
-                    noStart.sort((a, b) -> {
-                        int byPlace = Integer.compare(belowPlace.get(a), belowPlace.get(b));
-                        return byPlace != 0 ? byPlace : Long.compare(a, b);
-                    });
-                    for (Long entryId : noStart) {
-                        positions.put(entryId, ++lastPlace);
-                    }
-                }
-                placesAbove = lastPlace;
-                if (!rows.isEmpty()) {
-                    onHigherGrid.addAll(race.grid()); // a final nobody raced takes no one from the final below
-                }
-            }
-        });
+        finalsByRound.forEach((roundClass, finals) ->
+                overall.putAll(FinalsPlacing.places(finals, firstOpenFinal.get(roundClass))));
         return overall;
     }
 
