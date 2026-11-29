@@ -52,12 +52,15 @@ export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, classF
                 const current = groupOfClass(span, ec.id);
                 const missing = needing.get(index)?.has(ec.id) ?? false;
                 const warningId = `needs-group-${ec.id}-${index}`;
+                const briefId = `format-${ec.id}-${index}`;
+                // A class not in the span has no slice to show
+                const brief = current >= 0 ? formatBrief(span.type, classFormats?.[ec.id]) : '';
                 return (
                   <div key={index} className={cn('p-1', missing ? 'bg-warning/15' : 'bg-background')}>
                     <select
                       aria-label={`${ec.name} in ${columnName(span, index)}`}
                       aria-invalid={missing || undefined}
-                      aria-describedby={missing ? warningId : undefined}
+                      aria-describedby={missing ? warningId : brief ? briefId : undefined}
                       className="w-full rounded-md border bg-background px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       disabled={readOnly || span.groups.length === 0}
                       value={current < 0 ? '' : String(current)}
@@ -68,9 +71,7 @@ export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, classF
                         <option key={gi} value={gi}>{g.name || `Group ${gi + 1}`}</option>
                       ))}
                     </select>
-                    {current >= 0 && formatBrief(span.type, classFormats?.[ec.id]) && (
-                      <div className="px-1 pt-1 text-xs text-muted-foreground">{formatBrief(span.type, classFormats?.[ec.id])}</div>
-                    )}
+                    {brief && <div id={briefId} className="px-1 pt-1 text-xs text-muted-foreground">{brief}</div>}
                     {missing && (
                       <div id={warningId} className="flex items-center gap-1 px-1 pt-1 text-xs text-warning">
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
