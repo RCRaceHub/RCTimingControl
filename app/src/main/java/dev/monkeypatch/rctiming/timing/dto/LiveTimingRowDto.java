@@ -7,8 +7,9 @@ package dev.monkeypatch.rctiming.timing.dto;
  * The gap fields are null where no time gap means anything: for the leader, and for a car on a different lap
  * from the one it is measured against, which shows as {@code lapsDown} or {@code intervalLapsDown} instead.
  * {@code totalTimeMs} is the time from the race's start (a rolling start's first crossing) to the car's last
- * crossing plus its time penalties, the same figure the result keeps once the race finishes; null before the car has
- * crossed or when the start is not known. {@code timePenaltyMs} is the time the referee has added so far, 0 for none;
+ * crossing plus its time penalties, the same figure the result keeps once the race finishes; in a stagger start it runs
+ * from the car's own first counted crossing instead, and is null until the car has completed a lap. It is also null
+ * before the car has crossed or when the start is not known. {@code timePenaltyMs} is the time the referee has added so far, 0 for none;
  * the order, the gaps and {@code totalTimeMs} already include it. {@code startPosition} is the car's 1-based place on
  * the race's grid, null when it had none; the boards compare it with {@code position} for a places-gained arrow (#479).
  * {@code flyingLap} is true while the car's latest lap is a flying lap (it beat the average of the laps before it, with

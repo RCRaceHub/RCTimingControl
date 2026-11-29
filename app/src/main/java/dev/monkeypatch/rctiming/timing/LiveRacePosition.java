@@ -16,6 +16,7 @@ public class LiveRacePosition {
     long entryId;
     int lapsCompleted;
     long lastPassingTimeMs;
+    long firstPassingTimeMs;
     Long lastLapMs;
     Long bestLapMs;
     int lapCount;
@@ -30,6 +31,10 @@ public class LiveRacePosition {
 
     public long getLastPassingTimeMs() { return lastPassingTimeMs; }
     public void setLastPassingTimeMs(long lastPassingTimeMs) { this.lastPassingTimeMs = lastPassingTimeMs; }
+
+    /** The UTC time of the car's first counted passing, where its first lap starts; 0 before it has crossed. */
+    public long getFirstPassingTimeMs() { return firstPassingTimeMs; }
+    public void setFirstPassingTimeMs(long firstPassingTimeMs) { this.firstPassingTimeMs = firstPassingTimeMs; }
 
     public Long getLastLapMs() { return lastLapMs; }
     public void setLastLapMs(Long lastLapMs) { this.lastLapMs = lastLapMs; }

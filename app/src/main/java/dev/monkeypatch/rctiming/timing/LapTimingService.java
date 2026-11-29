@@ -538,6 +538,10 @@ public class LapTimingService {
                 raceEntryRepository.findByRaceIdOrderByGridPosition(event.getRaceId())
                         .forEach(re -> grid.put(re.getEntryId(), re.getGridPosition()));
                 state.replaceStartPositions(grid);
+                // A state built before the grid was final may have no stagger slots; settled starts are kept
+                if (!state.isStaggered()) {
+                    state.putStartOffsets(startOffsets(event.getRaceId()));
+                }
             }
         }
     }

@@ -67,7 +67,7 @@ public final class LapOrder {
                 lapTimes.put(row.entryId(), state.lapTimesSnapshot(row.entryId()));
             }
         }
-        return of(rows, lapTimes);
+        return of(rows, lapTimes, state != null && state.isStaggered());
     }
 
     /**
@@ -79,11 +79,22 @@ public final class LapOrder {
      * @param lapTimes each car's lap durations by entry id; a car missing or with none is treated as unknown
      */
     public static LapOrder of(List<LiveTimingRowDto> rows, Map<Long, List<Long>> lapTimes) {
+        return of(rows, lapTimes, false);
+    }
+
+    /**
+     * As {@link #of(List, Map)}. In a stagger start ({@code ownWindow}) each car is placed by the time it took to
+     * complete each lap from its own first crossing, not by when it crossed the line, so the places agree with the
+     * result, which ranks the same way.
+     */
+    public static LapOrder of(List<LiveTimingRowDto> rows, Map<Long, List<Long>> lapTimes, boolean ownWindow) {
         Map<Long, LapClock> clocks = new HashMap<>();
         for (LiveTimingRowDto row : rows) {
             List<Long> times = lapTimes.get(row.entryId());
             if (times != null && !times.isEmpty()) {
-                clocks.put(row.entryId(), new LapClock(row.lastPassingTimeMs(), times));
+                // From its own first crossing a car's last passing is the sum of its laps
+                long lastPassing = ownWindow ? times.stream().mapToLong(Long::longValue).sum() : row.lastPassingTimeMs();
+                clocks.put(row.entryId(), new LapClock(lastPassing, times));
             }
         }
         return new LapOrder(rows, clocks);
