@@ -26,7 +26,7 @@ By default each class in a group still races its own heats and has its own resul
 
 A class is in one group per span. Choosing another group in the **Classes by span** grid moves it. A class has one set of rules, so keep the rules the same for it in every span it appears in; a plan that gives one class different rules in two spans is listed under **Still to do** and heats are not made from it.
 
-**Interlaced or one after the other.** For a span with several groups, **Heat order** chooses whether round 1 of every group runs before round 2 of any (**Interlaced**), or one group runs all its rounds before the next starts (**One group after the other**). Finals spans have the same switch. A new span starts on **One group after the other**.
+**Heat order.** For a span with several groups, one group runs all its rounds before the next starts. Interlacing the groups' heats is not offered.
 
 **The run order in race control.** Race control's run order groups the heats under their span's name, for every day of a meeting. Where a meeting moves from one day to the next, a bar across the list reads "End of day 1 · Start of day 2".
 

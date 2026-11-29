@@ -383,8 +383,8 @@ public class PlannedRoundGenerator {
         Round savedRound = roundRepository.save(round);
 
         List<GroupHeats> running = span.groups().stream().filter(g -> g.rounds() >= roundInSpan).toList();
-        List<HeatOrdering.Slot> order = HeatOrdering.order(running.stream().map(g -> g.heats().size()).toList(),
-                span.interlaced());
+        // Groups always run one after the other: interlacing is not offered, and a span saved with it set is ignored
+        List<HeatOrdering.Slot> order = HeatOrdering.order(running.stream().map(g -> g.heats().size()).toList(), false);
         int seq = 1;
         for (HeatOrdering.Slot slot : order) {
             GroupHeats group = running.get(slot.group());
