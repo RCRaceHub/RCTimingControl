@@ -1,11 +1,11 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -50,7 +50,7 @@ public class SpanHandover {
         if (finished.isEmpty() || next.isEmpty() || finished.get().isAutoAdvance()) {
             return Optional.empty();
         }
-        return Optional.of(new Hold(nameOf(next.get())));
+        return Optional.of(new Hold(DayProgressService.spanName(next.get())));
     }
 
     /**
@@ -59,12 +59,5 @@ public class SpanHandover {
      */
     public boolean planDriven(Long nextSpanId) {
         return nextSpanId != null && experimental.get().dayPlanner();
-    }
-
-    /** The span's name, or its type in words when the planner left it unnamed. */
-    public static String nameOf(DaySpan span) {
-        String name = span.getName();
-        return name == null || name.isBlank()
-                ? span.getSpanType().name().toLowerCase(Locale.ROOT).replace('_', ' ') : name;
     }
 }

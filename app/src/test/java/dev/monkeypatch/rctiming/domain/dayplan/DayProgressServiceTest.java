@@ -1,0 +1,131 @@
+package dev.monkeypatch.rctiming.domain.dayplan;
+
+import dev.monkeypatch.rctiming.domain.club.ClubProfile;
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
+import dev.monkeypatch.rctiming.domain.format.QualifyingType;
+import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettings;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
+import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
+import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.SpanRaces;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class DayProgressServiceTest {
+
+    private static final long EVENT = 7;
+    private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 0, 0);
+
+    private final DayPlanService dayPlans = mock(DayPlanService.class);
+    private final DayProgressQuery races = mock(DayProgressQuery.class);
+    private final ExperimentalSettingsService experimental = mock(ExperimentalSettingsService.class);
+    private final ClubProfileService club = mock(ClubProfileService.class);
+
+    @BeforeEach
+    void setUp() {
+        when(experimental.get()).thenReturn(new ExperimentalSettings(true));
+        ClubProfile profile = new ClubProfile();
+        profile.setTimezone("UTC");
+        when(club.getProfile()).thenReturn(Optional.of(profile));
+        // 09:00 start: qualifying 10 heats of 5 minutes with no gap = 50 minutes, then lunch 30, then finals window 40
+        DayPlan plan = new DayPlan();
+        plan.setDayNumber(1);
+        plan.setStartMinute(540);
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(new DayPlanView.Day(plan, List.of(
+                span(1, SpanType.QUALIFYING, "Qualifying", 50, true, true),
+                span(2, SpanType.BREAK, "Lunch", 30, false, true),
+                span(3, SpanType.FINALS, "Finals", 40, true, true))))));
+    }
+
+    private static DayPlanView.Span span(long id, SpanType type, String name, int window, boolean group, boolean advance) {
+        DaySpan span = new DaySpan();
+        span.setId(id);
+        span.setSpanType(type);
+        span.setName(name);
+        span.setWindowMinutes(window);
+        span.setGapSeconds(0);
+        span.setAutoAdvance(advance);
+        List<DayPlanView.Group> groups = List.of();
+        if (group && type.holdsGroups()) {
+            DayClassGroup g = new DayClassGroup();
+            g.setName("All");
+            g.setRules(RULES);
+            groups = List.of(new DayPlanView.Group(g, List.of(1L)));
+        }
+        return new DayPlanView.Span(span, groups);
+    }
+
+    private DayProgressService serviceAt(int hour, int minute) {
+        Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z").plusSeconds(hour * 3600L + minute * 60L),
+                ZoneOffset.UTC);
+        return new DayProgressService(dayPlans, races, experimental, club, clock);
+    }
+
+    @Test
+    void answersNothingWhileTheSwitchIsOff() {
+        when(experimental.get()).thenReturn(ExperimentalSettings.defaults());
+
+        assertThat(serviceAt(9, 0).progress(EVENT).planned()).isFalse();
+    }
+
+    @Test
+    void isNotBehindBeforeAnyRaceHasStarted() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 0, 0)));
+
+        var progress = serviceAt(8, 0).progress(EVENT);
+
+        assertThat(progress.started()).isFalse();
+        assertThat(progress.behindMinutes()).isZero();
+        assertThat(progress.spans().get(0).state()).isEqualTo(DayProgressService.SpanState.CURRENT);
+    }
+
+    @Test
+    void isBehindWhenHalfTheSpanTookLongerThanPlanned() {
+        // 5 of 10 heats done is due at 09:25, but it is 09:40
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5)));
+
+        var progress = serviceAt(9, 40).progress(EVENT);
+
+        assertThat(progress.behindMinutes()).isEqualTo(15);
+        // The plan ends at 09:00 + 50 + 30 + 40 = 11:00 (the finals have no heats yet, so their window counts)
+        assertThat(progress.plannedEndMinute()).isEqualTo(11 * 60);
+        assertThat(progress.estimatedEndMinute()).isEqualTo(11 * 60 + 15);
+    }
+
+    @Test
+    void isAheadWhenTheDayRunsFast() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 6, 5)));
+
+        assertThat(serviceAt(9, 15).progress(EVENT).behindMinutes()).isEqualTo(-10);
+    }
+
+    @Test
+    void marksFinishedSpansDoneAndLaterOnesLater() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10), 3L, new SpanRaces(3, 1, 0)));
+
+        var progress = serviceAt(10, 0).progress(EVENT);
+
+        assertThat(progress.spans()).extracting(DayProgressService.SpanProgress::state).containsExactly(
+                DayProgressService.SpanState.DONE, DayProgressService.SpanState.DONE,
+                DayProgressService.SpanState.CURRENT);
+    }
+
+    @Test
+    void isCompleteWhenEveryRaceHasFinished() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 10, 10), 3L, new SpanRaces(3, 3, 3)));
+
+        assertThat(serviceAt(11, 0).progress(EVENT).complete()).isTrue();
+    }
+}
