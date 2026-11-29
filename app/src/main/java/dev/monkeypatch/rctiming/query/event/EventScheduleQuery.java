@@ -65,7 +65,7 @@ public class EventScheduleQuery {
     /** Finished races per event in run order (round, then race in round, then heat), labelled for display. */
     private Map<Long, List<EventScheduleDto.FinishedRace>> finishedRacesByEvent(List<Long> eventIds) {
         return dsl.select(ROUNDS.EVENT_ID, RACES.ID, ROUNDS.TYPE, ROUNDS.ROUND_NUMBER, RACES.FINAL_LETTER,
-                        RACING_CLASSES.NAME, RACES.HEAT_NUMBER)
+                        RACING_CLASSES.NAME, RACES.HEAT_NUMBER, RACES.FINALS_ROUND)
                 .from(RACES)
                 .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
@@ -75,7 +75,8 @@ public class EventScheduleQuery {
                 .orderBy(RunOrderSort.ascending())
                 .fetchGroups(r -> r.get(ROUNDS.EVENT_ID), r -> new EventScheduleDto.FinishedRace(
                         r.get(RACES.ID),
-                        RaceLabel.round(r.get(ROUNDS.TYPE), r.get(ROUNDS.ROUND_NUMBER), r.get(RACES.FINAL_LETTER)),
+                        RaceLabel.round(r.get(ROUNDS.TYPE), r.get(ROUNDS.ROUND_NUMBER), r.get(RACES.FINAL_LETTER))
+                                + RaceLabel.finalsRoundSuffix(r.get(RACES.FINALS_ROUND)),
                         r.get(RACING_CLASSES.NAME),
                         r.get(RACES.HEAT_NUMBER),
                         "FINAL".equals(r.get(ROUNDS.TYPE))));

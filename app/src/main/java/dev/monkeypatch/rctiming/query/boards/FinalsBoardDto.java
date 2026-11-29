@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.query.boards;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
+import dev.monkeypatch.rctiming.query.racecontrol.FinalsRoundsDto;
 
 import java.util.List;
 
@@ -20,10 +21,11 @@ public record FinalsBoardDto(Long eventId, String eventName, List<ClassFinals> c
      * @param className      the racing class's name
      * @param finalsFinished how many of its finals have finished
      * @param finalsTotal    how many finals the class has
-     * @param finals         the finals in letter order
+     * @param finals         the finals in letter order, a round of finals at a time
+     * @param rounds         the combined result of a class run in rounds of finals (#865), else null
      */
     public record ClassFinals(Long eventClassId, String className, int finalsFinished, int finalsTotal,
-                              List<Final> finals) {}
+                              List<Final> finals, FinalsRoundsDto rounds) {}
 
     /**
      * One final.
@@ -34,7 +36,8 @@ public record FinalsBoardDto(Long eventId, String eventName, List<ClassFinals> c
      * @param results the finished final's result rows, best first; empty until it has finished. For a final run in
      *                legs these are the first leg's
      * @param legs   the final's combined result when it is run in legs, else null; it is the final's result
+     * @param finalsRound which round of finals it is, null for a class with one
      */
     public record Final(String letter, RaceStatus status, boolean abandoned, List<ResultSnapshotDto.ResultRow> results,
-                        FinalLegsDto legs) {}
+                        FinalLegsDto legs, Integer finalsRound) {}
 }

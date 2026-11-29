@@ -59,7 +59,7 @@ class LiveFeedV1GoldenTest {
                 "2026-10-18T14:21:07.512Z",
                 new LiveFeedV1.Event(21, "Club Round 3", "2026-10-18"),
                 new LiveFeedV1.Race(412, "2WD Buggy", "FINAL", 1, 1, "A", "RUNNING",
-                        new LiveFeedV1.Clock(183_400, 300_000L, 116_600L, true)),
+                        new LiveFeedV1.Clock(183_400, 300_000L, 116_600L, true), null),
                 List.of(
                         new LiveFeedV1.Standing(1, "Ada Lovelace", 1, 13, 13_870L, 13_102L, null, null, 0),
                         new LiveFeedV1.Standing(2, "Grace Hopper", 2, 13, 14_020L, 13_250L, 2_310L, 2_310L, 0),

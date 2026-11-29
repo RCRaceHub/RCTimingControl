@@ -62,12 +62,14 @@ public record ResultsExportV1(
      * @param className            the RCTC racing class name, which RaceHub calls rc_class_name
      * @param roundType            PRACTICE, QUALIFIER or FINAL
      * @param finalLetter          A, B, ... for a final; null otherwise
+     * @param finalsRound          which round of finals, left out unless the class runs its finals in rounds
      * @param status               FINISHED, or ABANDONED when race control abandoned it
      * @param finishedAt           ISO-8601 UTC
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonPropertyOrder({"rctcRaceId", "rctcEventClassId", "clubClassIds", "className", "roundType",
-            "roundNumber", "heatNumber", "finalLetter", "status", "finishedAt", "results"})
+            "roundNumber", "heatNumber", "finalLetter", "status", "finishedAt", "results",
+            "finalsRound"})
     public record Race(
             long rctcRaceId,
             long rctcEventClassId,
@@ -79,7 +81,8 @@ public record ResultsExportV1(
             String finalLetter,
             String status,
             String finishedAt,
-            List<Row> results) {
+            List<Row> results,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer finalsRound) {
     }
 
     /**

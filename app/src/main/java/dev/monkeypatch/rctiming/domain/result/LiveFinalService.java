@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -100,7 +101,9 @@ public class LiveFinalService {
             return Optional.empty();
         }
         List<Race> legs = raceRepository.findByEventClassIdAndRoundType(race.getEventClassId(), RoundType.FINAL)
-                .stream().filter(r -> race.getFinalLetter().equals(r.getFinalLetter()))
+                .stream().filter(r -> race.getFinalLetter().equals(r.getFinalLetter())
+                        // The same final in another round of finals is a race of its own, not a leg (#865)
+                        && Objects.equals(race.getFinalsRound(), r.getFinalsRound()))
                 .sorted(Comparator.comparingInt(Race::getHeatNumber)).toList();
         int legNumber = 0;
         for (int i = 0; i < legs.size(); i++) {

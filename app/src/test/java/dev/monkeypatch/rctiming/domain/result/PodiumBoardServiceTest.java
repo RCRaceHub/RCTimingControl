@@ -20,18 +20,18 @@ class PodiumBoardServiceTest {
     }
 
     private static FinalsBoardDto.Final done(String letter, ResultRow... rows) {
-        return new FinalsBoardDto.Final(letter, RaceStatus.FINISHED, false, List.of(rows), null);
+        return new FinalsBoardDto.Final(letter, RaceStatus.FINISHED, false, List.of(rows), null, null);
     }
 
     private static FinalsBoardDto.Final pending(String letter) {
-        return new FinalsBoardDto.Final(letter, RaceStatus.PENDING, false, List.of(), null);
+        return new FinalsBoardDto.Final(letter, RaceStatus.PENDING, false, List.of(), null, null);
     }
 
     @Test
     void thePodiumIsTheFirstThreeOfTheAFinalAndCategoryLeadersLookThroughEveryFinal() {
         var cls = new FinalsBoardDto.ClassFinals(1L, "1/10 Buggy", 2, 2, List.of(
                 done("A", row(1, 1, "Ann"), row(2, 2, "Bob"), row(3, 3, "Cy"), row(4, 4, "Di")),
-                done("B", row(1, 5, "Ed"), row(2, 6, "Flo"))));
+                done("B", row(1, 5, "Ed"), row(2, 6, "Flo"))), null);
         Map<Long, List<String>> tags = Map.of(
                 3L, List.of("Vet"), 4L, List.of("Junior", "Vet"), 5L, List.of("junior"), 6L, List.of("Junior"));
 
@@ -47,9 +47,9 @@ class PodiumBoardServiceTest {
 
     @Test
     void aClassWhoseAFinalIsStillToRunIsLeftOutEvenIfALowerFinalHasFinished() {
-        var notStarted = new FinalsBoardDto.ClassFinals(1L, "Stock", 0, 1, List.of(pending("A")));
+        var notStarted = new FinalsBoardDto.ClassFinals(1L, "Stock", 0, 1, List.of(pending("A")), null);
         var bOnly = new FinalsBoardDto.ClassFinals(2L, "Modified", 1, 2,
-                List.of(pending("A"), done("B", row(1, 9, "Gus"))));
+                List.of(pending("A"), done("B", row(1, 9, "Gus"))), null);
 
         // The B winner is not placed against an A final still to run
         assertThat(PodiumBoardService.build(List.of(notStarted, bOnly), Map.of(9L, List.of("Vet")))).isEmpty();
@@ -58,7 +58,7 @@ class PodiumBoardServiceTest {
     @Test
     void aClassWithALowerFinalStillToRunIsNotComplete() {
         var cls = new FinalsBoardDto.ClassFinals(1L, "Stock", 1, 2,
-                List.of(done("A", row(1, 1, "Ann")), pending("B")));
+                List.of(done("A", row(1, 1, "Ann")), pending("B")), null);
 
         PodiumBoardDto.ClassPodium out = PodiumBoardService.build(List.of(cls), Map.of()).get(0);
 
@@ -69,12 +69,12 @@ class PodiumBoardServiceTest {
     @Test
     void anAbandonedAFinalIsFlaggedAndADnfNeverTakesAPodiumPlaceOrLeadsACategory() {
         var abandoned = new FinalsBoardDto.ClassFinals(1L, "Stock", 2, 2, List.of(
-                new FinalsBoardDto.Final("A", RaceStatus.FINISHED, true, List.of(), null),
-                done("B", row(1, 5, "Ed"))));
+                new FinalsBoardDto.Final("A", RaceStatus.FINISHED, true, List.of(), null, null),
+                done("B", row(1, 5, "Ed"))), null);
         var withDnf = new FinalsBoardDto.ClassFinals(2L, "Modified", 1, 1, List.of(done("A",
                 row(1, 1, "Ann"),
                 new ResultRow(2, 2, 2L, "Bob", "2", 3, 300_000L, 14_000L, null, null, null, true),
-                row(3, 3, "Cy"))));
+                row(3, 3, "Cy"))), null);
 
         List<PodiumBoardDto.ClassPodium> out = PodiumBoardService.build(List.of(abandoned, withDnf),
                 Map.of(2L, List.of("Junior"), 3L, List.of("Junior")));
@@ -90,7 +90,7 @@ class PodiumBoardServiceTest {
     void aCarThatDidNotStartNeverTakesAPodiumPlace() {
         var cls = new FinalsBoardDto.ClassFinals(1L, "Stock", 1, 1, List.of(done("A",
                 row(1, 1, "Ann"),
-                new ResultRow(2, 2, 2L, "Bob", "2", 0, 0L, null, null, null, null, false).withDns(true))));
+                new ResultRow(2, 2, 2L, "Bob", "2", 0, 0L, null, null, null, null, false).withDns(true))), null);
 
         PodiumBoardDto.ClassPodium out = PodiumBoardService.build(List.of(cls), Map.of()).get(0);
 

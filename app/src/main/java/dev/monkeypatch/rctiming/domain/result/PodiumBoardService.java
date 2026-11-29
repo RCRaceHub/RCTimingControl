@@ -70,7 +70,13 @@ public class PodiumBoardService {
             List<Placing> overall = new ArrayList<>();
             List<Placing> aFinal = List.of();
             boolean aAbandoned = false;
-            for (FinalsBoardDto.Final f : cls.finals()) {
+            // A class run in rounds of finals (#865) has one order, the combined one, once every round is over
+            if (cls.rounds() != null && cls.rounds().complete()) {
+                aFinal = cls.rounds().rows().stream()
+                        .map(r -> new Placing(r.competitorId(), r.driverName(), r.carNumber(), false)).toList();
+                overall.addAll(aFinal);
+            }
+            for (FinalsBoardDto.Final f : cls.rounds() != null ? List.<FinalsBoardDto.Final>of() : cls.finals()) {
                 if (f.abandoned()) {
                     aAbandoned |= "A".equals(f.letter());
                     continue;

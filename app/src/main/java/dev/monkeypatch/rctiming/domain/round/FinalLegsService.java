@@ -86,7 +86,8 @@ public class FinalLegsService {
             // The legs of each final, by letter in order; a final of one race has none (the zombie round is one race)
             Map<String, List<Race>> byLetter = new TreeMap<>();
             raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.FINAL).stream()
-                    .filter(r -> r.getFinalLetter() != null)
+                    // Rounds of finals (#865) are not legs: FinalsRoundsService combines those
+                    .filter(r -> r.getFinalLetter() != null && r.getFinalsRound() == null)
                     .sorted(Comparator.comparingInt(Race::getHeatNumber))
                     .forEach(r -> byLetter.computeIfAbsent(r.getFinalLetter(), k -> new ArrayList<>()).add(r));
             byLetter.forEach((letter, legs) -> {

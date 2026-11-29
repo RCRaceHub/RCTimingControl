@@ -10,6 +10,7 @@ package dev.monkeypatch.rctiming.query.boards;
  * @param classColour the colour the club picked for the class as {@code #rrggbb}, or null for none (#482)
  * @param bumpUpPlaces how many places at the front of this final move up into the final above it when it ends
  *                    (that final's bump slots), or 0 when none do (#530)
+ * @param finalsRound which round of finals a final is, null when its class has one (#865)
  */
 public record BoardRaceDto(
         long raceId,
@@ -21,5 +22,6 @@ public record BoardRaceDto(
         String finalLetter,
         String status,
         String classColour,
-        int bumpUpPlaces
+        int bumpUpPlaces,
+        Integer finalsRound
 ) {}

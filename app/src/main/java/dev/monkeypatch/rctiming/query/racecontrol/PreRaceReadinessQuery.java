@@ -62,6 +62,7 @@ public class PreRaceReadinessQuery {
                         RACES.ID,
                         RACES.HEAT_NUMBER,
                         RACES.FINAL_LETTER,
+                        RACES.FINALS_ROUND,
                         RACES.STATUS,
                         RACES.EVENT_CLASS_ID,
                         RACES.BUMP_SLOTS,
@@ -83,6 +84,7 @@ public class PreRaceReadinessQuery {
 
         int heatNumber = targetRow.get(RACES.HEAT_NUMBER);
         String finalLetter = targetRow.get(RACES.FINAL_LETTER);
+        Integer finalsRound = targetRow.get(RACES.FINALS_ROUND);
         long eventId = targetRow.get(ROUNDS.EVENT_ID);
         int sequenceInEvent = targetRow.get(ROUNDS.SEQUENCE_IN_EVENT);
         int roundNumber = targetRow.get(ROUNDS.ROUND_NUMBER);
@@ -90,7 +92,8 @@ public class PreRaceReadinessQuery {
         String className = targetRow.get("className", String.class);
 
         // Build raceLabel from round type
-        String raceLabel = RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter);
+        String raceLabel = RaceLabel.of(roundType, roundNumber, className, heatNumber, finalLetter,
+                finalsRound);
 
         // Resolve the previous race in the event run order (see RunOrderSort: a reordered event has ranks)
         List<Long> runOrder = dsl
@@ -126,7 +129,8 @@ public class PreRaceReadinessQuery {
         // A final that takes bump-ups from the final below can't say who marshals it until that final finishes: the
         // drivers who move up race instead. So the list is held back until then, and then leaves them out.
         boolean bumpUpFinal = marshalRaceId != null && targetRow.get(RACES.BUMP_SLOTS) > 0
-                && isLowerFinalOfSameClass(marshalRaceId, finalLetter, targetRow.get(RACES.EVENT_CLASS_ID));
+                && isLowerFinalOfSameClass(marshalRaceId, finalLetter, targetRow.get(RACES.EVENT_CLASS_ID),
+                        finalsRound);
         boolean marshalsPending = bumpUpFinal && !isFinished(marshalRaceId);
         if (marshalsPending) {
             marshalRaceId = null;
@@ -204,14 +208,16 @@ public class PreRaceReadinessQuery {
 
     /**
      * Whether {@code marshalRaceId} is a final of the same class lower than the one lettered {@code targetLetter}
-     * (B under A, and the zombie round's Z under A), so the drivers who move up from it are the target's bump-ups.
+     * (B under A, and the zombie round's Z under A) in the same round of finals, so the drivers who move up from it are the target's bump-ups.
      * Runs in the caller's read snapshot.
      */
-    private boolean isLowerFinalOfSameClass(long marshalRaceId, String targetLetter, long eventClassId) {
+    private boolean isLowerFinalOfSameClass(long marshalRaceId, String targetLetter, long eventClassId,
+                                            Integer finalsRound) {
         return targetLetter != null && dsl.fetchExists(dsl.selectOne().from(RACES)
                 .where(RACES.ID.eq(marshalRaceId))
                 .and(RACES.EVENT_CLASS_ID.eq(eventClassId))
-                .and(RACES.FINAL_LETTER.gt(targetLetter)));
+                .and(RACES.FINAL_LETTER.gt(targetLetter))
+                .and(finalsRound == null ? RACES.FINALS_ROUND.isNull() : RACES.FINALS_ROUND.eq(finalsRound)));
     }
 
     private boolean isFinished(long raceId) {
