@@ -17,9 +17,9 @@ import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.query.championship.ChampionshipSeedingQuery;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -58,8 +58,15 @@ class RoundGeneratorServiceTest {
     @Mock
     private EventRepository eventRepository;
 
-    @InjectMocks
     private RoundGeneratorService service;
+
+    @BeforeEach
+    void setUp() {
+        FinalsRoundWriter finalsWriter = new FinalsRoundWriter(roundRepository, raceRepository, eventClassRepository,
+                raceFormatService, eventRepository);
+        service = new RoundGeneratorService(roundRepository, raceRepository, raceEntryRepository, entryRepository,
+                eventClassRepository, raceFormatService, championshipSeeding, finalsWriter);
+    }
 
     @Test
     void generate_whenTheEventAlreadyHasARunOrder_isAConflictNotAServerError() {
