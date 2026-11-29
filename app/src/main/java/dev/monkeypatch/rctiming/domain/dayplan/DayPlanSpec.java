@@ -44,7 +44,7 @@ public record DayPlanSpec(List<Day> days, Map<Long, RaceFormatConfig> classForma
             seedsQualifying = seedsQualifying == null || seedsQualifying;
         }
 
-        /** A span that seeds qualifying where it is a seeded practice, as every span did before timed practice. */
+        /** A span with {@code seedsQualifying} defaulted to true, as every span was before timed practice. */
         public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                     boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
                     List<Group> groups) {

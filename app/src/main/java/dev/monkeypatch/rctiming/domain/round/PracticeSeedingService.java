@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.domain.round;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
@@ -107,7 +108,8 @@ public class PracticeSeedingService {
         List<Round> practice = rounds.stream().filter(r -> r.getType() == RoundType.PRACTICE && seeds(r)).toList();
         List<Round> qualifying = rounds.stream().filter(r -> r.getType() == RoundType.QUALIFIER).toList();
         if (practice.isEmpty()) {
-            throw new StateConflictException("This event has no seeded practice to seed qualifying from (timed practice does not count)");
+            throw new StateConflictException("This event has no seeded practice to seed qualifying from; "
+                    + "timed practice does not count");
         }
         if (qualifying.isEmpty()) {
             throw new StateConflictException("This event has no qualifying heats to seed");
@@ -162,7 +164,7 @@ public class PracticeSeedingService {
     /** False for a practice round made by a timed practice span, whose results do not seed qualifying. */
     private boolean seeds(Round round) {
         return round.getDaySpanId() == null
-                || daySpans.findById(round.getDaySpanId()).map(span -> span.isSeedsQualifying()).orElse(true);
+                || daySpans.findById(round.getDaySpanId()).map(DaySpan::isSeedsQualifying).orElse(true);
     }
 
     /**

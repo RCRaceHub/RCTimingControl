@@ -13,6 +13,7 @@ export const SPAN_DEFAULTS: Record<DaySpanType, { label: string; windowMinutes: 
 /** The three kinds of practice a practice span can be, and what each means. */
 export type PracticeKind = 'FREE' | 'TIMED' | 'SEEDED';
 
+/** The practice kinds in the order the Practice type control shows them. */
 export const PRACTICE_KINDS: { value: PracticeKind; label: string }[] = [
   { value: 'FREE', label: 'Free practice' },
   { value: 'TIMED', label: 'Timed practice' },

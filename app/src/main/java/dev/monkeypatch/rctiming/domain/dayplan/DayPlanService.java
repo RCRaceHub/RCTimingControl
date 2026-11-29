@@ -247,7 +247,8 @@ public class DayPlanService {
                 span.setCountEarlierDays(s.countEarlierDays());
                 span.setHeatMinutes(s.heatMinutes());
                 span.setStartType(s.startType());
-                span.setSeedsQualifying(s.seedsQualifying());
+                // Only a seeded practice span can be a timed one; every other type keeps the default
+                span.setSeedsQualifying(s.type() != SpanType.SEEDED_PRACTICE || s.seedsQualifying());
                 spans.save(span);
                 int groupPosition = 0;
                 for (DayPlanSpec.Group g : s.groups()) {

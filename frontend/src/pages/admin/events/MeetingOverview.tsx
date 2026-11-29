@@ -67,7 +67,7 @@ export function MeetingOverview({ days, eventClasses, activeDay, onJump }: Props
               {day.spans.length === 0 && <div className="text-xs text-muted-foreground">No spans yet</div>}
               {day.spans.map((span, spanIndex) => {
                 const summary = spanSummary(span, nameOf);
-                const label = span.name || spanLabel(span);
+                const label = spanLabel(span);
                 return (
                   <button
                     key={spanIndex} type="button"

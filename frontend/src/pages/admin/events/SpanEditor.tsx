@@ -66,6 +66,8 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
   const changeGroup = (groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
     onChange({ groups: span.groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)) });
 
+  const kind = practiceKind(span);
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1">
@@ -88,16 +90,16 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
         )}
       </div>
 
-      {practiceKind(span) !== null && (
+      {kind !== null && (
         <div className="space-y-1">
           <div className="text-xs uppercase text-muted-foreground">Practice type</div>
-          <Segmented label="Practice type" value={practiceKind(span) as PracticeKind} disabled={readOnly}
+          <Segmented label="Practice type" value={kind} disabled={readOnly}
             options={PRACTICE_KINDS}
             onChange={kind => onChange(practicePatch(kind))} />
           <p className="text-xs text-muted-foreground">
-            {practiceKind(span) === 'FREE' && 'Open track to run and set up the car: no heats are made and nothing is scored.'}
-            {practiceKind(span) === 'TIMED' && 'Heats with the drivers in them. The results are kept but do not seed qualifying.'}
-            {practiceKind(span) === 'SEEDED' && 'Heats whose results seed the qualifying heats.'}
+            {kind === 'FREE' && 'Open track to run and set up the car: no heats are made and nothing is scored.'}
+            {kind === 'TIMED' && 'Heats with the drivers in them. The results are kept but do not seed qualifying.'}
+            {kind === 'SEEDED' && 'Heats whose results seed the qualifying heats.'}
           </p>
         </div>
       )}

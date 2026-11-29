@@ -99,7 +99,7 @@ export default function DayPlannerPage() {
   const addSpan = (type: DaySpanType) =>
     changeDay({
       spans: [...day.spans, {
-        type, name: null, windowMinutes: SPAN_DEFAULTS[type].windowMinutes, gapSeconds: 120, interlaced: false,
+        type, name: null, windowMinutes: SPAN_DEFAULTS[type].windowMinutes, gapSeconds: 120, interlaced: false, seedsQualifying: true,
         autoAdvance: true, countEarlierDays: false, groups: [],
       }],
     });

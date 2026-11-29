@@ -41,7 +41,7 @@ public record DayTemplateBody(List<Day> days) {
             seedsQualifying = seedsQualifying == null || seedsQualifying;
         }
 
-        /** A span that seeds qualifying where it is a seeded practice. */
+        /** A span with {@code seedsQualifying} defaulted to true. */
         public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
                     boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
                     List<Group> groups) {
