@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
@@ -184,14 +185,17 @@ public class RaceControlService {
      * and moves on, holding first if the span waits for confirmation.
      *
      * @return how many races were abandoned
-     * @throws dev.monkeypatch.rctiming.domain.StateConflictException (HTTP 409) when the span has nothing left to
-     *         skip, or is not part of the event
+     * @throws StateConflictException (HTTP 409) when the span has nothing left to skip (or is not part of the event),
+     *         or a race of another span is on the grid or running, since only the span the day is in can be skipped
      */
     public int skipSpan(Actor actor, long eventId, long spanId) {
         List<Race> pending = raceRepository.findPendingByDaySpan(eventId, spanId);
         if (pending.isEmpty()) {
-            throw new dev.monkeypatch.rctiming.domain.StateConflictException(
-                    "This part of the day has no races left to skip");
+            throw new StateConflictException("This part of the day has no races left to skip");
+        }
+        if (raceRepository.existsActiveOutsideDaySpan(eventId, spanId)) {
+            throw new StateConflictException("A race of another part of the day is on the grid or running; "
+                    + "only the part of the day that is under way can be skipped");
         }
         for (Race race : pending) {
             abandon(actor, race.getId());

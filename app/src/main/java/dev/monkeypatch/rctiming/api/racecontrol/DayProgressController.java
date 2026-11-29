@@ -2,8 +2,8 @@ package dev.monkeypatch.rctiming.api.racecontrol;
 
 import dev.monkeypatch.rctiming.api.racecontrol.dto.DayProgressDto;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.SkipSpanResponse;
-import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
+import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;

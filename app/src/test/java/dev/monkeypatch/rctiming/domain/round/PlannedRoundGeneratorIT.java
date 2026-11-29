@@ -21,6 +21,10 @@ import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
+import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
@@ -53,8 +57,8 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired RoundRepository roundRepository;
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
-    @Autowired dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery dayProgressQuery;
-    @Autowired dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService raceControlService;
+    @Autowired DayProgressQuery dayProgressQuery;
+    @Autowired RaceControlService raceControlService;
 
     @Test
     void skippingASpanAbandonsItsUnstartedRacesAndKeepsStartedOnes() {
@@ -67,20 +71,20 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
         List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
         Race running = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId()).get(0);
-        running.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.RUNNING);
+        running.setStatus(RaceStatus.RUNNING);
         raceRepository.save(running);
 
-        int abandoned = raceControlService.skipSpan(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"),
+        int abandoned = raceControlService.skipSpan(Actor.system("test"),
                 eventId, spanId);
 
         assertThat(abandoned).isEqualTo(2);
         assertThat(raceRepository.findById(running.getId()).orElseThrow().getStatus())
-                .isEqualTo(dev.monkeypatch.rctiming.domain.race.RaceStatus.RUNNING);
+                .isEqualTo(RaceStatus.RUNNING);
         Race later = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId()).get(0);
-        assertThat(later.getStatus()).isEqualTo(dev.monkeypatch.rctiming.domain.race.RaceStatus.FINISHED);
+        assertThat(later.getStatus()).isEqualTo(RaceStatus.FINISHED);
         assertThat(later.getAbandonedAt()).isNotNull();
         assertThatThrownBy(() -> raceControlService.skipSpan(
-                dev.monkeypatch.rctiming.domain.audit.Actor.system("test"), eventId, spanId))
+                Actor.system("test"), eventId, spanId))
                 .isInstanceOf(StateConflictException.class);
     }
 
@@ -95,7 +99,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
         Round first = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0);
         Race race = raceRepository.findByRoundIdOrderBySequenceInRound(first.getId()).get(0);
-        race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.FINISHED);
+        race.setStatus(RaceStatus.FINISHED);
         raceRepository.save(race);
 
         var counts = dayProgressQuery.racesBySpan(eventId);

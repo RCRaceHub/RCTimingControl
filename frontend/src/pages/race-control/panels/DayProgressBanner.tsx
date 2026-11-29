@@ -60,7 +60,7 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
           onClick={async () => {
             const ok = await confirm({
               title: `Skip the rest of ${current.name}?`,
-              description: `${current.racesPending} ${current.racesPending === 1 ? 'race that has' : 'races that have'} not reached the grid will be abandoned and the day moves on. Races already on the grid, running or finished are not touched.`,
+              description: `${current.racesPending} ${current.racesPending === 1 ? 'race that has' : 'races that have'} not reached the grid will be abandoned and the day moves on. Races already on the grid, running or finished are not touched. Skipped heats have no results, and finals are seeded from the heats that were run.`,
               confirmLabel: 'Skip',
               destructive: true,
             });
