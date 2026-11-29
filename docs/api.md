@@ -799,6 +799,7 @@ Read endpoints are open to `RACE_DIRECTOR`, `REFEREE` and `ADMIN`; the commands 
 GET  /race-control/event/{eventId}/run-order
 GET  /race-control/event/{eventId}/qualifying
 GET  /race-control/event/{eventId}/final-legs
+GET  /race-control/event/{eventId}/final-rounds
 GET  /race-control/event/{eventId}/finals-lineup
 GET  /race-control/event/{eventId}/finals-review
 POST /race-control/event/{eventId}/finals-lineup/confirm
@@ -806,7 +807,7 @@ GET  /race-control/event/{eventId}/results            (any signed-in official)
 GET  /race-control/race/{raceId}/result               (any signed-in official)
 ```
 
-`run-order` lists the event's races in running order with their status, which is how race control and the Referee View pick a race. `qualifying` is each class's overall qualifying table, the order its finals are seeded from. `final-legs` is the combined result of each class's A final that is run in legs (best legs added, lowest wins), empty when no class has legs. `results` and `race/{raceId}/result` return finished races with the real driver names and each driver's starting grid position, for the heat result, round summary, final results and meeting pack printouts; **404** for an unknown event, or a race with no stored result.
+`run-order` lists the event's races in running order with their status, which is how race control and the Referee View pick a race. `qualifying` is each class's overall qualifying table, the order its finals are seeded from. `final-legs` is the combined result of each class's A final that is run in legs (best legs added, lowest wins), empty when no class has legs. `final-rounds` is the combined result of each class that runs its finals in rounds (`eventClassId`, `className`, `rounds`, `roundsCounted`, `scoredRounds`, `complete` and `rows` shaped as for `final-legs`), empty when none does. `results` and `race/{raceId}/result` return finished races with the real driver names and each driver's starting grid position, for the heat result, round summary, final results and meeting pack printouts; **404** for an unknown event, or a race with no stored result.
 
 `finals-lineup` has one item per class: `{ "eventClassId", "className", "qualifyingComplete", "calculated", "started", "defaultCarsPerFinal", "finals": [ { "raceId", "letter", "status", "bumpSlots", "editable", "drivers": [ { "entryId", "driverName", "gridPosition", "carNumber", "qualifyingPosition" } ] } ] }`. `qualifyingComplete` says every qualifying heat is finished (not all abandoned), `started` says a final has left PENDING and the line-ups are locked, and `defaultCarsPerFinal` is the largest qualifying heat.
 
@@ -1022,7 +1023,7 @@ GET /boards/qualifying?eventId=7
 ```http
 GET /boards/finals?eventId=7
 ```
-**200 OK** — `{ "eventId": 7, "eventName": "Club Round 3", "classes": [ { "eventClassId": 1, "className": "1/10 Buggy", "finalsFinished": 2, "finalsTotal": 3, "finals": [ { "letter": "A", "status": "FINISHED", "results": [ResultRow], "legs": {...} | null } ] } ] }`, for the Finals tab of the public page at `/results`. Each class lists its finals in letter order (the zombie round is not one); a class with no finals yet is left out. `results` is the finished final's result rows, empty until it has finished. `legs` is the A final's combined result (the same shape as `GET /race-control/event/{eventId}/final-legs`) when it is run in legs, and is then the final's order; `results` holds leg 1's. Event resolution is the same as the other boards, and names follow the public name rule. `classes` is empty when no event is found.
+**200 OK** — `{ "eventId": 7, "eventName": "Club Round 3", "classes": [ { "eventClassId": 1, "className": "1/10 Buggy", "finalsFinished": 2, "finalsTotal": 3, "finals": [ { "letter": "A", "status": "FINISHED", "results": [ResultRow], "legs": {...} | null } ] } ] }`, for the Finals tab of the public page at `/results`. Each class lists its finals in letter order (the zombie round is not one); a class with no finals yet is left out. `results` is the finished final's result rows, empty until it has finished. `legs` is the A final's combined result (the same shape as `GET /race-control/event/{eventId}/final-legs`) when it is run in legs, and is then the final's order; `results` holds leg 1's. A class that runs its finals in rounds lists each round's finals with `finalsRound`, and has `rounds`, the combined result (the shape of `final-rounds`), else null. Event resolution is the same as the other boards, and names follow the public name rule. `classes` is empty when no event is found.
 
 ```http
 GET /boards/podium?eventId=7

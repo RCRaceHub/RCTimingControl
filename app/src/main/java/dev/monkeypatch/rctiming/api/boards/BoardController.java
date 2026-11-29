@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.api.boards;
 
+import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.api.boards.dto.ForcedCloseDto;
 import dev.monkeypatch.rctiming.api.boards.dto.BoardSettingsDto;
 import dev.monkeypatch.rctiming.api.boards.dto.NowNextDto;
@@ -247,7 +248,8 @@ public class BoardController {
                                                    List<LiveTimingRowDto> liveRows) {
         return liveFinalService.forLeg(race.raceId(), liveRows)
                 .map(t -> new LiveQualifyingDto(event.id(), event.name(), phase, race.raceId(), race.label(),
-                        race.className(), t.leg(), "FINAL", null, race.className() + " " + t.finalLetter() + " final",
+                        race.className(), t.leg(), "FINAL", null, race.className() + " " + t.finalLetter() + " final"
+                                + RaceLabel.finalsRoundSuffix(race.finalsRound()),
                         "Leg " + t.leg() + " of " + t.legs(), "Combined", t.rows(), t.roundRows()));
     }
 
