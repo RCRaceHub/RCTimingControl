@@ -85,6 +85,11 @@ public class DayClassGroups extends TableImpl<DayClassGroupsRecord> {
      */
     public final TableField<DayClassGroupsRecord, String> RULES_CONFIG = createField(DSL.name("rules_config"), SQLDataType.CLOB, this, "");
 
+    /**
+     * The column <code>day_class_groups.rounds</code>.
+     */
+    public final TableField<DayClassGroupsRecord, Integer> ROUNDS = createField(DSL.name("rounds"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("1"), SQLDataType.INTEGER)), this, "");
+
     private DayClassGroups(Name alias, Table<DayClassGroupsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
