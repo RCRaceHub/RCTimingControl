@@ -72,6 +72,9 @@ export const adminQueryKeys = {
   audit: {
     page: (filter: object, page: number) => ['admin', 'audit', filter, page] as const,
   },
+  experimental: {
+    settings: () => ['admin', 'experimental'] as const,
+  },
   retention: {
     policy: () => ['admin', 'retention'] as const,
   },

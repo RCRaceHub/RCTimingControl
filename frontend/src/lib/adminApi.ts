@@ -950,6 +950,12 @@ export interface TlsStatusDto {
   restartNeeded: boolean;
 }
 
+/** Which experimental features are switched on (#886). With all off, RCTC is as it was before the experiments. */
+export interface ExperimentalSettingsDto {
+  /** The day planner (#869) */
+  dayPlanner: boolean;
+}
+
 /** How long personal data is kept (#262): refused sign-ins, other audit rows (0 keeps them for ever). */
 export interface RetentionPolicyDto {
   failedSignInDays: number;
@@ -1420,6 +1426,12 @@ export const adminApi = {
   },
   retention: {
     policy: () => api.get<RetentionPolicyDto>('/api/v1/admin/retention').then(r => r.data),
+  },
+  // Experimental feature switches (#886)
+  experimental: {
+    get: () => api.get<ExperimentalSettingsDto>('/api/v1/admin/experimental').then(r => r.data),
+    save: (settings: ExperimentalSettingsDto) =>
+      api.put<ExperimentalSettingsDto>('/api/v1/admin/experimental', settings).then(r => r.data),
   },
   // Database backups (#22)
   backups: {
