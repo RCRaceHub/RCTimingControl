@@ -250,7 +250,8 @@ public class PlannedRoundGenerator {
 
     /**
      * The classes of a finals span's groups that have confirmed drivers, in group order, with the number of finals
-     * a Points Finals group's rules ask for. Other rules leave the count to the class, as the old generator does.
+     * the class's Points Finals format asks for (or the group's, for a plan saved before classes carried the format).
+     * Other formats leave the count to the class, as the old generator does.
      */
     private FinalsSpan finalsFor(DayPlanView.Span span) {
         List<Long> classIds = new ArrayList<>();
@@ -262,7 +263,11 @@ public class PlannedRoundGenerator {
                     continue;
                 }
                 classIds.add(classId);
-                if (group.group().getRules() instanceof PointsFinalsConfig points) {
+                // The finals count is the class's own format now that the planner edits it there; a group still
+                // holding rules (a plan saved earlier) wins as it did before
+                RaceFormatConfig format = group.group().getRules() != null ? group.group().getRules()
+                        : eventClassRepository.findById(classId).map(raceFormatService::getEffectiveConfig).orElse(null);
+                if (format instanceof PointsFinalsConfig points) {
                     overrides.add(new ClassFinalsConfig(classId, points.finalsCount()));
                 }
             }

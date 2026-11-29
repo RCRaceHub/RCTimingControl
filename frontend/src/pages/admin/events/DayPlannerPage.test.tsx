@@ -74,14 +74,52 @@ describe('DayPlannerPage', () => {
     expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
   });
 
-  it('lets a group with no rules get a timed race to edit', () => {
+  const BUMP_UP = {
+    type: 'BUMP_UP', qualifyingHeats: 3, heatDurationMinutes: 5, bestHeatsCount: 2, gridSize: 10, bumpSpots: 3,
+    staggerIntervalSeconds: 5, qualifyingStartType: 'GRID', finalsStartType: 'GRID', qualifyingType: 'FASTEST_LAP',
+  };
+
+  function planWith(type: string) {
+    mocks.plan.mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        eventId: 3, problems: [], classFormats: { 9: BUMP_UP },
+        days: [{ planDate: null, startMinute: 540, spans: [
+          { type, name: null, windowMinutes: 120, gapSeconds: 120, interlaced: true, autoAdvance: true, countEarlierDays: false,
+            groups: [{ name: 'Group 1', rounds: 3, mixClasses: false, eventClassIds: [9], rules: null }] },
+        ] }],
+      },
+    });
+  }
+
+  it('shows a qualifying span only the qualifying settings of the class format', () => {
+    planWith('QUALIFYING');
     renderPage();
 
-    fireEvent.click(openQualifying());
-    expect(screen.getByText(/No rules yet/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Set the rules' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Qualifying' }));
 
-    expect(screen.queryByText(/No rules yet/)).not.toBeInTheDocument();
+    expect(screen.getByText('Qualifying Heats')).toBeInTheDocument();
+    expect(screen.queryByText('Grid Size')).not.toBeInTheDocument();
+  });
+
+  it('shows a finals span only the finals settings of the class format', () => {
+    planWith('FINALS');
+    renderPage();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Finals' }));
+
+    expect(screen.getByText('Grid Size')).toBeInTheDocument();
+    expect(screen.queryByText('Qualifying Heats')).not.toBeInTheDocument();
+  });
+
+  it('shows no format settings in a seeded practice span', () => {
+    planWith('SEEDED_PRACTICE');
+    renderPage();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Seeded practice' }));
+
+    expect(screen.queryByText('Qualifying Heats')).not.toBeInTheDocument();
+    expect(screen.queryByText('Grid Size')).not.toBeInTheDocument();
   });
 
   it('asks before making the heats and sends the heat size', async () => {

@@ -5,9 +5,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
-import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
-import type { DayPlanGroupDto, DayPlanSpanDto } from '@/lib/adminApi';
+import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig } from '@/lib/adminApi';
+import { ClassFormatSlices } from './ClassFormatSlices';
 
 /** A choice of two or more, with the current one shown, as in the control options wireframe (D1). */
 function Segmented<T extends string | boolean>({ value, options, onChange, label, disabled }: {
@@ -42,6 +41,9 @@ interface Props {
   spanCount: number;
   eventClasses: { id: number; name: string }[];
   readOnly: boolean;
+  /** The race format each event class runs to, by event class id. */
+  classFormats: Record<number, RaceFormatConfig>;
+  onChangeClassFormat: (eventClassId: number, format: RaceFormatConfig) => void;
   onChange: (patch: Partial<DayPlanSpanDto>) => void;
   onMove: (by: number) => void;
   onRemove: () => void;
@@ -52,7 +54,7 @@ interface Props {
  * the practice heat length and start, and its class groups. Shown when a block on the timeline is opened (#873).
  * It edits the plan held by the page and saves nothing itself.
  */
-export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly, onChange, onMove, onRemove }: Props) {
+export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly, classFormats, onChangeClassFormat, onChange, onMove, onRemove }: Props) {
   const changeGroup = (groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
     onChange({ groups: span.groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)) });
 
@@ -138,7 +140,7 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Classes in a group share the group's rules. Each races its own heats and has its own result.
+                Each class races its own heats and has its own result. The rules shown are the class's own race format.
               </p>
               <div className="flex flex-wrap gap-4">
                 {eventClasses.map(ec => (
@@ -160,27 +162,15 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                   </label>
                 ))}
               </div>
-              <div className="space-y-2 rounded-md bg-muted/40 p-2">
-                <div className="text-xs uppercase text-muted-foreground">Rules for this group</div>
-                {group.rules ? (
-                  <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
-                    <FormatConfigFields
-                      value={group.rules}
-                      onChange={rules => changeGroup(groupIndex, { rules })}
-                    />
-                  </fieldset>
-                ) : (
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="text-muted-foreground">No rules yet, so its classes keep the format they already have.</span>
-                    {!readOnly && (
-                      <Button size="sm" variant="outline"
-                        onClick={() => changeGroup(groupIndex, { rules: defaultTimedConfig() })}>
-                        Set the rules
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
+              {(span.type === 'QUALIFYING' || span.type === 'FINALS') && (
+                <ClassFormatSlices
+                  slice={span.type === 'QUALIFYING' ? 'qualifying' : 'finals'}
+                  classes={group.eventClassIds.map(id => ({ id, name: eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}` }))}
+                  formats={classFormats}
+                  readOnly={readOnly}
+                  onChange={onChangeClassFormat}
+                />
+              )}
               {group.eventClassIds.length > 1 && (
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox

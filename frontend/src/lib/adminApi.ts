@@ -1016,6 +1016,8 @@ export interface DayPlanDto {
   eventId: number;
   days: DayPlanDayDto[];
   problems: string[];
+  /** The race format each event class runs to, by event class id; the planner edits it and saves it back. */
+  classFormats: Record<number, RaceFormatConfig>;
 }
 
 /** Which experimental features are switched on (#886). With all off, RCTC is as it was before the experiments. */
@@ -1514,8 +1516,8 @@ export const adminApi = {
   dayPlan: {
     get: (eventId: number) =>
       api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
-    save: (eventId: number, days: DayPlanDayDto[]) =>
-      api.put<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`, { days }).then(r => r.data),
+    save: (eventId: number, days: DayPlanDayDto[], classFormats: Record<number, RaceFormatConfig>) =>
+      api.put<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`, { days, classFormats }).then(r => r.data),
     /** Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started. */
     generate: (eventId: number, maxCarsPerHeat: number, replace: boolean) =>
       api.post<{ races: number }>(

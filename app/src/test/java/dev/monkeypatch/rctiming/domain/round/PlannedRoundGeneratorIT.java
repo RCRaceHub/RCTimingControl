@@ -610,18 +610,17 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aClassInTwoGroupsWithDifferentRulesIsRefusedAndNothingIsWritten() {
+    void aClassInTwoGroupsWithDifferentRulesIsRefusedWhenThePlanIsSavedAndNothingIsWritten() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);
         TimedRaceConfig thirty = new TimedRaceConfig(30, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
-        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+
+        assertThatThrownBy(() -> dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false,
                         List.of(new DayPlanSpec.Group("P", 1, false, List.of(a), RULES))),
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
-                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), thirty))))))));
-
-        assertThatThrownBy(() -> generator.generate(eventId, 10, 2))
-                .isInstanceOf(StateConflictException.class).hasMessageContaining("different rules");
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), thirty)))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("different rules");
 
         assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).isEmpty();
         assertThat(eventClassRepository.findById(a).orElseThrow().getConfigSnapshot()).isNotEqualTo(thirty);

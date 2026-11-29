@@ -52,9 +52,50 @@ const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'>
   zombieRound: false,
 };
 
+/** Which part of a format a screen shows: how qualifying runs, or how the finals do. Left out shows all of it. */
+export type FormatSlice = 'qualifying' | 'finals';
+
+/**
+ * The settings of each format type that belong to its qualifying and to its finals, for the day planner, where a
+ * qualifying span shows only the first and a finals span only the second. A setting in neither list is never shown in
+ * a slice (the format type and name stay on the class).
+ */
+const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[]>> = {
+  TIMED: {
+    qualifying: ['durationMinutes', 'staggerIntervalSeconds', 'startType', 'qualifyingType'],
+    finals: ['durationMinutes', 'finalsStartType'],
+  },
+  BUMP_UP: {
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'bestHeatsCount', 'staggerIntervalSeconds',
+      'qualifyingStartType', 'qualifyingType'],
+    finals: ['gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalsStartType'],
+  },
+  POINTS_FINALS: {
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
+      'brcaQualifying'],
+    finals: ['scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
+      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces'],
+  },
+  SHIKABANE: {
+    qualifying: ['heatLaps', 'heatDurationMinutes', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
+      'zombieBonusPoints'],
+    finals: ['finalsStartType', 'mains', 'mainGridSize', 'promotionSpots', 'zombieRound'],
+  },
+};
+
+/** A new config of the given type with the settings a format of that type starts with. */
+export function defaultConfigFor(type: RaceFormatConfig['type']): RaceFormatConfig {
+  if (type === 'TIMED') return { type: 'TIMED', ...TIMED_DEFAULTS };
+  if (type === 'BUMP_UP') return { type: 'BUMP_UP', ...BUMP_UP_DEFAULTS };
+  if (type === 'SHIKABANE') return { type: 'SHIKABANE', ...SHIKABANE_DEFAULTS };
+  return { type: 'POINTS_FINALS', ...POINTS_FINALS_DEFAULTS };
+}
+
 interface Props {
   value: RaceFormatConfig;
   onChange: (next: RaceFormatConfig) => void;
+  /** Show only this part of the format, without the type picker (the day planner's span editor). */
+  slice?: FormatSlice;
 }
 
 function NumField({
@@ -121,7 +162,9 @@ function QualTypeField({
   );
 }
 
-export function FormatConfigFields({ value, onChange }: Props) {
+export function FormatConfigFields({ value, onChange, slice }: Props) {
+  const show = (field: string) => !slice || SLICE_FIELDS[value.type][slice].includes(field);
+
   function handleTypeChange(newType: string) {
     if (newType === 'TIMED') onChange({ type: 'TIMED', ...TIMED_DEFAULTS });
     else if (newType === 'BUMP_UP') onChange({ type: 'BUMP_UP', ...BUMP_UP_DEFAULTS });
@@ -166,7 +209,7 @@ export function FormatConfigFields({ value, onChange }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1.5">
+      {!slice && <div className="space-y-1.5">
         <Label>Format Type</Label>
         <Select value={value.type} onValueChange={handleTypeChange}>
           <SelectTrigger>
@@ -180,37 +223,37 @@ export function FormatConfigFields({ value, onChange }: Props) {
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">Changing the type will reset variant-specific fields.</p>
-      </div>
+      </div>}
 
       {value.type === 'TIMED' && (
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
-          <NumField label="Duration (min)" value={value.durationMinutes} onChange={v => patch('durationMinutes', v)} />
-          <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />
-          <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />
-          <StartTypeField label="Finals Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />
-          <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />
+          {show('durationMinutes') && <NumField label="Duration (min)" value={value.durationMinutes} onChange={v => patch('durationMinutes', v)} />}
+          {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
+          {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
+          {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
         </div>
       )}
 
       {value.type === 'BUMP_UP' && (
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
-          <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />
-          <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />
-          <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />
-          <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />
-          <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />
-          <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />
-          <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds ?? 1} onChange={v => patch('finalsRounds', v)} />
-          <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', v)} />
-          <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />
-          <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />
-          <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />
+          {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
+          {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
+          {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />}
+          {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
+          {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
+          {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('finalsRounds') && <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds ?? 1} onChange={v => patch('finalsRounds', v)} />}
+          {show('finalsRoundsCounted') && <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', v)} />}
+          {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
+          {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
+          {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
         </div>
       )}
 
       {value.type === 'POINTS_FINALS' && (
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
-          <div className="col-span-2 space-y-1.5">
+          {show('scoringSystemId') && <div className="col-span-2 space-y-1.5">
             <Label htmlFor="points-scoring-system">Scoring system</Label>
             <Select value={value.scoringSystemId == null ? NO_SYSTEM : String(value.scoringSystemId)} onValueChange={pickSystem}>
               <SelectTrigger id="points-scoring-system">
@@ -229,19 +272,20 @@ export function FormatConfigFields({ value, onChange }: Props) {
             <p className="text-xs text-muted-foreground">
               Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.
             </p>
-          </div>
-          <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />
-          <NumField label="Finals Count" value={value.finalsCount} onChange={v => patch('finalsCount', v)} />
-          <NumField label="Final Duration (min)" value={value.finalDurationMinutes} onChange={v => patch('finalDurationMinutes', v)} />
-          <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />
-          <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />
-          <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />
-          <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />
-          <NumField label="Best Heats Count (0 = all)" value={value.bestHeatsCount ?? 0} onChange={v => patchScoring('bestHeatsCount', v)} />
-          <NumField label="Max Race Window (s, 0 = none)" value={value.maxRaceWindowSeconds ?? 0} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />
-          <NumField label="Cars per Final (0 = even split)" value={value.carsPerFinal ?? 0} onChange={v => patchScoring('carsPerFinal', v)} />
-          <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => patchScoring('finalLegs', v)} />
-          <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', v)} />
+          </div>}
+          {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
+          {show('finalsCount') && <NumField label="Finals Count" value={value.finalsCount} onChange={v => patch('finalsCount', v)} />}
+          {show('finalDurationMinutes') && <NumField label="Final Duration (min)" value={value.finalDurationMinutes} onChange={v => patch('finalDurationMinutes', v)} />}
+          {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
+          {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
+          {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
+          {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
+          {show('bestHeatsCount') && <NumField label="Best Heats Count (0 = all)" value={value.bestHeatsCount ?? 0} onChange={v => patchScoring('bestHeatsCount', v)} />}
+          {show('maxRaceWindowSeconds') && <NumField label="Max Race Window (s, 0 = none)" value={value.maxRaceWindowSeconds ?? 0} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
+          {show('carsPerFinal') && <NumField label="Cars per Final (0 = even split)" value={value.carsPerFinal ?? 0} onChange={v => patchScoring('carsPerFinal', v)} />}
+          {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => patchScoring('finalLegs', v)} />}
+          {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', v)} />}
+          {show('fillTopFirst') && (
           <div className="flex items-center gap-2 pt-5">
             <Checkbox
               id="points-fill-top-first"
@@ -250,6 +294,8 @@ export function FormatConfigFields({ value, onChange }: Props) {
             />
             <Label htmlFor="points-fill-top-first" className="text-xs">Fill A first, short lowest final</Label>
           </div>
+          )}
+          {show('splitTiedPlaces') && (
           <div className="flex items-center gap-2 pt-5">
             <Checkbox
               id="points-split-ties"
@@ -258,6 +304,8 @@ export function FormatConfigFields({ value, onChange }: Props) {
             />
             <Label htmlFor="points-split-ties" className="text-xs">Tied cars do not share a place</Label>
           </div>
+          )}
+          {show('brcaQualifying') && (
           <div className="flex items-center gap-2 pt-5">
             <Checkbox
               id="points-brca-qualifying"
@@ -266,21 +314,23 @@ export function FormatConfigFields({ value, onChange }: Props) {
             />
             <Label htmlFor="points-brca-qualifying" className="text-xs">BRCA qualifying (flat DNS points and tie-break)</Label>
           </div>
+          )}
         </div>
       )}
 
       {value.type === 'SHIKABANE' && (
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
-          <NumField label="Heat Laps (0 = timed)" value={value.heatLaps} onChange={v => patch('heatLaps', v)} />
-          <NumField label="Heat Duration (min, if timed)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />
-          <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />
-          <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />
-          <StartTypeField label="Mains Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />
-          <NumField label="False Start Penalty (points)" value={value.falseStartPenaltyPoints} onChange={v => patch('falseStartPenaltyPoints', v)} />
-          <NumField label="Zombie Bonus (points)" value={value.zombieBonusPoints} onChange={v => patch('zombieBonusPoints', v)} />
-          <NumField label="Mains (0 = none, max 3)" value={value.mains} onChange={v => patch('mains', v)} />
-          <NumField label="Cars per Main" value={value.mainGridSize} onChange={v => patch('mainGridSize', v)} />
-          <NumField label="Promotion Spots" value={value.promotionSpots} onChange={v => patch('promotionSpots', v)} />
+          {show('heatLaps') && <NumField label="Heat Laps (0 = timed)" value={value.heatLaps} onChange={v => patch('heatLaps', v)} />}
+          {show('heatDurationMinutes') && <NumField label="Heat Duration (min, if timed)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
+          {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
+          {show('finalsStartType') && <StartTypeField label="Mains Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
+          {show('falseStartPenaltyPoints') && <NumField label="False Start Penalty (points)" value={value.falseStartPenaltyPoints} onChange={v => patch('falseStartPenaltyPoints', v)} />}
+          {show('zombieBonusPoints') && <NumField label="Zombie Bonus (points)" value={value.zombieBonusPoints} onChange={v => patch('zombieBonusPoints', v)} />}
+          {show('mains') && <NumField label="Mains (0 = none, max 3)" value={value.mains} onChange={v => patch('mains', v)} />}
+          {show('mainGridSize') && <NumField label="Cars per Main" value={value.mainGridSize} onChange={v => patch('mainGridSize', v)} />}
+          {show('promotionSpots') && <NumField label="Promotion Spots" value={value.promotionSpots} onChange={v => patch('promotionSpots', v)} />}
+          {show('zombieRound') && (
           <div className="flex items-center gap-2 pt-5">
             <Checkbox
               id="shikabane-zombie-round"
@@ -289,6 +339,7 @@ export function FormatConfigFields({ value, onChange }: Props) {
             />
             <Label htmlFor="shikabane-zombie-round" className="text-xs">Zombie round before the A main</Label>
           </div>
+          )}
         </div>
       )}
     </div>

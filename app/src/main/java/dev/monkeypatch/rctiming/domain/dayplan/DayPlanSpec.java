@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * An event's whole plan as the planner screen edits it: the days, each with its spans, each with its class groups
@@ -11,8 +12,20 @@ import java.util.List;
  * Positions are taken from list order and ids are left to the database.
  *
  * @param days the days in order; day numbers are 1, 2, 3 and so on
+ * @param classFormats the race format each event class should run to, by event class id; a class not listed keeps
+ *                     its format. The planner edits a class's format here, a span showing the slice that applies to it
  */
-public record DayPlanSpec(List<Day> days) {
+public record DayPlanSpec(List<Day> days, Map<Long, RaceFormatConfig> classFormats) {
+
+    /** A missing map means no format changes. */
+    public DayPlanSpec {
+        classFormats = classFormats == null ? Map.of() : classFormats;
+    }
+
+    /** A plan that leaves every class's format as it is. */
+    public DayPlanSpec(List<Day> days) {
+        this(days, Map.of());
+    }
 
     /** One day: {@code startMinute} is minutes after midnight, {@code planDate} an ISO date or null. */
     public record Day(String planDate, int startMinute, List<Span> spans) {}

@@ -1,11 +1,15 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository.EventClassRef;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
@@ -41,10 +45,12 @@ public class DayPlanService {
     private final EventClassRepository eventClasses;
     private final RaceFormatService raceFormats;
     private final RoundRepository rounds;
+    private final RaceRepository races;
+    private final AuditService audit;
 
     public DayPlanService(DayPlanRepository plans, DaySpanRepository spans, DayClassGroupRepository groups,
                           EventRepository events, EventClassRepository eventClasses, RaceFormatService raceFormats,
-                          RoundRepository rounds) {
+                          RoundRepository rounds, RaceRepository races, AuditService audit) {
         this.plans = plans;
         this.spans = spans;
         this.groups = groups;
@@ -52,6 +58,8 @@ public class DayPlanService {
         this.eventClasses = eventClasses;
         this.raceFormats = raceFormats;
         this.rounds = rounds;
+        this.races = races;
+        this.audit = audit;
     }
 
     /**
@@ -74,7 +82,92 @@ public class DayPlanService {
             }
             days.add(new DayPlanView.Day(plan, spanViews));
         }
-        return new DayPlanView(eventId, days);
+        return new DayPlanView(eventId, days, classFormats(eventId, days));
+    }
+
+    /**
+     * The format each of the event's classes runs to: snapshot with override, and the first rules a group holds for
+     * the class in place of that (the plan before class formats were edited here). Saving the plan writes these onto
+     * the classes and the groups lose their rules, so group rules are copied across once.
+     */
+    private Map<Long, RaceFormatConfig> classFormats(Long eventId, List<DayPlanView.Day> days) {
+        Map<Long, RaceFormatConfig> formats = new HashMap<>();
+        for (DayPlanView.Day day : days) {
+            for (DayPlanView.Span span : day.spans()) {
+                for (DayPlanView.Group group : span.groups()) {
+                    if (group.group().getRules() != null) {
+                        group.eventClassIds().forEach(id -> formats.putIfAbsent(id, group.group().getRules()));
+                    }
+                }
+            }
+        }
+        for (var ec : eventClasses.findByEventId(eventId)) {
+            if (!formats.containsKey(ec.getId()) && ec.getConfigSnapshot() != null) {
+                formats.put(ec.getId(), raceFormats.getEffectiveConfig(ec));
+            }
+        }
+        return formats;
+    }
+
+    /**
+     * Gives each listed class the format the plan says, as its own snapshot with no override and no template, since
+     * the planner edits the class's format directly. A class whose format is unchanged is left alone. Rules still
+     * held by a group are copied to a class the plan lists no format for, then the groups are saved without them.
+     *
+     * @throws IllegalArgumentException (HTTP 400) when a class is not in the event or the format is invalid
+     * @throws StateConflictException (HTTP 409) when races exist for a class whose format would change
+     */
+    private void applyClassFormats(Actor actor, Long eventId, DayPlanSpec spec) {
+        Map<Long, RaceFormatConfig> wanted = new HashMap<>(spec.classFormats());
+        for (Long id : spec.classFormats().keySet()) {
+            if (eventClasses.findById(id).filter(ec -> eventId.equals(ec.getEventId())).isEmpty()) {
+                throw new IllegalArgumentException("Class " + id + " is not in this event");
+            }
+        }
+        for (DayPlanSpec.Day day : spec.days()) {
+            for (DayPlanSpec.Span span : day.spans()) {
+                for (DayPlanSpec.Group group : span.groups()) {
+                    if (group.rules() == null) {
+                        continue;
+                    }
+                    for (Long id : group.eventClassIds()) {
+                        RaceFormatConfig earlier = wanted.putIfAbsent(id, group.rules());
+                        if (earlier != null && !earlier.equals(group.rules()) && !spec.classFormats().containsKey(id)) {
+                            throw new IllegalArgumentException("A class is in two groups with different rules. "
+                                    + "A class runs to one format, so give both groups the same rules");
+                        }
+                    }
+                }
+            }
+        }
+        for (var ec : eventClasses.findByEventId(eventId)) {
+            RaceFormatConfig config = wanted.get(ec.getId());
+            if (config == null) {
+                continue;
+            }
+            RaceFormatConfig current = ec.getConfigSnapshot() == null ? null : raceFormats.getEffectiveConfig(ec);
+            if (config.equals(current)) {
+                continue;
+            }
+            RaceFormatConfig checked = raceFormats.checked(config);
+            if (races.existsByEventClassId(ec.getId())) {
+                throw new StateConflictException("Races have been made for a class whose format changed. "
+                        + "Delete the event's run order before changing its format");
+            }
+            Map<String, Object> before = new java.util.LinkedHashMap<>();
+            before.put("snapshot", ec.getConfigSnapshot());
+            before.put("override", ec.getConfigOverride());
+            before.put("templateId", ec.getTemplateId());
+            ec.setConfigSnapshot(checked);
+            ec.setConfigOverride(null);
+            ec.setTemplateId(null);
+            eventClasses.save(ec);
+            if (actor != null) {
+                audit.entry(actor, "EVENT_CLASS_FORMAT_CHANGED").entity("event_class", ec.getId()).event(eventId)
+                        .summary("Changed a class's race format from the day plan")
+                        .before(before).after(checked).record();
+            }
+        }
     }
 
     /**
@@ -89,12 +182,27 @@ public class DayPlanService {
      */
     @Transactional
     public DayPlanView replace(Long eventId, DayPlanSpec spec) {
+        return replace(null, eventId, spec);
+    }
+
+    /**
+     * As {@link #replace(Long, DayPlanSpec)}, recording an {@code EVENT_CLASS_FORMAT_CHANGED} audit row (with the old
+     * snapshot, override and template) for each class whose format the plan changed. {@code actor} may be null for
+     * code that saves a plan with no one signed in, in which case no row is written.
+     *
+     * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule or names a class of another event
+     * @throws StateConflictException (HTTP 409) when a class whose format would change already has races
+     * @throws EntityNotFoundException (HTTP 404) when there is no such event
+     */
+    @Transactional
+    public DayPlanView replace(Actor actor, Long eventId, DayPlanSpec spec) {
         events.requireExists(eventId);
         Set<Long> eventClassIds = new HashSet<>();
         for (EventClassRef ref : eventClasses.findRefsByEventId(eventId)) {
             eventClassIds.add(ref.id());
         }
         validate(spec, eventClassIds);
+        applyClassFormats(actor, eventId, spec);
 
         // Deleting a span unlinks the rounds made from it, so note what each span was to relink its rounds below
         Map<Long, String> oldSpanSlots = new HashMap<>();
@@ -148,7 +256,8 @@ public class DayPlanService {
                     group.setName(g.name());
                     group.setRounds(g.rounds());
                     group.setMixClasses(g.mixClasses());
-                    group.setRules(g.rules() == null ? null : raceFormats.checked(g.rules()));
+                    // The class carries the format now (applyClassFormats), so a group keeps no rules of its own
+                    group.setRules(null);
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());
                 }
