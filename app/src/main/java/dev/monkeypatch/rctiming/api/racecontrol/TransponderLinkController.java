@@ -87,7 +87,7 @@ public class TransponderLinkController {
      * race who have not crossed the line yet; see {@link TransponderHintService#hintsFor}. Each hint with an
      * {@code entryId} can be linked with {@code POST /transponders/link}. {@code GET /transponders/{number}/hints};
      * RACE_DIRECTOR, REFEREE or ADMIN. 404 if the race does not exist, 400 (Problem Details) for a number over 50
-     * characters. Read only.
+     * characters. Answers an empty list when the club has switched hints off. Read only.
      */
     @GetMapping("/transponders/{transponderNumber}/hints")
     @RaceControlStaff

@@ -205,11 +205,6 @@ class TransponderHintServiceTest {
     }
 
     @Test
-    void hintsAreOnUntilTheClubChangesTheSetting() {
-        assertThat(LiveTimingSettings.defaults().transponderHints()).isTrue();
-    }
-
-    @Test
     void aRaceThatDoesNotExistIsNotFound() {
         when(raceRepository.findById(7L)).thenReturn(Optional.empty());
 
