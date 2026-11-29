@@ -38,6 +38,11 @@ public class PracticeSessionRepository extends JooqRepository<PracticeSession, P
                 PRACTICE_SESSIONS.STARTED_AT.asc(), PRACTICE_SESSIONS.ID.asc());
     }
 
+    /** The sessions run from the given free practice spans of a day plan. */
+    public List<PracticeSession> findByDaySpanIds(java.util.Collection<Long> spanIds) {
+        return spanIds.isEmpty() ? List.of() : findWhere(PRACTICE_SESSIONS.DAY_SPAN_ID.in(spanIds));
+    }
+
     public List<PracticeSession> findByEventId(Long eventId) {
         return findWhere(PRACTICE_SESSIONS.EVENT_ID.eq(eventId));
     }

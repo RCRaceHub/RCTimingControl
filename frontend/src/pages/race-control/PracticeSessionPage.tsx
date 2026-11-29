@@ -131,6 +131,19 @@ export function PracticeSessionPage() {
         <p className="text-xs text-muted-foreground hidden sm:block">
           Average of {session.bestLapN} laps, new run after a {formatPause(session.pauseSeconds)} pause
         </p>
+        {session.daySpanId !== null && session.eventId !== null && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={stopMutation.isPending}
+            onClick={async () => {
+              if (session.status === 'RUNNING') await stopMutation.mutateAsync().catch(() => undefined);
+              navigate(`/race-control/event/${session.eventId}`);
+            }}
+          >
+            Back to the run order
+          </Button>
+        )}
         {session.eventName && (
           <p className="text-xs text-muted-foreground hidden sm:block">
             Event: {session.eventName}

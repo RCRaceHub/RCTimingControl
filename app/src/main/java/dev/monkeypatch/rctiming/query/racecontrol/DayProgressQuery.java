@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static dev.monkeypatch.rctiming.jooq.generated.tables.PracticeSessions.PRACTICE_SESSIONS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RACE_ENTRIES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Races.RACES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.ROUNDS;
@@ -74,6 +75,41 @@ public class DayProgressQuery {
             }
             out.put(span, new SpanRaces(races.size(), started, finished, pending, List.copyOf(ids)));
         });
+        return out;
+    }
+
+    /**
+     * The open practice sessions run from a free practice span of the day plan.
+     *
+     * @param sessionId the running session, else the latest one
+     * @param running   whether one of the span's sessions is running now
+     * @param stopped   whether one of the span's sessions has been stopped, which means the span has been run
+     */
+    public record PracticeRun(long sessionId, boolean running, boolean stopped) {}
+
+    /**
+     * The practice sessions of the event started from day plan spans, by span id. A span nobody started one for is
+     * absent.
+     *
+     * @param eventId the event
+     * @return span id to its practice run
+     */
+    public Map<Long, PracticeRun> practiceBySpan(long eventId) {
+        Map<Long, PracticeRun> out = new HashMap<>();
+        dsl.select(PRACTICE_SESSIONS.ID, PRACTICE_SESSIONS.STATUS, PRACTICE_SESSIONS.DAY_SPAN_ID)
+                .from(PRACTICE_SESSIONS)
+                .where(PRACTICE_SESSIONS.EVENT_ID.eq(eventId).and(PRACTICE_SESSIONS.DAY_SPAN_ID.isNotNull()))
+                .orderBy(PRACTICE_SESSIONS.ID)
+                .forEach(r -> {
+                    String status = r.get(PRACTICE_SESSIONS.STATUS);
+                    PracticeRun before = out.get(r.get(PRACTICE_SESSIONS.DAY_SPAN_ID));
+                    boolean running = status.equals("RUNNING") || (before != null && before.running());
+                    boolean stopped = status.equals("STOPPED") || (before != null && before.stopped());
+                    // A running session is the one to show; otherwise the latest
+                    long id = status.equals("RUNNING") || before == null || !before.running()
+                            ? r.get(PRACTICE_SESSIONS.ID) : before.sessionId();
+                    out.put(r.get(PRACTICE_SESSIONS.DAY_SPAN_ID), new PracticeRun(id, running, stopped));
+                });
         return out;
     }
 }

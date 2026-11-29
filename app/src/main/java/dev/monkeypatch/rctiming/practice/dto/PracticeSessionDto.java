@@ -20,5 +20,6 @@ public record PracticeSessionDto(
         Integer pauseSeconds,
         Instant startedAt,
         Instant stoppedAt,
-        boolean raceRunning
+        boolean raceRunning,
+        Long daySpanId
 ) {}

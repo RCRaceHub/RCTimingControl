@@ -174,6 +174,20 @@ public class PracticeSessionsRecord extends UpdatableRecordImpl<PracticeSessions
         return (Integer) get(10);
     }
 
+    /**
+     * Setter for <code>practice_sessions.day_span_id</code>.
+     */
+    public void setDaySpanId(Long value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>practice_sessions.day_span_id</code>.
+     */
+    public Long getDaySpanId() {
+        return (Long) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -197,7 +211,7 @@ public class PracticeSessionsRecord extends UpdatableRecordImpl<PracticeSessions
     /**
      * Create a detached, initialised PracticeSessionsRecord
      */
-    public PracticeSessionsRecord(Long id, String name, Long eventId, String status, Integer bestLapN, Long createdByUserId, Instant startedAt, Instant stoppedAt, Instant createdAt, Instant updatedAt, Integer pauseSeconds) {
+    public PracticeSessionsRecord(Long id, String name, Long eventId, String status, Integer bestLapN, Long createdByUserId, Instant startedAt, Instant stoppedAt, Instant createdAt, Instant updatedAt, Integer pauseSeconds, Long daySpanId) {
         super(PracticeSessions.PRACTICE_SESSIONS);
 
         setId(id);
@@ -211,6 +225,7 @@ public class PracticeSessionsRecord extends UpdatableRecordImpl<PracticeSessions
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
         setPauseSeconds(pauseSeconds);
+        setDaySpanId(daySpanId);
         resetTouchedOnNotNull();
     }
 }

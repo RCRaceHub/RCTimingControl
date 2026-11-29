@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
+import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.PracticeRun;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.SpanRaces;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -67,10 +68,13 @@ public class DayProgressService {
      * @param racesPending  races not yet on the grid, which a skip would abandon
      * @param raceIds       the span's races, so race control can group its run order
      * @param autoAdvance whether auto run carries on into the next span by itself or waits for the director
+     * @param practiceSessionId the open practice session started from a free practice span, or null for none
+     * @param practiceRunning   whether that session is running now
      */
     public record SpanProgress(long spanId, String name, SpanType type, int plannedStart, int plannedEnd,
                                int racesTotal, int racesFinished, int racesPending, List<Long> raceIds,
-                               boolean autoAdvance, SpanState state) {}
+                               boolean autoAdvance, SpanState state, Long practiceSessionId,
+                               boolean practiceRunning) {}
 
     /**
      * The races of one span of any day of the plan, so race control can group its whole run order by span and mark
@@ -111,6 +115,7 @@ public class DayProgressService {
             return DayProgress.none();
         }
         Map<Long, SpanRaces> counts = races.racesBySpan(eventId);
+        Map<Long, PracticeRun> practice = races.practiceBySpan(eventId);
         DayPlanView.Day day = currentDay(view, counts);
         List<DayEstimator.SpanInput> inputs = new ArrayList<>();
         for (DayPlanView.Span span : day.spans()) {
@@ -123,7 +128,8 @@ public class DayProgressService {
         for (int i = 0; i < day.spans().size(); i++) {
             SpanRaces raced = counts.get(day.spans().get(i).span().getId());
             started |= raced != null && raced.started() > 0;
-            if (current < 0 && (raced == null || raced.finished() < raced.total()) && holdsRaces(day.spans().get(i), raced)) {
+            if (current < 0 && (raced == null || raced.finished() < raced.total())
+                    && (holdsRaces(day.spans().get(i), raced) || freePracticeToRun(day, i, counts, practice))) {
                 current = i;
             }
         }
@@ -141,10 +147,12 @@ public class DayProgressService {
             SpanRaces raced = counts.get(span.getId());
             DayEstimator.SpanEstimate at = estimate.spans().get(i);
             SpanState state = current < 0 || i < current ? SpanState.DONE : i == current ? SpanState.CURRENT : SpanState.LATER;
+            PracticeRun run = practice.get(span.getId());
             out.add(new SpanProgress(span.getId(), spanName(span), span.getSpanType(), at.start(), at.end(),
                     raced == null ? 0 : raced.total(), raced == null ? 0 : raced.finished(),
                     raced == null ? 0 : raced.pending(), raced == null ? List.of() : raced.raceIds(),
-                    span.isAutoAdvance(), state));
+                    span.isAutoAdvance(), state, run == null ? null : run.sessionId(),
+                    run != null && run.running()));
         }
         return new DayProgress(true, started, day.plan().getDayNumber(), behind, estimate.endMinute(),
                 estimate.endMinute() + behind, current < 0 && started, List.copyOf(out), raceSpans(view, counts));
@@ -177,6 +185,29 @@ public class DayProgressService {
             }
         }
         return view.days().get(view.days().size() - 1);
+    }
+
+    /**
+     * Whether the span at {@code index} is a free practice that is still to be run: no session started from it has
+     * been stopped, and no later span of the day has started a race (a day that has moved on leaves it behind).
+     */
+    private static boolean freePracticeToRun(DayPlanView.Day day, int index, Map<Long, SpanRaces> counts,
+                                             Map<Long, PracticeRun> practice) {
+        DaySpan span = day.spans().get(index).span();
+        if (span.getSpanType() != SpanType.FREE_PRACTICE) {
+            return false;
+        }
+        PracticeRun run = practice.get(span.getId());
+        if (run != null && run.stopped()) {
+            return false;
+        }
+        for (int j = index + 1; j < day.spans().size(); j++) {
+            SpanRaces later = counts.get(day.spans().get(j).span().getId());
+            if (later != null && later.started() > 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A span counts as one with races to run when it has races made, or groups that will get races. */

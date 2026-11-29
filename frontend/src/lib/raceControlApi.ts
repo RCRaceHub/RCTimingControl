@@ -593,6 +593,9 @@ export type DayProgressSpanDto = {
   /** True when auto run carries straight on after this span; false when it waits for the director. */
   autoAdvance: boolean;
   state: DaySpanState;
+  /** The open practice session started from a free practice span, or null for none. */
+  practiceSessionId: number | null;
+  practiceRunning: boolean;
 };
 
 /** A span of any day of the plan with its races, to group the run order and mark where one day ends. */

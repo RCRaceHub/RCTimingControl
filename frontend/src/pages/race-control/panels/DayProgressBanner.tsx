@@ -1,7 +1,8 @@
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { QueryError } from '@/components/QueryError';
-import { useDayProgress, useSkipDaySpan } from '@/hooks/race-control/useDayProgress';
+import { useDayProgress, useSkipDaySpan, useStartDayPractice } from '@/hooks/race-control/useDayProgress';
 import type { DayProgressDto } from '@/lib/raceControlApi';
 import { behindText, clockText } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,8 @@ function tone(progress: DayProgressDto): string {
 export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventId: number; autoRunning: boolean; canControl: boolean }) {
   const { data: progress, isError, refetch } = useDayProgress(eventId, autoRunning);
   const skip = useSkipDaySpan(eventId);
+  const startPractice = useStartDayPractice(eventId);
+  const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
   if (isError) return <QueryError message="Could not load the day progress." onRetry={refetch} variant="banner" />;
   if (!progress?.planned) return null;
@@ -50,6 +53,25 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
           Next: {next.name} at {clockText(next.plannedStart)}
           {current && !current.autoAdvance && ' (waits for you to confirm)'}
         </p>
+      )}
+      {current?.type === 'FREE_PRACTICE' && canControl && (
+        current.practiceRunning && current.practiceSessionId !== null ? (
+          <Button size="sm" variant="outline" className="self-start" asChild>
+            <Link to={`/race-control/practice/${current.practiceSessionId}`}>Open the practice session</Link>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            className="self-start"
+            disabled={startPractice.isPending}
+            onClick={() => startPractice.mutate(
+              { spanId: current.id, name: `${current.name} ${clockText(current.plannedStart)}` },
+              { onSuccess: (session) => navigate(`/race-control/practice/${session.id}`) },
+            )}
+          >
+            Start practice session
+          </Button>
+        )
       )}
       {canControl && current && current.racesPending > 0 && (
         <Button

@@ -7,6 +7,7 @@ package dev.monkeypatch.rctiming.jooq.generated.tables;
 import dev.monkeypatch.rctiming.jooq.generated.DefaultSchema;
 import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans.DaySpansPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeDrivers.PracticeDriversPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeLaps.PracticeLapsPath;
@@ -120,6 +121,11 @@ public class PracticeSessions extends TableImpl<PracticeSessionsRecord> {
      */
     public final TableField<PracticeSessionsRecord, Integer> PAUSE_SECONDS = createField(DSL.name("pause_seconds"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("180"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>practice_sessions.day_span_id</code>.
+     */
+    public final TableField<PracticeSessionsRecord, Long> DAY_SPAN_ID = createField(DSL.name("day_span_id"), SQLDataType.BIGINT, this, "");
+
     private PracticeSessions(Name alias, Table<PracticeSessionsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -204,7 +210,19 @@ public class PracticeSessions extends TableImpl<PracticeSessionsRecord> {
 
     @Override
     public List<ForeignKey<PracticeSessionsRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.PRACTICE_SESSIONS__PRACTICE_SESSIONS_CREATED_BY_USER_ID_FKEY, Keys.PRACTICE_SESSIONS__PRACTICE_SESSIONS_EVENT_ID_FKEY);
+        return Arrays.asList(Keys.PRACTICE_SESSIONS__FK_PRACTICE_SESSIONS_PK_DAY_SPANS, Keys.PRACTICE_SESSIONS__PRACTICE_SESSIONS_CREATED_BY_USER_ID_FKEY, Keys.PRACTICE_SESSIONS__PRACTICE_SESSIONS_EVENT_ID_FKEY);
+    }
+
+    private transient DaySpansPath _daySpans;
+
+    /**
+     * Get the implicit join path to the <code>day_spans</code> table.
+     */
+    public DaySpansPath daySpans() {
+        if (_daySpans == null)
+            _daySpans = new DaySpansPath(this, Keys.PRACTICE_SESSIONS__FK_PRACTICE_SESSIONS_PK_DAY_SPANS, null);
+
+        return _daySpans;
     }
 
     private transient UsersPath _users;

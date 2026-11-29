@@ -18,6 +18,9 @@ public class PracticeSession implements CreatedAt, UpdatedAt {
 
     private Long eventId;  // nullable for standalone sessions
 
+    /** The free practice span of the day plan this session was started from; null for any other session. */
+    private Long daySpanId;
+
     private PracticeStatus status = PracticeStatus.IDLE;
 
     private Integer bestLapN = 5;
@@ -44,6 +47,9 @@ public class PracticeSession implements CreatedAt, UpdatedAt {
 
     public Long getEventId() { return eventId; }
     public void setEventId(Long eventId) { this.eventId = eventId; }
+
+    public Long getDaySpanId() { return daySpanId; }
+    public void setDaySpanId(Long daySpanId) { this.daySpanId = daySpanId; }
 
     public PracticeStatus getStatus() { return status; }
     public void setStatus(PracticeStatus status) { this.status = status; }

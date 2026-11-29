@@ -31,7 +31,8 @@ class PracticeSessionServiceTest {
     private final AuditService audit = mock(AuditService.class, Answers.RETURNS_DEEP_STUBS);
     private final PracticeSessionService service = new PracticeSessionService(sessions,
             mock(EventRepository.class), mock(UserRepository.class), mock(PracticeTimingService.class), audit, races,
-            drivers);
+            drivers, mock(dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository.class),
+            mock(dev.monkeypatch.rctiming.domain.dayplan.DayPlanRepository.class));
 
     private static PracticeSession session(long id) {
         PracticeSession s = mock(PracticeSession.class);
@@ -68,5 +69,25 @@ class PracticeSessionServiceTest {
         assertThat(saved.getAllValues()).extracting(PracticeDriver::getTransponderNumber, PracticeDriver::getCompetitorId)
                 .containsExactlyInAnyOrder(
                         org.assertj.core.groups.Tuple.tuple("111", 11L), org.assertj.core.groups.Tuple.tuple("222", 20L));
+    }
+
+    @Test
+    void aSessionCanOnlyBeStartedFromAFreePracticeSpanOfItsOwnEvent() {
+        var spans = mock(dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository.class);
+        var plans = mock(dev.monkeypatch.rctiming.domain.dayplan.DayPlanRepository.class);
+        var events = mock(EventRepository.class);
+        var withSpans = new PracticeSessionService(sessions, events, mock(UserRepository.class),
+                mock(PracticeTimingService.class), audit, races, drivers, spans, plans);
+        var qualifying = new dev.monkeypatch.rctiming.domain.dayplan.DaySpan();
+        qualifying.setSpanType(dev.monkeypatch.rctiming.domain.dayplan.SpanType.QUALIFYING);
+        qualifying.setDayPlanId(5L);
+        when(spans.findById(9L)).thenReturn(Optional.of(qualifying));
+        var plan = new dev.monkeypatch.rctiming.domain.dayplan.DayPlan();
+        plan.setEventId(3L);
+        when(plans.findById(5L)).thenReturn(Optional.of(plan));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> withSpans.create(Actor.system("test"), "Free", 3L, null, null, 9L))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("free practice");
     }
 }

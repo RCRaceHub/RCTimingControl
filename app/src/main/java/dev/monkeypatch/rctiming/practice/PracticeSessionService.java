@@ -4,6 +4,10 @@ import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.dayplan.DayPlanRepository;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
+import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriver;
@@ -50,6 +54,8 @@ public class PracticeSessionService {
     private final AuditService audit;
     private final RaceRepository raceRepository;
     private final PracticeDriverRepository driverRepository;
+    private final DaySpanRepository daySpans;
+    private final DayPlanRepository dayPlans;
 
     public PracticeSessionService(PracticeSessionRepository sessionRepository,
                                   EventRepository eventRepository,
@@ -57,7 +63,9 @@ public class PracticeSessionService {
                                   PracticeTimingService timingService,
                                   AuditService audit,
                                   RaceRepository raceRepository,
-                                  PracticeDriverRepository driverRepository) {
+                                  PracticeDriverRepository driverRepository,
+                                  DaySpanRepository daySpans,
+                                  DayPlanRepository dayPlans) {
         this.sessionRepository = sessionRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
@@ -65,6 +73,8 @@ public class PracticeSessionService {
         this.audit = audit;
         this.raceRepository = raceRepository;
         this.driverRepository = driverRepository;
+        this.daySpans = daySpans;
+        this.dayPlans = dayPlans;
     }
 
     /**
@@ -77,7 +87,30 @@ public class PracticeSessionService {
      */
     @Transactional
     public PracticeSessionDto create(Actor actor, String name, Long eventId, Integer bestLapN, Integer pauseSeconds) {
+        return create(actor, name, eventId, bestLapN, pauseSeconds, null);
+    }
+
+    /**
+     * As {@link #create(Actor, String, Long, Integer, Integer)}, for a session run from a free practice span of the
+     * event's day plan ({@code daySpanId}, or null): the day plan then counts the span as run once the session stops.
+     *
+     * @throws EntityNotFoundException (404) for an unknown span
+     * @throws IllegalArgumentException (400) when the span is not a free practice span of the given event
+     */
+    @Transactional
+    public PracticeSessionDto create(Actor actor, String name, Long eventId, Integer bestLapN, Integer pauseSeconds,
+                                     Long daySpanId) {
         PracticeSession session = new PracticeSession();
+        if (daySpanId != null) {
+            DaySpan span = daySpans.findById(daySpanId)
+                    .orElseThrow(() -> new EntityNotFoundException("Day plan span not found: " + daySpanId));
+            boolean ofEvent = eventId != null && dayPlans.findById(span.getDayPlanId())
+                    .map(plan -> eventId.equals(plan.getEventId())).orElse(false);
+            if (span.getSpanType() != SpanType.FREE_PRACTICE || !ofEvent) {
+                throw new IllegalArgumentException("That span is not a free practice span of this event");
+            }
+            session.setDaySpanId(daySpanId);
+        }
         session.setName(name);
 
         if (eventId != null) {
@@ -252,7 +285,8 @@ public class PracticeSessionService {
                 session.getStartedAt(),
                 session.getStoppedAt(),
                 session.getStatus() == PracticeStatus.IDLE
-                        && raceRepository.findFirstByStatus(RaceStatus.RUNNING).isPresent()
+                        && raceRepository.findFirstByStatus(RaceStatus.RUNNING).isPresent(),
+                session.getDaySpanId()
         );
     }
 }
