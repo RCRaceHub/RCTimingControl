@@ -498,6 +498,50 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void finalsSpansShareTheirTimeBetweenClassesAndEachRoundRunsAfterItsOwnDaysEarlierSpans() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        Long b = newClassWithEntries(eventId, 3);
+        dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig twoFinals =
+                new dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig(3, 2, 5, 5, StartType.GRID,
+                        StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+        dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig oneFinal =
+                new dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig(3, 1, 5, 5, StartType.GRID,
+                        StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day(null, 540, List.of(
+                        new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
+                                new DayPlanSpec.Group("QA", 1, false, List.of(a), twoFinals),
+                                new DayPlanSpec.Group("QB", 1, false, List.of(b), oneFinal))),
+                        // Room for one 5 minute final, shared by both classes
+                        new DayPlanSpec.Span(SpanType.FINALS, null, 5, 0, true, true, false, List.of(
+                                new DayPlanSpec.Group("FA", 1, false, List.of(a), twoFinals),
+                                new DayPlanSpec.Group("FB", 1, false, List.of(b), oneFinal))))),
+                new DayPlanSpec.Day(null, 540, List.of(
+                        new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
+                                new DayPlanSpec.Group("Q2", 1, false, List.of(b), oneFinal))),
+                        new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false, List.of(
+                                new DayPlanSpec.Group("FA2", 1, false, List.of(a), twoFinals))))))));
+
+        generator.generate(eventId, 10, 2);
+
+        Long dayOneFinals = dayPlans.get(eventId).days().get(0).spans().get(1).span().getId();
+        Long dayTwoFinals = dayPlans.get(eventId).days().get(1).spans().get(1).span().getId();
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        List<Round> finals = rounds.stream().filter(r -> r.getType() == RoundType.FINAL).toList();
+        assertThat(finals).hasSize(3);
+        // A's lowest final fills day one's finals; its A final no longer fits and goes to day two; B's only final
+        // has no other span, so it stays on day one
+        assertThat(finals).extracting(Round::getDaySpanId).containsExactlyInAnyOrder(dayOneFinals, dayOneFinals, dayTwoFinals);
+        Round dayTwoRound = finals.stream().filter(r -> dayTwoFinals.equals(r.getDaySpanId())).findFirst().orElseThrow();
+        Round dayTwoQualifying = rounds.stream().filter(r -> r.getType() == RoundType.QUALIFIER
+                && r.getDaySpanId() != null && !r.getDaySpanId().equals(
+                        dayPlans.get(eventId).days().get(0).spans().get(0).span().getId())).findFirst().orElseThrow();
+        // The run order follows the plan: day two's finals come after day two's qualifying
+        assertThat(dayTwoRound.getSequenceInEvent()).isGreaterThan(dayTwoQualifying.getSequenceInEvent());
+    }
+
+    @Test
     void replacingTheRunOrderMakesItAgainAndIsRefusedOnceARaceHasStarted() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
         experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));

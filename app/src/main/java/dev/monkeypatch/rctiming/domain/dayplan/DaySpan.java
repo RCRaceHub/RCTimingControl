@@ -7,8 +7,9 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
  * a window that the contents may stretch or shrink. {@code interlaced} chooses between alternating the class
  * groups' heats each round and running one group after the other; {@code autoAdvance} chooses between carrying on
  * into the next span by itself and waiting for the director; {@code countEarlierDays} is kept but nothing reads it:
- * a class's results always carry across the days it runs, as one result. A practice span can also set {@code heatMinutes} and {@code startType}, the
- * length and start of its heats in place of the class's format; null keeps the class's own.
+ * a class's results always carry across the days it runs, as one result. A practice span can also set
+ * {@code heatMinutes} and {@code startType}, the length and start of its heats in place of the class's format;
+ * null keeps the class's own.
  */
 public class DaySpan {
 
