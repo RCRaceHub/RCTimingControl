@@ -51,7 +51,7 @@ interface Props {
 interface ResizeDrag {
   index: number;
   startY: number;
-  startWindow: number;
+  startHeight: number;
 }
 
 /**
@@ -84,14 +84,14 @@ export function DayTimeline({
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    resizeRef.current = { index, startY: event.clientY, startWindow: spans[index].windowMinutes };
+    resizeRef.current = { index, startY: event.clientY, startHeight: Math.max(MIN_BLOCK_PIXELS, spans[index].windowMinutes * PIXELS_PER_MINUTE) };
     setResizing(true);
   };
 
   const moveResize = (event: PointerEvent<HTMLDivElement>) => {
     const drag = resizeRef.current;
     if (!drag) return;
-    setWindow(drag.index, snapMinutes(drag.startWindow + (event.clientY - drag.startY) / PIXELS_PER_MINUTE));
+    setWindow(drag.index, snapMinutes((drag.startHeight + event.clientY - drag.startY) / PIXELS_PER_MINUTE));
   };
 
   const endResize = () => {
@@ -144,16 +144,10 @@ export function DayTimeline({
           <div key={index} className="flex gap-3">
             <div className="w-12 shrink-0 pt-2 text-xs tabular-nums text-muted-foreground">{formatMinute(starts[index])}</div>
             <div
-              role="button"
-              tabIndex={0}
-              aria-expanded={open}
-              aria-label={label}
               style={showEditor ? undefined : {
                 minHeight: mini ? undefined : Math.max(MIN_BLOCK_PIXELS, span.windowMinutes * PIXELS_PER_MINUTE),
               }}
               draggable={!readOnly && !resizing && !showEditor}
-              onClick={() => onOpen(open ? null : index)}
-              onKeyDown={e => keyBlock(e, index)}
               onDragStart={e => startMove(e, index)}
               onDragOver={e => {
                 if (dragFrom === null || !e.dataTransfer.types.includes(SPAN_DRAG_TYPE)) return;
@@ -179,7 +173,12 @@ export function DayTimeline({
               )}
             >
               {showEditor ? (
-                <div className="space-y-3 cursor-auto" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                <div
+                  role="group"
+                  aria-label={label}
+                  className="space-y-3 cursor-auto"
+                  onKeyDown={e => { if (e.key === 'Escape') onOpen(null); }}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <b>{label}</b>
                     <button type="button" className="text-xs underline" onClick={() => onOpen(null)}>Close</button>
@@ -187,10 +186,21 @@ export function DayTimeline({
                   {editor}
                 </div>
               ) : (
-                <div className={cn('min-w-0', mini && 'flex flex-wrap items-baseline gap-x-2')}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={open}
+                  aria-label={label}
+                  aria-describedby={`span-summary-${index}`}
+                  onClick={() => onOpen(open ? null : index)}
+                  onKeyDown={e => keyBlock(e, index)}
+                  className={cn('min-w-0', mini && 'flex flex-wrap items-baseline gap-x-2')}
+                >
                   <div className="truncate font-medium">{label}</div>
-                  {summary?.classes && <div className="truncate">{summary.classes}</div>}
-                  {!mini && summary?.rules && <div className="truncate text-xs text-muted-foreground">{summary.rules}</div>}
+                  <div id={`span-summary-${index}`} className="min-w-0">
+                    {summary?.classes && <div className="truncate">{summary.classes}</div>}
+                    {!mini && summary?.rules && <div className="truncate text-xs text-muted-foreground">{summary.rules}</div>}
+                  </div>
                 </div>
               )}
               {!readOnly && !showEditor && !mini && (
@@ -210,8 +220,8 @@ export function DayTimeline({
                   onPointerUp={endResize}
                   onPointerCancel={endResize}
                   onLostPointerCapture={endResize}
-                  onKeyDown={e => { e.stopPropagation(); keyResize(e, index); }}
-                  className="absolute bottom-0 left-0 h-2 w-full touch-none cursor-row-resize bg-primary/30 hover:bg-primary focus-visible:bg-primary"
+                  onKeyDown={e => keyResize(e, index)}
+                  className="absolute bottom-0 left-0 h-3 w-full touch-none cursor-row-resize bg-primary/30 hover:bg-primary focus-visible:bg-primary"
                 />
               )}
             </div>

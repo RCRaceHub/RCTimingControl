@@ -25,7 +25,7 @@ function Segmented<T extends string | boolean>({ value, options, onChange, label
           type="button"
           disabled={disabled}
           aria-pressed={option.value === value}
-          onClick={() => option.value !== value && onChange(option.value)}
+          onClick={() => onChange(option.value)}
           className={cn('px-3 py-1.5', option.value === value ? 'bg-primary text-primary-foreground' : 'bg-background')}
         >
           {option.label}

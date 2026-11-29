@@ -29,13 +29,13 @@ function setup(readOnly = false, openIndex: number | null = null, editor?: React
   const onResize = vi.fn();
   const onMove = vi.fn();
   const onOpen = vi.fn();
-  render(
+  const { rerender } = render(
     <DayTimeline
       spans={spans} summaries={summaries} startMinute={540} readOnly={readOnly} openIndex={openIndex}
       onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor}
     />,
   );
-  return { onResize, onMove, onOpen };
+  return { onResize, onMove, onOpen, rerender };
 }
 
 describe('DayTimeline', () => {
@@ -55,16 +55,16 @@ describe('DayTimeline', () => {
   });
 
   it('opens a span when its block is clicked and closes it when it is clicked again', () => {
-    const { onOpen } = setup();
+    const { onOpen, rerender } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Qualifying' }));
     expect(onOpen).toHaveBeenCalledWith(0);
 
     onOpen.mockClear();
-    render(
+    rerender(
       <DayTimeline spans={spans} summaries={summaries} startMinute={540} readOnly={false} openIndex={1}
         onOpen={onOpen} onResize={vi.fn()} onMove={vi.fn()} />,
     );
-    fireEvent.keyDown(screen.getAllByRole('button', { name: 'Finals' }).at(-1)!, { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Finals' }), { key: 'Enter' });
     expect(onOpen).toHaveBeenCalledWith(null);
   });
 
@@ -131,7 +131,7 @@ describe('DayTimeline', () => {
     const blocks = screen.getAllByRole('button');
 
     expect(screen.queryByLabelText('Change the length of Qualifying')).not.toBeInTheDocument();
-    expect(blocks[0]).toHaveAttribute('draggable', 'false');
+    expect(blocks[0].closest('[draggable]')).toHaveAttribute('draggable', 'false');
     fireEvent(blocks[1], createEvent.drop(blocks[1], { dataTransfer: dataTransfer() }));
     expect(onResize).not.toHaveBeenCalled();
     expect(onMove).not.toHaveBeenCalled();

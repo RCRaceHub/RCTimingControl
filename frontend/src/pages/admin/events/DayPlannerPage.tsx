@@ -172,12 +172,12 @@ export default function DayPlannerPage() {
           </Button>
         ))}
         {!readOnly && days.length > 1 && (
-          <Button size="sm" variant="ghost" onClick={() => { change(days.filter((_, i) => i !== index)); setDayIndex(0); }}>
+          <Button size="sm" variant="ghost" onClick={() => { change(days.filter((_, i) => i !== index)); setDayIndex(0); setOpenIndex(null); }}>
             Remove day {index + 1}
           </Button>
         )}
         {!readOnly && (
-          <Button size="sm" variant="outline" onClick={() => { change([...days, { ...EMPTY_DAY }]); setDayIndex(days.length); }}>
+          <Button size="sm" variant="outline" onClick={() => { change([...days, { ...EMPTY_DAY }]); setDayIndex(days.length); setOpenIndex(null); }}>
             <Plus className="h-4 w-4 mr-1" />Add day
           </Button>
         )}
