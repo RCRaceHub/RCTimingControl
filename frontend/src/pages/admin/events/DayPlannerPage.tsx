@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
 import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
 import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
+import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
@@ -373,6 +374,13 @@ export default function DayPlannerPage() {
           </Card>
         ))}
       </div>
+
+      <ClassSpanGrid
+        spans={day.spans}
+        eventClasses={eventClasses}
+        readOnly={readOnly}
+        onChangeSpan={(spanIndex, span) => changeSpan(spanIndex, span)}
+      />
 
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
