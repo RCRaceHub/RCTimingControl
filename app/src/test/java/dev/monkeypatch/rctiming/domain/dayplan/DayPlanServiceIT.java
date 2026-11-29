@@ -38,9 +38,9 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
         Long b = newEventClass(eventId);
 
         DayPlanView view = service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
-                span(SpanType.QUALIFYING, 120, List.of(new DayPlanSpec.Group("Group 1", 1, List.of(a, b), RULES))),
+                span(SpanType.QUALIFYING, 120, List.of(new DayPlanSpec.Group("Group 1", 1, false, List.of(a, b), RULES))),
                 span(SpanType.BREAK, 35, List.of()),
-                span(SpanType.FINALS, 150, List.of(new DayPlanSpec.Group("Group 1", 1, List.of(a, b), null))))))));
+                span(SpanType.FINALS, 150, List.of(new DayPlanSpec.Group("Group 1", 1, false, List.of(a, b), null))))))));
 
         assertThat(view.days()).hasSize(1);
         DayPlanView.Day day = view.days().get(0);
@@ -52,6 +52,8 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
         assertThat(group.eventClassIds()).containsExactlyInAnyOrder(a, b);
         assertThat(group.group().getRules()).isEqualTo(RULES);
         assertThat(day.spans().get(0).span().isInterlaced()).isTrue();
+        assertThat(group.group().isMixClasses()).isFalse();
+        assertThat(group.group().getRounds()).isEqualTo(1);
         assertThat(service.problems(eventId)).isEmpty();
     }
 
@@ -79,8 +81,8 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
                 List.of(span(SpanType.QUALIFYING, 60, List.of(
-                        new DayPlanSpec.Group("G1", 1, List.of(a), null),
-                        new DayPlanSpec.Group("G2", 1, List.of(a), null))))))))
+                        new DayPlanSpec.Group("G1", 1, false, List.of(a), null),
+                        new DayPlanSpec.Group("G2", 1, false, List.of(a), null))))))))
         ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("one group per span");
 
         assertThat(service.get(eventId).days().get(0).spans().get(0).groups()).isEmpty();
@@ -93,10 +95,10 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
                 List.of(span(SpanType.QUALIFYING, 60,
-                        List.of(new DayPlanSpec.Group("G1", 1, List.of(foreign), null))))))))
+                        List.of(new DayPlanSpec.Group("G1", 1, false, List.of(foreign), null))))))))
         ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not entered");
         assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
-                List.of(span(SpanType.BREAK, 30, List.of(new DayPlanSpec.Group("G1", 1, List.of(), null)))))))))
+                List.of(span(SpanType.BREAK, 30, List.of(new DayPlanSpec.Group("G1", 1, false, List.of(), null)))))))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("break");
     }
 
