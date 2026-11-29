@@ -17,12 +17,15 @@ import java.util.List;
  *                            decoder's milliseconds, as some rule books ask. The decoder's own time is cut, so every lap
  *                            time, total, gap and best lap is then a whole number of hundredths, and results, boards and
  *                            exports agree. The default is off.
+ * @param transponderHints    whether race control suggests who owns an unknown transponder (#836), from earlier
+ *                            entries, practice namings and the cars not yet seen. On by default; off gives no suggestions
+ *                            and runs no lookup.
  * @param hiddenRowIcons      the row icons the referee screen, the live race board and the board views leave out; each is
  *                            one of {@link #ROW_ICONS}. The streaming overlay chooses its own in its theme.
  */
 public record LiveTimingSettings(int battleGapMs, int battleTrendMsPerLap, int battleFastMsPerLap, int battleHoldLaps,
                                  int closeGapMs, int lateMarginMs, boolean truncateToHundredths,
-                                 List<String> hiddenRowIcons) {
+                                 boolean transponderHints, List<String> hiddenRowIcons) {
 
     /** The icons that can be switched off beside a driver's name: pace thumbs, flying-lap flame, lap flash, close, lapped, penalty and no-signal. */
     public static final List<String> ROW_ICONS = List.of("pace", "flying", "lap", "close", "lapped", "penalty", "signal");
@@ -40,7 +43,7 @@ public record LiveTimingSettings(int battleGapMs, int battleTrendMsPerLap, int b
 
     /** The settings until the club changes them. */
     public static LiveTimingSettings defaults() {
-        return new LiveTimingSettings(2000, 150, 300, 2, 1000, 1000, false, List.of());
+        return new LiveTimingSettings(2000, 150, 300, 2, 1000, 1000, false, true, List.of());
     }
 
     /**

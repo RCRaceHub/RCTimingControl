@@ -1,6 +1,8 @@
 package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
+import dev.monkeypatch.rctiming.domain.club.LiveTimingSettings;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -23,6 +25,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,12 +38,14 @@ class TransponderHintServiceTest {
     @Mock RaceRepository raceRepository;
     @Mock LapTimingService lapTimingService;
     @Mock LiveRaceState state;
+    @Mock ClubProfileService clubProfileService;
 
     private TransponderHintService service;
 
     @BeforeEach
     void setUp() {
-        service = new TransponderHintService(query, raceRepository, lapTimingService);
+        service = new TransponderHintService(query, raceRepository, lapTimingService, clubProfileService);
+        lenient().when(clubProfileService.liveTimingSettings()).thenReturn(LiveTimingSettings.defaults());
     }
 
     private void raceExists() {
@@ -183,6 +189,19 @@ class TransponderHintServiceTest {
         when(query.usesOf(NUMBER)).thenReturn(List.of());
 
         assertThat(service.hintsFor(7L, NUMBER)).isEmpty();
+    }
+
+    @Test
+    void whenTheClubSwitchesHintsOffThereAreNoHintsAndNoLookup() {
+        raceExists();
+        LiveTimingSettings defaults = LiveTimingSettings.defaults();
+        when(clubProfileService.liveTimingSettings()).thenReturn(new LiveTimingSettings(
+                defaults.battleGapMs(), defaults.battleTrendMsPerLap(), defaults.battleFastMsPerLap(),
+                defaults.battleHoldLaps(), defaults.closeGapMs(), defaults.lateMarginMs(),
+                defaults.truncateToHundredths(), false, defaults.hiddenRowIcons()));
+
+        assertThat(service.hintsFor(7L, NUMBER)).isEmpty();
+        verifyNoInteractions(query, lapTimingService);
     }
 
     @Test
