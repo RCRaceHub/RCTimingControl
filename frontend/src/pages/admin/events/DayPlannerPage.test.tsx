@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,10 @@ function renderPage() {
   );
 }
 
+function openQualifying() {
+  return within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Qualifying' });
+}
+
 describe('DayPlannerPage', () => {
   beforeEach(() => {
     mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: true } });
@@ -56,12 +60,24 @@ describe('DayPlannerPage', () => {
     expect(screen.getAllByText('Qualifying').length).toBeGreaterThan(0);
     expect(screen.getByText('Estimated end').nextElementSibling).toHaveTextContent('11:00');
     expect(screen.getByText(/The plan has no finals span/)).toBeInTheDocument();
+    // The block says which class is in the span
+    expect(within(screen.getByRole('group', { name: 'Day timeline' })).getByText('2WD 10th')).toBeInTheDocument();
+  });
+
+  it('opens a span in place to show its classes, and closes it again', () => {
+    renderPage();
+
+    expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
+    fireEvent.click(openQualifying());
     expect(screen.getByLabelText('2WD 10th')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
   });
 
   it('lets a group with no rules get a timed race to edit', () => {
     renderPage();
 
+    fireEvent.click(openQualifying());
     expect(screen.getByText(/No rules yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Set the rules' }));
 

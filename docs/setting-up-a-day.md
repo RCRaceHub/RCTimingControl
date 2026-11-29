@@ -39,7 +39,7 @@ Add a **Break** for lunch or a track repair: it only takes time, so the estimate
 
 ## A span's target time
 
-A span's window is a target. The day's times are estimates: real heats stretch or shrink a span, and the **Day plan** panel in race control shows how far ahead or behind the plan the day is. Drag a block's edge in the bar at the top of the planner, or type the minutes.
+A span's window is a target. The day's times are estimates: real heats stretch or shrink a span, and the **Day plan** panel in race control shows how far ahead or behind the plan the day is. The day is a timeline down the page, each span a block as tall as its window that says what is in it. Click a block to open its settings (beside the timeline on a wide window, inside the block on a narrow one). Drag a block's bottom edge to change its window, or type the minutes.
 
 ## Carry straight on, or wait for me
 

@@ -1,13 +1,27 @@
 import { useRef, useState } from 'react';
-import type { DragEvent, KeyboardEvent, PointerEvent } from 'react';
+import type { DragEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { DaySpanType } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
 import {
   MAX_SPAN_MINUTES, MIN_SPAN_MINUTES, SNAP_MINUTES, SPAN_DEFAULTS, formatMinute, snapMinutes,
 } from './dayPlanTimes';
+import type { SpanSummary } from './daySpanSummary';
 
 /** The drag type of a span being moved, so a drop of anything else is ignored. */
 const SPAN_DRAG_TYPE = 'application/x-rctc-day-span';
+
+/** How tall a block is for each minute of its window, and the least it is, so its summary always fits. */
+const PIXELS_PER_MINUTE = 1.2;
+const MIN_BLOCK_PIXELS = 56;
+
+const TYPE_COLOURS: Record<DaySpanType, string> = {
+  FREE_PRACTICE: 'border-info/40 bg-info/10',
+  SEEDED_PRACTICE: 'border-info/40 bg-info/15',
+  QUALIFYING: 'border-success/40 bg-success/15',
+  FINALS: 'border-warning/50 bg-warning/15',
+  ONE_OFF: 'border-primary/40 bg-primary/10',
+  BREAK: 'border-border bg-muted',
+};
 
 interface TimelineSpan {
   type: DaySpanType;
@@ -17,37 +31,48 @@ interface TimelineSpan {
 
 interface Props {
   spans: TimelineSpan[];
+  /** What each block says, in span order. */
+  summaries: SpanSummary[];
   startMinute: number;
   readOnly: boolean;
+  /** The span that is open, or null when none is. */
+  openIndex: number | null;
+  onOpen: (index: number | null) => void;
   onResize: (index: number, windowMinutes: number) => void;
   onMove: (from: number, to: number) => void;
+  /**
+   * Where the open span's editor goes: inside its own row (narrow windows) with every other block folded to one
+   * line. Left out on a wide window, where the page puts the editor beside the timeline and every block stays full.
+   */
+  editor?: ReactNode;
 }
 
-/** A resize in progress: which span, where the pointer was, its window then, and how many minutes a pixel is. */
+/** A resize in progress: which span, where the pointer was, and its window then. */
 interface ResizeDrag {
   index: number;
-  startX: number;
-  startWindow: number;
-  minutesPerPixel: number;
+  startY: number;
+  startHeight: number;
 }
 
 /**
- * The day as a bar: each span a block as wide as its target window. Drag a block's right edge (or press the arrow
- * keys on it) to change the window, and drag a block onto another to move it there. The number boxes and arrow
- * buttons below do the same for anyone who cannot drag.
+ * The day as a vertical timeline: a row per span with its start time on the left and a block as tall as its window
+ * (never shorter than {@link MIN_BLOCK_PIXELS}). A block says what is in it. Click it to open its editor; drag its
+ * bottom edge (or press the arrow keys on it) to change the window, and drag a block onto another to move it there.
+ * The number boxes and arrow buttons in the editor do the same for anyone who cannot drag.
  *
  * <p>A resize captures the pointer on the edge, so the browser sends every move, release or cancel (such as a touch
  * turning into a scroll) to it and nothing is left listening afterwards.
  */
-export function DayTimeline({ spans, startMinute, readOnly, onResize, onMove }: Props) {
-  const barRef = useRef<HTMLDivElement>(null);
+export function DayTimeline({
+  spans, summaries, startMinute, readOnly, openIndex, onOpen, onResize, onMove, editor,
+}: Props) {
   const resizeRef = useRef<ResizeDrag | null>(null);
   const [resizing, setResizing] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropOn, setDropOn] = useState<number | null>(null);
-  const total = Math.max(1, spans.reduce((sum, s) => sum + s.windowMinutes, 0));
   // Each span's start: the day's start plus the windows before it
   const starts = spans.map((_, i) => startMinute + spans.slice(0, i).reduce((sum, s) => sum + s.windowMinutes, 0));
+  const folded = editor !== undefined && openIndex !== null;
 
   const setWindow = (index: number, minutes: number) => {
     const next = Math.min(MAX_SPAN_MINUTES, Math.max(MIN_SPAN_MINUTES, minutes));
@@ -59,18 +84,14 @@ export function DayTimeline({ spans, startMinute, readOnly, onResize, onMove }: 
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    // The scale is fixed when the drag starts, so the bar growing under the pointer does not run away from it
-    const width = barRef.current?.getBoundingClientRect().width || 1;
-    resizeRef.current = {
-      index, startX: event.clientX, startWindow: spans[index].windowMinutes, minutesPerPixel: total / width,
-    };
+    resizeRef.current = { index, startY: event.clientY, startHeight: Math.max(MIN_BLOCK_PIXELS, spans[index].windowMinutes * PIXELS_PER_MINUTE) };
     setResizing(true);
   };
 
   const moveResize = (event: PointerEvent<HTMLDivElement>) => {
     const drag = resizeRef.current;
     if (!drag) return;
-    setWindow(drag.index, snapMinutes(drag.startWindow + (event.clientX - drag.startX) * drag.minutesPerPixel));
+    setWindow(drag.index, snapMinutes((drag.startHeight + event.clientY - drag.startY) / PIXELS_PER_MINUTE));
   };
 
   const endResize = () => {
@@ -80,12 +101,22 @@ export function DayTimeline({ spans, startMinute, readOnly, onResize, onMove }: 
 
   const keyResize = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
     const window = spans[index].windowMinutes;
-    if (event.key === 'ArrowRight') {
+    if (event.key === 'ArrowDown') {
       event.preventDefault();
       setWindow(index, (Math.floor(window / SNAP_MINUTES) + 1) * SNAP_MINUTES);
-    } else if (event.key === 'ArrowLeft') {
+    } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setWindow(index, (Math.ceil(window / SNAP_MINUTES) - 1) * SNAP_MINUTES);
+    }
+  };
+
+  const keyBlock = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onOpen(openIndex === index ? null : index);
+    } else if (event.key === 'Escape' && openIndex !== null) {
+      onOpen(null);
     }
   };
 
@@ -102,62 +133,98 @@ export function DayTimeline({ spans, startMinute, readOnly, onResize, onMove }: 
   };
 
   return (
-    <div
-      ref={barRef}
-      role="group"
-      aria-label="Day timeline"
-      className="flex w-full overflow-hidden rounded-md border bg-muted/40"
-    >
+    <div role="group" aria-label="Day timeline" className="flex flex-col gap-1">
       {spans.map((span, index) => {
         const label = span.name || SPAN_DEFAULTS[span.type].label;
+        const summary = summaries[index];
+        const open = openIndex === index;
+        const showEditor = open && editor !== undefined;
+        const mini = folded && !open;
         return (
-          <div
-            key={index}
-            style={{ width: `${(span.windowMinutes / total) * 100}%` }}
-            draggable={!readOnly && !resizing}
-            onDragStart={e => startMove(e, index)}
-            onDragOver={e => {
-              if (dragFrom === null || !e.dataTransfer.types.includes(SPAN_DRAG_TYPE)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = 'move';
-              setDropOn(index);
-            }}
-            onDragLeave={() => setDropOn(current => (current === index ? null : current))}
-            onDrop={e => {
-              e.preventDefault();
-              if (dragFrom !== null && dragFrom !== index) onMove(dragFrom, index);
-              endMove();
-            }}
-            onDragEnd={endMove}
-            className={cn(
-              'relative border-r bg-primary/15 px-2 py-1 text-xs last:border-r-0',
-              !readOnly && 'cursor-grab',
-              dropOn === index && dragFrom !== index && 'bg-primary/30',
-              dragFrom === index && 'opacity-50',
-            )}
-          >
-            <div className="truncate font-medium">{label}</div>
-            <div className="truncate text-muted-foreground">{formatMinute(starts[index])}</div>
-            {!readOnly && (
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label={`Change the length of ${label}`}
-                aria-valuenow={span.windowMinutes}
-                aria-valuetext={`${span.windowMinutes} minutes`}
-                aria-valuemin={MIN_SPAN_MINUTES}
-                aria-valuemax={MAX_SPAN_MINUTES}
-                tabIndex={0}
-                draggable={false}
-                onPointerDown={e => startResize(e, index)}
-                onPointerMove={moveResize}
-                onPointerUp={endResize}
-                onPointerCancel={endResize}
-                onLostPointerCapture={endResize}
-                onKeyDown={e => keyResize(e, index)}
-                className="absolute right-0 top-0 h-full w-2 touch-none cursor-col-resize bg-primary/40 hover:bg-primary focus-visible:bg-primary"
-              />
-            )}
+          <div key={index} className="flex gap-3">
+            <div className="w-12 shrink-0 pt-2 text-xs tabular-nums text-muted-foreground">{formatMinute(starts[index])}</div>
+            <div
+              style={showEditor ? undefined : {
+                minHeight: mini ? undefined : Math.max(MIN_BLOCK_PIXELS, span.windowMinutes * PIXELS_PER_MINUTE),
+              }}
+              draggable={!readOnly && !resizing && !showEditor}
+              onDragStart={e => startMove(e, index)}
+              onDragOver={e => {
+                if (dragFrom === null || !e.dataTransfer.types.includes(SPAN_DRAG_TYPE)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDropOn(index);
+              }}
+              onDragLeave={() => setDropOn(current => (current === index ? null : current))}
+              onDrop={e => {
+                e.preventDefault();
+                if (dragFrom !== null && dragFrom !== index) onMove(dragFrom, index);
+                endMove();
+              }}
+              onDragEnd={endMove}
+              className={cn(
+                'relative min-w-0 flex-1 rounded-md border px-3 text-left text-sm',
+                mini ? 'py-1.5' : 'py-2',
+                TYPE_COLOURS[span.type],
+                !readOnly && !showEditor && 'cursor-grab',
+                open && 'ring-2 ring-primary',
+                dropOn === index && dragFrom !== index && 'ring-2 ring-primary/60',
+                dragFrom === index && 'opacity-50',
+              )}
+            >
+              {showEditor ? (
+                <div
+                  role="group"
+                  aria-label={label}
+                  className="space-y-3 cursor-auto"
+                  onKeyDown={e => { if (e.key === 'Escape') onOpen(null); }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <b>{label}</b>
+                    <button type="button" className="text-xs underline" onClick={() => onOpen(null)}>Close</button>
+                  </div>
+                  {editor}
+                </div>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={open}
+                  aria-label={label}
+                  aria-describedby={`span-summary-${index}`}
+                  onClick={() => onOpen(open ? null : index)}
+                  onKeyDown={e => keyBlock(e, index)}
+                  className={cn('min-w-0', mini && 'flex flex-wrap items-baseline gap-x-2')}
+                >
+                  <div className="truncate font-medium">{label}</div>
+                  <div id={`span-summary-${index}`} className="min-w-0">
+                    {summary?.classes && <div className="truncate">{summary.classes}</div>}
+                    {!mini && summary?.rules && <div className="truncate text-xs text-muted-foreground">{summary.rules}</div>}
+                  </div>
+                </div>
+              )}
+              {!readOnly && !showEditor && !mini && (
+                <div
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label={`Change the length of ${label}`}
+                  aria-valuenow={span.windowMinutes}
+                  aria-valuetext={`${span.windowMinutes} minutes`}
+                  aria-valuemin={MIN_SPAN_MINUTES}
+                  aria-valuemax={MAX_SPAN_MINUTES}
+                  tabIndex={0}
+                  draggable={false}
+                  onClick={e => e.stopPropagation()}
+                  onPointerDown={e => startResize(e, index)}
+                  onPointerMove={moveResize}
+                  onPointerUp={endResize}
+                  onPointerCancel={endResize}
+                  onLostPointerCapture={endResize}
+                  onKeyDown={e => keyResize(e, index)}
+                  className="absolute bottom-0 left-0 h-3 w-full touch-none cursor-row-resize bg-primary/30 hover:bg-primary focus-visible:bg-primary"
+                />
+              )}
+            </div>
           </div>
         );
       })}

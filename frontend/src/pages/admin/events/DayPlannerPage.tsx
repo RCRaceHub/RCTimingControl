@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import PageLoading from '@/components/PageLoading';
@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAdminEventDetail } from '@/hooks/admin/useAdminEvents';
@@ -17,43 +16,18 @@ import { useRacingClasses } from '@/hooks/admin/useAdminEventClasses';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice } from '@/hooks/admin/useAdminDayPlan';
 import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
-import { defaultTimedConfig } from '@/pages/admin/formats/formatDefaults';
-import type { DayPlanDayDto, DayPlanGroupDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
+import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
+import { spanSummary } from './daySpanSummary';
+import { SpanEditor } from './SpanEditor';
 import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
-
-/** A choice of two or more, with the current one shown, as in the control options wireframe (D1). */
-function Segmented<T extends string | boolean>({ value, options, onChange, label, disabled }: {
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex rounded-md border border-input overflow-hidden text-sm">
-      {options.map(option => (
-        <button
-          key={String(option.value)}
-          type="button"
-          disabled={disabled}
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={cn('px-3 py-1.5', option.value === value ? 'bg-primary text-primary-foreground' : 'bg-background')}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /**
  * The experimental day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from
@@ -74,6 +48,10 @@ export default function DayPlannerPage() {
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
+  // The span whose editor is open, in the shown day; null when none is
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // On a wide window the editor sits beside the timeline, on a narrow one inside the block
+  const wide = useMediaQuery('(min-width: 1024px)');
   const saved = plan.data && plan.data.days.length > 0 ? plan.data.days : [EMPTY_DAY];
   const days = edited ?? saved;
   const dirty = edited !== null;
@@ -121,10 +99,20 @@ export default function DayPlannerPage() {
         autoAdvance: true, countEarlierDays: false, groups: [],
       }],
     });
-  const changeGroup = (spanIndex: number, groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
-    changeSpan(spanIndex, {
-      groups: day.spans[spanIndex].groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)),
-    });
+  const openSpan = openIndex !== null && openIndex < day.spans.length ? openIndex : null;
+  const summaries = day.spans.map(span => spanSummary(span, id => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`));
+  const editor = openSpan === null ? null : (
+    <SpanEditor
+      span={day.spans[openSpan]}
+      spanIndex={openSpan}
+      spanCount={day.spans.length}
+      eventClasses={eventClasses}
+      readOnly={readOnly}
+      onChange={patch => changeSpan(openSpan, patch)}
+      onMove={by => { moveSpan(openSpan, by); setOpenIndex(openSpan + by); }}
+      onRemove={() => { changeDay({ spans: day.spans.filter((_, i) => i !== openSpan) }); setOpenIndex(null); }}
+    />
+  );
 
   const onSave = () =>
     save.mutate(days, {
@@ -165,7 +153,7 @@ export default function DayPlannerPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-1 mb-2">
           <Link to={`/admin/events/${eventId}`}><ArrowLeft className="h-4 w-4 mr-1" />Back to event</Link>
@@ -179,17 +167,17 @@ export default function DayPlannerPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         {days.map((_, i) => (
-          <Button key={i} size="sm" variant={i === index ? 'default' : 'outline'} onClick={() => setDayIndex(i)}>
+          <Button key={i} size="sm" variant={i === index ? 'default' : 'outline'} onClick={() => { setDayIndex(i); setOpenIndex(null); }}>
             Day {i + 1}
           </Button>
         ))}
         {!readOnly && days.length > 1 && (
-          <Button size="sm" variant="ghost" onClick={() => { change(days.filter((_, i) => i !== index)); setDayIndex(0); }}>
+          <Button size="sm" variant="ghost" onClick={() => { change(days.filter((_, i) => i !== index)); setDayIndex(0); setOpenIndex(null); }}>
             Remove day {index + 1}
           </Button>
         )}
         {!readOnly && (
-          <Button size="sm" variant="outline" onClick={() => { change([...days, { ...EMPTY_DAY }]); setDayIndex(days.length); }}>
+          <Button size="sm" variant="outline" onClick={() => { change([...days, { ...EMPTY_DAY }]); setDayIndex(days.length); setOpenIndex(null); }}>
             <Plus className="h-4 w-4 mr-1" />Add day
           </Button>
         )}
@@ -219,174 +207,42 @@ export default function DayPlannerPage() {
         </CardContent>
       </Card>
 
-      <div className="space-y-3">
-        {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
-        {day.spans.length > 0 && (
-          <DayTimeline
-            spans={day.spans}
-            startMinute={day.startMinute}
-            readOnly={readOnly}
-            onResize={(spanIndex, windowMinutes) => changeDay({ spans: resizeSpan(day.spans, spanIndex, windowMinutes) })}
-            onMove={(from, to) => changeDay({ spans: moveSpanTo(day.spans, from, to) })}
-          />
-        )}
-        {day.spans.map((span, spanIndex) => (
-          <Card key={spanIndex} className={span.type === 'BREAK' ? 'bg-muted' : undefined}>
+      <div className={cn('gap-4', wide && openSpan !== null ? 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start' : 'space-y-3')}>
+        <div className="space-y-3">
+          {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
+          {day.spans.length > 0 && (
+            <DayTimeline
+              spans={day.spans}
+              summaries={summaries}
+              startMinute={day.startMinute}
+              readOnly={readOnly}
+              openIndex={openSpan}
+              onOpen={setOpenIndex}
+              onResize={(spanIndex, windowMinutes) => changeDay({ spans: resizeSpan(day.spans, spanIndex, windowMinutes) })}
+              onMove={(from, to) => {
+                changeDay({ spans: moveSpanTo(day.spans, from, to) });
+                setOpenIndex(null);
+              }}
+              editor={!wide && openSpan !== null ? editor : undefined}
+            />
+          )}
+        </div>
+        {wide && openSpan !== null && (
+          <Card className="sticky top-4">
             <CardContent className="space-y-3 pt-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-28 text-sm">
-                  <b>{formatMinute(layout.spans[spanIndex].start)}</b> to {formatMinute(layout.spans[spanIndex].end)}
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <b>{day.spans[openSpan].name || SPAN_DEFAULTS[day.spans[openSpan].type].label}</b>
+                  <span className="ml-2 text-sm text-muted-foreground">
+                    {formatMinute(layout.spans[openSpan].start)} to {formatMinute(layout.spans[openSpan].end)}
+                  </span>
                 </div>
-                <b>{span.name || SPAN_DEFAULTS[span.type].label}</b>
-                <div className="flex items-center gap-1 ml-auto">
-                  <Label htmlFor={`window-${spanIndex}`} className="text-xs">Window (min)</Label>
-                  <Input
-                    id={`window-${spanIndex}`} type="number" min={0} className="w-20" value={span.windowMinutes}
-                    disabled={readOnly}
-                    onChange={e => changeSpan(spanIndex, { windowMinutes: Math.min(1440, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
-                  />
-                  {!readOnly && (
-                    <>
-                      <Button size="icon" variant="ghost" aria-label="Move up" disabled={spanIndex === 0}
-                        onClick={() => moveSpan(spanIndex, -1)}><ArrowUp className="h-4 w-4" /></Button>
-                      <Button size="icon" variant="ghost" aria-label="Move down" disabled={spanIndex === day.spans.length - 1}
-                        onClick={() => moveSpan(spanIndex, 1)}><ArrowDown className="h-4 w-4" /></Button>
-                      <Button size="icon" variant="ghost" aria-label="Remove span"
-                        onClick={() => changeDay({ spans: day.spans.filter((_, i) => i !== spanIndex) })}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
-                  )}
-                </div>
+                <Button size="sm" variant="ghost" onClick={() => setOpenIndex(null)}>Close</Button>
               </div>
-
-              {span.type !== 'BREAK' && (
-                <>
-                  <div className="flex flex-wrap gap-6">
-                    <div className="space-y-1">
-                      <div className="text-xs uppercase text-muted-foreground">Heat order</div>
-                      <Segmented label="Heat order" value={span.interlaced} disabled={readOnly}
-                        options={[{ value: true, label: 'Interlaced' }, { value: false, label: 'One group after the other' }]}
-                        onChange={interlaced => changeSpan(spanIndex, { interlaced })} />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-xs uppercase text-muted-foreground">When this span ends</div>
-                      <Segmented label="When this span ends" value={span.autoAdvance} disabled={readOnly}
-                        options={[{ value: true, label: 'Carry straight on' }, { value: false, label: 'Wait for me' }]}
-                        onChange={autoAdvance => changeSpan(spanIndex, { autoAdvance })} />
-                    </div>
-                  </div>
-
-                  {span.type === 'SEEDED_PRACTICE' && (
-                    <div className="flex flex-wrap items-end gap-6">
-                      <div className="space-y-1">
-                        <Label htmlFor={`heat-minutes-${spanIndex}`} className="text-xs">Practice heat length (min)</Label>
-                        <Input id={`heat-minutes-${spanIndex}`} type="number" min={1} max={240} className="w-24"
-                          placeholder="Class rules" value={span.heatMinutes ?? ''} disabled={readOnly}
-                          onChange={e => {
-                            const n = Math.round(Number(e.target.value));
-                            changeSpan(spanIndex, { heatMinutes: e.target.value === '' || !n ? null : Math.min(240, Math.max(1, n)) });
-                          }} />
-                      </div>
-                      <div className="space-y-1">
-                        <div className="text-xs uppercase text-muted-foreground">Practice start</div>
-                        <Segmented label="Practice start" value={span.startType ?? 'DEFAULT'} disabled={readOnly}
-                          options={[{ value: 'DEFAULT', label: 'Class rules' }, { value: 'STAGGER', label: 'Staggered' },
-                            { value: 'GRID', label: 'Grid' }, { value: 'ROLLING', label: 'Rolling' }]}
-                          onChange={v => changeSpan(spanIndex, { startType: v === 'DEFAULT' ? null : v })} />
-                      </div>
-                    </div>
-                  )}
-
-                  {span.groups.map((group, groupIndex) => (
-                    <div key={groupIndex} className="rounded-md border p-3 space-y-2">
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div className="space-y-1">
-                          <Label htmlFor={`group-name-${spanIndex}-${groupIndex}`} className="text-xs">Group name</Label>
-                          <Input id={`group-name-${spanIndex}-${groupIndex}`} className="w-40" value={group.name}
-                            disabled={readOnly} onChange={e => changeGroup(spanIndex, groupIndex, { name: e.target.value })} />
-                        </div>
-                        <div className="space-y-1">
-                          <Label htmlFor={`group-rounds-${spanIndex}-${groupIndex}`} className="text-xs">Rounds</Label>
-                          <Input id={`group-rounds-${spanIndex}-${groupIndex}`} type="number" min={1} max={10} className="w-20"
-                            value={group.rounds} disabled={readOnly}
-                            onChange={e => changeGroup(spanIndex, groupIndex, { rounds: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
-                        </div>
-                        {!readOnly && (
-                          <Button size="sm" variant="ghost" className="ml-auto"
-                            onClick={() => changeSpan(spanIndex, { groups: span.groups.filter((_, i) => i !== groupIndex) })}>
-                            Remove group
-                          </Button>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Classes in a group share the group's rules. Each races its own heats and has its own result.
-                      </p>
-                      <div className="flex flex-wrap gap-4">
-                        {eventClasses.map(ec => (
-                          <label key={ec.id} className="flex items-center gap-2 text-sm">
-                            <Checkbox
-                              checked={group.eventClassIds.includes(ec.id)} disabled={readOnly}
-                              onCheckedChange={checked => {
-                                const eventClassIds = checked
-                                  ? [...group.eventClassIds, ec.id]
-                                  : group.eventClassIds.filter(id => id !== ec.id);
-                                // Mixing needs two or more classes, so a group down to one stops being mixed
-                                changeGroup(spanIndex, groupIndex, {
-                                  eventClassIds,
-                                  mixClasses: eventClassIds.length > 1 && group.mixClasses,
-                                });
-                              }}
-                            />
-                            {ec.name}
-                          </label>
-                        ))}
-                      </div>
-                      <div className="space-y-2 rounded-md bg-muted/40 p-2">
-                        <div className="text-xs uppercase text-muted-foreground">Rules for this group</div>
-                        {group.rules ? (
-                          <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
-                            <FormatConfigFields
-                              value={group.rules}
-                              onChange={rules => changeGroup(spanIndex, groupIndex, { rules })}
-                            />
-                          </fieldset>
-                        ) : (
-                          <div className="flex items-center gap-3 text-sm">
-                            <span className="text-muted-foreground">No rules yet, so its classes keep the format they already have.</span>
-                            {!readOnly && (
-                              <Button size="sm" variant="outline"
-                                onClick={() => changeGroup(spanIndex, groupIndex, { rules: defaultTimedConfig() })}>
-                                Set the rules
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      {group.eventClassIds.length > 1 && (
-                        <label className="flex items-center gap-2 text-sm">
-                          <Checkbox
-                            checked={group.mixClasses} disabled={readOnly}
-                            onCheckedChange={checked => changeGroup(spanIndex, groupIndex, { mixClasses: checked === true })}
-                          />
-                          Race these classes together (mixed heats)
-                        </label>
-                      )}
-                    </div>
-                  ))}
-                  {!readOnly && (
-                    <Button size="sm" variant="outline"
-                      onClick={() => changeSpan(spanIndex, {
-                        groups: [...span.groups, { name: `Group ${span.groups.length + 1}`, rounds: 1, mixClasses: false, eventClassIds: [], rules: null }],
-                      })}>
-                      <Plus className="h-4 w-4 mr-1" />Add class group
-                    </Button>
-                  )}
-                </>
-              )}
+              {editor}
             </CardContent>
           </Card>
-        ))}
+        )}
       </div>
 
       <ClassSpanGrid
