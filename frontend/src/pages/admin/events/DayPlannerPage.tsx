@@ -20,7 +20,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType } from '@/lib/adminApi';
+import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { MeetingOverview } from './MeetingOverview';
@@ -48,6 +48,8 @@ export default function DayPlannerPage() {
   const [maxCars, setMaxCars] = useState(10);
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
+  // Class formats changed and not saved, by event class id; null shows the saved ones
+  const [editedFormats, setEditedFormats] = useState<Record<number, RaceFormatConfig> | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
   // The span whose editor is open, in the shown day; null when none is
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -55,7 +57,8 @@ export default function DayPlannerPage() {
   const wide = useMediaQuery('(min-width: 1024px)');
   const saved = plan.data && plan.data.days.length > 0 ? plan.data.days : [EMPTY_DAY];
   const days = edited ?? saved;
-  const dirty = edited !== null;
+  const classFormats = { ...(plan.data?.classFormats ?? {}), ...(editedFormats ?? {}) };
+  const dirty = edited !== null || editedFormats !== null;
 
   if (experimental.isLoading || event.isLoading || plan.isLoading) return <PageLoading />;
   if (experimental.isError) {
@@ -101,7 +104,8 @@ export default function DayPlannerPage() {
       }],
     });
   const openSpan = openIndex !== null && openIndex < day.spans.length ? openIndex : null;
-  const summaries = day.spans.map(span => spanSummary(span, id => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`));
+  const summaries = day.spans.map(span => spanSummary(
+    span, id => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`, id => classFormats[id]));
   const editor = openSpan === null ? null : (
     <SpanEditor
       span={day.spans[openSpan]}
@@ -109,6 +113,8 @@ export default function DayPlannerPage() {
       spanCount={day.spans.length}
       eventClasses={eventClasses}
       readOnly={readOnly}
+      classFormats={classFormats}
+      onChangeClassFormat={(id, format) => setEditedFormats(current => ({ ...(current ?? {}), [id]: format }))}
       onChange={patch => changeSpan(openSpan, patch)}
       onMove={by => { moveSpan(openSpan, by); setOpenIndex(openSpan + by); }}
       onRemove={() => { changeDay({ spans: day.spans.filter((_, i) => i !== openSpan) }); setOpenIndex(null); }}
@@ -116,9 +122,14 @@ export default function DayPlannerPage() {
   );
 
   const onSave = () =>
-    save.mutate(days, {
+    save.mutate({
+      // A class carries its format now, so a group keeps no rules of its own
+      days: days.map(d => ({ ...d, spans: d.spans.map(sp => ({ ...sp, groups: sp.groups.map(g => ({ ...g, rules: null })) })) })),
+      classFormats,
+    }, {
       onSuccess: () => {
         setEdited(null);
+        setEditedFormats(null);
         toast.success('Day plan saved');
       },
       onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the day plan.'),

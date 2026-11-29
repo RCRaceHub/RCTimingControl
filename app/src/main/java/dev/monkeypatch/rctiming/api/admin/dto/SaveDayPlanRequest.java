@@ -8,12 +8,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * The whole day plan as the planner screen saves it (#873). The plan is replaced in one go, so the screen sends every
  * day, span and group each time; ids are not sent because the plan is rewritten.
  */
-public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days) {
+public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days, Map<Long, RaceFormatConfig> classFormats) {
 
     public record Day(String planDate, int startMinute, @NotNull @Valid List<@NotNull @Valid Span> spans) {}
 
@@ -35,7 +36,7 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
                         s.windowMinutes(), s.gapSeconds(), s.interlaced(), s.autoAdvance(), s.countEarlierDays(),
                         s.heatMinutes(), s.startType(),
                         s.groups() == null ? List.of() : s.groups().stream().map(g -> new DayPlanSpec.Group(
-                                g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList());
+                                g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList(), classFormats);
     }
 
     private static SpanType spanType(String name) {

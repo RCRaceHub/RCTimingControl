@@ -51,7 +51,9 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
                 .containsExactly(SpanType.QUALIFYING, SpanType.BREAK, SpanType.FINALS);
         DayPlanView.Group group = day.spans().get(0).groups().get(0);
         assertThat(group.eventClassIds()).containsExactlyInAnyOrder(a, b);
-        assertThat(group.group().getRules()).isEqualTo(RULES);
+        // The rules a group was saved with move onto its classes, and the group keeps none
+        assertThat(group.group().getRules()).isNull();
+        assertThat(view.classFormats()).containsEntry(a, RULES).containsEntry(b, RULES);
         assertThat(day.spans().get(0).span().isInterlaced()).isTrue();
         assertThat(group.group().isMixClasses()).isFalse();
         assertThat(group.group().getRounds()).isEqualTo(1);
@@ -115,7 +117,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void rulesTheFormatsPageWouldRefuseAreRefusedAndAClassWithTwoDifferentRulesIsReported() {
+    void rulesTheFormatsPageWouldRefuseAreRefusedAndAClassWithTwoDifferentRulesIsRefused() {
         Long eventId = newEvent();
         Long a = newEventClass(eventId);
         BumpUpConfig tooManyRounds = new BumpUpConfig(3, 5, 2, 10, 3, StartType.GRID, StartType.GRID,
@@ -125,13 +127,39 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
                         List.of(new DayPlanSpec.Group("G1", 1, false, List.of(a), tooManyRounds)))))))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Rounds of finals");
 
-        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 span(SpanType.QUALIFYING, 60, List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))),
                 span(SpanType.FINALS, 60, List.of(new DayPlanSpec.Group("F", 1, false, List.of(a),
-                        new TimedRaceConfig(9, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0))))))))); 
+                        new TimedRaceConfig(9, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0))))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("two groups with different rules");
+    }
 
-        assertThat(service.problems(eventId)).contains(
-                "1 class is in more than one group with different rules; a class runs to one set of rules");
+    @Test
+    void aClassFormatSavedWithThePlanReplacesTheClassSnapshotAndItsOverride() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        TimedRaceConfig edited = new TimedRaceConfig(8, StartType.ROLLING, QualifyingType.FASTEST_LAP, 1, 0);
+
+        DayPlanView view = service.replace(eventId, new DayPlanSpec(
+                List.of(new DayPlanSpec.Day(null, 540, List.of(span(SpanType.QUALIFYING, 60,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), null)))))),
+                java.util.Map.of(a, edited)));
+
+        assertThat(view.classFormats()).containsEntry(a, edited);
+        EventClass saved = eventClassRepository.findById(a).orElseThrow();
+        assertThat(saved.getConfigSnapshot()).isEqualTo(edited);
+        assertThat(saved.getConfigOverride()).isNull();
+        assertThat(saved.getTemplateId()).isNull();
+    }
+
+    @Test
+    void aFormatForAClassOfAnotherEventIsRefused() {
+        Long eventId = newEvent();
+        Long other = newEventClass(newEvent());
+
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(
+                List.of(new DayPlanSpec.Day(null, 540, List.of())), java.util.Map.of(other, RULES))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not in this event");
     }
 
     @Test

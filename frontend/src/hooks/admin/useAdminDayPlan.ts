@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type DayPlanDayDto } from '@/lib/adminApi';
+import { adminApi, type DayPlanDayDto, type RaceFormatConfig } from '@/lib/adminApi';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from './adminQueryKeys';
 
@@ -12,11 +12,12 @@ export function useDayPlan(eventId: number) {
   });
 }
 
-/** Saves the whole plan (race director or admin) and shows the server's copy. */
+/** Saves the whole plan and the classes' formats (race director or admin) and shows the server's copy. */
 export function useSaveDayPlan(eventId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (days: DayPlanDayDto[]) => adminApi.dayPlan.save(eventId, days),
+    mutationFn: (vars: { days: DayPlanDayDto[]; classFormats: Record<number, RaceFormatConfig> }) =>
+      adminApi.dayPlan.save(eventId, vars.days, vars.classFormats),
     onSuccess: (plan) => queryClient.setQueryData(adminQueryKeys.dayPlan.forEvent(eventId), plan),
   });
 }

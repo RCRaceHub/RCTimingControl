@@ -2,24 +2,24 @@
 
 With the **Day planner** switched on (admin menu, **Experimental**), an event has a **Plan the day** button. This guide shows the usual ways to lay a day out, with an example of each. The screen itself is explained step by step in the [user manual](user-manual.md#experimental-features). Everything here works without RaceHub; what RaceHub adds is at the end.
 
-A day is a row of **spans**, in running order: free practice, seeded practice, qualifying, finals, a one-off race and breaks. Each span can hold **class groups**: classes that share one set of rules. Setting up a day is two steps. First lay out the spans and give each a target time. Then put the classes into groups and set the rules for each group. Save the plan, then press **Generate heats and finals** and race control runs the day from the run order.
+A day is a row of **spans**, in running order: free practice, seeded practice, qualifying, finals, a one-off race and breaks. Each span can hold **class groups**: classes that race in it together. Setting up a day is two steps. First lay out the spans and give each a target time. Then put the classes into groups. A class has one race format for the event, and each span shows and edits only the part of it that applies: a qualifying span shows how qualifying runs, a finals span how the finals run, and a practice span shows none. Save the plan, then press **Generate heats and finals** and race control runs the day from the run order.
 
 ## One class, one rule set, qualifying then finals
 
 The simplest day.
 
 1. Add a **Qualifying** span and a **Finals** span.
-2. In each, press **Add class group**, tick the class and press **Set the rules**. Use the same rules for both if you like, or give the finals their own.
+2. In each, press **Add class group** and tick the class. The span shows the class's qualifying or finals settings to change.
 3. Save, set the most cars in a heat and generate.
 
 The **Classes by span** grid under the spans shows the class against both spans. A class that no qualifying span, or no finals span, holds is marked **Needs a group**; a class needs one of each, not one on every day, and the plan lists it under **Still to do** until you place it.
 
-## Several groups with different rules
+## Several groups with different formats
 
-Say 2WD and 4WD race on one rule set, and e-buggy races on its own with longer heats.
+Say 2WD and 4WD race on one format, and e-buggy races on its own with longer heats.
 
 1. In the qualifying span add two groups, for example "2WD and 4WD" and "E-buggy". Tick 2WD and 4WD in the first and e-buggy in the second.
-2. Set each group's rules. E-buggy can have its own heat length, start type and scoring, and its own finals style in the finals span.
+2. Open each class's settings in the span. E-buggy can have its own heat length, start type and scoring, and its own finals style in the finals span. Classes in a group that share a format show one set of settings; a class that differs shows its own under its name. To change a class's format type (Timed, Bump Up, Points Finals, Shikabane), pick it in the **Format** box and say whether to start from the new format's settings or keep the ones both formats share. Changes are saved with the plan and change the class's event format, not the template it started from.
 3. Do the same in the finals span.
 
 By default each class in a group still races its own heats and has its own result; the group only shares rules. Tick **Race these classes together** to mix them into shared heats (a driver entered in two classes of a mixed group is refused).

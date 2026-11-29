@@ -27,8 +27,8 @@ describe('spanSummary', () => {
 
   it('names the formats of a qualifying span', () => {
     const result = spanSummary(span({
-      groups: [{ name: 'A', rounds: 3, mixClasses: false, eventClassIds: [1], rules: { type: 'BUMP_UP' } as never }],
-    }), name);
+      groups: [{ name: 'A', rounds: 3, mixClasses: false, eventClassIds: [1], rules: null }],
+    }), name, () => ({ type: 'BUMP_UP' }) as never);
 
     expect(result.rules).toBe('Bump-up · 60 min');
   });

@@ -262,7 +262,11 @@ public class PlannedRoundGenerator {
                     continue;
                 }
                 classIds.add(classId);
-                if (group.group().getRules() instanceof PointsFinalsConfig points) {
+                // The finals count is the class's own format now that the planner edits it there; a group still
+                // holding rules (a plan saved earlier) wins as it did before
+                RaceFormatConfig format = group.group().getRules() != null ? group.group().getRules()
+                        : eventClassRepository.findById(classId).map(raceFormatService::getEffectiveConfig).orElse(null);
+                if (format instanceof PointsFinalsConfig points) {
                     overrides.add(new ClassFinalsConfig(classId, points.finalsCount()));
                 }
             }

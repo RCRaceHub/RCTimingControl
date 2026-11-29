@@ -5,12 +5,15 @@ import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * An event's day plan as the planner screen reads it (#873): the days, spans and class groups with their ids, and
- * {@code problems}, what is still missing before heats can be made, in words.
+ * {@code problems}, what is still missing before heats can be made, in words, and {@code classFormats}, the race
+ * format each event class runs to by event class id (the planner shows each span's slice of it and saves edits to it).
  */
-public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems) {
+public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems,
+                         Map<Long, RaceFormatConfig> classFormats) {
 
     /** One day; {@code startMinute} is minutes after midnight. */
     public record DayDto(int dayNumber, String planDate, int startMinute, List<SpanDto> spans) {}
@@ -35,6 +38,6 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems)
                         span.groups().stream().map(g -> new GroupDto(g.group().getId(), g.group().getName(),
                                 g.group().getRounds(), g.group().isMixClasses(), g.eventClassIds(), g.group().getRules())).toList())).toList()))
                 .toList();
-        return new DayPlanDto(view.eventId(), days, problems);
+        return new DayPlanDto(view.eventId(), days, problems, view.classFormats());
     }
 }
