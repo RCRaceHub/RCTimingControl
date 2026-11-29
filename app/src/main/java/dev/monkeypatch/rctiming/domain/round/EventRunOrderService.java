@@ -12,6 +12,7 @@ import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,8 @@ public class EventRunOrderService {
     private final EventClassRepository eventClassRepository;
     private final RacingClassRepository racingClassRepository;
     private final AuditService audit;
+    private final PlannedRoundGenerator plannedRoundGenerator;
+    private final ExperimentalSettingsService experimental;
 
     public EventRunOrderService(RoundGeneratorService roundGeneratorService,
                                 BumpUpSeedingService bumpUpSeedingService,
@@ -41,7 +44,9 @@ public class EventRunOrderService {
                                 EventRepository eventRepository,
                                 EventClassRepository eventClassRepository,
                                 RacingClassRepository racingClassRepository,
-                                AuditService audit) {
+                                AuditService audit,
+                                PlannedRoundGenerator plannedRoundGenerator,
+                                ExperimentalSettingsService experimental) {
         this.roundGeneratorService = roundGeneratorService;
         this.bumpUpSeedingService = bumpUpSeedingService;
         this.qualifyingStandingsService = qualifyingStandingsService;
@@ -49,6 +54,8 @@ public class EventRunOrderService {
         this.eventClassRepository = eventClassRepository;
         this.racingClassRepository = racingClassRepository;
         this.audit = audit;
+        this.plannedRoundGenerator = plannedRoundGenerator;
+        this.experimental = experimental;
     }
 
     /**
@@ -66,6 +73,38 @@ public class EventRunOrderService {
         Event event = eventRepository.getOrThrow(request.eventId());
         roundGeneratorService.regenerate(request);
         recordGenerated(actor, event, request, "RUN_ORDER_REGENERATED", "Regenerated");
+    }
+
+    /**
+     * Generates the event's practice and qualifying heats and its empty finals from its day plan, via
+     * {@link PlannedRoundGenerator}, and records {@code RUN_ORDER_GENERATED}. With {@code replace} an existing run
+     * order that has not started is thrown away first, in the same transaction, so a refused plan leaves it as it was.
+     *
+     * @return the number of races made
+     * @throws StateConflictException (HTTP 409) when the day planner switch is off, the event already has a run order
+     *                                and {@code replace} is false, or the existing one has started
+     */
+    public int generateFromPlan(Actor actor, Long eventId, int maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
+        if (!experimental.get().dayPlanner()) {
+            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
+                    + "Experimental features");
+        }
+        Event event = eventRepository.getOrThrow(eventId);
+        if (replace) {
+            roundGeneratorService.clearRunOrder(eventId);
+        }
+        int races = plannedRoundGenerator.generate(eventId, maxCarsPerHeat, minCarsPerHeat);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("fromDayPlan", true);
+        after.put("maxCarsPerHeat", maxCarsPerHeat);
+        after.put("minCarsPerHeat", minCarsPerHeat);
+        after.put("races", races);
+        audit.entry(actor, replace ? "RUN_ORDER_REGENERATED" : "RUN_ORDER_GENERATED")
+                .entity("event", event.getId()).event(event.getId())
+                .summary((replace ? "Regenerated" : "Generated") + " the run order for " + event.getName()
+                        + " from its day plan: " + races + " races, up to " + maxCarsPerHeat + " cars a heat")
+                .after(after).record();
+        return races;
     }
 
     private void recordGenerated(Actor actor, Event event, RoundGenerationRequest request, String action, String verb) {

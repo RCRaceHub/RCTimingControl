@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   experimental: vi.fn(),
   event: vi.fn(),
   plan: vi.fn(),
+  generate: vi.fn(),
 }));
 
 vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
@@ -16,6 +17,7 @@ vi.mock('@/hooks/admin/useAdminEventClasses', () => ({ useRacingClasses: () => (
 vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useDayPlan: mocks.plan,
   useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useGenerateFromPlan: () => ({ mutate: mocks.generate, isPending: false }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
@@ -62,6 +64,16 @@ describe('DayPlannerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Set the rules' }));
 
     expect(screen.queryByText(/No rules yet/)).not.toBeInTheDocument();
+  });
+
+  it('asks before making the heats and sends the heat size', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate heats and finals' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
+
+    await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
+    expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: 10, replace: false });
   });
 
   it('says the planner is switched off when the experimental switch is off', () => {

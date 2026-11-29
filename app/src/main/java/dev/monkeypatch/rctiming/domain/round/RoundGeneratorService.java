@@ -97,7 +97,27 @@ public class RoundGeneratorService {
      *                                a confirmed entry (checked before anything is deleted)
      */
     public void regenerate(RoundGenerationRequest request) {
-        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(request.eventId());
+        List<Round> rounds = unstartedRunOrder(request.eventId());
+        GenerationPlan plan = buildPlan(request);
+        rounds.forEach(roundRepository::delete);
+        plan.persist();
+    }
+
+    /**
+     * Throws away the event's run order so a new one can be generated, under the same refusals as
+     * {@link #regenerate}. Used by the day planner's regenerate, which then generates from the plan in the same
+     * transaction, so a refused generation puts the old run order back.
+     *
+     * @throws StateConflictException if a race of the event has been called, started or finished, or has penalties,
+     *                                incidents, marshal laps or transponder links recorded against it
+     */
+    public void clearRunOrder(Long eventId) {
+        unstartedRunOrder(eventId).forEach(roundRepository::delete);
+    }
+
+    /** The event's rounds, once checked that none of its races has started or has records against it. */
+    private List<Round> unstartedRunOrder(Long eventId) {
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
         for (Round round : rounds) {
             for (Race race : raceRepository.findByRoundIdOrderBySequenceInRound(round.getId())) {
                 if (race.getStatus() != RaceStatus.PENDING) {
@@ -106,14 +126,12 @@ public class RoundGeneratorService {
                 }
             }
         }
-        if (raceRepository.hasRecordsAgainstEventRaces(request.eventId())) {
+        if (raceRepository.hasRecordsAgainstEventRaces(eventId)) {
             throw new StateConflictException(
                     "The run order can't be regenerated while its races have penalties, incidents, marshal laps "
                             + "or transponder links recorded against them");
         }
-        GenerationPlan plan = buildPlan(request);
-        rounds.forEach(roundRepository::delete);
-        plan.persist();
+        return rounds;
     }
 
     /**

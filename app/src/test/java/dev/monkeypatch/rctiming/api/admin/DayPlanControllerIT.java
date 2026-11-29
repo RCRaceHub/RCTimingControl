@@ -69,6 +69,29 @@ class DayPlanControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void generatingNeedsTheSwitchOnADirectorAndAPlanWithDrivers() {
+        String url = url(newEvent()) + "/generate";
+        String director = loginAs(Set.of(Role.RACE_DIRECTOR));
+        String referee = loginAs(Set.of(Role.REFEREE));
+        String admin = loginAs(Set.of(Role.ADMIN));
+        Map<String, Object> body = Map.of("maxCarsPerHeat", 10);
+
+        assertThat(exchange(url, HttpMethod.POST, director, body).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(exchange(url, HttpMethod.POST, referee, body).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        exchange("/api/v1/admin/experimental", HttpMethod.PUT, admin, Map.of("dayPlanner", true));
+        try {
+            ResponseEntity<JsonNode> noPlan = exchange(url, HttpMethod.POST, director, body);
+            assertThat(noPlan.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(noPlan.getBody().get("detail").stringValue()).contains("no day plan");
+            assertThat(exchange(url, HttpMethod.POST, director, Map.of("maxCarsPerHeat", 0)).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        } finally {
+            exchange("/api/v1/admin/experimental", HttpMethod.PUT, admin, Map.of("dayPlanner", false));
+        }
+    }
+
+    @Test
     void aMissingEventIs404() {
         String director = loginAs(Set.of(Role.RACE_DIRECTOR));
 

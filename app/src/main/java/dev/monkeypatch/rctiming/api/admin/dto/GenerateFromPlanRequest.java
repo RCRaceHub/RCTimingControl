@@ -1,0 +1,13 @@
+package dev.monkeypatch.rctiming.api.admin.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+
+/**
+ * The body of {@code POST /api/v1/admin/events/{id}/day-plan/generate} and {@code .../regenerate}: how big the
+ * heats are. {@code minCarsPerHeat} is optional and takes the default when null.
+ */
+public record GenerateFromPlanRequest(
+        @Min(1) @Max(64) int maxCarsPerHeat,
+        @Min(1) @Max(64) Integer minCarsPerHeat
+) {}

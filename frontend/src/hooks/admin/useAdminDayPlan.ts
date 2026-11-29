@@ -19,3 +19,16 @@ export function useSaveDayPlan(eventId: number) {
     onSuccess: (plan) => queryClient.setQueryData(adminQueryKeys.dayPlan.forEvent(eventId), plan),
   });
 }
+
+/** Makes the event's heats and finals from its saved plan, or replaces the run order that has not started. */
+export function useGenerateFromPlan(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { maxCarsPerHeat: number; replace: boolean }) =>
+      adminApi.dayPlan.generate(eventId, vars.maxCarsPerHeat, vars.replace),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.all() });
+    },
+  });
+}

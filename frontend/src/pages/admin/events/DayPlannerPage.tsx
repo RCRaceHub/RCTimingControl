@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAdminEventDetail } from '@/hooks/admin/useAdminEvents';
 import { useRacingClasses } from '@/hooks/admin/useAdminEventClasses';
-import { useDayPlan, useSaveDayPlan } from '@/hooks/admin/useAdminDayPlan';
+import { useConfirm } from '@/components/ConfirmDialog';
+import { useDayPlan, useGenerateFromPlan, useSaveDayPlan } from '@/hooks/admin/useAdminDayPlan';
 import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
@@ -64,6 +65,9 @@ export default function DayPlannerPage() {
   const racingClasses = useRacingClasses();
   const plan = useDayPlan(eventId);
   const save = useSaveDayPlan(eventId);
+  const generate = useGenerateFromPlan(eventId);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [maxCars, setMaxCars] = useState(10);
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   const [dayIndex, setDayIndex] = useState(0);
@@ -130,6 +134,22 @@ export default function DayPlannerPage() {
       },
       onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the day plan.'),
     });
+
+  const runGenerate = async (replace: boolean) => {
+    const ok = await confirm({
+      title: replace ? 'Replace the run order?' : 'Make the heats and finals?',
+      description: replace
+        ? 'The existing heats and finals are thrown away and made again from the plan. This only works while no race has been called or started.'
+        : `Heats of up to ${maxCars} cars are made for every class in a practice or qualifying span, and empty finals for the finals spans.`,
+      confirmLabel: replace ? 'Replace' : 'Generate',
+      destructive: replace,
+    });
+    if (!ok) return;
+    generate.mutate({ maxCarsPerHeat: maxCars, replace }, {
+      onSuccess: result => toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`),
+      onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not make the heats.'),
+    });
+  };
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -349,6 +369,30 @@ export default function DayPlannerPage() {
           {save.isPending ? 'Saving…' : 'Save day plan'}
         </Button>
       )}
+
+      {!readOnly && (
+        <div className="rounded-md border p-3 space-y-2">
+          <div className="text-sm font-medium">Make the heats</div>
+          <p className="text-xs text-muted-foreground">
+            Makes the practice and qualifying heats and the empty finals from the saved plan, using each group's rules.
+            Race control then runs them in order. Save the plan first.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="max-cars" className="text-xs">Most cars in a heat</Label>
+              <Input id="max-cars" type="number" min={1} max={64} className="w-24" value={maxCars}
+                onChange={e => setMaxCars(Math.min(64, Math.max(1, Number(e.target.value) || 1)))} />
+            </div>
+            <Button disabled={dirty || generate.isPending} onClick={() => runGenerate(false)}>
+              Generate heats and finals
+            </Button>
+            <Button variant="outline" disabled={dirty || generate.isPending} onClick={() => runGenerate(true)}>
+              Replace the run order
+            </Button>
+          </div>
+        </div>
+      )}
+      {confirmDialog}
     </div>
   );
 }
