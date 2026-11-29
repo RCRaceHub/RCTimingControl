@@ -1,0 +1,133 @@
+package dev.monkeypatch.rctiming.domain.round;
+
+import dev.monkeypatch.rctiming.AbstractIntegrationTest;
+import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.competitor.Competitor;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
+import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
+import dev.monkeypatch.rctiming.domain.dayplan.DayPlanSpec;
+import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
+import dev.monkeypatch.rctiming.domain.entry.Entry;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
+import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
+import dev.monkeypatch.rctiming.domain.event.Event;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.QualifyingType;
+import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
+import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.Round;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Heats made from a saved day plan (#872). */
+class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
+
+    private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
+
+    @Autowired PlannedRoundGenerator generator;
+    @Autowired DayPlanService dayPlans;
+    @Autowired EventRepository eventRepository;
+    @Autowired RacingClassRepository racingClassRepository;
+    @Autowired EventClassRepository eventClassRepository;
+    @Autowired CompetitorRepository competitorRepository;
+    @Autowired EntryRepository entryRepository;
+    @Autowired RoundRepository roundRepository;
+    @Autowired RaceRepository raceRepository;
+
+    @Test
+    void qualifyingRoundsRepeatEachGroupsHeatsAndInterlaceThem() {
+        Long eventId = newEvent();
+        Long big = newClassWithEntries(eventId, 7);   // splits into 2 heats at a maximum of 4 cars
+        Long small = newClassWithEntries(eventId, 3); // one heat
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
+                        new DayPlanSpec.Group("Big", 2, List.of(big), RULES),
+                        new DayPlanSpec.Group("Small", 1, List.of(small), null))))))));
+
+        int races = generator.generate(eventId, 4, 2);
+
+        assertThat(races).isEqualTo(2 * 2 + 1);
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        assertThat(rounds).extracting(Round::getType).containsOnly(RoundType.QUALIFIER);
+        assertThat(rounds).extracting(Round::getRoundNumber).containsExactly(1, 2);
+        List<Race> first = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId());
+        // two heats of Big and one of Small, interlaced: Big 1, Small 1, Big 2
+        assertThat(first).extracting(Race::getEventClassId).containsExactly(big, small, big);
+        assertThat(first).extracting(Race::getHeatNumber).containsExactly(1, 1, 2);
+        List<Race> second = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId());
+        assertThat(second).extracting(Race::getEventClassId).containsExactly(big, big);
+    }
+
+    @Test
+    void aSecondGenerationAndAnEventWithoutAPlanAreRefused() {
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        assertThatThrownBy(() -> generator.generate(eventId, 10, 2)).isInstanceOf(StateConflictException.class);
+
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("G1", 1, List.of(a), null))))))));
+        generator.generate(eventId, 10, 2);
+
+        assertThatThrownBy(() -> generator.generate(eventId, 10, 2)).isInstanceOf(StateConflictException.class);
+    }
+
+    private Long newEvent() {
+        Instant now = Instant.now();
+        Event event = new Event();
+        event.setName("Planned " + UUID.randomUUID().toString().substring(0, 8));
+        event.setEventDate(LocalDate.of(2026, 11, 29));
+        event.setCreatedAt(now);
+        event.setUpdatedAt(now);
+        return eventRepository.save(event).getId();
+    }
+
+    private Long newClassWithEntries(Long eventId, int drivers) {
+        Instant now = Instant.now();
+        RacingClass racingClass = new RacingClass();
+        racingClass.setName("Class-" + UUID.randomUUID().toString().substring(0, 8));
+        racingClass.setCreatedAt(now);
+        racingClass.setUpdatedAt(now);
+        racingClass = racingClassRepository.save(racingClass);
+        EventClass eventClass = new EventClass();
+        eventClass.setEventId(eventId);
+        eventClass.setRacingClassId(racingClass.getId());
+        eventClass.setConfigSnapshot(RULES);
+        Long eventClassId = eventClassRepository.save(eventClass).getId();
+        List<Entry> made = new ArrayList<>();
+        for (int i = 0; i < drivers; i++) {
+            Competitor competitor = new Competitor();
+            competitor.setDisplayName("Driver " + UUID.randomUUID().toString().substring(0, 8));
+            competitor.setCreatedAt(now);
+            competitor.setUpdatedAt(now);
+            competitor = competitorRepository.save(competitor);
+            Entry entry = new Entry();
+            entry.setCompetitorId(competitor.getId());
+            entry.setEventId(eventId);
+            entry.setEventClassId(eventClassId);
+            entry.setTransponderNumberSnapshot(String.valueOf(1000 + made.size() + eventClassId * 100));
+            entry.setStatus(EntryStatus.CONFIRMED);
+            entry.setSubmittedAt(now);
+            entry.setUpdatedAt(now);
+            made.add(entryRepository.save(entry));
+        }
+        return eventClassId;
+    }
+}
