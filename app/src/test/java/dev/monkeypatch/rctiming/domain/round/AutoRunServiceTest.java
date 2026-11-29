@@ -539,6 +539,52 @@ class AutoRunServiceTest {
     }
 
     @Test
+    void seedsTheNextSpansFinalsWhenQualifyingEndsAndCarriesOn() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        java.util.concurrent.atomic.AtomicBoolean seeded = new java.util.concurrent.atomic.AtomicBoolean();
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L))
+                .thenAnswer(i -> seeded.get() ? List.of(new RaceEntry()) : List.of());
+        org.mockito.Mockito.doAnswer(i -> {
+            seeded.set(true);
+            return null;
+        }).when(spanHandover).seedFinals(EVENT_ID, true);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover).seedFinals(EVENT_ID, true);
+        assertThat(service.state(EVENT_ID).phase()).isEqualTo(AutoRunService.Phase.WAITING);
+    }
+
+    @Test
+    void seedsButHoldsWhenTheEndingSpanWaitsForConfirmation() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        java.util.concurrent.atomic.AtomicBoolean seeded = new java.util.concurrent.atomic.AtomicBoolean();
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(2L))
+                .thenAnswer(i -> seeded.get() ? List.of(new RaceEntry()) : List.of());
+        org.mockito.Mockito.doAnswer(i -> {
+            seeded.set(true);
+            return null;
+        }).when(spanHandover).seedFinals(EVENT_ID, false);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.of(new SpanHandover.Hold("Finals")));
+        when(spanHandover.planDriven(100L, 200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        verify(spanHandover).seedFinals(EVENT_ID, false);
+        assertThat(service.state(EVENT_ID).heldReason()).isEqualTo(AutoRunService.HeldReason.SPAN_HANDOVER);
+    }
+
+    @Test
     void carriesOnIntoTheNextSpanWhenItAdvancesByItself() {
         Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
         Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);

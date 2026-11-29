@@ -532,6 +532,9 @@ sequenceDiagram
     participant UI as Race control
     SM->>AR: RaceStatusChangedEvent FINISHED
     AR->>AR: remember the finished race's span id, replan
+    opt next race is a final with an empty grid
+        AR->>SH: seedFinals(eventId, carryOn): calculate finals, confirm line-ups only when carrying on
+    end
     AR->>SH: holdBetween(finishedSpan, nextSpan)
     alt span ends with autoAdvance off
         SH-->>AR: Hold(next span name)

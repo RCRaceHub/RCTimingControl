@@ -462,6 +462,15 @@ public class AutoRunService {
         }
         setRace(plan, item);
         Long nextSpanId = spanIdOf(item.raceId());
+        if (!plan.release && "FINAL".equals(item.roundType()) && plan.finishedSpanId != null && nextSpanId != null
+                && !plan.finishedSpanId.equals(nextSpanId) && spanHandover.planDriven(plan.finishedSpanId, nextSpanId)
+                && raceEntryRepository.findByRaceIdOrderByGridPosition(item.raceId()).isEmpty()) {
+            // The span just ended: the next one's finals need their drivers, from qualifying. Plan again with them.
+            spanHandover.seedFinals(event.getId(),
+                    spanHandover.holdBetween(plan.finishedSpanId, nextSpanId).isEmpty());
+            plan(event, plan);
+            return;
+        }
         if (!plan.release) {
             Optional<SpanHandover.Hold> handover = spanHandover.holdBetween(plan.finishedSpanId, nextSpanId);
             if (handover.isPresent()) {

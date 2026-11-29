@@ -8,17 +8,25 @@ import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SpanHandoverTest {
 
     private final DaySpanRepository spans = mock(DaySpanRepository.class);
     private final ExperimentalSettingsService experimental = mock(ExperimentalSettingsService.class);
-    private final SpanHandover handover = new SpanHandover(spans, experimental);
+    private final AutoFinalsSeedingService seeding = mock(AutoFinalsSeedingService.class);
+    private final FinalsLineupService lineup = mock(FinalsLineupService.class);
+    private final SpanHandover handover = new SpanHandover(spans, experimental, seeding, lineup);
 
     @BeforeEach
     void setUp() {
@@ -75,6 +83,35 @@ class SpanHandoverTest {
         assertThat(handover.planDriven(1L, 2L)).isTrue();
         assertThat(handover.planDriven(null, 2L)).isFalse();
         assertThat(handover.planDriven(1L, null)).isFalse();
+    }
+
+    @Test
+    void seedsTheFinalsAndConfirmsThemWhenTheSpanCarriesOn() {
+        when(seeding.reseedAll(any(), eq(9L), any()))
+                .thenReturn(new AutoFinalsSeedingService.CalculateAllResult(List.of(1L), Map.of()));
+
+        handover.seedFinals(9L, true);
+
+        verify(lineup).confirm(any(), eq(9L));
+    }
+
+    @Test
+    void seedsButLeavesTheLineupsToTheDirectorWhenTheSpanWaits() {
+        when(seeding.reseedAll(any(), eq(9L), any()))
+                .thenReturn(new AutoFinalsSeedingService.CalculateAllResult(List.of(1L), Map.of()));
+
+        handover.seedFinals(9L, false);
+
+        verify(lineup, never()).confirm(any(), any());
+    }
+
+    @Test
+    void aFailureToSeedNeverEscapes() {
+        when(seeding.reseedAll(any(), eq(9L), any())).thenThrow(new IllegalStateException("boom"));
+
+        handover.seedFinals(9L, true);
+
+        verify(lineup, never()).confirm(any(), any());
     }
 
     @Test
