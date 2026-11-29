@@ -36,8 +36,12 @@ public record DayTemplateBody(List<Day> days) {
         }
     }
 
-    /** One class group: its racing classes and the rules they run to (null for none yet). */
-    public record Group(String name, int rounds, List<Long> racingClassIds, RaceFormatConfig rules) {
+    /**
+     * One class group: its racing classes and the rules they run to (null for none yet). {@code mixClasses} is true
+     * only where the official ticked "race together"; by default each class has its own heats and result.
+     */
+    public record Group(String name, int rounds, boolean mixClasses, List<Long> racingClassIds,
+                        RaceFormatConfig rules) {
         /** A missing class list means no classes. */
         public Group {
             racingClassIds = racingClassIds == null ? List.of() : racingClassIds;

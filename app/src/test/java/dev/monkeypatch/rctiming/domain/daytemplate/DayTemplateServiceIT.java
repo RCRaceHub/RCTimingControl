@@ -49,8 +49,8 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
         Long sourceB = newEventClass(source, racingB);
         plans.replace(source, new DayPlanSpec(List.of(new DayPlanSpec.Day("2026-11-29", 600, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, "Quali", 90, 120, false, false, false, List.of(
-                        new DayPlanSpec.Group("Buggies", 3, List.of(sourceA), RULES),
-                        new DayPlanSpec.Group("Others", 1, List.of(sourceB), RULES))),
+                        new DayPlanSpec.Group("Buggies", 3, true, List.of(sourceA), RULES),
+                        new DayPlanSpec.Group("Others", 1, false, List.of(sourceB), RULES))),
                 new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false, List.of())
         )))));
 
@@ -72,6 +72,8 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
         assertThat(quali.span().isInterlaced()).isFalse();
         assertThat(quali.groups()).hasSize(2);
         assertThat(quali.groups().get(0).group().getRounds()).isEqualTo(3);
+        assertThat(quali.groups().get(0).group().isMixClasses()).isTrue();
+        assertThat(quali.groups().get(1).group().isMixClasses()).isFalse();
         assertThat(quali.groups().get(0).eventClassIds()).containsExactly(targetA);
         assertThat(quali.groups().get(1).eventClassIds()).isEmpty();
         assertThat(plans.problems(target)).anyMatch(p -> p.contains("not in a group"));

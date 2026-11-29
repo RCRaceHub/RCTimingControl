@@ -75,6 +75,9 @@ export const adminQueryKeys = {
   dayTemplates: {
     all: () => ['admin', 'day-templates'] as const,
   },
+  dayPlan: {
+    forEvent: (eventId: number) => ['admin', 'events', eventId, 'day-plan'] as const,
+  },
   experimental: {
     settings: () => ['admin', 'experimental'] as const,
   },

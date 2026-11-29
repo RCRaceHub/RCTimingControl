@@ -972,6 +972,46 @@ export interface AppliedDayTemplateDto {
   skippedClasses: number;
 }
 
+/** One class group of a span in the day planner (#873); `rules` is the group's race format, or null for none yet. */
+export interface DayPlanGroupDto {
+  id?: number | null;
+  name: string;
+  rounds: number;
+  /** True to race the group's classes in shared, mixed heats; false gives each class its own heats and result. */
+  mixClasses: boolean;
+  eventClassIds: number[];
+  rules: RaceFormatConfig | null;
+}
+
+export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';
+
+export interface DayPlanSpanDto {
+  id?: number | null;
+  type: DaySpanType;
+  name: string | null;
+  windowMinutes: number;
+  gapSeconds: number;
+  interlaced: boolean;
+  autoAdvance: boolean;
+  countEarlierDays: boolean;
+  groups: DayPlanGroupDto[];
+}
+
+export interface DayPlanDayDto {
+  dayNumber?: number;
+  planDate: string | null;
+  /** Minutes after midnight. */
+  startMinute: number;
+  spans: DayPlanSpanDto[];
+}
+
+/** An event's day plan with what is still missing from it, in words (#873). */
+export interface DayPlanDto {
+  eventId: number;
+  days: DayPlanDayDto[];
+  problems: string[];
+}
+
 /** Which experimental features are switched on (#886). With all off, RCTC is as it was before the experiments. */
 export interface ExperimentalSettingsDto {
   /** The day planner (#869) */
@@ -1462,6 +1502,12 @@ export const adminApi = {
   },
 
   // Experimental feature switches (#886)
+  dayPlan: {
+    get: (eventId: number) =>
+      api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
+    save: (eventId: number, days: DayPlanDayDto[]) =>
+      api.put<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`, { days }).then(r => r.data),
+  },
   experimental: {
     get: () => api.get<ExperimentalSettingsDto>('/api/v1/admin/experimental').then(r => r.data),
     save: (settings: ExperimentalSettingsDto) =>

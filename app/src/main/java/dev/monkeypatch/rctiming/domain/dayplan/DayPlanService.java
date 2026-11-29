@@ -112,6 +112,7 @@ public class DayPlanService {
                     group.setPosition(groupPosition++);
                     group.setName(g.name());
                     group.setRounds(g.rounds());
+                    group.setMixClasses(g.mixClasses());
                     group.setRules(g.rules());
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());

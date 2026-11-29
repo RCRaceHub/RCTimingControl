@@ -90,6 +90,11 @@ public class DayClassGroups extends TableImpl<DayClassGroupsRecord> {
      */
     public final TableField<DayClassGroupsRecord, Integer> ROUNDS = createField(DSL.name("rounds"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("1"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>day_class_groups.mix_classes</code>.
+     */
+    public final TableField<DayClassGroupsRecord, Integer> MIX_CLASSES = createField(DSL.name("mix_classes"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
+
     private DayClassGroups(Name alias, Table<DayClassGroupsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

@@ -55,7 +55,17 @@ A championship adds up results from several events with a best-X-from-Y rule, a 
 
 ## Experimental features
 
-Features still being tried out sit behind switches under **Experimental** in the admin menu (admins only). Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The first one is the **Day planner**, which lays out a meeting as a day of practice, qualifying and finals; at present the switch only records your choice, and the planner page arrives in later releases.
+Features still being tried out sit behind switches under **Experimental** in the admin menu (admins only). Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The first one is the **Day planner**, which lays out a meeting as a day of practice, qualifying and finals.
+
+With the Day planner on, an event gets a **Plan the day** button. It opens the planner:
+
+1. Set when the day starts. The estimated end follows from the spans below.
+2. Add spans in running order: free practice, seeded practice, qualifying, finals, a one-off race or a break. Give each a target window in minutes and move it up or down with the arrows. A multi-day event has a tab per day (**Add day**).
+3. For each span choose how its heats run (**Interlaced**, or **One group after the other**) and what happens when it ends (**Carry straight on**, or **Wait for me**).
+4. Inside a span, add class groups, name them, set how many rounds they run and tick the classes that race together. The classes in a group share its rules, but each races its own heats and has its own result. Tick **Race these classes together** only if you want mixed heats; a driver entered in two classes of a mixed group is refused. A class can be in only one group of a span.
+5. **Save day plan**. Anything still missing, such as no qualifying or finals span, is listed under the spans. Race director or admin accounts can save; any official can look.
+
+The times are estimates from the target windows. The planner does not yet make the run order or drive race control; those pieces are still being built, and the current screens run the meeting as before.
 
 **Day templates** (while the Day planner is on, under **Day templates** in the admin menu): save an event's day plan as a template, then start another event's plan from it. A template keeps the days, spans, class groups, rounds and rules, and holds its classes by racing class, so it fits any event that enters those classes; classes the new event does not enter are left out, and classes the event enters that no group holds are for you to place. Starting a plan from a template replaces that event's whole plan with a copy, and editing or deleting a template never changes plans already made from it. A race director or admin saves, starts and renames; only an admin deletes. Template names are unique. It all works with no RaceHub.
 

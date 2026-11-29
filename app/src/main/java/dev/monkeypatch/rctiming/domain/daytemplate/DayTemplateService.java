@@ -99,7 +99,7 @@ public class DayTemplateService {
                         }
                     }
                     groups.add(new DayTemplateBody.Group(g.group().getName(), g.group().getRounds(),
-                            List.copyOf(racingClasses), g.group().getRules()));
+                            g.group().isMixClasses(), List.copyOf(racingClasses), g.group().getRules()));
                 }
                 var s = span.span();
                 spans.add(new DayTemplateBody.Span(s.getSpanType(), s.getName(), s.getWindowMinutes(),
@@ -182,7 +182,7 @@ public class DayTemplateService {
                             ids.addAll(found);
                         }
                     }
-                    groups.add(new DayPlanSpec.Group(g.name(), g.rounds(), List.copyOf(ids), g.rules()));
+                    groups.add(new DayPlanSpec.Group(g.name(), g.rounds(), g.mixClasses(), List.copyOf(ids), g.rules()));
                 }
                 spans.add(new DayPlanSpec.Span(span.type(), span.name(), span.windowMinutes(), span.gapSeconds(),
                         span.interlaced(), span.autoAdvance(), span.countEarlierDays(), groups));

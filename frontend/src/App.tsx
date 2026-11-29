@@ -25,6 +25,7 @@ const ResultsPage = lazy(() => import('@/pages/results/ResultsPage'));
 const AdminPanelLayout = lazy(() => import('@/pages/admin/AdminPanelLayout'));
 const EventListPage = lazy(() => import('@/pages/admin/events/EventListPage'));
 const EventDetailPage = lazy(() => import('@/pages/admin/events/EventDetailPage'));
+const DayPlannerPage = lazy(() => import('@/pages/admin/events/DayPlannerPage'));
 const ChampionshipListPage = lazy(() => import('@/pages/admin/championships/ChampionshipListPage'));
 const ChampionshipDetailPage = lazy(() => import('@/pages/admin/championships/ChampionshipDetailPage'));
 const ClubProfilePage = lazy(() => import('@/pages/admin/club/ClubProfilePage'));
@@ -114,6 +115,7 @@ const router = createBrowserRouter([
           { index: true, element: <Navigate to="/admin/events" replace /> },
           { path: 'events', element: <EventListPage /> },
           { path: 'events/:id', element: <EventDetailPage /> },
+          { path: 'events/:id/planner', element: <DayPlannerPage /> },
           // Only an admin can change these, so only an admin opens them (#132). Everyone can still read the data through the API and the public pages.
           // Championships stay open to every official: a referee records a DQ there. Only an admin can change the rest of a championship.
           { path: 'championships', element: <ChampionshipListPage /> },
