@@ -110,7 +110,8 @@ public class DayTemplateService {
                 }
                 var s = span.span();
                 spans.add(new DayTemplateBody.Span(s.getSpanType(), s.getName(), s.getWindowMinutes(),
-                        s.getGapSeconds(), s.isInterlaced(), s.isAutoAdvance(), s.isCountEarlierDays(), groups));
+                        s.getGapSeconds(), s.isInterlaced(), s.isAutoAdvance(), s.isCountEarlierDays(),
+                        s.getHeatMinutes(), s.getStartType(), groups));
             }
             days.add(new DayTemplateBody.Day(day.plan().getStartMinute(), spans));
         }
@@ -209,7 +210,8 @@ public class DayTemplateService {
                     groups.add(new DayPlanSpec.Group(g.name(), g.rounds(), g.mixClasses(), List.copyOf(ids), g.rules()));
                 }
                 spans.add(new DayPlanSpec.Span(span.type(), span.name(), span.windowMinutes(), span.gapSeconds(),
-                        span.interlaced(), span.autoAdvance(), span.countEarlierDays(), groups));
+                        span.interlaced(), span.autoAdvance(), span.countEarlierDays(),
+                        span.heatMinutes(), span.startType(), groups));
             }
             days.add(new DayPlanSpec.Day(existingDates.get(dayNumber++), day.startMinute(), spans));
         }

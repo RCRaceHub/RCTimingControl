@@ -272,6 +272,8 @@ public class PlannedRoundGenerator {
     private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, int maxCars, int minCars) {
         List<GroupHeats> out = new ArrayList<>();
         RoundType type = roundType(span.span().getSpanType());
+        // A practice span's own start beats the group's rules; every other span starts as its rules say
+        StartType ownStart = span.span().getSpanType().isPractice() ? span.span().getStartType() : null;
         for (DayPlanView.Group group : span.groups()) {
             if (group.eventClassIds().isEmpty()) {
                 continue;
@@ -289,11 +291,11 @@ public class PlannedRoundGenerator {
                 Long firstClassId = group.eventClassIds().get(0);
                 EventClass representative = classes.stream().filter(c -> c.getId().equals(firstClassId)).findFirst()
                         .orElse(classes.get(0));
-                addHeats(out, eventId, group, classes, representative, type, maxCars, minCars, true);
+                addHeats(out, eventId, group, classes, representative, type, ownStart, maxCars, minCars, true);
             } else {
                 // The default: the classes share the group's rules but each races its own heats
                 for (EventClass ec : classes) {
-                    addHeats(out, eventId, group, List.of(ec), ec, type, maxCars, minCars, false);
+                    addHeats(out, eventId, group, List.of(ec), ec, type, ownStart, maxCars, minCars, false);
                 }
             }
         }
@@ -302,7 +304,8 @@ public class PlannedRoundGenerator {
 
     /** Deals the drivers of {@code classes} into heats and adds them as one entry of {@code out}, if any drive. */
     private void addHeats(List<GroupHeats> out, Long eventId, DayPlanView.Group group, List<EventClass> classes,
-                          EventClass representative, RoundType type, int maxCars, int minCars, boolean mixed) {
+                          EventClass representative, RoundType type, StartType ownStart, int maxCars, int minCars,
+                          boolean mixed) {
         List<Entry> entries = new ArrayList<>();
         Map<Long, Map<Long, Integer>> standings = new HashMap<>();
         for (EventClass ec : classes) {
@@ -336,7 +339,8 @@ public class PlannedRoundGenerator {
             int offset = i % heatCount;
             heats.get(pass % 2 == 0 ? offset : heatCount - 1 - offset).add(entries.get(i).getId());
         }
-        out.add(new GroupHeats(representative, startType(group.group().getRules(), representative, type),
+        out.add(new GroupHeats(representative,
+                ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
                 group.group().getRounds(), heats));
     }
 

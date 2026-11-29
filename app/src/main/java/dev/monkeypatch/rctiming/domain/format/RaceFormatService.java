@@ -1,7 +1,10 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
+import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
 import dev.monkeypatch.rctiming.domain.scoring.ScoringKind;
@@ -45,18 +48,21 @@ public class RaceFormatService {
     private final ObjectMapper objectMapper;
     private final AuditService audit;
     private final ScoringSystemRepository scoringSystemRepository;
+    private final DaySpanRepository daySpanRepository;
 
     public RaceFormatService(
             RaceFormatTemplateRepository templateRepository,
             EventClassRepository eventClassRepository,
             ObjectMapper objectMapper,
             AuditService audit,
-            ScoringSystemRepository scoringSystemRepository) {
+            ScoringSystemRepository scoringSystemRepository,
+            DaySpanRepository daySpanRepository) {
         this.templateRepository = templateRepository;
         this.eventClassRepository = eventClassRepository;
         this.objectMapper = objectMapper;
         this.audit = audit;
         this.scoringSystemRepository = scoringSystemRepository;
+        this.daySpanRepository = daySpanRepository;
     }
 
     /**
@@ -131,6 +137,34 @@ public class RaceFormatService {
             case ShikabaneConfig shikabane -> shikabane.heatLaps() > 0 ? 0 : shikabane.heatDurationMinutes();
         };
         return minutes > 0 ? minutes * 60_000L : null;
+    }
+
+    /**
+     * A race's length in this round: the practice span's own heat length when the day plan set one, else the class's
+     * format by round type as {@link #raceDurationMs(EventClass, RoundType)} says. Null when neither sets a length.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public Long raceDurationMs(EventClass eventClass, Round round) {
+        Integer minutes = practiceSpan(round).map(DaySpan::getHeatMinutes).orElse(null);
+        return minutes != null ? minutes * 60_000L : raceDurationMs(eventClass, round.getType());
+    }
+
+    /**
+     * How a race starts in this round: the practice span's own start when the day plan set one, else the class's
+     * format by round type as {@link #startType(EventClass, RoundType)} says.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public StartType startType(EventClass eventClass, Round round) {
+        StartType own = practiceSpan(round).map(DaySpan::getStartType).orElse(null);
+        return own != null ? own : startType(eventClass, round.getType());
+    }
+
+    /** The day plan span of a practice round, if it has one: only practice spans set their own length and start. */
+    private Optional<DaySpan> practiceSpan(Round round) {
+        if (round == null || round.getDaySpanId() == null || round.getType() != RoundType.PRACTICE) {
+            return Optional.empty();
+        }
+        return daySpanRepository.findById(round.getDaySpanId());
     }
 
     /** The class's format when it is a Points Finals one, else empty. */

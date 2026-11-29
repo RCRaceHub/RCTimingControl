@@ -254,7 +254,7 @@ public class RaceControlService {
         EventClass eventClass = eventClassRepository.findById(race.getEventClassId()).orElse(null);
         // A race made before it kept its start type takes the format's start, as the round generator would
         StartType startType = race.getStartType() != null ? race.getStartType()
-                : raceFormatService.startType(eventClass, roundRepository.getOrThrow(race.getRoundId()).getType());
+                : raceFormatService.startType(eventClass, roundRepository.getOrThrow(race.getRoundId()));
         return readiness.withStart(startType.name(), raceFormatService.staggerIntervalSeconds(eventClass))
                 .withSeen(warmUpCheckService.seenEntryIds(raceId));
     }

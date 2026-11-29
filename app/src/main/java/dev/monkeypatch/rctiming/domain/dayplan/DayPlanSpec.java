@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.StartType;
 
 import java.util.List;
 
@@ -16,12 +17,22 @@ public record DayPlanSpec(List<Day> days) {
     /** One day: {@code startMinute} is minutes after midnight, {@code planDate} an ISO date or null. */
     public record Day(String planDate, int startMinute, List<Span> spans) {}
 
-    /** One span; see {@link DaySpan} for what the switches mean. */
+    /**
+     * One span; see {@link DaySpan} for what the switches mean. {@code heatMinutes} and {@code startType} are only for
+     * practice spans: the heats' length and start in place of the class's format, or null to keep the class's.
+     */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
-                       boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
+                       boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                       List<Group> groups) {
         /** A missing group list means no groups. */
         public Span {
             groups = groups == null ? List.of() : groups;
+        }
+
+        /** A span that keeps its classes' format, as every span did before practice could set its own. */
+        public Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
+                    boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
+            this(type, name, windowMinutes, gapSeconds, interlaced, autoAdvance, countEarlierDays, null, null, groups);
         }
     }
 

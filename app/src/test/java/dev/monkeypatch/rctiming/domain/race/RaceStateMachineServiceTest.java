@@ -123,7 +123,7 @@ class RaceStateMachineServiceTest {
         when(roundRepository.findById(3L)).thenReturn(Optional.of(practiceRound));
         EventClass eventClass = new EventClass();
         when(eventClassRepository.findById(5L)).thenReturn(Optional.of(eventClass));
-        when(raceFormatService.startType(eventClass, RoundType.PRACTICE)).thenReturn(StartType.STAGGER);
+        when(raceFormatService.startType(org.mockito.ArgumentMatchers.eq(eventClass), any(Round.class))).thenReturn(StartType.STAGGER);
         Race race = race(RaceStatus.PENDING);
         race.setEventClassId(5L);
         race.setStartType(StartType.ROLLING);
@@ -145,7 +145,7 @@ class RaceStateMachineServiceTest {
         service.callGrid(race);
 
         assertThat(race.getStartType()).isEqualTo(StartType.ROLLING);
-        verify(raceFormatService, never()).startType(any(), any());
+        verify(raceFormatService, never()).startType(any(EventClass.class), any(Round.class));
     }
 
     @Test

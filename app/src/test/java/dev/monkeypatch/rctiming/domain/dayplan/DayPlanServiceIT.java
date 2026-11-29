@@ -135,6 +135,29 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aPracticeSpanKeepsItsOwnHeatLengthAndStartAndOtherSpansRefuseThem() {
+        Long eventId = newEvent();
+        Long a = newEventClass(eventId);
+        DayPlanSpec.Group group = new DayPlanSpec.Group("G", 1, false, List.of(a), null);
+
+        DayPlanView view = service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.SEEDED_PRACTICE, null, 30, 120, true, true, false, 4, StartType.STAGGER,
+                        List.of(group)))))));
+
+        DaySpan span = view.days().get(0).spans().get(0).span();
+        assertThat(span.getHeatMinutes()).isEqualTo(4);
+        assertThat(span.getStartType()).isEqualTo(StartType.STAGGER);
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(new DayPlanSpec.Span(SpanType.QUALIFYING, null, 30, 120, true, true, false, 4, null,
+                        List.of(group))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("practice");
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540,
+                List.of(new DayPlanSpec.Span(SpanType.FREE_PRACTICE, null, 30, 120, true, true, false, 0, null,
+                        List.of(group))))))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("minutes");
+    }
+
+    @Test
     void anEmptyPlanClearsTheDaysAndAMissingGroupListIsAccepted() {
         Long eventId = newEvent();
         service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(

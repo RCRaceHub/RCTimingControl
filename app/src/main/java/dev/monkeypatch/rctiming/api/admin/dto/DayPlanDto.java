@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.admin.dto;
 
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanView;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.StartType;
 
 import java.util.List;
 
@@ -16,7 +17,8 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems)
 
     /** One span; {@code type} is the {@code SpanType} name. */
     public record SpanDto(Long id, String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
-                          boolean autoAdvance, boolean countEarlierDays, List<GroupDto> groups) {}
+                          boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                          List<GroupDto> groups) {}
 
     /** One class group: its rounds, whether its classes mix in shared heats, member event classes and rules. */
     public record GroupDto(Long id, String name, int rounds, boolean mixClasses, List<Long> eventClassIds,
@@ -29,6 +31,7 @@ public record DayPlanDto(Long eventId, List<DayDto> days, List<String> problems)
                         span.span().getId(), span.span().getSpanType().name(), span.span().getName(),
                         span.span().getWindowMinutes(), span.span().getGapSeconds(), span.span().isInterlaced(),
                         span.span().isAutoAdvance(), span.span().isCountEarlierDays(),
+                        span.span().getHeatMinutes(), span.span().getStartType(),
                         span.groups().stream().map(g -> new GroupDto(g.group().getId(), g.group().getName(),
                                 g.group().getRounds(), g.group().isMixClasses(), g.eventClassIds(), g.group().getRules())).toList())).toList()))
                 .toList();

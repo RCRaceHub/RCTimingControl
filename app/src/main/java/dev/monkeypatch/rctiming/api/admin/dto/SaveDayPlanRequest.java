@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.api.admin.dto;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanSpec;
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.StartType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
@@ -17,7 +18,8 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
     public record Day(String planDate, int startMinute, @NotNull @Valid List<@NotNull @Valid Span> spans) {}
 
     public record Span(@NotNull String type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
-                       boolean autoAdvance, boolean countEarlierDays, List<@NotNull @Valid Group> groups) {}
+                       boolean autoAdvance, boolean countEarlierDays, Integer heatMinutes, StartType startType,
+                       List<@NotNull @Valid Group> groups) {}
 
     public record Group(@NotNull String name, Integer rounds, boolean mixClasses, List<Long> eventClassIds,
                         RaceFormatConfig rules) {}
@@ -31,6 +33,7 @@ public record SaveDayPlanRequest(@NotNull @Valid List<@NotNull @Valid Day> days)
         return new DayPlanSpec(days.stream().map(d -> new DayPlanSpec.Day(d.planDate(), d.startMinute(),
                 d.spans().stream().map(s -> new DayPlanSpec.Span(spanType(s.type()), s.name(),
                         s.windowMinutes(), s.gapSeconds(), s.interlaced(), s.autoAdvance(), s.countEarlierDays(),
+                        s.heatMinutes(), s.startType(),
                         s.groups() == null ? List.of() : s.groups().stream().map(g -> new DayPlanSpec.Group(
                                 g.name(), g.rounds(), g.mixClasses(), g.eventClassIds(), g.rules())).toList())).toList())).toList());
     }
