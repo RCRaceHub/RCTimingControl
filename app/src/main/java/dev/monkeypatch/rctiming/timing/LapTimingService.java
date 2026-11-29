@@ -271,15 +271,29 @@ public class LapTimingService {
             entryId = resolveEntryId(raceId, transponderNumber);
         }
 
+        boolean early = false;
         if (entryId != null) {
             // A rolling start's clock waits for the first car; this starts it
             raceClockService.onFirstPassing(raceId);
-            checkJumpStart(raceId, state, entryId);
-            settleStaggerStart(raceId, state, entryId);
+            // Read once, so the jump start check, the start and the lap crediting judge the passing at one instant
+            RaceClockService.RacePlan stagger = planOf(raceId);
+            if (stagger.staggerIntervalMs() > 0) {
+                long elapsedMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, stagger.durationMs())
+                        .elapsedMs();
+                checkJumpStart(raceId, state, entryId, elapsedMs);
+                early = crossedBeforeSlot(state, entryId, elapsedMs);
+                settleStaggerStart(raceId, state, entryId, elapsedMs);
+            }
         }
 
-        boolean firstUnknown = state.applyLapPassing(event, entryId, System.currentTimeMillis(),
-                windowEnded(raceId, state, entryId));
+        boolean firstUnknown = false;
+        if (early) {
+            // A jump start is flagged but not counted: the car's first lap starts at its next crossing, after its slot
+            state.recordIgnoredPassing(event, System.currentTimeMillis());
+        } else {
+            firstUnknown = state.applyLapPassing(event, entryId, System.currentTimeMillis(),
+                    windowEnded(raceId, state, entryId));
+        }
 
         if (entryId == null && firstUnknown) {
             Optional<WrongHeatDto> wrongHeat = findWrongHeat(raceId, transponderNumber);
@@ -323,13 +337,12 @@ public class LapTimingService {
      * published as a {@link JumpStartDetectedEvent} for the audit log. Does nothing for any
      * other start. Runs on the timing thread.
      */
-    private void checkJumpStart(long raceId, LiveRaceState state, long entryId) {
+    private void checkJumpStart(long raceId, LiveRaceState state, long entryId, long elapsedMs) {
         RaceClockService.RacePlan plan = planOf(raceId);
         // An entry added after the state was made has no slot, so it is not judged against anyone else's
         if (plan.staggerIntervalMs() <= 0 || !state.hasStartOffset(entryId)) {
             return;
         }
-        long elapsedMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).elapsedMs();
         long earlyMs = state.startOffsetMs(entryId) - elapsedMs;
         if (earlyMs > JUMP_START_GRACE_MS && state.recordJumpStart(entryId, earlyMs)) {
             log.info("Race {}: entry {} crossed the line {} ms before its start", raceId, entryId, earlyMs);
@@ -338,20 +351,25 @@ public class LapTimingService {
         }
     }
 
+    /** Whether the passing is a jump start, before the car's slot (see {@link LiveRaceState#isBeforeSlot}). */
+    private boolean crossedBeforeSlot(LiveRaceState state, long entryId, long elapsedMs) {
+        return state.isBeforeSlot(entryId, elapsedMs);
+    }
+
     /**
      * In a stagger start a car's own time starts when it first crosses the line, if that is after its slot, so a
-     * late car still gets its full race time; how late is limited by the format's max race window (see
+     * late car still gets its full race time. A crossing before the slot is a jump start (see
+     * {@link #checkJumpStart}) and does not start the car's time; the next crossing does. How late is limited by the format's max race window (see
      * {@link RaceClockService.RacePlan#maxLateStartMs()}). Called for each passing that resolves to an entry, after
      * the jump start check, which judges the crossing against the slot. Does nothing for other starts. Timing thread.
      */
-    private void settleStaggerStart(long raceId, LiveRaceState state, long entryId) {
+    private void settleStaggerStart(long raceId, LiveRaceState state, long entryId, long elapsedMs) {
         RaceClockService.RacePlan plan = planOf(raceId);
         if (plan.staggerIntervalMs() <= 0 || state.hasCrossedStart(entryId)) {
             return;
         }
-        long elapsedMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).elapsedMs();
         if (state.onStaggerCrossing(entryId, elapsedMs, plan.maxLateStartMs())) {
-            log.debug("Race {}: entry {} crossed after its slot, its time starts at {} ms",
+            log.debug("Race {}: entry {} first crossed the line after its slot, its time starts at {} ms",
                     raceId, entryId, state.startOffsetMs(entryId));
         }
     }

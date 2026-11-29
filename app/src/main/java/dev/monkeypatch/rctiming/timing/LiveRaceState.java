@@ -93,7 +93,8 @@ public class LiveRaceState {
     private final Set<Long> notRacing = new HashSet<>();
     /**
      * When each entry's own time on the track starts, in milliseconds after the race clock starts: a stagger start
-     * sends the cars off one at a time, so each has its own window. An entry not listed starts at 0.
+     * sends the cars off one at a time, so each has its own window. It starts as the car's slot and is moved to the car's
+     * first crossing after its slot once that is seen (see {@link #onStaggerCrossing}).
      */
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
@@ -187,13 +188,16 @@ public class LiveRaceState {
      * the race after the offsets were set is taken as the last to start, so it is never flagged before its time.
      */
     public synchronized long startOffsetMs(long entryId) {
-        return startOffsetMs.getOrDefault(entryId, lastStartOffsetMs());
+        Long offset = startOffsetMs.get(entryId);
+        return offset != null ? offset : lastStartOffsetMs();
     }
 
     /**
-     * Settles an entry's own start in a stagger start at its first crossing of the line: its time on the track runs
-     * from then, not from its slot, when it crossed after its slot. A crossing before the slot (a jump start) keeps
-     * the slot, and only the first crossing counts. Does nothing for an entry with no slot.
+     * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
+     * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
+     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early,
+     * is a jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
+     * crossing. Only the first crossing at or after the slot counts. Does nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
      * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
@@ -201,12 +205,30 @@ public class LiveRaceState {
      */
     public synchronized boolean onStaggerCrossing(long entryId, long elapsedMs, Long maxLateMs) {
         Long slot = startOffsetMs.get(entryId);
-        if (slot == null || !crossedStart.add(entryId) || elapsedMs <= slot) {
+        if (slot == null || elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS || !crossedStart.add(entryId)
+                || elapsedMs <= slot) {
             return false;
         }
         long start = maxLateMs == null ? elapsedMs : Math.min(elapsedMs, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
+    }
+
+    /**
+     * Whether a crossing at {@code elapsedMs} is a jump start in a stagger start: the entry has a slot, has not yet
+     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot.
+     * Such a crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
+     */
+    public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {
+        Long slot = startOffsetMs.get(entryId);
+        return slot != null && !crossedStart.contains(entryId)
+                && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
+    }
+
+    /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */
+    public synchronized void recordIgnoredPassing(LapPassingEvent event, long nowMs) {
+        lapHistory.add(event);
+        lastPassingNowMs = nowMs;
     }
 
     /** Whether the entry's first crossing has been seen, so its start is settled (see {@link #onStaggerCrossing}). */
@@ -219,7 +241,10 @@ public class LiveRaceState {
         return startOffsetMs.containsKey(entryId);
     }
 
-    /** When the last car starts, in milliseconds after the race clock starts; 0 when they all start together. */
+    /**
+     * When the last car starts, in milliseconds after the race clock starts; 0 when they all start together. It
+     * follows the cars' settled starts.
+     */
     public synchronized long lastStartOffsetMs() {
         return startOffsetMs.values().stream().mapToLong(Long::longValue).max().orElse(0L);
     }
