@@ -23,6 +23,9 @@ public class Round implements CreatedAt, UpdatedAt {
 
     private RoundStatus status = RoundStatus.PENDING;
 
+    /** The day plan span this round was made for (#881), or null when it was made without a plan. */
+    private Long daySpanId;
+
     private Instant createdAt;
 
     private Instant updatedAt;
@@ -44,6 +47,9 @@ public class Round implements CreatedAt, UpdatedAt {
 
     public RoundStatus getStatus() { return status; }
     public void setStatus(RoundStatus status) { this.status = status; }
+
+    public Long getDaySpanId() { return daySpanId; }
+    public void setDaySpanId(Long daySpanId) { this.daySpanId = daySpanId; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

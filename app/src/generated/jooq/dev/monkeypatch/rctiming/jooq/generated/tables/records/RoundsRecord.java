@@ -132,6 +132,20 @@ public class RoundsRecord extends UpdatableRecordImpl<RoundsRecord> {
         return (Instant) get(7);
     }
 
+    /**
+     * Setter for <code>rounds.day_span_id</code>.
+     */
+    public void setDaySpanId(Long value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>rounds.day_span_id</code>.
+     */
+    public Long getDaySpanId() {
+        return (Long) get(8);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -155,7 +169,7 @@ public class RoundsRecord extends UpdatableRecordImpl<RoundsRecord> {
     /**
      * Create a detached, initialised RoundsRecord
      */
-    public RoundsRecord(Long id, Long eventId, String type, Integer roundNumber, Integer sequenceInEvent, String status, Instant createdAt, Instant updatedAt) {
+    public RoundsRecord(Long id, Long eventId, String type, Integer roundNumber, Integer sequenceInEvent, String status, Instant createdAt, Instant updatedAt, Long daySpanId) {
         super(Rounds.ROUNDS);
 
         setId(id);
@@ -166,6 +180,7 @@ public class RoundsRecord extends UpdatableRecordImpl<RoundsRecord> {
         setStatus(status);
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
+        setDaySpanId(daySpanId);
         resetTouchedOnNotNull();
     }
 }

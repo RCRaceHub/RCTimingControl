@@ -46,7 +46,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>It holds, rather than carrying on, after the last qualifier when the event asks for that, so the finals can
  * be checked and seeded again before an official lets them run, and when the next race has no drivers or a
- * command is refused. It also stops by itself when the run order is finished.
+ * command is refused. With a day plan (experimental, #881) it instead holds at the end of a span whose
+ * {@code autoAdvance} switch is off, see {@link SpanHandover}. It also stops by itself when the run order is
+ * finished.
  *
  * <p>The plan lives in memory only: a restart of the app switches auto run off. Races are started through
  * {@link RaceStateMachineService}, as the race control commands are, so every listener reacts as it does to a
@@ -70,8 +72,8 @@ public class AutoRunService {
     /** Where an armed event's auto run is: counting down to the next race, waiting for a race under way, or holding. */
     public enum Phase { WAITING, RACING, HELD }
 
-    /** Why auto run is holding. */
-    public enum HeldReason { FINALS, NO_DRIVERS, REFUSED }
+    /** Why auto run is holding; SPAN_HANDOVER waits for the director to confirm the next span of the day plan (#881). */
+    public enum HeldReason { FINALS, SPAN_HANDOVER, NO_DRIVERS, REFUSED }
 
     /**
      * What race control shows.
@@ -82,7 +84,7 @@ public class AutoRunService {
      * @param nextRaceLabel its name
      * @param startAt       when the next race starts, while waiting
      * @param heldReason    why it is holding
-     * @param heldMessage   the detail, for a refused command
+     * @param heldMessage   the detail: the refusal for a refused command, the next span's name for a span hand-over
      * @param gapSeconds    the event's gap between races
      * @param holdBeforeFinals whether the event holds before the finals
      * @param autoStart     whether auto run switches itself on when a race is started by hand
@@ -132,6 +134,8 @@ public class AutoRunService {
         volatile boolean replan;
         /** The type of the race that finished, or null when auto run was just switched on. */
         volatile RoundType finishedType;
+        /** The day plan span of the race that finished, or null (#881). Kept until an official releases the hold. */
+        volatile Long finishedSpanId;
         /** Auto run was switched on or resumed by an official, so the hold before the finals does not apply. */
         volatile boolean release = true;
     }
@@ -150,6 +154,7 @@ public class AutoRunService {
     private final LiveTimingHub liveTimingHub;
     private final TransactionTemplate transactions;
     private final AuditService audit;
+    private final SpanHandover spanHandover;
     private final Clock clock;
 
     @Autowired
@@ -157,16 +162,16 @@ public class AutoRunService {
                           RaceEntryRepository raceEntryRepository, EventRepository eventRepository,
                           RaceStateMachineService stateMachine, ClubProfileService clubProfileService,
                           LiveTimingHub liveTimingHub, TransactionTemplate transactions,
-                          AuditService audit) {
+                          AuditService audit, SpanHandover spanHandover) {
         this(runOrderQuery, raceRepository, roundRepository, raceEntryRepository, eventRepository, stateMachine,
-                clubProfileService, liveTimingHub, transactions, audit, Clock.systemUTC());
+                clubProfileService, liveTimingHub, transactions, audit, spanHandover, Clock.systemUTC());
     }
 
     AutoRunService(RunOrderQuery runOrderQuery, RaceRepository raceRepository, RoundRepository roundRepository,
                    RaceEntryRepository raceEntryRepository, EventRepository eventRepository,
                    RaceStateMachineService stateMachine, ClubProfileService clubProfileService,
                    LiveTimingHub liveTimingHub, TransactionTemplate transactions, AuditService audit,
-                   Clock clock) {
+                   SpanHandover spanHandover, Clock clock) {
         this.runOrderQuery = runOrderQuery;
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
@@ -177,6 +182,7 @@ public class AutoRunService {
         this.liveTimingHub = liveTimingHub;
         this.transactions = transactions;
         this.audit = audit;
+        this.spanHandover = spanHandover;
         this.clock = clock;
     }
 
@@ -191,6 +197,7 @@ public class AutoRunService {
         Plan plan = plans.computeIfAbsent(eventId, id -> new Plan());
         plan.release = true;
         plan.finishedType = null;
+        plan.finishedSpanId = null;
         plan.replan = false;
         plan(event, plan);
         record(actor, wasArmed ? "AUTO_RUN_RESUMED" : "AUTO_RUN_STARTED", event,
@@ -301,6 +308,7 @@ public class AutoRunService {
         // waited on does not disturb its countdown.
         if (plan != null && (plan.phase != Phase.WAITING || Objects.equals(event.getRaceId(), plan.raceId))) {
             plan.finishedType = round.getType();
+            plan.finishedSpanId = round.getDaySpanId();
             plan.release = false;
             plan.replan = true;
         }
@@ -453,8 +461,19 @@ public class AutoRunService {
             return;
         }
         setRace(plan, item);
+        Long nextSpanId = spanIdOf(item.raceId());
+        if (!plan.release) {
+            Optional<SpanHandover.Hold> handover = spanHandover.holdBetween(plan.finishedSpanId, nextSpanId);
+            if (handover.isPresent()) {
+                String nextSpan = handover.get().nextSpanName();
+                hold(plan, HeldReason.SPAN_HANDOVER, nextSpan);
+                cue(item.raceId(), Map.of("type", "auto-run-held",
+                        "text", "The day plan is waiting for you to confirm " + nextSpan + "."));
+                return;
+            }
+        }
         boolean finalsNext = "FINAL".equals(item.roundType());
-        if (!plan.release && event.isAutoRunHoldBeforeFinals() && finalsNext
+        if (!plan.release && event.isAutoRunHoldBeforeFinals() && !spanHandover.planDriven(plan.finishedSpanId, nextSpanId) && finalsNext
                 && plan.finishedType != null && plan.finishedType != RoundType.FINAL) {
             hold(plan, HeldReason.FINALS, null);
             cue(item.raceId(), Map.of("type", "auto-run-held",
@@ -493,6 +512,13 @@ public class AutoRunService {
         return items.stream().anyMatch(other -> other.eventClassId() == item.eventClassId()
                 && "FINAL".equals(other.roundType()) && other.raceId() != item.raceId()
                 && !raceEntryRepository.findByRaceIdOrderByGridPosition(other.raceId()).isEmpty());
+    }
+
+    /** The day plan span of a race's round, or null for a race made without a plan. */
+    private Long spanIdOf(long raceId) {
+        Race race = raceRepository.findById(raceId).orElse(null);
+        Round round = race == null ? null : roundRepository.findById(race.getRoundId()).orElse(null);
+        return round == null ? null : round.getDaySpanId();
     }
 
     private void setRace(Plan plan, RunOrderItemDto item) {

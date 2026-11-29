@@ -99,6 +99,7 @@ classDiagram
     Event "1" --> "*" DayPlan : experimental day planner
     DayPlan "1" --> "*" DaySpan
     DaySpan "1" --> "*" DayClassGroup
+    DaySpan "1" --> "*" Round : plan-driven rounds record their span
     DayClassGroup "*" --> "*" EventClass : runs together to one set of rules
     RaceHubClassLink "*" --> "1" RacingClass : an import finds the event class through it
     RaceHubFormatLink "*" --> "1" RaceFormatTemplate : the meeting's RaceHub format picks the template for classes the import adds
@@ -202,6 +203,7 @@ erDiagram
     events ||--o{ day_plans : "day planner, experimental"
     day_plans ||--o{ day_spans : ""
     day_spans ||--o{ day_class_groups : ""
+    day_spans ||--o{ rounds : "rounds made from a plan (nullable)"
     day_class_groups ||--o{ day_group_classes : ""
     event_classes ||--o{ day_group_classes : ""
     events ||--o{ rounds : ""

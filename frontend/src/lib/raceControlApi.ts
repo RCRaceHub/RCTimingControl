@@ -523,7 +523,7 @@ export async function setFinalLegsScope(eventId: number, scope: FinalLegsScope):
 // ── Auto run (#338) ──────────────────────────────────────────────────────────
 
 export type AutoRunPhase = 'WAITING' | 'RACING' | 'HELD';
-export type AutoRunHeldReason = 'FINALS' | 'NO_DRIVERS' | 'REFUSED';
+export type AutoRunHeldReason = 'FINALS' | 'SPAN_HANDOVER' | 'NO_DRIVERS' | 'REFUSED';
 
 export type AutoRunStateDto = {
   eventId: number;
@@ -570,6 +570,42 @@ export async function setAutoRunSettings(
   settings: { gapSeconds: number; holdBeforeFinals: boolean; autoStart: boolean },
 ): Promise<AutoRunStateDto> {
   const { data } = await api.put<AutoRunStateDto>(`${autoRunUrl(eventId)}/settings`, settings);
+  return data;
+}
+
+// ── Day progress (#882) ──────────────────────────────────────────────────────
+
+export type DaySpanState = 'DONE' | 'CURRENT' | 'LATER';
+
+/** One span of the planned day with its planned times (minutes after midnight) and races so far. */
+export type DayProgressSpanDto = {
+  id: number;
+  name: string;
+  type: string;
+  plannedStart: number;
+  plannedEnd: number;
+  racesTotal: number;
+  racesFinished: number;
+  /** True when auto run carries straight on after this span; false when it waits for the director. */
+  autoAdvance: boolean;
+  state: DaySpanState;
+};
+
+/** Where the day is against its plan. `planned` is false when there is no plan or the experiment is off. */
+export type DayProgressDto = {
+  planned: boolean;
+  started: boolean;
+  complete: boolean;
+  dayNumber: number;
+  /** Minutes behind the plan; negative when ahead. */
+  behindMinutes: number;
+  plannedEndMinute: number;
+  estimatedEndMinute: number;
+  spans: DayProgressSpanDto[];
+};
+
+export async function getDayProgress(eventId: number): Promise<DayProgressDto> {
+  const { data } = await api.get<DayProgressDto>(`/api/v1/race-control/events/${eventId}/day-progress`);
   return data;
 }
 
