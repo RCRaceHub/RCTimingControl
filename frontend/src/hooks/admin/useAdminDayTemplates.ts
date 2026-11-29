@@ -14,7 +14,8 @@ export function useDayTemplates() {
 export function useSaveDayTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { eventId: number; name: string; description?: string }) => adminApi.dayTemplates.save(body),
+    mutationFn: (body: { eventId: number; name: string; description?: string; replaceExisting?: boolean }) =>
+      adminApi.dayTemplates.save(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.dayTemplates.all() }),
   });
 }

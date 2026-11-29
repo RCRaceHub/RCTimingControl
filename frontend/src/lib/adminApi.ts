@@ -1492,7 +1492,7 @@ export const adminApi = {
   // Day templates (#871)
   dayTemplates: {
     list: () => api.get<DayTemplateDto[]>('/api/v1/admin/day-templates').then(r => r.data),
-    save: (body: { eventId: number; name: string; description?: string }) =>
+    save: (body: { eventId: number; name: string; description?: string; replaceExisting?: boolean }) =>
       api.post<DayTemplateDto>('/api/v1/admin/day-templates', body).then(r => r.data),
     update: (id: number, body: { name: string; description?: string }) =>
       api.put<DayTemplateDto>(`/api/v1/admin/day-templates/${id}`, body).then(r => r.data),

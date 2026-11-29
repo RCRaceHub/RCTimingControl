@@ -66,17 +66,24 @@ public class DayTemplateService {
     }
 
     /**
-     * Saves the event's current plan as a new template and records {@code DAY_TEMPLATE_SAVED}.
+     * Saves the event's current plan as a new template and records {@code DAY_TEMPLATE_SAVED}. When a template of that
+     * name exists and {@code replaceExisting} is set, that template's plan is overwritten instead (it keeps its id, so
+     * links to it stay), so a club does not pile up near-duplicates; plans already made from it are copies and do not
+     * change. Without {@code replaceExisting} an existing name is refused.
      *
      * @throws IllegalArgumentException (HTTP 400) for a blank or over-long name, or an event with no plan to save
-     * @throws StateConflictException (HTTP 409) when a template already has that name
+     * @throws StateConflictException (HTTP 409) when a template already has that name and {@code replaceExisting} is off
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
      */
     @Transactional
-    public DayTemplate saveFromEvent(Actor actor, Long eventId, String name, String description) {
+    public DayTemplate saveFromEvent(Actor actor, Long eventId, String name, String description,
+                                     boolean replaceExisting) {
         String cleanName = cleanName(name);
         String cleanDescription = cleanDescription(description);
-        requireNameFree(cleanName, null);
+        DayTemplate existing = templates.findByNameIgnoreCase(cleanName).orElse(null);
+        if (existing != null && !replaceExisting) {
+            throw new StateConflictException("A day template called " + existing.getName() + " already exists");
+        }
         DayPlanView plan = plans.get(eventId);
         if (plan.days().isEmpty()) {
             throw new IllegalArgumentException("This event has no day plan to save as a template");
@@ -107,12 +114,12 @@ public class DayTemplateService {
             }
             days.add(new DayTemplateBody.Day(day.plan().getStartMinute(), spans));
         }
-        DayTemplate template = new DayTemplate();
+        DayTemplate template = existing != null ? existing : new DayTemplate();
         template.setName(cleanName);
         template.setDescription(cleanDescription);
         template.setBody(new DayTemplateBody(days));
         templates.save(template);
-        audit.entry(actor, "DAY_TEMPLATE_SAVED").entity("day_template", template.getId()).event(eventId)
+        audit.entry(actor, existing != null ? "DAY_TEMPLATE_REPLACED" : "DAY_TEMPLATE_SAVED").entity("day_template", template.getId()).event(eventId)
                 .summary("Saved the day plan of an event as the day template " + cleanName).record();
         return template;
     }

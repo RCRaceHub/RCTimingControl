@@ -97,10 +97,27 @@ export default function DayTemplatesPage() {
   }
   const eventList = events.data ?? [];
 
-  function submitSave() {
+  async function submitSave() {
     if (saveEventId === null) return;
+    const name = saveName.trim();
+    // Saving over a template of the same name replaces it, so ask first rather than leave near-duplicates
+    const existing = templates.data?.find(t => t.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      const replace = await confirm({
+        title: `Replace ${existing.name}?`,
+        description: 'A template with this name exists. Its plan is replaced by this event\'s plan. Plans already made from it are not changed.',
+        confirmLabel: 'Replace',
+        destructive: true,
+      });
+      if (!replace) return;
+    }
     save.mutate(
-      { eventId: saveEventId, name: saveName.trim(), description: saveDescription.trim() || undefined },
+      {
+        eventId: saveEventId,
+        name,
+        description: saveDescription.trim() || undefined,
+        replaceExisting: existing ? true : undefined,
+      },
       {
         onSuccess: () => {
           toast.success('Day template saved');
@@ -183,7 +200,7 @@ export default function DayTemplatesPage() {
                      onChange={e => setSaveDescription(e.target.value)} />
             </div>
             <div className="sm:col-span-2">
-              <Button onClick={submitSave} disabled={save.isPending || saveEventId === null || !saveName.trim()}>
+              <Button onClick={() => void submitSave()} disabled={save.isPending || saveEventId === null || !saveName.trim()}>
                 Save as template
               </Button>
             </div>

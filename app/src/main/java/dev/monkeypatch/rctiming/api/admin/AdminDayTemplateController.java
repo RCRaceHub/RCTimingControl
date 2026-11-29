@@ -56,7 +56,8 @@ public class AdminDayTemplateController {
 
     /**
      * Saves an event's day plan as a new template. {@code POST}; director or admin; 201; 400 for a bad name or an event
-     * with no plan; 404 for an unknown event; 409 when the name is taken. Audited.
+     * with no plan; 404 for an unknown event; 409 when the name is taken and {@code replaceExisting} is not set.
+     * Audited.
      */
     @Audited("audit_log")
     @PostMapping
@@ -64,7 +65,7 @@ public class AdminDayTemplateController {
     @ResponseStatus(HttpStatus.CREATED)
     public DayTemplateDto save(@RequestBody @Valid SaveDayTemplateRequest request) {
         return DayTemplateDto.detail(service.saveFromEvent(CurrentOfficial.actor(), request.eventId(),
-                request.name(), request.description()));
+                request.name(), request.description(), Boolean.TRUE.equals(request.replaceExisting())));
     }
 
     /** Renames a template. {@code PUT /{id}}; director or admin; 404 if unknown; 409 when the name is taken. Audited. */
