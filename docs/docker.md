@@ -54,6 +54,8 @@ The demo has seven open events named `Demo: ...`, each with a field sized to sho
 
 **Two-day meeting for the day planner.** The demo also has **Wyvern Spring Nationals** (5 and 6 December 2026): 2WD and 4WD buggy with twelve drivers each, and a saved two-day plan. Saturday has seeded practice, qualifying, a lunch break and the 2WD finals, and Sunday has the 4WD finals. The Day planner switch is already on. Open the event, press **Plan the day**, then **Generate heats and finals**, and run it with the simulator. See [Setting up a day](setting-up-a-day.md).
 
+**Single day with no plan.** **Club Night Practice and Race** (12 December 2026) has 2WD buggy and six drivers entered but no plan, so you can try planning a day from nothing: press **Plan the day**, add Qualifying and Finals, put the class in a group, save and generate. The end-to-end tests do exactly this.
+
 Open practice is not an event: start it from race control. Pat Drift and Max Lap also have a secondary transponder (204 and 207) that the simulator does not play, for trying a swap. Because the simulator plays all twenty-four transponders whichever race is running, cars not in that race show up as unknown transponders; dismiss them, or run `simulate --mode=generative --transponders=...` yourself with just the cars you want.
 
 ### If port 8080 is in use
