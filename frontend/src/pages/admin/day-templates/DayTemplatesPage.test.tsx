@@ -66,7 +66,20 @@ describe('DayTemplatesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
 
     await waitFor(() => expect(save).toHaveBeenCalledWith(
-      { eventId: 7, name: 'Cup day', description: undefined }, expect.anything()));
+      { eventId: 7, name: 'Cup day', description: undefined, replaceExisting: undefined }, expect.anything()));
+  });
+
+  it('asks before saving over a template of the same name, then replaces it', async () => {
+    render(<DayTemplatesPage />);
+    fireEvent.change(screen.getByLabelText('Event'), { target: { value: '7' } });
+    fireEvent.change(screen.getByLabelText('Template name'), { target: { value: 'club day' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(
+      { eventId: 7, name: 'club day', description: undefined, replaceExisting: true }, expect.anything()));
   });
 
   it('starts an event\'s plan from a template', async () => {

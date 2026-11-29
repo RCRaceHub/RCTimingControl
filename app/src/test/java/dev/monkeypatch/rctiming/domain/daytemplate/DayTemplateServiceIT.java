@@ -17,12 +17,17 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
+import dev.monkeypatch.rctiming.domain.user.Role;
+import dev.monkeypatch.rctiming.domain.user.User;
+import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,13 +37,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DayTemplateServiceIT extends AbstractIntegrationTest {
 
     private static final TimedRaceConfig RULES = new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0);
-    private static final Actor ACTOR = Actor.official(1L);
+    private Actor ACTOR;
 
     @Autowired DayTemplateService service;
     @Autowired DayPlanService plans;
+    @Autowired UserRepository userRepository;
     @Autowired EventRepository eventRepository;
     @Autowired RacingClassRepository racingClassRepository;
     @Autowired EventClassRepository eventClassRepository;
+
+    @BeforeEach
+    void anOfficial() {
+        // The audit rows point at a real user
+        User user = new User();
+        user.setEmail("template-" + UUID.randomUUID() + "@test.com");
+        user.setPasswordHash("x");
+        user.setFirstName("Staff");
+        user.setLastName("User");
+        user.setRoles(Set.of(Role.ADMIN));
+        user.setCreatedAt(Instant.now());
+        user.setUpdatedAt(Instant.now());
+        ACTOR = Actor.official(userRepository.save(user).getId());
+    }
 
     @Test
     void aTemplateSavedFromOneEventStartsAnotherEventsPlanOnItsOwnClasses() {
@@ -54,7 +74,7 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
                 new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, true, true, false, List.of())
         )))));
 
-        DayTemplate saved = service.saveFromEvent(ACTOR, source, "  Club day  ", "Two groups");
+        DayTemplate saved = service.saveFromEvent(ACTOR, source, "  Club day  ", "Two groups", false);
 
         assertThat(saved.getName()).isEqualTo("Club day");
         assertThat(saved.getBody().days().get(0).startMinute()).isEqualTo(600);
@@ -81,10 +101,41 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void twoEventClassesOfOneRacingClassAreNotPutInTwoGroupsOfASpan() {
+        Long racing = newRacingClass();
+        Long source = newEvent();
+        Long first = newEventClass(source, racing);
+        Long second = newEventClass(source, racing);
+        plans.replace(source, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
+                        new DayPlanSpec.Group("A", 1, false, List.of(first), RULES),
+                        new DayPlanSpec.Group("B", 1, false, List.of(second), RULES))))))));
+        DayTemplate saved = service.saveFromEvent(ACTOR, source, "Twin " + UUID.randomUUID(), null, false);
+
+        DayTemplateService.Applied applied = service.apply(ACTOR, source, saved.getId());
+
+        List<DayPlanView.Group> groups = applied.plan().days().get(0).spans().get(0).groups();
+        assertThat(groups.get(0).eventClassIds()).containsExactlyInAnyOrder(first, second);
+        assertThat(groups.get(1).eventClassIds()).isEmpty();
+    }
+
+    @Test
+    void applyingKeepsThePlanDatesTheEventAlreadyHas() {
+        Long event = newEvent();
+        plans.replace(event, new DayPlanSpec(List.of(new DayPlanSpec.Day("2026-12-06", 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of()))))));
+        DayTemplate saved = service.saveFromEvent(ACTOR, event, "Dated " + UUID.randomUUID(), null, false);
+
+        DayTemplateService.Applied applied = service.apply(ACTOR, event, saved.getId());
+
+        assertThat(applied.plan().days().get(0).plan().getPlanDate()).isEqualTo("2026-12-06");
+    }
+
+    @Test
     void savingAnEventWithNoPlanIsRefused() {
         Long event = newEvent();
 
-        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, "Empty " + UUID.randomUUID(), null))
+        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, "Empty " + UUID.randomUUID(), null, false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -92,19 +143,33 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
     void aNameIsUniqueIgnoringCaseAndMustNotBeBlank() {
         Long event = eventWithPlan();
         String name = "Name " + UUID.randomUUID();
-        service.saveFromEvent(ACTOR, event, name, null);
+        service.saveFromEvent(ACTOR, event, name, null, false);
 
-        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, name.toUpperCase(), null))
+        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, name.toUpperCase(), null, false))
                 .isInstanceOf(StateConflictException.class);
-        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, "   ", null))
+        assertThatThrownBy(() -> service.saveFromEvent(ACTOR, event, "   ", null, false))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void savingUnderAnExistingNameCanReplaceItKeepingItsId() {
+        Long event = eventWithPlan();
+        String name = "Same " + UUID.randomUUID();
+        DayTemplate first = service.saveFromEvent(ACTOR, event, name, null, false);
+        plans.replace(event, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day(null, 540, List.of()), new DayPlanSpec.Day(null, 540, List.of()))));
+
+        DayTemplate again = service.saveFromEvent(ACTOR, event, name, null, true);
+
+        assertThat(again.getId()).isEqualTo(first.getId());
+        assertThat(service.findById(first.getId()).getBody().days()).hasSize(2);
     }
 
     @Test
     void aTemplateCanBeRenamedAndDeleted() {
         Long event = eventWithPlan();
-        DayTemplate first = service.saveFromEvent(ACTOR, event, "First " + UUID.randomUUID(), null);
-        DayTemplate second = service.saveFromEvent(ACTOR, event, "Second " + UUID.randomUUID(), null);
+        DayTemplate first = service.saveFromEvent(ACTOR, event, "First " + UUID.randomUUID(), null, false);
+        DayTemplate second = service.saveFromEvent(ACTOR, event, "Second " + UUID.randomUUID(), null, false);
 
         assertThatThrownBy(() -> service.update(ACTOR, second.getId(), first.getName(), null))
                 .isInstanceOf(StateConflictException.class);

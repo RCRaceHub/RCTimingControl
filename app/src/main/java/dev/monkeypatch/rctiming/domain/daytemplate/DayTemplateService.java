@@ -46,7 +46,7 @@ public class DayTemplateService {
         this.audit = audit;
     }
 
-    /** The result of {@link #apply}: the event's new plan and how many template classes the event does not enter. */
+    /** The result of {@link #apply}: the event's new plan and how many racing classes of the template the event does not enter. */
     public record Applied(DayPlanView plan, int skippedClasses) {}
 
     /** Every template, by name. */
@@ -66,17 +66,24 @@ public class DayTemplateService {
     }
 
     /**
-     * Saves the event's current plan as a new template and records {@code DAY_TEMPLATE_SAVED}.
+     * Saves the event's current plan as a new template and records {@code DAY_TEMPLATE_SAVED}. When a template of that
+     * name exists and {@code replaceExisting} is set, that template's plan is overwritten instead (it keeps its id, so
+     * links to it stay), so a club does not pile up near-duplicates; plans already made from it are copies and do not
+     * change. Without {@code replaceExisting} an existing name is refused.
      *
      * @throws IllegalArgumentException (HTTP 400) for a blank or over-long name, or an event with no plan to save
-     * @throws StateConflictException (HTTP 409) when a template already has that name
+     * @throws StateConflictException (HTTP 409) when a template already has that name and {@code replaceExisting} is off
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
      */
     @Transactional
-    public DayTemplate saveFromEvent(Actor actor, Long eventId, String name, String description) {
+    public DayTemplate saveFromEvent(Actor actor, Long eventId, String name, String description,
+                                     boolean replaceExisting) {
         String cleanName = cleanName(name);
         String cleanDescription = cleanDescription(description);
-        requireNameFree(cleanName, null);
+        DayTemplate existing = templates.findByNameIgnoreCase(cleanName).orElse(null);
+        if (existing != null && !replaceExisting) {
+            throw new StateConflictException("A day template called " + existing.getName() + " already exists");
+        }
         DayPlanView plan = plans.get(eventId);
         if (plan.days().isEmpty()) {
             throw new IllegalArgumentException("This event has no day plan to save as a template");
@@ -107,12 +114,12 @@ public class DayTemplateService {
             }
             days.add(new DayTemplateBody.Day(day.plan().getStartMinute(), spans));
         }
-        DayTemplate template = new DayTemplate();
+        DayTemplate template = existing != null ? existing : new DayTemplate();
         template.setName(cleanName);
         template.setDescription(cleanDescription);
         template.setBody(new DayTemplateBody(days));
         templates.save(template);
-        audit.entry(actor, "DAY_TEMPLATE_SAVED").entity("day_template", template.getId()).event(eventId)
+        audit.entry(actor, existing != null ? "DAY_TEMPLATE_REPLACED" : "DAY_TEMPLATE_SAVED").entity("day_template", template.getId()).event(eventId)
                 .summary("Saved the day plan of an event as the day template " + cleanName).record();
         return template;
     }
@@ -138,8 +145,7 @@ public class DayTemplateService {
     }
 
     /**
-     * Deletes a template and, with it, any RaceHub format links to it; plans already made from it are unaffected.
-     * Records {@code DAY_TEMPLATE_DELETED}.
+     * Deletes a template; plans already made from it are unaffected. Records {@code DAY_TEMPLATE_DELETED}.
      *
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such template
      */
@@ -166,20 +172,32 @@ public class DayTemplateService {
         for (EventClassRef ref : eventClasses.findRefsByEventId(eventId)) {
             eventClassesByRacingClass.computeIfAbsent(ref.racingClassId(), k -> new ArrayList<>()).add(ref.id());
         }
-        int skipped = 0;
+        // Plan dates the event already has are kept by day number, since a template carries none
+        Map<Integer, String> existingDates = new HashMap<>();
+        for (DayPlanView.Day old : plans.get(eventId).days()) {
+            existingDates.put(old.plan().getDayNumber(), old.plan().getPlanDate());
+        }
+        Set<Long> missingRacingClasses = new LinkedHashSet<>();
         List<DayPlanSpec.Day> days = new ArrayList<>();
+        int dayNumber = 1;
         for (DayTemplateBody.Day day : template.getBody().days()) {
             List<DayPlanSpec.Span> spans = new ArrayList<>();
             for (DayTemplateBody.Span span : day.spans()) {
                 List<DayPlanSpec.Group> groups = new ArrayList<>();
+                // An event class goes to the first group that claims its racing class, as a class is in one group per span
+                Set<Long> used = new LinkedHashSet<>();
                 for (DayTemplateBody.Group g : span.groups()) {
                     Set<Long> ids = new LinkedHashSet<>();
                     for (Long racingClassId : g.racingClassIds()) {
                         List<Long> found = eventClassesByRacingClass.get(racingClassId);
                         if (found == null) {
-                            skipped++;
+                            missingRacingClasses.add(racingClassId);
                         } else {
-                            ids.addAll(found);
+                            for (Long eventClassId : found) {
+                                if (used.add(eventClassId)) {
+                                    ids.add(eventClassId);
+                                }
+                            }
                         }
                     }
                     groups.add(new DayPlanSpec.Group(g.name(), g.rounds(), g.mixClasses(), List.copyOf(ids), g.rules()));
@@ -187,12 +205,12 @@ public class DayTemplateService {
                 spans.add(new DayPlanSpec.Span(span.type(), span.name(), span.windowMinutes(), span.gapSeconds(),
                         span.interlaced(), span.autoAdvance(), span.countEarlierDays(), groups));
             }
-            days.add(new DayPlanSpec.Day(null, day.startMinute(), spans));
+            days.add(new DayPlanSpec.Day(existingDates.get(dayNumber++), day.startMinute(), spans));
         }
         DayPlanView plan = plans.replace(eventId, new DayPlanSpec(days));
         audit.entry(actor, "DAY_TEMPLATE_APPLIED").entity("day_template", templateId).event(eventId)
                 .summary("Started the day plan from the day template " + template.getName()).record();
-        return new Applied(plan, skipped);
+        return new Applied(plan, missingRacingClasses.size());
     }
 
     private void requireNameFree(String name, Long exceptId) {

@@ -14,7 +14,8 @@ export function useDayTemplates() {
 export function useSaveDayTemplate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { eventId: number; name: string; description?: string }) => adminApi.dayTemplates.save(body),
+    mutationFn: (body: { eventId: number; name: string; description?: string; replaceExisting?: boolean }) =>
+      adminApi.dayTemplates.save(body),
     onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.dayTemplates.all() }),
   });
 }
@@ -40,7 +41,10 @@ export function useDeleteDayTemplate() {
 
 /** Replaces an event's day plan with a copy of a template. */
 export function useApplyDayTemplate() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, eventId }: { id: number; eventId: number }) => adminApi.dayTemplates.apply(id, eventId),
+    // The planner shows the event's plan from its cache, so it must read the new one
+    onSuccess: (_result, { eventId }) => qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
   });
 }
