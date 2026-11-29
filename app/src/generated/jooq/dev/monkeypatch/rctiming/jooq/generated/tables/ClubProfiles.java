@@ -253,8 +253,6 @@ public class ClubProfiles extends TableImpl<ClubProfilesRecord> {
     @Override
     public List<Check<ClubProfilesRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name(""), "(results_publish_target is null or results_publish_target in ('NONE', 'RACEHUB', 'SITE', 'BOTH'))", true),
-            Internal.createCheck(this, DSL.name(""), "truncate_to_hundredths in (0, 1)", true),
             Internal.createCheck(this, DSL.name(""), "transponder_hints in (0, 1)", true)
         );
     }

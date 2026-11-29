@@ -5,6 +5,7 @@ package dev.monkeypatch.rctiming.jooq.generated.tables;
 
 
 import dev.monkeypatch.rctiming.jooq.generated.DefaultSchema;
+import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups.DayClassGroupsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans.DaySpansPath;
@@ -18,6 +19,7 @@ import java.util.List;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -139,6 +141,11 @@ public class DayGroupClasses extends TableImpl<DayGroupClassesRecord> {
     @Override
     public Schema getSchema() {
         return aliased() ? null : DefaultSchema.DEFAULT_SCHEMA;
+    }
+
+    @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.DAY_GROUP_CLASSES_EVENT_CLASS_IDX);
     }
 
     @Override

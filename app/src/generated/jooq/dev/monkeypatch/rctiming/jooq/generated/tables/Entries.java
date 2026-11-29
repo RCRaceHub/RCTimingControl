@@ -245,7 +245,7 @@ public class Entries extends TableImpl<EntriesRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_NO_DUPLICATE);
+        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_FOURTH_TRANSPONDER, Indexes.IDX_ENTRIES_NO_DUPLICATE, Indexes.IDX_ENTRIES_SECONDARY_TRANSPONDER, Indexes.IDX_ENTRIES_THIRD_TRANSPONDER, Indexes.IDX_ENTRIES_TRANSPONDER);
     }
 
     @Override
@@ -315,7 +315,8 @@ public class Entries extends TableImpl<EntriesRecord> {
     private transient EntryCarColoursPath _entryCarColours;
 
     /**
-     * Get the implicit to-many join path to the <code>entry_car_colours</code> table
+     * Get the implicit to-many join path to the <code>entry_car_colours</code>
+     * table
      */
     public EntryCarColoursPath entryCarColours() {
         if (_entryCarColours == null)

@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipExclusions;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
@@ -54,6 +55,7 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index AUDIO_TEMPLATES_NAME_KEY = Internal.createIndex(DSL.name("audio_templates_name_key"), AudioTemplates.AUDIO_TEMPLATES, new OrderField[] { AudioTemplates.AUDIO_TEMPLATES.NAME }, true);
+    public static final Index DAY_GROUP_CLASSES_EVENT_CLASS_IDX = Internal.createIndex(DSL.name("day_group_classes_event_class_idx"), DayGroupClasses.DAY_GROUP_CLASSES, new OrderField[] { DayGroupClasses.DAY_GROUP_CLASSES.EVENT_CLASS_ID }, false);
     public static final Index IDX_AUDIT_LOG_ENTITY = Internal.createIndex(DSL.name("idx_audit_log_entity"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.ENTITY_TYPE, AuditLog.AUDIT_LOG.ENTITY_ID }, false);
     public static final Index IDX_AUDIT_LOG_EVENT = Internal.createIndex(DSL.name("idx_audit_log_event"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.EVENT_ID }, false);
     public static final Index IDX_AUDIT_LOG_OCCURRED_AT = Internal.createIndex(DSL.name("idx_audit_log_occurred_at"), AuditLog.AUDIT_LOG, new OrderField[] { AuditLog.AUDIT_LOG.OCCURRED_AT }, false);
@@ -102,6 +104,7 @@ public class Indexes {
     public static final Index IDX_REFRESH_TOKENS_USER_ID = Internal.createIndex(DSL.name("idx_refresh_tokens_user_id"), RefreshTokens.REFRESH_TOKENS, new OrderField[] { RefreshTokens.REFRESH_TOKENS.USER_ID }, false);
     public static final Index IDX_RESULT_SNAPSHOTS_RACE_ID = Internal.createIndex(DSL.name("idx_result_snapshots_race_id"), ResultSnapshots.RESULT_SNAPSHOTS, new OrderField[] { ResultSnapshots.RESULT_SNAPSHOTS.RACE_ID }, false);
     public static final Index IDX_RESULTS_OUTBOX_DUE = Internal.createIndex(DSL.name("idx_results_outbox_due"), ResultsOutbox.RESULTS_OUTBOX, new OrderField[] { ResultsOutbox.RESULTS_OUTBOX.STATUS, ResultsOutbox.RESULTS_OUTBOX.NEXT_ATTEMPT_AT }, false);
+    public static final Index IDX_ROUNDS_DAY_SPAN_ID = Internal.createIndex(DSL.name("idx_rounds_day_span_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.DAY_SPAN_ID }, false);
     public static final Index IDX_ROUNDS_EVENT_ID = Internal.createIndex(DSL.name("idx_rounds_event_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.EVENT_ID }, false);
     public static final Index IDX_UNKNOWN_TRANSPONDER_LINK_RACE = Internal.createIndex(DSL.name("idx_unknown_transponder_link_race"), UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK, new OrderField[] { UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK.RACE_ID }, false);
 }

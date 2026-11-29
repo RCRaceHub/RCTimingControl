@@ -157,7 +157,7 @@ public class PracticeDrivers extends TableImpl<PracticeDriversRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_PRACTICE_DRIVERS_COMPETITOR);
+        return Arrays.asList(Indexes.IDX_PRACTICE_DRIVERS_COMPETITOR, Indexes.IDX_PRACTICE_DRIVERS_TRANSPONDER);
     }
 
     @Override
