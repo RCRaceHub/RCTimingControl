@@ -25,6 +25,7 @@ export const DOC_SOURCES = import.meta.glob(
     '../../../docs/recording-the-decoder.md',
     '../../../docs/live-testing.md',
     '../../../docs/screens-and-printouts.md',
+    '../../../docs/setting-up-a-day.md',
     '../../../docs/race-types.md',
     '../../../docs/shikabane-guide.md',
     '../../../docs/scoring.md',
