@@ -54,6 +54,35 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
     @Autowired dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery dayProgressQuery;
+    @Autowired dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService raceControlService;
+
+    @Test
+    void skippingASpanAbandonsItsUnstartedRacesAndKeepsStartedOnes() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 3, false, List.of(classId), RULES))))))));
+        generator.generate(eventId, 4, 2);
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        Race running = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(0).getId()).get(0);
+        running.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.RUNNING);
+        raceRepository.save(running);
+
+        int abandoned = raceControlService.skipSpan(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"),
+                eventId, spanId);
+
+        assertThat(abandoned).isEqualTo(2);
+        assertThat(raceRepository.findById(running.getId()).orElseThrow().getStatus())
+                .isEqualTo(dev.monkeypatch.rctiming.domain.race.RaceStatus.RUNNING);
+        Race later = raceRepository.findByRoundIdOrderBySequenceInRound(rounds.get(1).getId()).get(0);
+        assertThat(later.getStatus()).isEqualTo(dev.monkeypatch.rctiming.domain.race.RaceStatus.FINISHED);
+        assertThat(later.getAbandonedAt()).isNotNull();
+        assertThatThrownBy(() -> raceControlService.skipSpan(
+                dev.monkeypatch.rctiming.domain.audit.Actor.system("test"), eventId, spanId))
+                .isInstanceOf(StateConflictException.class);
+    }
 
     @Test
     void dayProgressQueryCountsRacesBySpan() {

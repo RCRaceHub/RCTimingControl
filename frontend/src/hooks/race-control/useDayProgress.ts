@@ -1,5 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { getDayProgress, type DayProgressDto } from '@/lib/raceControlApi';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { getApiErrorMessage } from '@/lib/errors';
+import { getDayProgress, skipDaySpan, type DayProgressDto } from '@/lib/raceControlApi';
 import { raceControlQueryKeys } from './raceControlQueryKeys';
 
 /**
@@ -13,5 +15,19 @@ export function useDayProgress(eventId: number | null, fast = false) {
     enabled: eventId !== null,
     staleTime: 2_000,
     refetchInterval: fast ? 5_000 : 15_000,
+  });
+}
+
+/** Skips the rest of a day plan span (#882): its races not yet on the grid are abandoned, and the run order and progress reload. */
+export function useSkipDaySpan(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (spanId: number) => skipDaySpan(eventId, spanId),
+    onSuccess: ({ abandoned }) => {
+      toast.success(`Skipped ${abandoned} ${abandoned === 1 ? 'race' : 'races'}.`);
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.dayProgress(eventId) });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
+    },
+    onError: (err) => toast.error(`Skip failed: ${getApiErrorMessage(err, 'try again.')}`),
   });
 }

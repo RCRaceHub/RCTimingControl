@@ -64,10 +64,13 @@ public class DayProgressService {
     /**
      * One span of the day for the banner.
      *
+     * @param racesPending  races not yet on the grid, which a skip would abandon
+     * @param raceIds       the span's races, so race control can group its run order
      * @param autoAdvance whether auto run carries on into the next span by itself or waits for the director
      */
     public record SpanProgress(long spanId, String name, SpanType type, int plannedStart, int plannedEnd,
-                               int racesTotal, int racesFinished, boolean autoAdvance, SpanState state) {}
+                               int racesTotal, int racesFinished, int racesPending, List<Long> raceIds,
+                               boolean autoAdvance, SpanState state) {}
 
     /**
      * The day's progress; {@code planned} is false when the switch is off or the event has no plan, and then the
@@ -130,7 +133,9 @@ public class DayProgressService {
             DayEstimator.SpanEstimate at = estimate.spans().get(i);
             SpanState state = current < 0 || i < current ? SpanState.DONE : i == current ? SpanState.CURRENT : SpanState.LATER;
             out.add(new SpanProgress(span.getId(), spanName(span), span.getSpanType(), at.start(), at.end(),
-                    raced == null ? 0 : raced.total(), raced == null ? 0 : raced.finished(), span.isAutoAdvance(), state));
+                    raced == null ? 0 : raced.total(), raced == null ? 0 : raced.finished(),
+                    raced == null ? 0 : raced.pending(), raced == null ? List.of() : raced.raceIds(),
+                    span.isAutoAdvance(), state));
         }
         return new DayProgress(true, started, day.plan().getDayNumber(), behind, estimate.endMinute(),
                 estimate.endMinute() + behind, current < 0 && started, List.copyOf(out));

@@ -1245,6 +1245,7 @@ POST /api/v1/race-control/events/{eventId}/auto-run/stop
 POST /api/v1/race-control/events/{eventId}/auto-run/skip-to     { "seconds": 30 }
 PUT  /api/v1/race-control/events/{eventId}/auto-run/settings    { "gapSeconds": 180, "holdBeforeFinals": true, "autoStart": true }
 GET  /api/v1/race-control/events/{eventId}/day-progress          (experimental day planner: current span, ahead/behind plan, estimated end; { "planned": false } when off)
+POST /api/v1/race-control/events/{eventId}/day-progress/spans/{spanId}/skip   (RACE_DIRECTOR or ADMIN: abandons the span's races not yet on the grid; { "abandoned": n }; 409 when none left)
 ```
 **404** for an unknown event; **403** for a change by a referee; **400** for a gap outside 0 to 3600 seconds. The state is pushed to `/topic/event/{eventId}/auto-run` whenever it changes. The announcements go out on the next race's `/topic/race/{raceId}/audio` as `{ "type": "next-race-warning", "text": "…" }`, `{ "type": "auto-run-held", "text": "…" }` and `{ "type": "start-countdown", "seconds": 10 }`.
 

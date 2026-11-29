@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DayProgressBanner } from './DayProgressBanner';
 import { behindText, clockText } from '@/lib/dayClock';
-import { getDayProgress, type DayProgressDto } from '@/lib/raceControlApi';
+import { getDayProgress, skipDaySpan, type DayProgressDto } from '@/lib/raceControlApi';
 
-vi.mock('@/lib/raceControlApi', () => ({ getDayProgress: vi.fn() }));
+vi.mock('@/lib/raceControlApi', () => ({ getDayProgress: vi.fn(), skipDaySpan: vi.fn() }));
 
 const base: DayProgressDto = {
   planned: true,
@@ -17,19 +17,22 @@ const base: DayProgressDto = {
   estimatedEndMinute: 16 * 60 + 12,
   spans: [
     { id: 1, name: 'Qualifying', type: 'QUALIFYING', plannedStart: 540, plannedEnd: 600, racesTotal: 10, racesFinished: 4,
+      racesPending: 5, raceIds: [1, 2],
       autoAdvance: false, state: 'CURRENT' },
     { id: 2, name: 'Lunch', type: 'BREAK', plannedStart: 600, plannedEnd: 630, racesTotal: 0, racesFinished: 0,
+      racesPending: 0, raceIds: [],
       autoAdvance: true, state: 'LATER' },
     { id: 3, name: 'Finals', type: 'FINALS', plannedStart: 630, plannedEnd: 720, racesTotal: 0, racesFinished: 0,
+      racesPending: 0, raceIds: [],
       autoAdvance: true, state: 'LATER' },
   ],
 };
 
-function renderBanner() {
+function renderBanner(canControl = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <DayProgressBanner eventId={5} autoRunning={false} />
+      <DayProgressBanner eventId={5} autoRunning={false} canControl={canControl} />
     </QueryClientProvider>,
   );
 }
@@ -64,6 +67,26 @@ describe('DayProgressBanner', () => {
     renderBanner();
 
     expect(await screen.findByText('Could not load the day progress.')).toBeInTheDocument();
+  });
+
+  it('asks before skipping the rest of the current span', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(base);
+    vi.mocked(skipDaySpan).mockResolvedValue({ abandoned: 5 });
+    renderBanner();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip rest of Qualifying' }));
+    expect(skipDaySpan).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+
+    await waitFor(() => expect(skipDaySpan).toHaveBeenCalledWith(5, 1));
+  });
+
+  it('offers no skip to someone who cannot run the event', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(base);
+    renderBanner(false);
+
+    await screen.findByTestId('day-progress');
+    expect(screen.queryByRole('button', { name: /Skip rest/ })).not.toBeInTheDocument();
   });
 
   it('words the time helpers', () => {

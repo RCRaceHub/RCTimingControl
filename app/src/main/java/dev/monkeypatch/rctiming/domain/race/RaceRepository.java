@@ -89,6 +89,19 @@ public class RaceRepository extends JooqRepository<Race, RacesRecord> {
                 .execute();
     }
 
+    /**
+     * The event's races that belong to a day plan span and have not been called to the grid, in run order, for
+     * skipping the rest of the span (#882). A race with no drivers is included, since abandoning it harms nothing.
+     */
+    public List<Race> findPendingByDaySpan(Long eventId, Long daySpanId) {
+        return dsl.select(RACES.fields()).from(RACES)
+                .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
+                .where(ROUNDS.EVENT_ID.eq(eventId).and(ROUNDS.DAY_SPAN_ID.eq(daySpanId))
+                        .and(RACES.STATUS.eq(RaceStatus.PENDING.name())))
+                .orderBy(ROUNDS.SEQUENCE_IN_EVENT, RACES.SEQUENCE_IN_ROUND)
+                .fetch(row -> toEntity(row.into(RACES)));
+    }
+
     /** For BumpUpSeedingService: a class's races in rounds of the given type, such as its finals. */
     public List<Race> findByEventClassIdAndRoundType(Long eventClassId, RoundType roundType) {
         return dsl.select(RACES.fields()).from(RACES)

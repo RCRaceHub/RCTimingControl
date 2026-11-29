@@ -178,6 +178,30 @@ public class RaceControlService {
     }
 
     /**
+     * Abandons every race of a day plan span that has not yet been called to the grid, to cut a span short or drop
+     * it (#882). Races on the grid, running or stopped are left to the director, and finished ones keep their
+     * results. Each abandon is audited as usual, with one more row for the skip itself. Auto run sees the finishes
+     * and moves on, holding first if the span waits for confirmation.
+     *
+     * @return how many races were abandoned
+     * @throws dev.monkeypatch.rctiming.domain.StateConflictException (HTTP 409) when the span has nothing left to
+     *         skip, or is not part of the event
+     */
+    public int skipSpan(Actor actor, long eventId, long spanId) {
+        List<Race> pending = raceRepository.findPendingByDaySpan(eventId, spanId);
+        if (pending.isEmpty()) {
+            throw new dev.monkeypatch.rctiming.domain.StateConflictException(
+                    "This part of the day has no races left to skip");
+        }
+        for (Race race : pending) {
+            abandon(actor, race.getId());
+        }
+        audit.entry(actor, "DAY_SPAN_SKIPPED").entity("event", eventId).event(eventId)
+                .summary("Skipped " + pending.size() + " unstarted races of a day plan span").record();
+        return pending.size();
+    }
+
+    /**
      * Checks the target race is in the same event as the source race. Changes nothing.
      *
      * @return the event id both races belong to

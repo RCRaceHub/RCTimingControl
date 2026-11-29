@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import { useAutoRun } from '@/hooks/race-control/useAutoRun';
 import { useResultsHold } from '@/hooks/race-control/useResultsHold';
 import { AutoRunPanel } from './panels/AutoRunPanel';
 import { DayProgressBanner } from './panels/DayProgressBanner';
+import { useDayProgress } from '@/hooks/race-control/useDayProgress';
 import { useAnnouncements, type NextRaceCall } from '@/hooks/race-control/useAnnouncements';
 import { usePreRaceReadiness } from '@/hooks/race-control/usePreRaceReadiness';
 import { usePregeneratedClips } from '@/hooks/race-control/usePregeneratedClips';
@@ -105,6 +106,15 @@ function CockpitView() {
   const autoRun = useAutoRun(eventId || null);
   const autoRunArmed = autoRun.state?.armed === true;
   const sections = useCockpitSections();
+  const { data: dayProgress } = useDayProgress(eventId || null, autoRunArmed);
+  // Which day plan span each race belongs to, so the run order can group its heats under the span's name
+  const spanOfRace = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const span of dayProgress?.planned ? dayProgress.spans : []) {
+      for (const raceId of span.raceIds) map.set(raceId, span.name);
+    }
+    return map;
+  }, [dayProgress]);
   const { data: runOrder = [], isLoading, isError } = useRunOrder(eventId || null, autoRunArmed);
   const [selectedRaceId, setSelectedRaceId] = useState<number | null>(null);
 
@@ -715,7 +725,7 @@ function CockpitView() {
             </Button>
           </div>
         </div>
-        <DayProgressBanner eventId={eventId} autoRunning={autoRunArmed} />
+        <DayProgressBanner eventId={eventId} autoRunning={autoRunArmed} canControl={canControlRace} />
         {sections.isShown('autoRun') && <AutoRunPanel autoRun={autoRun} canControl={canControlRace} />}
         {isLoading ? (
           <div className="p-4 space-y-2">
@@ -729,6 +739,7 @@ function CockpitView() {
             selectedRaceId={selectedRaceId}
             onSelect={setSelectedRaceId}
             onMoveFinal={canControlRace ? onMoveFinal : undefined}
+            spanOfRace={spanOfRace}
           />
         )}
 

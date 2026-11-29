@@ -87,4 +87,12 @@ describe('RunOrderPanel grouping (#770)', () => {
 
     expect(screen.queryByText('NEXT')).not.toBeInTheDocument();
   });
+
+  it('groups heats under the day plan span they belong to', () => {
+    const items = [item({ raceId: 1 }), item({ raceId: 2, roundNumber: 2 }), item({ raceId: 3, roundType: 'FINAL', roundNumber: 1 })];
+    const spanOfRace = new Map([[1, 'Qualifying'], [2, 'Qualifying'], [3, 'Finals']]);
+    render(<RunOrderPanel items={items} selectedRaceId={null} onSelect={vi.fn()} spanOfRace={spanOfRace} />);
+
+    expect(screen.getAllByTestId('run-order-span').map((h) => h.textContent)).toEqual(['Qualifying', 'Finals']);
+  });
 });
