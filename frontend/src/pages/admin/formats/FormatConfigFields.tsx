@@ -55,6 +55,26 @@ const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'>
 /** Which part of a format a screen shows: how qualifying runs, or how the finals do. Left out shows all of it. */
 export type FormatSlice = 'qualifying' | 'finals';
 
+/** A part of a format the timeline editor shows: its qualifying, its finals, or the settings of the whole class. */
+export type FormatPart = FormatSlice | 'class';
+
+/**
+ * The settings that apply to the whole class rather than to qualifying or finals: which scoring system it follows and
+ * how ties and qualifying points are decided. The timeline editor shows these in their own block; the day planner's
+ * slices still list them under qualifying and finals.
+ */
+const CLASS_FIELDS: Record<RaceFormatConfig['type'], string[]> = {
+  TIMED: [],
+  BUMP_UP: [],
+  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying'],
+  SHIKABANE: [],
+};
+
+/** True when a format of this type has settings of its own for the whole class. */
+export function hasClassSettings(type: RaceFormatConfig['type']): boolean {
+  return CLASS_FIELDS[type].length > 0;
+}
+
 /**
  * The settings of each format type that belong to its qualifying and to its finals, for the day planner, where a
  * qualifying span shows only the first and a finals span only the second. A setting in neither list is never shown in
@@ -94,8 +114,10 @@ export function defaultConfigFor(type: RaceFormatConfig['type']): RaceFormatConf
 interface Props {
   value: RaceFormatConfig;
   onChange: (next: RaceFormatConfig) => void;
-  /** Show only this part of the format, without the type picker (the day planner's span editor). */
-  slice?: FormatSlice;
+  /** Show only this part of the format, without the type picker (the day planner's span editor, the timeline). */
+  slice?: FormatPart;
+  /** With a slice: leave the whole-class settings out of qualifying and finals (the timeline shows them as a block). */
+  separateClass?: boolean;
 }
 
 function NumField({
@@ -162,8 +184,13 @@ function QualTypeField({
   );
 }
 
-export function FormatConfigFields({ value, onChange, slice }: Props) {
-  const show = (field: string) => !slice || SLICE_FIELDS[value.type][slice].includes(field);
+export function FormatConfigFields({ value, onChange, slice, separateClass = false }: Props) {
+  const show = (field: string) => {
+    if (!slice) return true;
+    if (slice === 'class') return CLASS_FIELDS[value.type].includes(field);
+    if (separateClass && CLASS_FIELDS[value.type].includes(field)) return false;
+    return SLICE_FIELDS[value.type][slice].includes(field);
+  };
 
   function handleTypeChange(newType: string) {
     if (newType === 'TIMED') onChange({ type: 'TIMED', ...TIMED_DEFAULTS });
