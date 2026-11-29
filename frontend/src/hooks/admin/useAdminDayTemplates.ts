@@ -49,3 +49,12 @@ export function useApplyDayTemplate() {
     onSuccess: (_result, { eventId }) => qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
   });
 }
+
+/** Puts an event's classes that no plan group holds into the plan groups of a day template. */
+export function usePlaceDayTemplateClasses() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, eventId }: { id: number; eventId: number }) => adminApi.dayTemplates.placeClasses(id, eventId),
+    onSuccess: (_result, { eventId }) => qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
+  });
+}

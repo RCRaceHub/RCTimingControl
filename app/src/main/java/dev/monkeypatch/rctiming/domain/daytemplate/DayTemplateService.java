@@ -49,6 +49,9 @@ public class DayTemplateService {
     /** The result of {@link #apply}: the event's new plan and how many racing classes of the template the event does not enter. */
     public record Applied(DayPlanView plan, int skippedClasses) {}
 
+    /** The result of {@link #placeNewClasses}: classes put into a group, and classes still without one. */
+    public record Placed(int placed, int unplaced) {}
+
     /** Every template, by name. */
     @ReadTransaction
     public List<DayTemplate> findAll() {
@@ -219,6 +222,82 @@ public class DayTemplateService {
         audit.entry(actor, "DAY_TEMPLATE_APPLIED").entity("day_template", templateId).event(eventId)
                 .summary("Started the day plan from the day template " + template.getName()).record();
         return new Applied(plan, missingRacingClasses.size());
+    }
+
+    /**
+     * Puts the event's classes that no group of its plan holds, such as classes an import just added, into the plan
+     * groups the template gives them (#884). For each such class, in every span where the template's span of the same
+     * day, position and type has a group holding the class's racing class, the class joins the plan's group of the
+     * same name (compared ignoring case) in that span. A class that already sits in some group is never moved, a
+     * group the plan no longer has is not recreated, and what is left unplaced stays in the planner's "needs a group"
+     * list. The plan is rewritten through {@link DayPlanService#replace}, so rounds keep their span links. Records
+     * {@code DAY_TEMPLATE_CLASSES_PLACED} when it placed anything.
+     *
+     * @return how many classes were put into at least one group, and how many were left without a group
+     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) for an unknown event or template
+     * @throws IllegalArgumentException (HTTP 400) when the rewritten plan breaks a plan rule
+     */
+    @Transactional
+    public Placed placeNewClasses(Actor actor, Long eventId, Long templateId) {
+        DayTemplate template = templates.getOrThrow(templateId);
+        DayPlanView plan = plans.get(eventId);
+        Set<Long> grouped = new LinkedHashSet<>();
+        plan.days().forEach(d -> d.spans().forEach(s -> s.groups().forEach(g -> grouped.addAll(g.eventClassIds()))));
+        Map<Long, Long> racingClassByEventClass = new HashMap<>();
+        for (EventClassRef ref : eventClasses.findRefsByEventId(eventId)) {
+            if (!grouped.contains(ref.id())) {
+                racingClassByEventClass.put(ref.id(), ref.racingClassId());
+            }
+        }
+        if (plan.days().isEmpty() || racingClassByEventClass.isEmpty()) {
+            return new Placed(0, racingClassByEventClass.size());
+        }
+        Set<Long> placed = new LinkedHashSet<>();
+        List<DayPlanSpec.Day> days = new ArrayList<>();
+        for (int d = 0; d < plan.days().size(); d++) {
+            DayPlanView.Day day = plan.days().get(d);
+            DayTemplateBody.Day templateDay = d < template.getBody().days().size() ? template.getBody().days().get(d) : null;
+            List<DayPlanSpec.Span> spans = new ArrayList<>();
+            for (int s = 0; s < day.spans().size(); s++) {
+                DayPlanView.Span span = day.spans().get(s);
+                DayTemplateBody.Span templateSpan = templateDay != null && s < templateDay.spans().size()
+                        && templateDay.spans().get(s).type() == span.span().getSpanType() ? templateDay.spans().get(s) : null;
+                List<DayPlanSpec.Group> groups = new ArrayList<>();
+                // A class joins one group per span, whatever the template says
+                Set<Long> placedInSpan = new LinkedHashSet<>();
+                for (DayPlanView.Group g : span.groups()) {
+                    List<Long> ids = new ArrayList<>(g.eventClassIds());
+                    if (templateSpan != null) {
+                        for (DayTemplateBody.Group tg : templateSpan.groups()) {
+                            if (!tg.name().equalsIgnoreCase(g.group().getName())) {
+                                continue;
+                            }
+                            racingClassByEventClass.forEach((eventClassId, racingClassId) -> {
+                                if (tg.racingClassIds().contains(racingClassId) && placedInSpan.add(eventClassId)) {
+                                    ids.add(eventClassId);
+                                    placed.add(eventClassId);
+                                }
+                            });
+                            break;
+                        }
+                    }
+                    groups.add(new DayPlanSpec.Group(g.group().getName(), g.group().getRounds(), g.group().isMixClasses(),
+                            ids, g.group().getRules()));
+                }
+                var sp = span.span();
+                spans.add(new DayPlanSpec.Span(sp.getSpanType(), sp.getName(), sp.getWindowMinutes(), sp.getGapSeconds(),
+                        sp.isInterlaced(), sp.isAutoAdvance(), sp.isCountEarlierDays(), sp.getHeatMinutes(),
+                        sp.getStartType(), groups));
+            }
+            days.add(new DayPlanSpec.Day(day.plan().getPlanDate(), day.plan().getStartMinute(), spans));
+        }
+        if (!placed.isEmpty()) {
+            plans.replace(eventId, new DayPlanSpec(days));
+            audit.entry(actor, "DAY_TEMPLATE_CLASSES_PLACED").entity("day_template", templateId).event(eventId)
+                    .summary("Put " + placed.size() + " new class(es) into the plan's groups from the day template "
+                            + template.getName()).record();
+        }
+        return new Placed(placed.size(), racingClassByEventClass.size() - placed.size());
     }
 
     private void requireNameFree(String name, Long exceptId) {
