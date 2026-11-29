@@ -26,7 +26,7 @@ public record DayPlanSpec(List<Day> days) {
     }
 
     /** One class group: the event classes it holds and the rules they run to (null for none yet). */
-    public record Group(String name, List<Long> eventClassIds, RaceFormatConfig rules) {
+    public record Group(String name, int rounds, List<Long> eventClassIds, RaceFormatConfig rules) {
         /** A missing class list means no classes. */
         public Group {
             eventClassIds = eventClassIds == null ? List.of() : eventClassIds;

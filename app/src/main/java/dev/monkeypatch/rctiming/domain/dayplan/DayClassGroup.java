@@ -14,6 +14,8 @@ public class DayClassGroup {
     private Long spanId;
     private Integer position;
     private String name;
+    /** Rounds of heats the group runs in its span, 1 to 10. */
+    private Integer rounds = 1;
     private RaceFormatConfig rules;
 
     public Long getId() { return id; }
@@ -27,6 +29,9 @@ public class DayClassGroup {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public Integer getRounds() { return rounds; }
+    public void setRounds(Integer rounds) { this.rounds = rounds; }
 
     public RaceFormatConfig getRules() { return rules; }
     public void setRules(RaceFormatConfig rules) { this.rules = rules; }

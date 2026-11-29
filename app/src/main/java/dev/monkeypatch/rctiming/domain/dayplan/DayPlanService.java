@@ -111,6 +111,7 @@ public class DayPlanService {
                     group.setSpanId(span.getId());
                     group.setPosition(groupPosition++);
                     group.setName(g.name());
+                    group.setRounds(g.rounds());
                     group.setRules(g.rules());
                     groups.save(group);
                     groups.replaceClasses(group.getId(), span.getId(), g.eventClassIds());
@@ -202,6 +203,9 @@ public class DayPlanService {
                     if (group == null || group.name() == null || group.name().isBlank()
                             || group.name().length() > MAX_NAME) {
                         throw new IllegalArgumentException("A class group needs a name of up to " + MAX_NAME);
+                    }
+                    if (group.rounds() < 1 || group.rounds() > 10) {
+                        throw new IllegalArgumentException("A class group runs 1 to 10 rounds");
                     }
                     for (Long eventClassId : group.eventClassIds() == null ? List.<Long>of() : group.eventClassIds()) {
                         if (eventClassId == null || !eventClassIds.contains(eventClassId)) {
