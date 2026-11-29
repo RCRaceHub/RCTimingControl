@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import type { DayPlanSpanDto } from '@/lib/adminApi';
+import { assignClass, classesNeedingAGroup, groupOfClass } from './dayPlanClasses';
+
+const span = (type: DayPlanSpanDto['type'], groups: number[][], mix = false): DayPlanSpanDto => ({
+  type, name: null, windowMinutes: 60, gapSeconds: 120, interlaced: true, autoAdvance: true, countEarlierDays: false,
+  groups: groups.map((ids, i) => ({ name: `G${i + 1}`, rounds: 1, mixClasses: mix, eventClassIds: ids, rules: null })),
+});
+
+describe('dayPlanClasses', () => {
+  it('finds the group a class is in, or -1', () => {
+    const s = span('QUALIFYING', [[1], [2]]);
+    expect(groupOfClass(s, 2)).toBe(1);
+    expect(groupOfClass(s, 9)).toBe(-1);
+  });
+
+  it('moves a class between groups so it is in only one', () => {
+    const moved = assignClass(span('QUALIFYING', [[1, 2], [3]]), 1, 1);
+    expect(moved.groups.map(g => g.eventClassIds)).toEqual([[2], [3, 1]]);
+  });
+
+  it('takes a class out of every group when none is chosen', () => {
+    expect(assignClass(span('QUALIFYING', [[1, 2]]), 1, null).groups[0].eventClassIds).toEqual([2]);
+  });
+
+  it('stops mixing a group left with one class', () => {
+    const moved = assignClass(span('QUALIFYING', [[1, 2], []], true), 2, 1);
+    expect(moved.groups[0].mixClasses).toBe(false);
+  });
+
+  it('asks for a group only in qualifying and finals spans', () => {
+    expect(classesNeedingAGroup(span('QUALIFYING', [[1]]), [1, 2])).toEqual([2]);
+    expect(classesNeedingAGroup(span('FINALS', []), [1])).toEqual([1]);
+    expect(classesNeedingAGroup(span('SEEDED_PRACTICE', []), [1])).toEqual([]);
+  });
+});
