@@ -7,6 +7,8 @@ package dev.monkeypatch.rctiming.jooq.generated.tables;
 import dev.monkeypatch.rctiming.jooq.generated.DefaultSchema;
 import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups.DayClassGroupsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses.DayGroupClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries.EntriesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceFormatTemplates.RaceFormatTemplatesPath;
@@ -251,6 +253,19 @@ public class EventClasses extends TableImpl<EventClassesRecord> {
         return _raceFormatTemplates;
     }
 
+    private transient DayGroupClassesPath _dayGroupClasses;
+
+    /**
+     * Get the implicit to-many join path to the <code>day_group_classes</code>
+     * table
+     */
+    public DayGroupClassesPath dayGroupClasses() {
+        if (_dayGroupClasses == null)
+            _dayGroupClasses = new DayGroupClassesPath(this, null, Keys.DAY_GROUP_CLASSES__DAY_GROUP_CLASSES_EVENT_CLASS_ID_FKEY.getInverseKey());
+
+        return _dayGroupClasses;
+    }
+
     private transient EntriesPath _entries;
 
     /**
@@ -286,6 +301,14 @@ public class EventClasses extends TableImpl<EventClassesRecord> {
             _races = new RacesPath(this, null, Keys.RACES__RACES_EVENT_CLASS_ID_FKEY.getInverseKey());
 
         return _races;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>day_class_groups</code> table
+     */
+    public DayClassGroupsPath dayClassGroups() {
+        return dayGroupClasses().dayClassGroups();
     }
 
     @Override
