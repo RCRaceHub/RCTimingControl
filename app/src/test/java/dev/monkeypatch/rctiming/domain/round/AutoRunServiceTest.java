@@ -62,6 +62,7 @@ class AutoRunServiceTest {
     private final LiveTimingHub messaging = mock(LiveTimingHub.class);
     private final AuditService audit = mock(AuditService.class, Mockito.RETURNS_DEEP_STUBS);
     private final Event event = new Event();
+    private final SpanHandover spanHandover = mock(SpanHandover.class);
     private AutoRunService service;
 
     @BeforeEach
@@ -91,7 +92,7 @@ class AutoRunServiceTest {
         when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new AutoRunService(runOrderQuery, raceRepository, roundRepository, raceEntryRepository,
                 eventRepository, stateMachine, clubProfileService, messaging, new TransactionTemplate(tm), audit,
-                clock);
+                spanHandover, clock);
     }
 
     private Race addRace(long id, RoundType type, RaceStatus status) {
@@ -486,5 +487,70 @@ class AutoRunServiceTest {
         public Instant instant() {
             return now;
         }
+    }
+
+    /** Gives a race a round that belongs to the given day plan span, as the plan-driven generator does (#881). */
+    private void inSpan(Race race, long roundId, long spanId) {
+        race.setRoundId(roundId);
+        Round round = new Round();
+        round.setEventId(EVENT_ID);
+        round.setDaySpanId(spanId);
+        when(roundRepository.findById(roundId)).thenReturn(Optional.of(round));
+    }
+
+    private void finishInSpan(Race race, long spanId) {
+        race.setStatus(RaceStatus.FINISHED);
+        sync(race);
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, race.getId(), RaceStatus.FINISHED));
+    }
+
+    @Test
+    void holdsAtTheEndOfASpanThatWaitsForConfirmation() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.of(new SpanHandover.Hold("Finals")));
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        var state = service.state(EVENT_ID);
+        assertThat(state.phase()).isEqualTo(AutoRunService.Phase.HELD);
+        assertThat(state.heldReason()).isEqualTo(AutoRunService.HeldReason.SPAN_HANDOVER);
+        assertThat(state.heldMessage()).isEqualTo("Finals");
+    }
+
+    @Test
+    void goConfirmsTheNextSpan() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.of(new SpanHandover.Hold("Finals")));
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        var state = service.go(Actor.system("test"), EVENT_ID);
+
+        assertThat(state.phase()).isEqualTo(AutoRunService.Phase.WAITING);
+        assertThat(state.nextRaceId()).isEqualTo(2L);
+    }
+
+    @Test
+    void carriesOnIntoTheNextSpanWhenItAdvancesByItself() {
+        Race last = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Race first = addRace(2, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(last, 10, 100);
+        inSpan(first, 11, 200);
+        when(spanHandover.holdBetween(100L, 200L)).thenReturn(Optional.empty());
+        when(spanHandover.planDriven(200L)).thenReturn(true);
+        service.go(Actor.system("test"), EVENT_ID);
+        finishInSpan(last, 100);
+        service.tick();
+
+        // The event's old hold before the finals does not apply once the plan decides
+        assertThat(service.state(EVENT_ID).phase()).isEqualTo(AutoRunService.Phase.WAITING);
     }
 }
