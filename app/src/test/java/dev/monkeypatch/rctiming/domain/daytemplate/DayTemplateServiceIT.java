@@ -81,6 +81,37 @@ class DayTemplateServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void twoEventClassesOfOneRacingClassAreNotPutInTwoGroupsOfASpan() {
+        Long racing = newRacingClass();
+        Long source = newEvent();
+        Long first = newEventClass(source, racing);
+        Long second = newEventClass(source, racing);
+        plans.replace(source, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of(
+                        new DayPlanSpec.Group("A", 1, false, List.of(first), RULES),
+                        new DayPlanSpec.Group("B", 1, false, List.of(second), RULES))))))));
+        DayTemplate saved = service.saveFromEvent(ACTOR, source, "Twin " + UUID.randomUUID(), null);
+
+        DayTemplateService.Applied applied = service.apply(ACTOR, source, saved.getId());
+
+        List<DayPlanView.Group> groups = applied.plan().days().get(0).spans().get(0).groups();
+        assertThat(groups.get(0).eventClassIds()).containsExactlyInAnyOrder(first, second);
+        assertThat(groups.get(1).eventClassIds()).isEmpty();
+    }
+
+    @Test
+    void applyingKeepsThePlanDatesTheEventAlreadyHas() {
+        Long event = newEvent();
+        plans.replace(event, new DayPlanSpec(List.of(new DayPlanSpec.Day("2026-12-06", 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, List.of()))))));
+        DayTemplate saved = service.saveFromEvent(ACTOR, event, "Dated " + UUID.randomUUID(), null);
+
+        DayTemplateService.Applied applied = service.apply(ACTOR, event, saved.getId());
+
+        assertThat(applied.plan().days().get(0).plan().getPlanDate()).isEqualTo("2026-12-06");
+    }
+
+    @Test
     void savingAnEventWithNoPlanIsRefused() {
         Long event = newEvent();
 

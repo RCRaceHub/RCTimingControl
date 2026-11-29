@@ -81,6 +81,9 @@ export default function DayTemplatesPage() {
   const [renameDescription, setRenameDescription] = useState('');
 
   if (settings.isLoading || templates.isLoading) return <PageLoading />;
+  if (settings.isError) {
+    return <QueryError variant="page" message="Could not load the experimental settings." onRetry={settings.refetch} />;
+  }
   if (settings.data?.dayPlanner !== true) {
     return (
       <p className="max-w-xl text-muted-foreground">
@@ -115,7 +118,7 @@ export default function DayTemplatesPage() {
     apply.mutate({ id: applyTarget.id, eventId: applyEventId }, {
       onSuccess: result => {
         toast.success(result.skippedClasses > 0
-          ? `Plan started. ${result.skippedClasses} template class(es) are not entered in this event and were left out.`
+          ? `Plan started. ${result.skippedClasses} racing class(es) of the template are not entered in this event and were left out.`
           : 'Plan started from the template');
         setApplyTarget(null);
         setApplyEventId(null);
@@ -249,7 +252,7 @@ export default function DayTemplatesPage() {
             <DialogTitle>Start a plan from {applyTarget?.name}</DialogTitle>
             <DialogDescription>
               This replaces the chosen event's whole day plan with a copy of the template. Classes the event enters are
-              put in the template's groups; the rest are left for you to place.
+              put in the template's groups; the rest are left for you to place. The event's day dates are kept.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1">

@@ -40,7 +40,10 @@ export function useDeleteDayTemplate() {
 
 /** Replaces an event's day plan with a copy of a template. */
 export function useApplyDayTemplate() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, eventId }: { id: number; eventId: number }) => adminApi.dayTemplates.apply(id, eventId),
+    // The planner shows the event's plan from its cache, so it must read the new one
+    onSuccess: (_result, { eventId }) => qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
   });
 }
