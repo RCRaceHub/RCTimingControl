@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   event: vi.fn(),
   plan: vi.fn(),
   generate: vi.fn(),
+  seed: vi.fn(),
 }));
 
 vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
@@ -18,6 +19,7 @@ vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useDayPlan: mocks.plan,
   useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
   useGenerateFromPlan: () => ({ mutate: mocks.generate, isPending: false }),
+  useSeedFromPractice: () => ({ mutate: mocks.seed, isPending: false }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
@@ -74,6 +76,15 @@ describe('DayPlannerPage', () => {
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: 10, replace: false });
+  });
+
+  it('asks before seeding qualifying from practice', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seed qualifying from practice' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Seed qualifying' }));
+
+    await waitFor(() => expect(mocks.seed).toHaveBeenCalled());
   });
 
   it('replaces the run order only after a confirm that says so', async () => {

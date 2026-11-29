@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useAdminEventDetail } from '@/hooks/admin/useAdminEvents';
 import { useRacingClasses } from '@/hooks/admin/useAdminEventClasses';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { useDayPlan, useGenerateFromPlan, useSaveDayPlan } from '@/hooks/admin/useAdminDayPlan';
+import { useDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice } from '@/hooks/admin/useAdminDayPlan';
 import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
@@ -68,6 +68,7 @@ export default function DayPlannerPage() {
   const plan = useDayPlan(eventId);
   const save = useSaveDayPlan(eventId);
   const generate = useGenerateFromPlan(eventId);
+  const seedFromPractice = useSeedFromPractice(eventId);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [maxCars, setMaxCars] = useState(10);
   // What the official has changed and not saved; null shows the saved plan
@@ -147,6 +148,19 @@ export default function DayPlannerPage() {
     generate.mutate({ maxCarsPerHeat: maxCars, replace }, {
       onSuccess: result => toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`),
       onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not make the heats.'),
+    });
+  };
+
+  const runSeedFromPractice = async () => {
+    const ok = await confirm({
+      title: 'Seed qualifying from practice?',
+      description: "The qualifying heats that have not been called are dealt again, quickest practice drivers spread across the heats, as the event's practice ranking says (fastest lap, or best 2 or 3 laps in a row). Drivers moved by hand in those heats are dealt again too, and cars are renumbered by their new place.",
+      confirmLabel: 'Seed qualifying',
+    });
+    if (!ok) return;
+    seedFromPractice.mutate(undefined, {
+      onSuccess: result => toast.success(`Qualifying seeded from practice: ${result.drivers} drivers placed${result.withoutTime > 0 ? `, ${result.withoutTime} with no practice time kept their place` : ''}.`),
+      onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not seed qualifying from practice.'),
     });
   };
 
@@ -411,7 +425,7 @@ export default function DayPlannerPage() {
           <div className="text-sm font-medium">Make the heats</div>
           <p className="text-xs text-muted-foreground">
             Makes the practice and qualifying heats and the empty finals from the saved plan, using each group's rules.
-            Race control then runs them in order. Save the plan first.
+            Race control then runs them in order. Save the plan first. Once seeded practice has finished, Seed qualifying from practice deals the qualifying heats again by practice result.
           </p>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
@@ -424,6 +438,9 @@ export default function DayPlannerPage() {
             </Button>
             <Button variant="outline" disabled={dirty || generate.isPending} onClick={() => runGenerate(true)}>
               Replace the run order
+            </Button>
+            <Button variant="outline" disabled={seedFromPractice.isPending} onClick={runSeedFromPractice}>
+              Seed qualifying from practice
             </Button>
           </div>
         </div>

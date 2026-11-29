@@ -34,3 +34,15 @@ export function useGenerateFromPlan(eventId: number) {
     },
   });
 }
+
+/** Re-deals the event's uncalled qualifying heats from its finished practice. */
+export function useSeedFromPractice(eventId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => adminApi.dayPlan.seedFromPractice(eventId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
+    },
+  });
+}

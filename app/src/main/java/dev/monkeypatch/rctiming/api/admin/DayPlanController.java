@@ -4,9 +4,11 @@ import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
+import dev.monkeypatch.rctiming.domain.round.PracticeSeedingService;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.security.AnyOfficial;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
@@ -32,10 +34,13 @@ public class DayPlanController {
 
     private final DayPlanService dayPlans;
     private final EventRunOrderService runOrder;
+    private final PracticeSeedingService practiceSeeding;
 
-    public DayPlanController(DayPlanService dayPlans, EventRunOrderService runOrder) {
+    public DayPlanController(DayPlanService dayPlans, EventRunOrderService runOrder,
+                             PracticeSeedingService practiceSeeding) {
         this.dayPlans = dayPlans;
         this.runOrder = runOrder;
+        this.practiceSeeding = practiceSeeding;
     }
 
     /** The plan and what is missing from it. {@code GET}; any official; 404 when there is no such event. */
@@ -77,6 +82,19 @@ public class DayPlanController {
     public GenerateFromPlanResponse regenerate(@PathVariable Long eventId,
                                                @RequestBody @Valid GenerateFromPlanRequest request) {
         return generateFromPlan(eventId, request, true);
+    }
+
+    /**
+     * Re-deals the qualifying heats that have not been called, fastest practice lap first. {@code POST
+     * /seed-from-practice}; race director or admin; audited; 409 when the planner switch is off, practice has not
+     * finished or a qualifying heat has been called.
+     */
+    @Audited("audit_log")
+    @PostMapping("/seed-from-practice")
+    @DirectorOrAdmin
+    public SeedFromPracticeResponse seedFromPractice(@PathVariable Long eventId) {
+        PracticeSeedingService.Seeded seeded = practiceSeeding.seedQualifyingFromPractice(CurrentOfficial.actor(), eventId);
+        return new SeedFromPracticeResponse(seeded.drivers(), seeded.withoutTime());
     }
 
     private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {
