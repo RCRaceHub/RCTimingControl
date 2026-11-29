@@ -1518,6 +1518,9 @@ export const adminApi = {
       api.post<{ races: number }>(
         `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
       ).then(r => r.data),
+    /** Re-deals the uncalled qualifying heats by the event's practice ranking, once practice has finished. */
+    seedFromPractice: (eventId: number) =>
+      api.post<{ drivers: number }>(`/api/v1/admin/events/${eventId}/day-plan/seed-from-practice`).then(r => r.data),
   },
   experimental: {
     get: () => api.get<ExperimentalSettingsDto>('/api/v1/admin/experimental').then(r => r.data),
