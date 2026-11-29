@@ -6,7 +6,7 @@ CREATE TABLE day_plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id BIGINT NOT NULL,
     day_number INTEGER NOT NULL CHECK (day_number >= 1),
-    plan_date TEXT,
+    plan_date TEXT CHECK (plan_date IS NULL OR date(plan_date) IS NOT NULL),
     start_minute INTEGER NOT NULL DEFAULT 540 CHECK (start_minute BETWEEN 0 AND 1439),
     created_at BIGINT NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER)),
     updated_at BIGINT NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER)),
@@ -34,7 +34,7 @@ CREATE TABLE day_class_groups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     span_id BIGINT NOT NULL,
     position INTEGER NOT NULL,
-    name TEXT NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     rules_config TEXT CHECK (rules_config IS NULL OR json_valid(rules_config)),
     CONSTRAINT day_class_groups_span_id_fkey FOREIGN KEY (span_id) REFERENCES day_spans(id) ON DELETE CASCADE,
     CONSTRAINT day_class_groups_span_position_key UNIQUE (span_id, position)
@@ -51,3 +51,5 @@ CREATE TABLE day_group_classes (
     CONSTRAINT day_group_classes_event_class_id_fkey FOREIGN KEY (event_class_id) REFERENCES event_classes(id) ON DELETE CASCADE,
     CONSTRAINT day_group_classes_span_class_key UNIQUE (span_id, event_class_id)
 );
+
+CREATE INDEX day_group_classes_event_class_idx ON day_group_classes(event_class_id);

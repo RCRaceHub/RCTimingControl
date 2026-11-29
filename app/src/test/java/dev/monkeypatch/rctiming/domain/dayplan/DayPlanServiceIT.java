@@ -81,7 +81,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
                 List.of(span(SpanType.QUALIFYING, 60, List.of(
                         new DayPlanSpec.Group("G1", List.of(a), null),
                         new DayPlanSpec.Group("G2", List.of(a), null))))))))
-        ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("more than one group");
+        ).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("one group per span");
 
         assertThat(service.get(eventId).days().get(0).spans().get(0).groups()).isEmpty();
     }
@@ -109,6 +109,27 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
 
         assertThat(service.problems(eventId)).containsExactly(
                 "1 class is not in a group in day 1 qualifying", "The plan has no finals span");
+    }
+
+    @Test
+    void anEmptyPlanClearsTheDaysAndAMissingGroupListIsAccepted() {
+        Long eventId = newEvent();
+        service.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false, null))))));
+        assertThat(service.get(eventId).days().get(0).spans().get(0).groups()).isEmpty();
+
+        assertThat(service.replace(eventId, new DayPlanSpec(List.of())).days()).isEmpty();
+    }
+
+    @Test
+    void aBadDateAndAnOutOfRangeStartAreRefused() {
+        Long eventId = newEvent();
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day("not a date", 540, List.of())))))
+                .isInstanceOf(java.time.format.DateTimeParseException.class);
+        assertThatThrownBy(() -> service.replace(eventId, new DayPlanSpec(List.of(
+                new DayPlanSpec.Day(null, 1440, List.of())))))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private static DayPlanSpec.Span span(SpanType type, int minutes, List<DayPlanSpec.Group> groups) {

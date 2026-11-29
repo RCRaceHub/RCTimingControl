@@ -1,14 +1,18 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
+import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository.EventClassRef;
-import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -41,9 +45,9 @@ public class DayPlanService {
     /**
      * The event's plan, with no days when none has been made.
      *
-     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
+     * @throws EntityNotFoundException (HTTP 404) when there is no such event
      */
-    @Transactional(readOnly = true)
+    @ReadTransaction
     public DayPlanView get(Long eventId) {
         events.requireExists(eventId);
         List<DayPlanView.Day> days = new ArrayList<>();
@@ -66,7 +70,7 @@ public class DayPlanService {
      * written, in one transaction, so a refused plan leaves the old one in place.
      *
      * @throws IllegalArgumentException (HTTP 400) when the spec breaks a rule listed on the class
-     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
+     * @throws EntityNotFoundException (HTTP 404) when there is no such event
      */
     @Transactional
     public DayPlanView replace(Long eventId, DayPlanSpec spec) {
@@ -121,7 +125,7 @@ public class DayPlanService {
      * no qualifying or finals span, or an entered class that a qualifying or finals span leaves out of every group.
      * Empty when the plan is complete.
      */
-    @Transactional(readOnly = true)
+    @ReadTransaction
     public List<String> problems(Long eventId) {
         DayPlanView view = get(eventId);
         List<String> problems = new ArrayList<>();
@@ -142,7 +146,7 @@ public class DayPlanService {
                 int missing = (int) entered.stream().filter(id -> !grouped.contains(id)).count();
                 if (missing > 0) {
                     problems.add(missing + (missing == 1 ? " class is" : " classes are") + " not in a group in day "
-                            + day.plan().getDayNumber() + " " + type.name().toLowerCase());
+                            + day.plan().getDayNumber() + " " + type.name().toLowerCase(Locale.ROOT));
                 }
             }
         }
@@ -155,38 +159,59 @@ public class DayPlanService {
         return problems;
     }
 
+    private static final int MAX_DAYS = 14;
+    private static final int MAX_SPANS = 40;
+    private static final int MAX_GROUPS = 12;
+    private static final int MAX_MINUTES = 24 * 60;
+    private static final int MAX_NAME = 80;
+
     private static void validate(DayPlanSpec spec, Set<Long> eventClassIds) {
-        if (spec == null || spec.days() == null) {
-            throw new IllegalArgumentException("A day plan needs its days");
+        if (spec == null || spec.days() == null || spec.days().size() > MAX_DAYS) {
+            throw new IllegalArgumentException("A day plan needs its days, at most " + MAX_DAYS);
         }
         for (DayPlanSpec.Day day : spec.days()) {
+            if (day == null || day.spans() == null || day.spans().size() > MAX_SPANS) {
+                throw new IllegalArgumentException("A day needs its spans, at most " + MAX_SPANS);
+            }
             if (day.startMinute() < 0 || day.startMinute() > 1439) {
                 throw new IllegalArgumentException("A day must start between 00:00 and 23:59");
             }
+            if (day.planDate() != null) {
+                LocalDate.parse(day.planDate());
+            }
             for (DayPlanSpec.Span span : day.spans()) {
-                if (span.type() == null) {
+                if (span == null || span.type() == null) {
                     throw new IllegalArgumentException("A span needs a type");
                 }
-                if (span.windowMinutes() < 0 || span.gapSeconds() < 0) {
-                    throw new IllegalArgumentException("A span's length and gap cannot be negative");
+                if (span.windowMinutes() < 0 || span.windowMinutes() > MAX_MINUTES || span.gapSeconds() < 0
+                        || span.gapSeconds() > 3600) {
+                    throw new IllegalArgumentException("A span's length or gap is out of range");
                 }
-                if (!span.type().holdsGroups() && !span.groups().isEmpty()) {
+                if (span.name() != null && span.name().length() > MAX_NAME) {
+                    throw new IllegalArgumentException("A span name is too long");
+                }
+                List<DayPlanSpec.Group> spanGroups = span.groups() == null ? List.of() : span.groups();
+                if (!span.type().holdsGroups() && !spanGroups.isEmpty()) {
                     throw new IllegalArgumentException("A break cannot hold class groups");
                 }
+                if (spanGroups.size() > MAX_GROUPS) {
+                    throw new IllegalArgumentException("A span holds at most " + MAX_GROUPS + " class groups");
+                }
                 Set<Long> seen = new HashSet<>();
-                for (DayPlanSpec.Group group : span.groups()) {
-                    if (group.name() == null || group.name().isBlank()) {
-                        throw new IllegalArgumentException("A class group needs a name");
+                for (DayPlanSpec.Group group : spanGroups) {
+                    if (group == null || group.name() == null || group.name().isBlank()
+                            || group.name().length() > MAX_NAME) {
+                        throw new IllegalArgumentException("A class group needs a name of up to " + MAX_NAME);
                     }
-                    for (Long eventClassId : group.eventClassIds()) {
-                        if (!eventClassIds.contains(eventClassId)) {
+                    for (Long eventClassId : group.eventClassIds() == null ? List.<Long>of() : group.eventClassIds()) {
+                        if (eventClassId == null || !eventClassIds.contains(eventClassId)) {
                             throw new IllegalArgumentException(
                                     "Class " + eventClassId + " is not entered in this event");
                         }
                         if (!seen.add(eventClassId)) {
                             throw new IllegalArgumentException("Class " + eventClassId
-                                    + " is in more than one group of the " + span.type().name().toLowerCase()
-                                    + " span");
+                                    + " is listed twice in the " + span.type().name().toLowerCase(Locale.ROOT)
+                                    + " span; a class belongs to one group per span");
                         }
                     }
                 }

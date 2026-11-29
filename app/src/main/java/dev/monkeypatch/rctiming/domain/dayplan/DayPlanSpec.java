@@ -18,8 +18,18 @@ public record DayPlanSpec(List<Day> days) {
 
     /** One span; see {@link DaySpan} for what the switches mean. */
     public record Span(SpanType type, String name, int windowMinutes, int gapSeconds, boolean interlaced,
-                       boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {}
+                       boolean autoAdvance, boolean countEarlierDays, List<Group> groups) {
+        /** A missing group list means no groups. */
+        public Span {
+            groups = groups == null ? List.of() : groups;
+        }
+    }
 
     /** One class group: the event classes it holds and the rules they run to (null for none yet). */
-    public record Group(String name, List<Long> eventClassIds, RaceFormatConfig rules) {}
+    public record Group(String name, List<Long> eventClassIds, RaceFormatConfig rules) {
+        /** A missing class list means no classes. */
+        public Group {
+            eventClassIds = eventClassIds == null ? List.of() : eventClassIds;
+        }
+    }
 }
