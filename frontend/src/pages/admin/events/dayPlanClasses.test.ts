@@ -33,4 +33,11 @@ describe('dayPlanClasses', () => {
     expect(classesNeedingAGroup(span('FINALS', []), [1])).toEqual([1]);
     expect(classesNeedingAGroup(span('SEEDED_PRACTICE', []), [1])).toEqual([]);
   });
+
+  it('does not ask again for a class that has its finals in a span of another day', () => {
+    const dayOne = span('FINALS', [[1]]);
+    const dayTwo = span('FINALS', [[2]]);
+    expect(classesNeedingAGroup(dayOne, [1, 2], [dayOne, dayTwo])).toEqual([]);
+    expect(classesNeedingAGroup(dayOne, [1, 2, 3], [dayOne, dayTwo])).toEqual([3]);
+  });
 });

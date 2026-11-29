@@ -111,7 +111,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
                 List.of(span(SpanType.QUALIFYING, 60, List.of()))))));
 
         assertThat(service.problems(eventId)).containsExactly(
-                "1 class is not in a group in day 1 qualifying", "The plan has no finals span");
+                "1 class is not in a group in any qualifying span", "The plan has no finals span");
     }
 
     @Test

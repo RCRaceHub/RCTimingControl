@@ -24,10 +24,14 @@ export function assignClass(span: DayPlanSpanDto, eventClassId: number, groupInd
 }
 
 /**
- * The classes a span still needs a group for: every class in a qualifying or finals span that no group holds.
- * Other span types may leave a class out, so they never list one.
+ * The classes a qualifying or finals span still needs a group for: a class that is in no group of any span of that
+ * type anywhere in the plan. A class may run its qualifying or finals on one day only, so a span of another day
+ * holding it is enough. {@code planSpans} is every span of every day (the span's own day alone when omitted). Other
+ * span types may leave a class out, so they never list one.
  */
-export function classesNeedingAGroup(span: DayPlanSpanDto, eventClassIds: number[]): number[] {
+export function classesNeedingAGroup(span: DayPlanSpanDto, eventClassIds: number[],
+                                     planSpans: DayPlanSpanDto[] = [span]): number[] {
   if (!NEEDS_EVERY_CLASS.has(span.type)) return [];
-  return eventClassIds.filter(id => groupOfClass(span, id) < 0);
+  const sameType = planSpans.filter(s => s.type === span.type);
+  return eventClassIds.filter(id => sameType.every(s => groupOfClass(s, id) < 0));
 }

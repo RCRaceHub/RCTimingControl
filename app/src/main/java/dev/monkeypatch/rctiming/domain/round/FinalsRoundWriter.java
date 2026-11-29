@@ -17,7 +17,10 @@ import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest.ClassFinalsConfig;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -56,24 +59,99 @@ class FinalsRoundWriter {
      */
     int write(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
               Long daySpanId, int sequenceStart) {
-        return new Run(eventId, eventClasses, classFinalsConfigs, daySpanId).persist(sequenceStart);
+        Map<Long, List<SpanWindow>> chains = new HashMap<>();
+        if (daySpanId != null) {
+            eventClasses.forEach(ec -> chains.put(ec.getId(), List.of(new SpanWindow(daySpanId, Long.MAX_VALUE, 0))));
+        }
+        return persist(eventId, plan(eventId, eventClasses, classFinalsConfigs, chains), sequenceStart);
     }
 
-    /** One call's inputs, shared by the methods that write the finals. */
+    /**
+     * One finals span's room for races: its id, its length and the gap left between races, in milliseconds. A class
+     * whose finals are planned in several spans (they start on one day and finish on the next) runs as one
+     * continuous set of finals; its rounds fill the first span until its length is used and carry on in the next.
+     */
+    record SpanWindow(Long spanId, long budgetMs, long gapMs) {}
+
+    /** One final waiting to be written: the class, its letter and round number, its legs and the span it runs in. */
+    record Slot(EventClass eventClass, String finalLetter, int roundNumber, int legs, Integer finalsRound,
+                Long spanId) {}
+
+    /**
+     * Works out every final of {@code eventClasses} in running order, and the finals span each runs in, without
+     * writing anything. A class's {@code chains} entry lists the finals spans it is planned in; its finals fill the
+     * first until that span's time is used and then carry on in the next, the last taking whatever is left. Time
+     * used is shared by every class in a span. A class with no entry has no span, as in the old generator.
+     */
+    List<Slot> plan(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
+                    Map<Long, List<SpanWindow>> chains) {
+        return new Run(eventId, eventClasses, classFinalsConfigs, chains).slots();
+    }
+
+    /**
+     * Writes the {@code slots} given, in order, one round each, with their races and an empty grid.
+     *
+     * @param sequenceStart the first free sequence number in the event
+     * @return the next free sequence number in the event
+     */
+    int persist(Long eventId, List<Slot> slots, int sequenceStart) {
+        int sequence = sequenceStart;
+        for (Slot slot : slots) {
+            sequence = persistFinal(slot, eventId, sequence);
+        }
+        return sequence;
+    }
+
+    /** One final in a round of its own, with an empty grid; returns the next free sequence in the event. */
+    private int persistFinal(Slot slot, Long eventId, int sequence) {
+        EventClass ec = slot.eventClass();
+        Round round = new Round();
+        round.setEventId(eventId);
+        round.setType(RoundType.FINAL);
+        round.setDaySpanId(slot.spanId());
+        round.setRoundNumber(slot.roundNumber());
+        round.setSequenceInEvent(sequence);
+        round.setStatus(RoundStatus.PENDING);
+        Round savedRound = roundRepository.save(round);
+
+        for (int leg = 1; leg <= slot.legs(); leg++) {
+            Race race = new Race();
+            race.setRoundId(savedRound.getId());
+            race.setEventClassId(ec.getId());
+            race.setHeatNumber(leg);
+            race.setSequenceInRound(leg);
+            race.setFinalLetter(slot.finalLetter());
+            race.setFinalsRound(slot.finalsRound());
+            race.setStartType(raceFormatService.startType(ec, RoundType.FINAL));
+            race.setStatus(RaceStatus.PENDING);
+            // Finals start with an empty grid: BumpUpSeedingService seeds it from the
+            // qualifying standings and reserves its bump slots. No placeholder rows, since
+            // every race_entries row must point at a real entry (#45).
+            raceRepository.save(race);
+        }
+        return sequence + 1;
+    }
+
+    /** One call's inputs, shared by the methods that work out the finals. */
     private class Run {
         private final Long eventId;
         private final List<EventClass> eventClasses;
         private final List<ClassFinalsConfig> classFinalsConfigs;
-        private final Long daySpanId;
+        private final Map<Long, List<SpanWindow>> chains;
+        private final List<Slot> slots = new ArrayList<>();
+        /** Time already given out in each span, and the place each class has reached in its own spans. */
+        private final Map<Long, Long> usedMs = new HashMap<>();
+        private final Map<Long, Integer> chainPosition = new HashMap<>();
 
-        Run(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs, Long daySpanId) {
+        Run(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
+            Map<Long, List<SpanWindow>> chains) {
             this.eventId = eventId;
             this.eventClasses = eventClasses;
             this.classFinalsConfigs = classFinalsConfigs;
-            this.daySpanId = daySpanId;
+            this.chains = chains;
         }
 
-        int persist(int sequenceStart) {
+        List<Slot> slots() {
             // One round per final. Finals run lowest first (C, then B, then A), the bump-ups from each going
             // into the next. The rounds are made in reverse letter order so the lowest final gets the earliest
             // sequenceInEvent; the round number still follows the letter (A is 1).
@@ -82,17 +160,36 @@ class FinalsRoundWriter {
             // Every class runs a round of finals before any class starts its next one (#865)
             int mostRounds = eventClasses.stream().mapToInt(this::finalsRounds).max().orElse(1);
             for (int finalsRound = 1; finalsRound <= mostRounds; finalsRound++) {
-                sequenceStart = persistFinalsRound(finalsRound, legsScope, sequenceStart);
+                planFinalsRound(finalsRound, legsScope);
             }
-            return sequenceStart;
+            return slots;
+        }
+
+        /** The span for a final of {@code legs} races, moving on to the next span of the class once this one is full. */
+        private Long spanFor(EventClass ec, int legs) {
+            List<SpanWindow> chain = chains.get(ec.getId());
+            if (chain == null || chain.isEmpty()) {
+                return null;
+            }
+            Long duration = chain.size() == 1 ? null : raceFormatService.raceDurationMs(ec, RoundType.FINAL);
+            int position = chainPosition.getOrDefault(ec.getId(), 0);
+            SpanWindow window = chain.get(position);
+            long cost = legs * ((duration == null ? 0 : duration) + window.gapMs());
+            while (position < chain.size() - 1 && usedMs.getOrDefault(window.spanId(), 0L) > 0
+                    && usedMs.get(window.spanId()) + cost > window.budgetMs()) {
+                window = chain.get(++position);
+            }
+            chainPosition.put(ec.getId(), position);
+            usedMs.merge(window.spanId(), cost, Long::sum);
+            return window.spanId();
         }
 
         private int finalsRounds(EventClass ec) {
             return Math.max(1, raceFormatService.finalsRounds(ec));
         }
 
-        /** The finals of every class that has this round of finals; returns the next free sequence in the event. */
-        private int persistFinalsRound(int finalsRound, FinalLegsScope legsScope, int sequenceStart) {
+        /** Adds the finals of every class that has this round of finals. */
+        private void planFinalsRound(int finalsRound, FinalLegsScope legsScope) {
             for (EventClass ec : eventClasses) {
                 int rounds = finalsRounds(ec);
                 if (finalsRound > rounds) {
@@ -110,49 +207,17 @@ class FinalsRoundWriter {
                 for (int f = finalsCount - 1; f >= 0; f--) {
                     // The zombie round runs after the lower mains and just before A
                     if (zombie && f == 0) {
-                        sequenceStart = persistFinal(ec, BumpUpSeedingService.ZOMBIE_LETTER, finalsCount + 1,
-                                sequenceStart, 1, marker);
+                        addFinal(ec, BumpUpSeedingService.ZOMBIE_LETTER, finalsCount + 1, 1, marker);
                     }
                     // The A final, or every final when the event says so, is run in legs
                     int legs = legsScope.appliesTo(f) ? Math.max(1, raceFormatService.finalLegs(ec)) : 1;
-                    sequenceStart = persistFinal(ec, String.valueOf((char) ('A' + f)), f + 1, sequenceStart, legs,
-                            marker);
+                    addFinal(ec, String.valueOf((char) ('A' + f)), f + 1, legs, marker);
                 }
             }
-            return sequenceStart;
         }
 
-        /**
-         * One final in a round of its own, with an empty grid; returns the next free sequence in the event. A final
-         * of {@code legs} legs has that many races in its round, numbered as heats 1 to {@code legs}.
-         */
-        private int persistFinal(EventClass ec, String finalLetter, int roundNumber, int sequence, int legs,
-                                 Integer finalsRound) {
-            Round round = new Round();
-            round.setEventId(eventId);
-            round.setType(RoundType.FINAL);
-            round.setDaySpanId(daySpanId);
-            round.setRoundNumber(roundNumber);
-            round.setSequenceInEvent(sequence);
-            round.setStatus(RoundStatus.PENDING);
-            Round savedRound = roundRepository.save(round);
-
-            for (int leg = 1; leg <= legs; leg++) {
-                Race race = new Race();
-                race.setRoundId(savedRound.getId());
-                race.setEventClassId(ec.getId());
-                race.setHeatNumber(leg);
-                race.setSequenceInRound(leg);
-                race.setFinalLetter(finalLetter);
-                race.setFinalsRound(finalsRound);
-                race.setStartType(raceFormatService.startType(ec, RoundType.FINAL));
-                race.setStatus(RaceStatus.PENDING);
-                // Finals start with an empty grid: BumpUpSeedingService seeds it from the
-                // qualifying standings and reserves its bump slots. No placeholder rows, since
-                // every race_entries row must point at a real entry (#45).
-                raceRepository.save(race);
-            }
-            return sequence + 1;
+        private void addFinal(EventClass ec, String finalLetter, int roundNumber, int legs, Integer finalsRound) {
+            slots.add(new Slot(ec, finalLetter, roundNumber, legs, finalsRound, spanFor(ec, legs)));
         }
 
         /**

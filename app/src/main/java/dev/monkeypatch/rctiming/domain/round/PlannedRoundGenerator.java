@@ -36,10 +36,12 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Makes an event's practice and qualifying heats, and its empty finals, from its saved day plan instead of the
@@ -56,6 +58,8 @@ import java.util.Set;
  * the group's first class; each driver keeps their own class through their entry. Inside a round the heats run in the
  * order the span's interlaced switch gives ({@link HeatOrdering}). Free practice, one-off races and breaks make
  * no heats here, and a finals span makes only the empty finals (the old generator's, via {@link FinalsRoundWriter}).
+ * A class whose finals are planned in several spans, on one day or several, still gets one set of finals: they are made
+ * once, in plan order, and fill the first span until its time is used and then the next.
  *
  * <p>Runs in the caller's write transaction. Heat sizes are fixed by the caller for now; the planner screen will
  * supply them.
@@ -115,17 +119,21 @@ public class PlannedRoundGenerator {
         }
         // Work everything out first, so a refused plan writes nothing
         List<Step> steps = new ArrayList<>();
-        Set<Long> inFinals = new HashSet<>();
+        // The finals spans each class sits in, in plan order: one set of finals runs across them
+        Map<Long, List<FinalsRoundWriter.SpanWindow>> finalsSpansOfClass = new LinkedHashMap<>();
+        Map<Long, ClassFinalsConfig> finalsOverrides = new HashMap<>();
         List<SpanHeats> spans = new ArrayList<>();
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 if (span.span().getSpanType() == SpanType.FINALS) {
                     FinalsSpan finals = finalsFor(span);
                     for (Long classId : finals.classIds()) {
-                        if (!inFinals.add(classId)) {
-                            throw new StateConflictException("A class is in more than one finals span. Finals of "
-                                    + "several days are not supported yet, so keep each class in a single finals span");
-                        }
+                        finalsSpansOfClass.computeIfAbsent(classId, k -> new ArrayList<>())
+                                .add(new FinalsRoundWriter.SpanWindow(span.span().getId(),
+                                        span.span().getWindowMinutes() * 60_000L, span.span().getGapSeconds() * 1000L));
+                        // The first span that names a class's finals count wins
+                        finals.overrides().stream().filter(o -> o.eventClassId().equals(classId)).findFirst()
+                                .ifPresent(o -> finalsOverrides.putIfAbsent(classId, o));
                     }
                     if (!finals.classIds().isEmpty()) {
                         steps.add(finals);
@@ -149,22 +157,26 @@ public class PlannedRoundGenerator {
                     + "span, so there is nothing to generate heats for");
         }
         applyGroupRules(plan);
+        // The finals of every class are worked out together, so classes share each span's time and run a round of
+        // finals each before any starts the next. Loaded now, after applyGroupRules saved the classes, so the finals
+        // follow the group's rules and saving a class here cannot write its old format back
+        List<EventClass> finalsClasses = finalsSpansOfClass.keySet().stream()
+                .map(id -> eventClassRepository.findById(id).orElseThrow()).toList();
+        List<FinalsRoundWriter.Slot> finalsSlots = finalsClasses.isEmpty() ? List.of()
+                : finalsWriter.plan(eventId, finalsClasses, List.copyOf(finalsOverrides.values()),
+                        finalsSpansOfClass.entrySet().stream()
+                                .collect(Collectors.toMap(Map.Entry::getKey, e -> List.copyOf(e.getValue()))));
         Map<RoundType, Integer> roundNumbers = new EnumMap<>(RoundType.class);
         int sequence = 1;
         int races = 0;
         for (Step step : steps) {
             if (step instanceof FinalsSpan finals) {
-                int first = sequence;
-                // Loaded now, after applyGroupRules saved the classes, so the finals follow the group's rules and
-                // saving a class here cannot write its old format back
-                List<EventClass> classes = finals.classIds().stream()
-                        .map(id -> eventClassRepository.findById(id).orElseThrow()).toList();
-                sequence = finalsWriter.write(eventId, classes, finals.overrides(), finals.spanId(), sequence);
-                for (Round round : roundRepository.findByEventIdOrderBySequenceInEvent(eventId)) {
-                    if (round.getSequenceInEvent() >= first && round.getSequenceInEvent() < sequence) {
-                        races += raceRepository.findByRoundIdOrderBySequenceInRound(round.getId()).size();
-                    }
-                }
+                // Each finals round goes in the span the plan gave it, so a later day's finals come after that day's
+                // earlier spans in the run order
+                List<FinalsRoundWriter.Slot> here = finalsSlots.stream()
+                        .filter(slot -> finals.spanId().equals(slot.spanId())).toList();
+                sequence = finalsWriter.persist(eventId, here, sequence);
+                races += here.stream().mapToInt(FinalsRoundWriter.Slot::legs).sum();
                 continue;
             }
             SpanHeats span = (SpanHeats) step;

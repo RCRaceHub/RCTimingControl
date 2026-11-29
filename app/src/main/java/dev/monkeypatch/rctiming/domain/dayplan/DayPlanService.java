@@ -187,7 +187,8 @@ public class DayPlanService {
 
     /**
      * What is still missing from the plan before heats can be made from it, in words for the planner's checks line:
-     * no qualifying or finals span, or an entered class that a qualifying or finals span leaves out of every group.
+     * no qualifying or finals span, or an entered class that no qualifying span, or no finals span, holds in a
+     * group. A class needs one span of each kind, not one on every day, so a class can run on one day only.
      * Empty when the plan is complete.
      */
     @ReadTransaction
@@ -198,6 +199,8 @@ public class DayPlanService {
         boolean hasFinals = false;
         Set<Long> entered = new HashSet<>();
         eventClasses.findRefsByEventId(eventId).forEach(ref -> entered.add(ref.id()));
+        Set<Long> inQualifying = new HashSet<>();
+        Set<Long> inFinals = new HashSet<>();
         for (DayPlanView.Day day : view.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 SpanType type = span.span().getSpanType();
@@ -206,13 +209,17 @@ public class DayPlanService {
                 }
                 hasQualifying |= type == SpanType.QUALIFYING;
                 hasFinals |= type == SpanType.FINALS;
-                Set<Long> grouped = new HashSet<>();
-                span.groups().forEach(g -> grouped.addAll(g.eventClassIds()));
-                int missing = (int) entered.stream().filter(id -> !grouped.contains(id)).count();
-                if (missing > 0) {
-                    problems.add(missing + (missing == 1 ? " class is" : " classes are") + " not in a group in day "
-                            + day.plan().getDayNumber() + " " + type.name().toLowerCase(Locale.ROOT));
-                }
+                span.groups().forEach(g -> (type == SpanType.QUALIFYING ? inQualifying : inFinals)
+                        .addAll(g.eventClassIds()));
+            }
+        }
+        // A class may run its qualifying or finals on one day only, so it needs a group in one span of each kind
+        for (SpanType type : List.of(SpanType.QUALIFYING, SpanType.FINALS)) {
+            Set<Long> grouped = type == SpanType.QUALIFYING ? inQualifying : inFinals;
+            int missing = (int) entered.stream().filter(id -> !grouped.contains(id)).count();
+            if (missing > 0 && (type == SpanType.QUALIFYING ? hasQualifying : hasFinals)) {
+                problems.add(missing + (missing == 1 ? " class is" : " classes are") + " not in a group in any "
+                        + type.name().toLowerCase(Locale.ROOT) + " span");
             }
         }
         Map<Long, RaceFormatConfig> rulesOfClass = new HashMap<>();

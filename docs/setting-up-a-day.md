@@ -12,7 +12,7 @@ The simplest day.
 2. In each, press **Add class group**, tick the class and press **Set the rules**. Use the same rules for both if you like, or give the finals their own.
 3. Save, set the most cars in a heat and generate.
 
-The **Classes by span** grid under the spans shows the class against both spans. A class that qualifying or finals leaves out is marked **Needs a group**, and the plan lists it under **Still to do** until you place it.
+The **Classes by span** grid under the spans shows the class against both spans. A class that no qualifying span, or no finals span, holds is marked **Needs a group**; a class needs one of each, not one on every day, and the plan lists it under **Still to do** until you place it.
 
 ## Several groups with different rules
 
@@ -47,14 +47,8 @@ Each span has **When this span ends**. **Carry straight on** starts the next spa
 
 ## More than one day
 
-Press **Add day** for each further day: an event has one plan per day, each with its own start time and spans. Generate makes the heats for the whole plan. Whether a later day counts earlier days' results is stored on each span, but there is no switch for it on the screen yet, so a later day starts fresh.
+Press **Add day** for each further day: an event has one plan per day, each with its own start time and spans. Generate makes the heats for the whole plan.
 
-## From a template or from blank
+A class has one result, however many days it takes. Its practice, its qualifying rounds and its finals all count together, so the next day picks up where the class left off. Put the class in a span on each day it runs, for example qualifying on both days, or finals started on day 1 and finished on day 2.
 
-A new event starts blank. To start from a day you have used before, save a finished plan from **Day templates** in the admin menu with **Save as template**, then apply it to another event. A template is a copy: it keeps days, spans, groups, rounds and rules, holds its classes by racing class, and leaves out classes the new event does not enter. Changing or deleting a template never alters plans already made from it, and changing a plan never alters the template.
-
-## Without RaceHub, and with it
-
-Nothing here needs RaceHub. Entries come from a CSV or walk-ins, classes and templates are local, and the whole planner works on the venue network alone.
-
-With RaceHub connected, a RaceHub format can be linked to a day template once for the club, and an import then offers that template as the event's plan while the event has none. An import never changes a plan that already exists, except that a class the import adds is put into the plan group of the same name that the template holds it in, in each span where the template has one. A class already in a group is never moved, and a class the template does not cover is left in the planner's "needs a group" list for you to place. A CSV import has no template link, so its new classes are placed by hand.
+**One set of finals per class.** A class's finals are made once, even when you put the class in finals spans on more than one day. They run in order, the lowest final first, and fill the first finals span until its time is used up, then carry on in the next one. Once a class has finished its finals it is done: you cannot give it a second set on another day. Different classes can have their finals on different days, such as 2WD on Saturday and 4WD on Sunday.

@@ -277,7 +277,7 @@ public class RoundGeneratorService {
                 sequence = persistRound(RoundType.QUALIFIER, r, sequence, r == 1);
             }
             // Finals (empty grids — seeded by BumpUpSeedingService after qualifying)
-            finalsWriter.write(request.eventId(), eventClasses, request.classFinalsConfigs(), null, sequence);
+            finalsWriter.write(request.eventId(), eventClasses, request.classFinalsConfigs(), (Long) null, sequence);
         }
 
         /**
