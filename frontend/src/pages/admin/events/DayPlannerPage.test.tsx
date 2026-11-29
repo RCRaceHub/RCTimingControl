@@ -76,6 +76,17 @@ describe('DayPlannerPage', () => {
     expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: 10, replace: false });
   });
 
+  it('replaces the run order only after a confirm that says so', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace the run order' }));
+    expect(await screen.findByText('Replace the run order?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+
+    await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
+    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: 10, replace: true });
+  });
+
   it('says the planner is switched off when the experimental switch is off', () => {
     mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: false } });
     renderPage();

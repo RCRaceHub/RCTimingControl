@@ -77,7 +77,8 @@ public class EventRunOrderService {
 
     /**
      * Generates the event's practice and qualifying heats and its empty finals from its day plan, via
-     * {@link PlannedRoundGenerator}, and records {@code RUN_ORDER_GENERATED}. With {@code replace} an existing run
+     * {@link PlannedRoundGenerator}, and records {@code RUN_ORDER_GENERATED} (or {@code RUN_ORDER_REGENERATED} with
+     * {@code replace}). With {@code replace} an existing run
      * order that has not started is thrown away first, in the same transaction, so a refused plan leaves it as it was.
      *
      * @return the number of races made

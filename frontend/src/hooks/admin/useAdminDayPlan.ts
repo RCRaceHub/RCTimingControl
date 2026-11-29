@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, type DayPlanDayDto } from '@/lib/adminApi';
+import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from './adminQueryKeys';
 
 /** An event's day plan and what is missing from it (#873). */
@@ -29,6 +30,7 @@ export function useGenerateFromPlan(eventId: number) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.all() });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.runOrder(eventId) });
     },
   });
 }
