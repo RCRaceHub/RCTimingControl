@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -16,12 +17,12 @@ import java.util.List;
 public record GenerateFromPlanRequest(
         @Min(1) @Max(64) Integer maxCarsPerHeat,
         @Min(1) @Max(64) Integer minCarsPerHeat,
-        @Valid List<HeatLineup> heatLineups
+        @Size(max = 200) List<@Valid @NotNull HeatLineup> heatLineups
 ) {
 
     /**
      * One group's arranged heats: the entry ids of each heat in car order, for the group of the span whose heats are
      * recorded against the event class.
      */
-    public record HeatLineup(@NotNull Long spanId, @NotNull Long eventClassId, @NotNull List<List<Long>> heats) {}
+    public record HeatLineup(@NotNull Long spanId, @NotNull Long eventClassId, @NotNull @Size(max = 64) List<@NotNull @Size(max = 200) List<@NotNull Long>> heats) {}
 }

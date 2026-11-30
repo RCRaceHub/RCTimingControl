@@ -120,9 +120,12 @@ public class PlannedRoundGenerator {
      * review screen instead of the dealt ones.
      *
      * @param lineups the heats to use for the groups they name, matched by span and group class; a group not named
-     *                keeps its dealt heats. A heat left empty is dropped and the rest renumbered
+     *                keeps its dealt heats. A heat left empty is dropped and the rest renumbered. The heat size limits
+     *                are not applied to them: the official's arrangement is the override
+     * @throws IllegalArgumentException (HTTP 400) when a line-up lists a driver twice
      * @throws StateConflictException (HTTP 409) when a line-up no longer holds exactly the drivers the group would
-     *                                be dealt, because entries changed since the review
+     *                                be dealt, or names a group the plan no longer has, because the plan or entries
+     *                                changed since the review
      */
     public int generate(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, List<HeatLineup> lineups) {
         if ((maxCarsPerHeat != null && maxCarsPerHeat < 1) || minCarsPerHeat < 1) {
@@ -141,6 +144,7 @@ public class PlannedRoundGenerator {
         Map<Long, List<FinalsRoundWriter.SpanWindow>> finalsSpansOfClass = new LinkedHashMap<>();
         Map<Long, ClassFinalsConfig> finalsOverrides = new HashMap<>();
         List<SpanHeats> spans = new ArrayList<>();
+        List<HeatLineup> unused = new ArrayList<>(lineups);
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 if (span.span().getSpanType() == SpanType.FINALS) {
@@ -163,13 +167,17 @@ public class PlannedRoundGenerator {
                     continue;
                 }
                 List<GroupHeats> groups = withLineups(span.span().getId(),
-                        heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat), lineups);
+                        heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat), unused);
                 if (!groups.isEmpty()) {
                     SpanHeats heats = new SpanHeats(span.span().getId(), type, span.span().isInterlaced(), groups);
                     spans.add(heats);
                     steps.add(heats);
                 }
             }
+        }
+        if (!unused.isEmpty()) {
+            throw new StateConflictException("A heat line-up names a group the plan no longer has, or names one twice. "
+                    + "Review the heats again before generating");
         }
         if (spans.isEmpty()) {
             throw new StateConflictException("No drivers are entered in any class of a practice or qualifying "
@@ -215,11 +223,14 @@ public class PlannedRoundGenerator {
      */
     public record HeatLineup(Long spanId, Long eventClassId, List<List<Long>> heats) {}
 
-    /** Swaps in the official's line-up for each group that has one, after checking it is the same drivers. */
-    private List<GroupHeats> withLineups(Long spanId, List<GroupHeats> groups, List<HeatLineup> lineups) {
+    /**
+     * Swaps in the official's line-up for each group that has one, after checking it is the same drivers, and takes
+     * each line-up it used out of {@code unused}.
+     */
+    private List<GroupHeats> withLineups(Long spanId, List<GroupHeats> groups, List<HeatLineup> unused) {
         List<GroupHeats> out = new ArrayList<>();
         for (GroupHeats group : groups) {
-            HeatLineup lineup = lineups.stream()
+            HeatLineup lineup = unused.stream()
                     .filter(l -> spanId.equals(l.spanId()) && group.representative().getId().equals(l.eventClassId()))
                     .findFirst().orElse(null);
             if (lineup == null) {
@@ -228,10 +239,14 @@ public class PlannedRoundGenerator {
             }
             List<Long> dealt = group.heats().stream().flatMap(List::stream).sorted().toList();
             List<Long> arranged = lineup.heats().stream().flatMap(List::stream).sorted().toList();
+            if (arranged.stream().distinct().count() != arranged.size()) {
+                throw new IllegalArgumentException("A driver is in more than one heat of a line-up");
+            }
             if (!dealt.equals(arranged)) {
                 throw new StateConflictException("The entries changed since the heats were reviewed. "
                         + "Review the heats again before generating");
             }
+            unused.remove(lineup);
             out.add(new GroupHeats(group.representative(), group.eventClassIds(), group.startType(), group.rounds(),
                     lineup.heats().stream().filter(heat -> !heat.isEmpty()).map(List::copyOf).toList()));
         }
@@ -333,7 +348,8 @@ public class PlannedRoundGenerator {
                 .filter(Objects::nonNull).distinct().toList())
                 .forEach((Competitor c) -> names.put(c.getId(), c.getDisplayName()));
         return group.heats().stream().map(heat -> heat.stream()
-                .map(id -> new HeatDriver(id, names.getOrDefault(entries.get(id).getCompetitorId(), "Driver")))
+                .map(id -> new HeatDriver(id, entries.containsKey(id)
+                        ? names.getOrDefault(entries.get(id).getCompetitorId(), "Driver") : "Driver"))
                 .toList()).toList();
     }
 

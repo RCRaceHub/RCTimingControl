@@ -31,8 +31,12 @@ public record GeneratePreviewResponse(boolean runOrderExists, List<Span> spans, 
         return new GeneratePreviewResponse(preview.runOrderExists(),
                 preview.spans().stream().map(s -> new Span(s.spanId(), s.groups().stream()
                         .map(g -> new Group(g.eventClassId(), g.eventClassIds(), g.rounds(), g.startType(), g.heatSizes(),
-                                g.heats().stream().map(h -> h.stream().map(x -> new HeatDriver(x.entryId(), x.name())).toList()).toList()))
+                                g.heats().stream().map(GeneratePreviewResponse::drivers).toList()))
                         .toList())).toList(),
                 preview.checks().stream().map(c -> new Check(c.kind(), c.spanId(), c.eventClassIds())).toList());
+    }
+
+    private static List<HeatDriver> drivers(List<PlannedRoundGenerator.HeatDriver> heat) {
+        return heat.stream().map(d -> new HeatDriver(d.entryId(), d.name())).toList();
     }
 }
