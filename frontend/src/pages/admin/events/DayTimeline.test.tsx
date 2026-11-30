@@ -84,6 +84,25 @@ describe('DayTimeline', () => {
     expect(screen.getByLabelText('Change the length of Qualifying')).toBeInTheDocument();
   });
 
+  it('closes the open editor with Escape, but not for an Escape meant for a menu inside it', () => {
+    const { onOpen } = setup(false, 0, <div><div role="listbox"><button>Option</button></div></div>);
+
+    fireEvent.keyDown(screen.getByText('Option'), { key: 'Escape' });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Qualifying' }), { key: 'Escape' });
+    expect(onOpen).toHaveBeenCalledWith(null);
+  });
+
+  it('moves focus into the editor when a span opens', () => {
+    const { rerender } = setup(false, null, undefined);
+    rerender(
+      <DayTimeline spans={spans} summaries={summaries} startMinute={540} readOnly={false} openIndex={0}
+        onOpen={vi.fn()} onResize={vi.fn()} onMove={vi.fn()} editor={<div>Editor</div>} />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Qualifying' })).toHaveFocus();
+  });
+
   it('shows the open block with its time range', () => {
     setup(false, 0, <div>Editor</div>);
 
