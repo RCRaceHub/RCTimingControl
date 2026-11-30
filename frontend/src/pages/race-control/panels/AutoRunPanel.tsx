@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { AutoRunStateDto } from '@/lib/raceControlApi';
+import { secondsToMinutesText } from '@/lib/minutes';
 import { formatCountdown, useCountdown } from '@/lib/useCountdown';
 import type { useAutoRun } from '@/hooks/race-control/useAutoRun';
 import { MAX_RESULTS_HOLD_SECONDS, useResultsHold } from '@/hooks/race-control/useResultsHold';
@@ -54,7 +55,7 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
   const startInValid = startIn !== '' && Number.isInteger(startInSeconds) && startInSeconds >= 0
     && startInSeconds <= MAX_START_IN_SECONDS;
   // Shown and typed in minutes, like the day planner; the server keeps seconds
-  const gapValue = gap ?? (state ? String(state.gapSeconds / 60) : '');
+  const gapValue = gap ?? (state ? secondsToMinutesText(state.gapSeconds) : '');
   const gapSeconds = Math.round(Number(gapValue) * 60);
   const gapValid = gapValue !== '' && Number.isFinite(gapSeconds) && gapSeconds >= 0 && gapSeconds <= 3600;
   const wanted = state && gapValid
@@ -182,7 +183,7 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
                   type="number"
                   min={0}
                   max={60}
-                  step={0.5}
+                  step="any"
                   className="h-8 w-20"
                   value={gapValue}
                   onChange={(e) => setGap(e.target.value)}

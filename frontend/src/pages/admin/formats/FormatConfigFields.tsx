@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { secondsToMinutesText } from '@/lib/minutes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -176,8 +177,8 @@ function MinutesField({
         type="number"
         min={0}
         max={maxSeconds / 60}
-        step={0.5}
-        value={draft ?? String(seconds / 60)}
+        step="any"
+        value={draft ?? secondsToMinutesText(seconds)}
         onChange={e => {
           setDraft(e.target.value);
           const minutes = Number(e.target.value);
@@ -373,7 +374,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
           {show('bestHeatsCount') && <NumField label="Best Heats Count (0 = all)" value={value.bestHeatsCount ?? 0} onChange={v => patchScoring('bestHeatsCount', v)} />}
-          {show('maxRaceWindowSeconds') && <MinutesField label="Max Race Window (min, 0 = none)" seconds={value.maxRaceWindowSeconds ?? 0} maxSeconds={86400} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
+          {show('maxRaceWindowSeconds') && <MinutesField label="Max Race Window (min, 0 = none)" seconds={value.maxRaceWindowSeconds ?? 0} maxSeconds={Number.MAX_SAFE_INTEGER} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
           {show('carsPerFinal') && <NumField label="Cars per Final (0 = even split)" value={value.carsPerFinal ?? 0} onChange={v => patchScoring('carsPerFinal', v)} />}
           {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => patchScoring('finalLegs', v)} />}
           {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', v)} />}
