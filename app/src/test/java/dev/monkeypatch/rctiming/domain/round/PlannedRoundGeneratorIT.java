@@ -117,6 +117,52 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void generateUsesTheHeatsAnOfficialArrangedOnTheReviewScreen() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 7);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        PlannedRoundGenerator.GroupPreview group = generator.preview(eventId, 4, 2).spans().get(0).groups().get(0);
+        assertThat(group.heats().stream().flatMap(List::stream).map(PlannedRoundGenerator.HeatDriver::name))
+                .allMatch(name -> !name.isBlank());
+        List<Long> first = group.heats().get(0).stream().map(PlannedRoundGenerator.HeatDriver::entryId).toList();
+        List<Long> second = group.heats().get(1).stream().map(PlannedRoundGenerator.HeatDriver::entryId).toList();
+        // Move the first heat's last driver to the end of the second heat
+        List<Long> newFirst = first.subList(0, first.size() - 1);
+        List<Long> newSecond = new ArrayList<>(second);
+        newSecond.add(first.get(first.size() - 1));
+
+        generator.generate(eventId, 4, 2, List.of(new PlannedRoundGenerator.HeatLineup(spanId, classId,
+                List.of(newFirst, newSecond))));
+
+        List<Race> races = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .flatMap(r -> raceRepository.findByRoundIdOrderBySequenceInRound(r.getId()).stream()).toList();
+        assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(races.get(0).getId()))
+                .extracting(RaceEntry::getEntryId).containsExactlyElementsOf(newFirst);
+        assertThat(raceEntryRepository.findByRaceIdOrderByGridPosition(races.get(1).getId()))
+                .extracting(RaceEntry::getEntryId).containsExactlyElementsOf(newSecond);
+    }
+
+    @Test
+    void anArrangedLineupThatNoLongerHoldsTheSameDriversIsRefusedAndWritesNothing() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 5);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+        Long spanId = dayPlans.get(eventId).days().get(0).spans().get(0).span().getId();
+        List<Long> entryIds = generator.preview(eventId, 8, 2).spans().get(0).groups().get(0).heats().get(0).stream()
+                .map(PlannedRoundGenerator.HeatDriver::entryId).toList();
+
+        assertThatThrownBy(() -> generator.generate(eventId, 8, 2, List.of(new PlannedRoundGenerator.HeatLineup(
+                spanId, classId, List.of(entryIds.subList(1, entryIds.size()))))))
+                .isInstanceOf(StateConflictException.class);
+        assertThat(roundRepository.existsByEventId(eventId)).isFalse();
+    }
+
+    @Test
     void previewHeatSizesMatchTheRacesGenerateMakes() {
         Long eventId = newEvent();
         Long classId = newClassWithEntries(eventId, 9);

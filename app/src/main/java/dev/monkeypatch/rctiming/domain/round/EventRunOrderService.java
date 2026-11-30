@@ -83,16 +83,28 @@ public class EventRunOrderService {
      *                                and {@code replace} is false, or the existing one has started
      */
     public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
+        return generateFromPlan(actor, eventId, maxCarsPerHeat, minCarsPerHeat, replace, List.of());
+    }
+
+    /**
+     * As above, with the heats the official arranged on the review screen for the groups they name; the audit entry
+     * says how many groups were arranged by hand.
+     *
+     * @throws StateConflictException (HTTP 409) as above, or when an arranged group no longer matches the entries
+     */
+    public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace,
+                                List<PlannedRoundGenerator.HeatLineup> lineups) {
         Event event = eventRepository.getOrThrow(eventId);
         if (replace) {
             roundGeneratorService.clearRunOrder(eventId);
         }
-        int races = plannedRoundGenerator.generate(eventId, maxCarsPerHeat, minCarsPerHeat);
+        int races = plannedRoundGenerator.generate(eventId, maxCarsPerHeat, minCarsPerHeat, lineups);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("fromDayPlan", true);
         after.put("maxCarsPerHeat", maxCarsPerHeat);
         after.put("minCarsPerHeat", minCarsPerHeat);
         after.put("races", races);
+        after.put("groupsArrangedByHand", lineups.size());
         audit.entry(actor, replace ? "RUN_ORDER_REGENERATED" : "RUN_ORDER_GENERATED")
                 .entity("event", event.getId()).event(event.getId())
                 .summary((replace ? "Regenerated" : "Generated") + " the run order for " + event.getName()
