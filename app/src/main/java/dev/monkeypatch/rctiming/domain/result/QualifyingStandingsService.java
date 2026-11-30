@@ -229,9 +229,10 @@ public class QualifyingStandingsService {
     /**
      * How a round by round class is scored: {@code bestRounds} is the number of rounds that count (0 for all of
      * them), {@code splitTiedPlaces} gives each car its own place in a round even on identical laps and time, and
-     * {@code brca} applies the BRCA rules (flat points for a driver with no laps, and its tie-break).
+     * {@code brca} applies the BRCA rules (flat points for a driver with no laps, and its tie-break) and
+     * {@code winnerScoresZero} gives the round's top place 0 points instead of 1 (ROAR, EFRA and BRCA Qual-Points).
      */
-    private record RoundRules(int bestRounds, boolean splitTiedPlaces, boolean brca) {}
+    private record RoundRules(int bestRounds, boolean splitTiedPlaces, boolean brca, boolean winnerScoresZero) {}
 
     /**
      * The scoring rules when the class's format ranks qualifying round by round (low points); empty for any other
@@ -262,10 +263,10 @@ public class QualifyingStandingsService {
             return Optional.empty();
         }
         return Optional.of(switch (config) {
-            case BumpUpConfig bumpUp -> new RoundRules(Math.max(0, bumpUp.bestHeatsCount()), false, false);
+            case BumpUpConfig bumpUp -> new RoundRules(Math.max(0, bumpUp.bestHeatsCount()), false, false, false);
             case PointsFinalsConfig points -> new RoundRules(Math.max(0, points.bestHeatsCount()),
-                    points.splitTiedPlaces(), points.brcaQualifying());
-            default -> new RoundRules(0, false, false);
+                    points.splitTiedPlaces(), points.brcaQualifying(), points.winnerScoresZeroInQualifying());
+            default -> new RoundRules(0, false, false, false);
         });
     }
 
@@ -389,7 +390,7 @@ public class QualifyingStandingsService {
             Map<Long, RoundScore> scored = shikabane != null
                     ? scoreShikabaneRound(heats, withdrawn, shikabane)
                     : scoreRound(heats, withdrawn, rules.splitTiedPlaces(), dnsPoints,
-                            liveRaceId == null ? null : overlay);
+                            rules.winnerScoresZero(), liveRaceId == null ? null : overlay);
             if (shikabane != null) {
                 for (Race heat : heats) {
                     raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId())
@@ -425,7 +426,7 @@ public class QualifyingStandingsService {
      * {@code live} overlay's is scored from its live rows instead of a stored result.
      */
     private Map<Long, RoundScore> scoreRound(List<Race> heats, Set<Long> withdrawn, boolean splitTiedPlaces,
-                                             int dnsPoints, Overlay live) {
+                                             int dnsPoints, boolean winnerScoresZero, Overlay live) {
         Map<Long, RoundScore> inRound = new LinkedHashMap<>();
         for (Race heat : heats) {
             // A driver who never crossed the line, or whose heat was abandoned, is last in the round. They sort
@@ -470,8 +471,8 @@ public class QualifyingStandingsService {
                 place = i + 1;
             }
             previous = raw;
-            // BRCA: a driver with no laps did not run, and scores the flat penalty rather than a place
-            int points = dnsPoints > 0 && raw.laps() == 0 ? dnsPoints : place;
+            // BRCA: a driver with no laps did not run, and scores the flat penalty rather than a place; ROAR and EFRA score the winner 0
+            int points = dnsPoints > 0 && raw.laps() == 0 ? dnsPoints : winnerScoresZero && place == 1 ? 0 : place;
             scored.put(entry.getKey(), new RoundScore(points, raw.laps(), raw.totalTimeMs(), raw.bestLapMs()));
         }
         return scored;

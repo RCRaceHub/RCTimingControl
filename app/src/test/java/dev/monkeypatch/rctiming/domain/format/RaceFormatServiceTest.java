@@ -179,7 +179,7 @@ class RaceFormatServiceTest {
     @Test
     void resolveScoring_copiesTheSystemsValuesOverTheFormatsOwn() {
         systemExists(7L, ScoringKind.RACE,
-                new RaceScoringConfig.Brca(2, true, 390, 3, 2, 10, true));
+                new RaceScoringConfig.Brca(2, true, 390, 3, 2, 10, true, true, false));
 
         PointsFinalsConfig resolved = (PointsFinalsConfig) service.resolveScoring(pointsWithSystem(7L), true);
 

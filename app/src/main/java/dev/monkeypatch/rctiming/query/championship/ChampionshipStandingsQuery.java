@@ -538,8 +538,9 @@ public class ChampionshipStandingsQuery {
             runs.add(legRuns);
         }
         int legsCounted = eventClassRepository.findById(eventClassId).map(raceFormatService::legsCounted).orElse(0);
+        boolean zeroWinner = eventClassRepository.findById(eventClassId).map(raceFormatService::winnerScoresZeroInLegs).orElse(false);
         List<ResultSnapshotDto.ResultRow> rows = new ArrayList<>();
-        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted)) {
+        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted, zeroWinner)) {
             ResultSnapshotDto.ResultRow row = sample.get(standing.entryId());
             rows.add(new ResultSnapshotDto.ResultRow(rows.size() + 1, standing.entryId(),
                     row == null ? null : row.competitorId(), row == null ? "" : row.driverName(),

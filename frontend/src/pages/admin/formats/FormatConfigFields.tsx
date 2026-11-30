@@ -78,7 +78,7 @@ export type FormatPart = FormatSlice | 'class';
 const CLASS_FIELDS: Record<RaceFormatConfig['type'], string[]> = {
   TIMED: [],
   BUMP_UP: [],
-  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying'],
+  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs'],
   SHIKABANE: [],
 };
 
@@ -104,9 +104,9 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
   },
   POINTS_FINALS: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
-      'brcaQualifying'],
+      'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
-      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces'],
+      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs'],
   },
   SHIKABANE: {
     qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
@@ -278,12 +278,14 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
       scoringSystemId: system.id,
       bestHeatsCount: c.bestHeatsCount,
       splitTiedPlaces: c.splitTiedPlaces,
-      brcaQualifying: c.type === 'BRCA',
+      brcaQualifying: c.type !== 'CLASSIC',
       maxRaceWindowSeconds: c.maxRaceWindowSeconds,
       finalLegs: c.finalLegs,
       legsCounted: c.legsCounted,
       carsPerFinal: c.carsPerFinal,
       fillTopFirst: c.fillTopFirst,
+      winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
+      winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
     });
   }
 
@@ -406,6 +408,26 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
               onCheckedChange={checked => patchScoring('brcaQualifying', checked === true)}
             />
             <Label htmlFor="points-brca-qualifying" className="text-xs">BRCA qualifying (flat DNS points and tie-break)</Label>
+          </div>
+          )}
+          {show('winnerScoresZeroInQualifying') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-zero-qualifying"
+              checked={value.winnerScoresZeroInQualifying === true}
+              onCheckedChange={checked => patchScoring('winnerScoresZeroInQualifying', checked === true)}
+            />
+            <Label htmlFor="points-zero-qualifying" className="text-xs">Qualifying winner scores 0 (then 2, 3, ...)</Label>
+          </div>
+          )}
+          {show('winnerScoresZeroInLegs') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-zero-legs"
+              checked={value.winnerScoresZeroInLegs === true}
+              onCheckedChange={checked => patchScoring('winnerScoresZeroInLegs', checked === true)}
+            />
+            <Label htmlFor="points-zero-legs" className="text-xs">A final leg winner scores 0 (then 2, 3, ...)</Label>
           </div>
           )}
         </div>

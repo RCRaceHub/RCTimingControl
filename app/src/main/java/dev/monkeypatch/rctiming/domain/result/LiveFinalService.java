@@ -150,6 +150,7 @@ public class LiveFinalService {
         drivers.addAll(inLeg);
         EventClass eventClass = eventClassRepository.findById(race.getEventClassId()).orElse(null);
         int legsCounted = eventClass == null ? 0 : raceFormatService.legsCounted(eventClass);
+        boolean zeroWinner = eventClass != null && raceFormatService.winnerScoresZeroInLegs(eventClass);
 
         List<Map<Long, FinalLegScoring.Run>> runs = new ArrayList<>();
         List<Map<Long, FinalLegScoring.Run>> runsWithoutThisLeg = new ArrayList<>();
@@ -173,12 +174,12 @@ public class LiveFinalService {
         // With no other leg run there is no earlier order to compare with
         Map<Long, Integer> before = new HashMap<>();
         if (!runsWithoutThisLeg.isEmpty()) {
-            List<FinalLegScoring.Standing> baseline = FinalLegScoring.rank(runsWithoutThisLeg, drivers, legsCounted);
+            List<FinalLegScoring.Standing> baseline = FinalLegScoring.rank(runsWithoutThisLeg, drivers, legsCounted, zeroWinner);
             for (int i = 0; i < baseline.size(); i++) {
                 before.put(baseline.get(i).entryId(), i + 1);
             }
         }
-        List<FinalLegScoring.Standing> standings = FinalLegScoring.rank(runs, drivers, legsCounted);
+        List<FinalLegScoring.Standing> standings = FinalLegScoring.rank(runs, drivers, legsCounted, zeroWinner);
         Map<Long, Long> bestLap = new HashMap<>();
         legOrder.forEach(r -> bestLap.put(r.entryId(), r.bestLapMs()));
         List<LiveQualifyingDto.Row> rows = new ArrayList<>();

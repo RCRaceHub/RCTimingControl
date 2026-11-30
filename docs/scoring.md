@@ -111,6 +111,18 @@ A race director or admin can mark a car **DNS** in a heat from race control: the
 
 In a low-points qualifying class the DNS car scores as a driver who did not run: under the BRCA rules every registered entry in the class plus one, otherwise last place in the round. In a points-for-place class it takes last place. In a championship a DNS in a round that the driver was on the grid for scores 0 and counts towards Y, as above. **Automatic DNS:** in a qualifying heat, a car on the grid that the decoder never saw cross the line, and that a marshal has credited no lap to, is marked DNS when the heat finishes, with no one pressing anything. A car that crossed the line at all keeps its row, so one that started and broke down is not a DNS. Nothing is marked if the decoder saw no car at all in the heat (it was probably off), and finals never mark a car automatically, since a final's grid holds drivers who bumped up to the final above. A withdrawn entry is left out. If a car that did race was marked automatically (for example its transponder was not read), **Undo DNS** on the finished result records that it started and takes the DNS label off; its row then reads 0 laps like any car the decoder missed, and a marshal adjustment can credit its laps. A heat that was abandoned, or where no timed car completed a lap, never marks a car automatically. The mark stays on a car when the heat is restarted. Results sent to RaceHub carry a DNS car as a row with no laps and no time (the export has no separate DNS marker), and live timing shows the car's laps until the result is stored. Each mark and each undo is written to the audit log.
 
+### Winner scores 0 (ROAR, EFRA and BRCA Qual-Points)
+
+A Points Finals format has two switches, both off by default so existing formats score as above. **Qualifying winner
+scores 0** gives the top place in a round 0 points and the second place 2, then 3, 4 and so on, as ROAR 14.3.6 and BRCA
+15.25 say (a driver who did not run still scores every entry plus one under the BRCA qualifying switch). **A final leg
+winner scores 0** does the same in each leg of an A final run in legs, which is the ROAR triple A main; BRCA legs stay 1,
+2, 3 (rule 18.3). Counting rounds, tie-breaks and drops work as before; only the winner's points change. A system sets
+both switches.
+
+Example (ROAR, best 2 of 3 rounds): Ann 1st, 3rd, 2nd scores 0, 3, 2, so her best two are 0 + 2 = 2; Bob 2nd, 1st, 5th
+scores 2, 0, 5 and also 2. The tie goes to the best single round, which is Ann's and Bob's 0, then to laps and time.
+
 ### Maximum race window
 
 A timed race ends when its clock runs out and each car takes the flag on its next crossing. A Points Finals format can
@@ -287,13 +299,13 @@ a race or championship system, edit or delete a custom one, clone any system, ex
 new system. The same operations are available under `/api/v1/admin/scoring-systems`. Race directors and referees can read
 and export them through the API.
 
-Four are built in and locked, a *Club default* and *BRCA 1/10 off-road* of each kind; clone one to change it. The BRCA
+Six are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship); clone one to change it. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
 championship system holds the published BRCA points: 130 for 1st, 129 for 2nd and so on down to 1 (130th place and
 beyond score 1), one extra point for the TQ, and the best 4 of 6 rounds counting (2026 BRCA 1/10th Electric Off-Road
 Rules, rules 5.2 and 18.2). Those are the National Championship values, so applying it to a regional championship needs
 the best X changed (regional series count the best 3 of their rounds), and the TQ point applies only at National and
 Regional events. Where each built-in value comes from is in `docs/scoring-references.md` in the repository. Each system
-is JSON with a `type`: `CLASSIC` or `BRCA` for races, `PLACE_POINTS` for championships. A file carries only numbers and
+is JSON with a `type`: `CLASSIC`, `BRCA` or `ROAR` for races, `PLACE_POINTS` for championships. A file carries only numbers and
 switches, never logic, so a genuinely new kind of rule is a new `type` in the app. Values are range-checked on save and
 import, and every change is audited.
 
@@ -309,7 +321,9 @@ imported (the Scoring Systems page uses the file's name). A race system:
   "finalLegs": 3,
   "legsCounted": 2,
   "carsPerFinal": 10,
-  "fillTopFirst": true
+  "fillTopFirst": true,
+  "winnerScoresZeroInQualifying": true,
+  "winnerScoresZeroInLegs": false
 }
 ```
 

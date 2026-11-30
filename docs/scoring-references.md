@@ -21,6 +21,8 @@ Source: **2026 BRCA 10th Electric Off Road Rules, "Operating Rules" 2026 V1** (t
 | A final legs | Three legs, 1 point for a leg win down to 10 for tenth, best two count, lowest wins | 18.3 |
 | Qualifying (Round by Round) | 0 points for the best, 2 for second, 3 for third and so on; best 2 rounds count | 15.25 |
 
+The built-in BRCA race system sets "qualifying winner scores 0" for 15.25 (migration V86). Legs stay 1, 2, 3 (18.3).
+
 The built-in "BRCA 1/10 off-road" championship system and the "Start from" list in the points scale editor use the 130 to 1
 scale, a TQ bonus of 1, and best 4 of 6 (migration V63). A Regional series may differ (the East Mids and South West
 Regional Series pages say best 3 count and one TQ point; points per place are by final position), so a club running a
@@ -48,6 +50,9 @@ does set is how one event is scored:
 ROAR National Guidelines, Appendix C (https://www.roarracing.com/downloads/roarnationalsguidelines.pdf, revised
 10/13/2026), 14.9.2.2 and 14.9.2.3 say the same for the AAA mains.
 
-The old ROAR preset button (20, 17, 15, 13, 12, 11, 10, 9, 8, 7) had no source and was removed. A club that runs a
-season on ROAR rules types its own points scale. A ROAR race scoring system (Qual-Points with a first place worth 0, the
-second 2, and so on) is possible but is not built yet.
+The old ROAR preset button (20, 17, 15, 13, 12, 11, 10, 9, 8, 7) had no source and was removed. The built-in *ROAR
+electric* race system follows the rows above (migration V86). The built-in *ROAR electric (series
+scale from spec)* championship system is **not** from a ROAR document: ROAR publishes no series points. Its scale (100, 98,
+96, 95, then one less per place down to 1) comes from the club's own ROAR spec file, which calls it the usual high-points
+industry model, and its name says so. Nothing else in that spec (attendance and fastest lap bonuses, the finale
+multiplier) is built.

@@ -195,6 +195,12 @@ public class RaceFormatService {
         return pointsFinals(eventClass).map(PointsFinalsConfig::legsCounted).map(n -> Math.max(0, n)).orElse(0);
     }
 
+    /** Whether the winner of each A final leg scores 0 rather than 1 (ROAR), for the class's Points Finals format. */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean winnerScoresZeroInLegs(EventClass eventClass) {
+        return pointsFinals(eventClass).map(PointsFinalsConfig::winnerScoresZeroInLegs).orElse(false);
+    }
+
     /** The most finals (A to Z) a class can have, the letters a final can be named by. */
     private static final int MAX_FINALS = 26;
 

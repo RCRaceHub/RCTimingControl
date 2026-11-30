@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Scores a final run in legs, as the BRCA A final is (#427): in each leg a driver scores their finishing place
- * (1 for the winner), the best {@code legsCounted} legs are added and the lowest total wins. A tie goes to the best
+ * (1 for the winner, or 0 where the rules say so, as in ROAR), the best {@code legsCounted} legs are added and the lowest total wins. A tie goes to the best
  * single counting leg, then the second best, then the most laps over the counting legs, then the least time over
  * them. A driver who did not run a leg (no laps) scores one more than the number of drivers.
  *
@@ -53,6 +53,15 @@ public final class FinalLegScoring {
      * @return the drivers best first
      */
     public static List<Standing> rank(List<Map<Long, Run>> legs, Collection<Long> drivers, int legsCounted) {
+        return rank(legs, drivers, legsCounted, false);
+    }
+
+    /**
+     * As {@link #rank(List, Collection, int)}, with {@code winnerScoresZero} making a leg's winner score 0 and the
+     * second place 2 (the ROAR triple A main) rather than 1 and 2.
+     */
+    public static List<Standing> rank(List<Map<Long, Run>> legs, Collection<Long> drivers, int legsCounted,
+                                      boolean winnerScoresZero) {
         List<Map<Long, Placed>> placed = new ArrayList<>();
         for (Map<Long, Run> leg : legs) {
             List<Map.Entry<Long, Run>> ran = leg.entrySet().stream()
@@ -68,7 +77,7 @@ public final class FinalLegScoring {
             }
             placed.add(places);
         }
-        return rankPlaced(placed, drivers, legsCounted);
+        return rankPlaced(placed, drivers, legsCounted, winnerScoresZero);
     }
 
     /**
@@ -81,6 +90,12 @@ public final class FinalLegScoring {
      */
     public static List<Standing> rankPlaced(List<Map<Long, Placed>> legs, Collection<Long> drivers,
                                             int legsCounted) {
+        return rankPlaced(legs, drivers, legsCounted, false);
+    }
+
+    /** As {@link #rankPlaced(List, Collection, int)}, with the winner of a leg scoring 0 when {@code winnerScoresZero}. */
+    public static List<Standing> rankPlaced(List<Map<Long, Placed>> legs, Collection<Long> drivers,
+                                            int legsCounted, boolean winnerScoresZero) {
         int didNotRun = drivers.size() + 1;
         List<Standing> standings = new ArrayList<>();
         for (Long driver : drivers) {
@@ -88,7 +103,7 @@ public final class FinalLegScoring {
             List<Run> runs = new ArrayList<>();
             for (Map<Long, Placed> leg : legs) {
                 Placed placed = leg.get(driver);
-                points.add(placed == null ? didNotRun : placed.place());
+                points.add(placed == null ? didNotRun : winnerScoresZero && placed.place() == 1 ? 0 : placed.place());
                 runs.add(placed == null ? Run.NONE : placed.run());
             }
             standings.add(standing(driver, points, runs, legsCounted));

@@ -97,13 +97,17 @@ export interface PointsFinalsConfig extends Pacing {
   finalLegs?: number;
   /** How many of a driver's A final legs count; 0 or missing for all of them. BRCA uses 2. */
   legsCounted?: number;
+  /** The winner of a qualifying round scores 0 and second place 2 (ROAR, EFRA, BRCA Qual-Points). */
+  winnerScoresZeroInQualifying?: boolean;
+  /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
+  winnerScoresZeroInLegs?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
 
-/** The rules of a race scoring system (type CLASSIC or BRCA). */
+/** The rules of a race scoring system (type CLASSIC, BRCA or ROAR). */
 export interface RaceScoringConfig {
-  type: 'CLASSIC' | 'BRCA';
+  type: 'CLASSIC' | 'BRCA' | 'ROAR';
   bestHeatsCount: number;
   splitTiedPlaces: boolean;
   maxRaceWindowSeconds: number;
@@ -111,6 +115,8 @@ export interface RaceScoringConfig {
   legsCounted: number;
   carsPerFinal: number;
   fillTopFirst: boolean;
+  winnerScoresZeroInQualifying: boolean;
+  winnerScoresZeroInLegs: boolean;
 }
 
 /** The rules of a championship scoring system (type PLACE_POINTS). */
