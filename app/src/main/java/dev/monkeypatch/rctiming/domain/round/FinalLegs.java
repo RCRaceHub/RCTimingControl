@@ -58,6 +58,16 @@ final class FinalLegs {
     static void syncGrids(RaceRepository raceRepository, RaceEntryRepository raceEntryRepository, Long eventClassId) {
         List<Race> finals = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
         copyToLaterRounds(raceEntryRepository, finals);
+        copyToLaterLegs(raceRepository, raceEntryRepository, eventClassId);
+    }
+
+    /**
+     * Copies each final's leg 1 grid onto its later legs that have not been called yet, and nothing else. Used after
+     * bump-ups, which must not overwrite the bump-ups already made in another round of finals.
+     */
+    static void copyToLaterLegs(RaceRepository raceRepository, RaceEntryRepository raceEntryRepository,
+                                Long eventClassId) {
+        List<Race> finals = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
         for (Race first : finals) {
             if (first.getFinalLetter() == null || first.getHeatNumber() != 1) {
                 continue;

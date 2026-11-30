@@ -38,11 +38,14 @@ import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
  * <p>{@code winnerScoresZeroInQualifying} and {@code winnerScoresZeroInLegs} make the winner of a qualifying round, or
  * of an A final leg, score 0 and the second place 2 (ROAR, EFRA qualifying, BRCA qualifying), rather than 1 and 2.
  *
+ * <p>{@code doubleWinnerSitsOut} makes a driver who wins the first two legs of the A final sit out the third and score
+ * the did-not-run points (ROAR); see {@code FinalLegSitOutService}.
+ *
  * <p>{@code scoringSystemId} is the race scoring system (see {@code domain/scoring}) the format was set from, or null
  * when its scoring options were set by hand. When it is set, saving the template and giving it to an event class
  * copies the system's values over {@code bestHeatsCount}, {@code splitTiedPlaces}, {@code brcaQualifying}, {@code
- * maxRaceWindowSeconds}, {@code finalLegs}, {@code legsCounted}, {@code carsPerFinal}, {@code fillTopFirst} and the two
- * winner-scores-zero switches, so the
+ * maxRaceWindowSeconds}, {@code finalLegs}, {@code legsCounted}, {@code carsPerFinal}, {@code fillTopFirst}, the two
+ * winner-scores-zero switches and {@code doubleWinnerSitsOut}, so the
  * scoring code keeps reading those fields and an event class keeps its own copy.
  *
  * <p>{@code pacing} holds the heat size and the gaps between races, which every heat-and-finals format shares (see
@@ -69,6 +72,7 @@ public record PointsFinalsConfig(
     int legsCounted,
     boolean winnerScoresZeroInQualifying,
     boolean winnerScoresZeroInLegs,
+    boolean doubleWinnerSitsOut,
     Long scoringSystemId,
     @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
@@ -88,7 +92,7 @@ public record PointsFinalsConfig(
         this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
                 splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
-                legsCounted, false, false, scoringSystemId, new Pacing(maxCarsPerHeat, null, null));
+                legsCounted, false, false, false, scoringSystemId, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config without a heat size. */
@@ -147,6 +151,7 @@ public record PointsFinalsConfig(
                 scoring == null ? legsCounted : scoring.legsCounted(),
                 scoring == null ? winnerScoresZeroInQualifying : scoring.winnerScoresZeroInQualifying(),
                 scoring == null ? winnerScoresZeroInLegs : scoring.winnerScoresZeroInLegs(),
+                scoring == null ? doubleWinnerSitsOut : scoring.doubleWinnerSitsOut(),
                 scoringSystemId, pacing);
     }
 }

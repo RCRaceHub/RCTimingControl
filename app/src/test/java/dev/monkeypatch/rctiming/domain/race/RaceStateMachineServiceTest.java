@@ -63,7 +63,8 @@ class RaceStateMachineServiceTest {
                 mock(BumpUpSeedingService.class), raceFormatService,
                 eventClassRepository, mock(RaceEliminationRepository.class), mock(RacePointPenaltyRepository.class),
                 marshalAdjustmentRepository, penaltyRepository,
-                mock(dev.monkeypatch.rctiming.domain.round.ShikabaneGridService.class), Clock.fixed(NOW, ZoneOffset.UTC));
+                mock(dev.monkeypatch.rctiming.domain.round.ShikabaneGridService.class),
+                mock(dev.monkeypatch.rctiming.domain.round.FinalLegSitOutService.class), Clock.fixed(NOW, ZoneOffset.UTC));
         when(raceRepository.save(any())).thenAnswer(inv -> {
             Race race = inv.getArgument(0);
             lastSaved = copy(race);

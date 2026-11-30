@@ -120,6 +120,12 @@ winner scores 0** does the same in each leg of an A final run in legs, which is 
 2, 3 (rule 18.3). Counting rounds, tie-breaks and drops work as before; only the winner's points change. A system sets
 both switches.
 
+**Winner of the first two legs sits out the third** (ROAR 14.3.7 and 8.8.6) is a third switch on the same formats and
+systems, off unless a system turns it on (the built-in ROAR electric system does). When the second A final leg finishes,
+a driver who won both leg 1 and leg 2 is taken off leg 3's grid, and scores the did-not-run points for it (one more than
+the number of drivers, as for any leg a driver did not run). It only acts while leg 3 has not been called, and a leg
+with no stored result (abandoned) never triggers it. The change is written to the audit log as `A_FINAL_LEG_SIT_OUT`.
+
 Example (ROAR, best 2 of 3 rounds): Ann 1st, 3rd, 2nd scores 0, 3, 2, so her best two are 0 + 2 = 2; Bob 2nd, 1st, 5th
 scores 2, 0, 5 and also 2. The tie goes to the best single round, which is Ann's and Bob's 0, then to laps and time.
 
@@ -155,6 +161,9 @@ Championship points use the combined order (see section 5): each final in legs i
 finished, and the A final's winner earns the A-final bonus. The public results board shows the combined order while the A final's last finished leg is the race on show, and the finals printouts always show it, with each leg's points and the legs that count.
 
 ### Finals in rounds
+
+A Bump Up class can run its A final in legs (see [Race types](race-types.md#a-final-in-legs)): the lower finals run
+once, the bump-ups settle into the A grid, then the A runs its legs, scored as the legs of a Points Finals A final are.
 
 A Bump Up class can run its finals in several rounds (see [Race types](race-types.md#rounds-of-finals)). Each round
 gives one order for the whole class: the A final's order, then the B final's without the drivers who bumped up, and so
@@ -356,7 +365,9 @@ formats that name it; the numbers on the formats page are those of the last save
 system's current values. Exporting a format leaves the system out of the file (the scoring options in it are already the
 system's values), so a file imports the same on any club's machine. A system a format uses cannot be deleted. The
 scoring itself is unchanged: the same settings are read as before, so formats saved earlier score exactly as they did.
-Bump Up and Timed formats do not use systems yet.
+A Bump Up format has the same picker. It takes best heats count, tied places, BRCA qualifying, the two winner-scores-0
+switches, A final legs and legs counted; its grid size and bump spots stay its own, and the race window, cars per final
+and fill A first do not apply to it. Timed formats do not use systems yet.
 
 **On printouts.** The officials' results printouts (round summary, final results, meeting pack) say "Scored under
 <system name>" at the top of each class whose format was set from a scoring system. A class whose format was set by hand,

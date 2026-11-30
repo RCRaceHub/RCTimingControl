@@ -29,4 +29,17 @@ class FinalsRoundsValidationTest {
         assertThatThrownBy(() -> service.requireValid(config(-1, 0))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.requireValid(config(2, 3))).isInstanceOf(IllegalArgumentException.class);
     }
+
+    private static BumpUpConfig withLegs(int rounds, int legs, int legsCounted) {
+        return new BumpUpConfig(3, 5, 2, 10, 2, StartType.GRID, StartType.GRID, QualifyingType.FTQ, 0, 5,
+                rounds, 0, false, false, legs, legsCounted, false, false, false, null, null);
+    }
+
+    @Test
+    void acceptsAFinalLegsAndRefusesBadOnesOrLegsWithRoundsOfFinals() {
+        assertThatCode(() -> service.requireValid(withLegs(1, 3, 2))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.requireValid(withLegs(1, 11, 0))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.requireValid(withLegs(1, 2, 3))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.requireValid(withLegs(2, 3, 0))).isInstanceOf(IllegalArgumentException.class);
+    }
 }

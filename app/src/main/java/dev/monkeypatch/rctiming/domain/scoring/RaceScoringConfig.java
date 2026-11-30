@@ -43,6 +43,12 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     /** The same for each leg of an A final run in legs (ROAR triple A main: 0, 2, 3; BRCA and EFRA legs: 1, 2, 3). */
     boolean winnerScoresZeroInLegs();
 
+    /**
+     * Whether a driver who wins the first two legs of an A final sits out the third and scores the did-not-run points
+     * (ROAR 14.3.7 and 8.8.6). Applied when the second leg finishes; a file that leaves it out counts as false.
+     */
+    boolean doubleWinnerSitsOut();
+
     @Override
     default ScoringKind kind() {
         return ScoringKind.RACE;
@@ -71,7 +77,15 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Classic(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                    int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                   boolean winnerScoresZeroInLegs) implements RaceScoringConfig {
+                   boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+        /** A system saved before the sit-out rule existed: nobody sits out. */
+        public Classic(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+        }
+
         @Override
         public boolean brcaQualifying() {
             return false;
@@ -82,7 +96,15 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Brca(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                 int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                boolean winnerScoresZeroInLegs) implements RaceScoringConfig {
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+        /** A system saved before the sit-out rule existed: nobody sits out. */
+        public Brca(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+        }
+
         @Override
         public boolean brcaQualifying() {
             return true;
@@ -98,7 +120,15 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Roar(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                 int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                boolean winnerScoresZeroInLegs) implements RaceScoringConfig {
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+        /** A system saved before the sit-out rule existed: nobody sits out. */
+        public Roar(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+        }
+
         @Override
         public boolean brcaQualifying() {
             return true;
