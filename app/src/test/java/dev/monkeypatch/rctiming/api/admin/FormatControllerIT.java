@@ -1,5 +1,8 @@
 package dev.monkeypatch.rctiming.api.admin;
 
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
+import java.util.LinkedHashMap;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
@@ -92,7 +95,7 @@ class FormatControllerIT extends AbstractIntegrationTest {
     @Test
     void createBumpUpFormat_returns201() {
         // Map.of() supports max 10 entries; use ofEntries for 11 fields
-        Map<String, Object> config = new java.util.LinkedHashMap<>();
+        Map<String, Object> config = new LinkedHashMap<>();
         config.put("type", "BUMP_UP");
         config.put("qualifyingHeats", 3);
         config.put("heatDurationMinutes", 5);
@@ -337,7 +340,7 @@ class FormatControllerIT extends AbstractIntegrationTest {
     void snapshotImmutability_templateEditDoesNotAffectEventClass() {
         // Create template with 5-minute timed config
         TimedRaceConfig originalConfig = new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3);
-        RaceFormatTemplate template = raceFormatService.create(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"), "Snapshot Test Template", originalConfig);
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"), "Snapshot Test Template", originalConfig);
 
         // Assign template to EventClass — creates a snapshot
         EventClass eventClass = raceFormatService.assignTemplateToEventClass(template);
@@ -370,10 +373,10 @@ class FormatControllerIT extends AbstractIntegrationTest {
 
     @Test
     void updatingATemplateWithTheGapAndHeatSizeFields_returns200() {
-        RaceFormatTemplate template = raceFormatService.create(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"),
-                "Edit Me", new dev.monkeypatch.rctiming.domain.format.BumpUpConfig(3, 5, 2, 10, 2, StartType.STAGGER,
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"),
+                "Edit Me", new BumpUpConfig(3, 5, 2, 10, 2, StartType.STAGGER,
                         StartType.GRID, QualifyingType.FTQ, 2, 3, 1, 0, 6));
-        Map<String, Object> config = new java.util.LinkedHashMap<>();
+        Map<String, Object> config = new LinkedHashMap<>();
         config.put("type", "BUMP_UP");
         config.put("qualifyingHeats", 3);
         config.put("heatDurationMinutes", 5);
@@ -397,7 +400,7 @@ class FormatControllerIT extends AbstractIntegrationTest {
 
     @Test
     void updatingEveryTypeOfTemplate_returns200() {
-        RaceFormatTemplate template = raceFormatService.create(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"),
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"),
                 "Edit Me Too", new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3));
         String[] bodies = {
             "{\"type\":\"TIMED\",\"durationMinutes\":5,\"startType\":\"STAGGER\",\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5}",

@@ -284,10 +284,11 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
-          {show('finalsRounds') && <NumField label="Rounds of Finals (1 to 10)" value={Math.max(1, value.finalsRounds ?? 1)} onChange={v => {
+          {show('finalsRounds') && <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds ?? 1} onChange={v => {
             // Rounds counted can never exceed the rounds run, which the server refuses
-            const rounds = Math.min(10, Math.max(1, v));
-            onChange({ ...value, finalsRounds: rounds, finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, rounds) });
+            // 0 is allowed while typing (the server reads it as once)
+            const rounds = Math.min(10, v);
+            onChange({ ...value, finalsRounds: rounds, finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, Math.max(1, rounds)) });
           }} />}
           {show('finalsRoundsCounted') && <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', Math.min(v, Math.max(1, value.finalsRounds ?? 1)))} />}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
