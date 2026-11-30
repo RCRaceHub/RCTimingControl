@@ -85,7 +85,9 @@ public class AutoRunService {
      * @param startAt       when the next race starts, while waiting
      * @param heldReason    why it is holding
      * @param heldMessage   the detail: the refusal for a refused command, the next span's name for a span hand-over
-     * @param gapSeconds    the event's gap between races
+     * @param gapSeconds    the event's gap between races, used for races made without a day plan
+     * @param planGapSeconds the gap the day plan sets before the next race, or null when it has no span (the plan's
+     *                      gap wins over {@code gapSeconds} for a race in a span)
      * @param holdBeforeFinals whether the event holds before the finals
      * @param autoStart     whether auto run switches itself on when a race is started by hand
      * @param serverTime    the app's clock when this was built, so a browser whose own clock is out can still count
@@ -93,7 +95,8 @@ public class AutoRunService {
      */
     public record AutoRunState(long eventId, boolean armed, Phase phase, Long nextRaceId, String nextRaceLabel,
                                Instant startAt, HeldReason heldReason, String heldMessage,
-                               int gapSeconds, boolean holdBeforeFinals, boolean autoStart, Instant serverTime) {
+                               int gapSeconds, Integer planGapSeconds, boolean holdBeforeFinals, boolean autoStart,
+                               Instant serverTime) {
     }
 
     /**
@@ -254,16 +257,17 @@ public class AutoRunService {
         Plan plan = plans.get(eventId);
         if (plan != null && plan.phase == Phase.WAITING && plan.gapCountdown && plan.startAt != null
                 && plan.countdownBegan != null
-                && plan.totalSeconds != event.getAutoRunGapSeconds()) {
+                && plan.totalSeconds != gapBefore(event, plan.raceId)) {
             Instant now = clock.instant();
-            Instant moved = plan.countdownBegan.plusSeconds(event.getAutoRunGapSeconds());
+            int gap = gapBefore(event, plan.raceId);
+            Instant moved = plan.countdownBegan.plusSeconds(gap);
             Instant earliest = now.plusSeconds(MIN_RETIMED_SECONDS);
             Instant target = moved.isBefore(earliest) ? earliest : moved;
             // Once the grid is called or the lead-in sent, the start only comes forward, never goes back
             if (!(plan.gridCalled || plan.leadInSent) || target.isBefore(plan.startAt)) {
                 plan.startAt = target;
             }
-            plan.totalSeconds = event.getAutoRunGapSeconds();
+            plan.totalSeconds = gap;
             long left = secondsLeft(plan);
             for (int warning : WARNING_SECONDS) {
                 if (warning > left) {
@@ -504,7 +508,7 @@ public class AutoRunService {
         plan.heldMessage = null;
         // A race already on the grid still gets its lead-in
         plan.gapCountdown = !"GRID".equals(item.status());
-        plan.totalSeconds = plan.gapCountdown ? event.getAutoRunGapSeconds() : leadInSeconds();
+        plan.totalSeconds = plan.gapCountdown ? gapBefore(event, item.raceId()) : leadInSeconds();
         plan.countdownBegan = clock.instant();
         plan.startAt = plan.countdownBegan.plusSeconds(plan.totalSeconds);
         plan.gridCalled = "GRID".equals(item.status());
@@ -535,6 +539,19 @@ public class AutoRunService {
     private boolean noFinalHasDrivers(List<RunOrderItemDto> items) {
         return items.stream().filter(i -> "FINAL".equals(i.roundType()))
                 .allMatch(i -> raceEntryRepository.findByRaceIdOrderByGridPosition(i.raceId()).isEmpty());
+    }
+
+    /**
+     * The pause before a race: the gap of the day plan span the race belongs to, so a plan can ask for 5 minutes between
+     * finals and 2 between heats, or the event's own auto run gap for a race made without a plan.
+     */
+    private int gapBefore(Event event, long raceId) {
+        return planGapBefore(raceId).orElse(event.getAutoRunGapSeconds());
+    }
+
+    private Optional<Integer> planGapBefore(long raceId) {
+        Long spanId = spanIdOf(raceId);
+        return spanId == null ? Optional.empty() : spanHandover.gapSeconds(spanId);
     }
 
     /** The day plan span of a race's round, or null for a race made without a plan. */
@@ -619,11 +636,12 @@ public class AutoRunService {
     private AutoRunState stateOf(Event event, Plan plan) {
         if (plan == null) {
             return new AutoRunState(event.getId(), false, null, null, null, null, null, null,
-                    event.getAutoRunGapSeconds(), event.isAutoRunHoldBeforeFinals(), event.isAutoRunAutoStart(),
+                    event.getAutoRunGapSeconds(), null, event.isAutoRunHoldBeforeFinals(), event.isAutoRunAutoStart(),
                     clock.instant());
         }
         return new AutoRunState(event.getId(), true, plan.phase, plan.raceId, plan.label, plan.startAt,
-                plan.heldReason, plan.heldMessage, event.getAutoRunGapSeconds(), event.isAutoRunHoldBeforeFinals(),
+                plan.heldReason, plan.heldMessage, event.getAutoRunGapSeconds(),
+                plan.raceId == null ? null : planGapBefore(plan.raceId).orElse(null), event.isAutoRunHoldBeforeFinals(),
                 event.isAutoRunAutoStart(), clock.instant());
     }
 }

@@ -165,6 +165,22 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                 options={[{ value: true, label: 'Carry straight on' }, { value: false, label: 'Wait for me' }]}
                 onChange={autoAdvance => onChange({ autoAdvance })} />
             </div>
+            {span.type !== 'FREE_PRACTICE' && (
+              <div className="space-y-1">
+                <Label htmlFor={`gap-minutes-${spanIndex}`} className="text-xs">Gap between races (min)</Label>
+                <Input id={`gap-minutes-${spanIndex}`} type="number" min={0} max={60} step={0.5} className="w-24"
+                  value={span.gapSeconds / 60} disabled={readOnly}
+                  onChange={e => {
+                    const minutes = Number(e.target.value);
+                    if (e.target.value === '' || !Number.isFinite(minutes)) return;
+                    onChange({ gapSeconds: Math.round(Math.min(60, Math.max(0, minutes)) * 60) });
+                  }} />
+                <p className="max-w-xs text-xs text-muted-foreground">
+                  The pause between one race finishing and the next starting. Auto run waits this long, and the
+                  estimates allow for it.
+                </p>
+              </div>
+            )}
           </div>
 
           {span.type === 'SEEDED_PRACTICE' && (

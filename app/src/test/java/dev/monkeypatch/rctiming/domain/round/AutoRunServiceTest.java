@@ -142,6 +142,20 @@ class AutoRunServiceTest {
     }
 
     @Test
+    void usesTheGapOfTheDayPlanSpanInsteadOfTheEventsGap() {
+        Race race = addRace(1, RoundType.FINAL, RaceStatus.PENDING);
+        inSpan(race, 10, 200);
+        when(spanHandover.gapSeconds(200L)).thenReturn(Optional.of(300));
+        service.go(Actor.system("test"), EVENT_ID);
+
+        var state = service.state(EVENT_ID);
+
+        assertThat(state.startAt()).isEqualTo(clock.instant().plusSeconds(300));
+        assertThat(state.planGapSeconds()).isEqualTo(300);
+        assertThat(state.gapSeconds()).isEqualTo(180);
+    }
+
+    @Test
     void refresh_movesARunningCountdownToTheNewGap() {
         addRace(1, RoundType.QUALIFIER, RaceStatus.PENDING);
         service.go(Actor.system("test"), EVENT_ID);

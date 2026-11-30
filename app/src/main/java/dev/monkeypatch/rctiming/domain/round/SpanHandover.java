@@ -95,4 +95,12 @@ public class SpanHandover {
     public boolean planDriven(Long finishedSpanId, Long nextSpanId) {
         return finishedSpanId != null && nextSpanId != null;
     }
+
+    /**
+     * The pause the day plan sets before a race of the span, in seconds, so auto run waits that long between races
+     * of the span instead of the event's own gap. Empty when the span is gone.
+     */
+    public java.util.Optional<Integer> gapSeconds(long spanId) {
+        return spans.findById(spanId).map(DaySpan::getGapSeconds);
+    }
 }

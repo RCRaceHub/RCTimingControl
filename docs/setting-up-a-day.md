@@ -58,6 +58,8 @@ On a meeting of two or more days, the **Meeting overview** above the day buttons
 
 ## Carry straight on, or wait for me
 
+Each span (except free practice) has a **Gap between races** in minutes, 2 unless you change it: the pause between one race finishing and the next starting, for example 5 minutes between finals. Auto run waits that long before each race of the span, the Auto run panel says so, and the estimates and the day's progress allow for it. It is set per span, so qualifying and finals can differ; the gap in the Auto run panel applies only to races made without a plan.
+
 Each span has **When this span ends**. **Carry straight on** starts the next span after the usual gap with no one pressing anything. **Wait for me** holds auto run when the span's last heat ends, and race control shows a **Confirm** button named after the next span. Use it where you want to check line-ups first, typically before the finals.
 
 ## More than one day
