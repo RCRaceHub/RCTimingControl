@@ -125,11 +125,17 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                 ))}
                 {estimate.gapMinutes > 0 && <li>Gaps between races: {estimate.gapMinutes} min</li>}
               </ul>
-              {!readOnly && (
-                <Button size="sm" disabled={estimate.minutes === span.windowMinutes}
+              {!readOnly && estimate.minutes !== span.windowMinutes && (
+                <Button size="sm"
                   onClick={() => onChange({ windowMinutes: Math.min(1440, Math.max(1, estimate.minutes ?? 1)) })}>
                   Apply {estimate.minutes} min
                 </Button>
+              )}
+              {!readOnly && estimate.minutes === span.windowMinutes && (
+                // A greyed-out Apply looked like a broken control once Auto had set the window to the suggestion
+                <p className="text-xs text-muted-foreground" data-testid="span-estimate-matches">
+                  The window already matches this estimate. Change the window or press Estimate again to get a new one.
+                </p>
               )}
             </div>
           )}
