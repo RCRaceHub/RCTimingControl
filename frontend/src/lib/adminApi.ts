@@ -68,6 +68,20 @@ export interface BumpUpConfig extends Pacing {
   finalsRounds?: number;
   /** How many rounds of finals count towards the class result; 0 or absent means all. */
   finalsRoundsCounted?: number;
+  /** Races the A final is run in (3 for ROAR, 2 for Reedy open); 0 or 1 for a single race. The lower finals run once. */
+  finalLegs?: number;
+  /** How many of a driver's A final legs count; 0 or missing for all of them. */
+  legsCounted?: number;
+  /** Each car gets its own place in a qualifying round, even on identical laps and time. */
+  splitTiedPlaces?: boolean;
+  /** Round by round rules of BRCA and ROAR: flat points for a driver with no laps, and the countback tie-break. */
+  brcaQualifying?: boolean;
+  /** The winner of a qualifying round scores 0 and second place 2. */
+  winnerScoresZeroInQualifying?: boolean;
+  /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
+  winnerScoresZeroInLegs?: boolean;
+  /** The race scoring system the options above were set from; the server copies its values over them on save. */
+  scoringSystemId?: number | null;
 }
 
 export interface PointsFinalsConfig extends Pacing {

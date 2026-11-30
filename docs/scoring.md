@@ -156,6 +156,9 @@ finished, and the A final's winner earns the A-final bonus. The public results b
 
 ### Finals in rounds
 
+A Bump Up class can run its A final in legs (see [Race types](race-types.md#a-final-in-legs)): the lower finals run
+once, the bump-ups settle into the A grid, then the A runs its legs, scored as the legs of a Points Finals A final are.
+
 A Bump Up class can run its finals in several rounds (see [Race types](race-types.md#rounds-of-finals)). Each round
 gives one order for the whole class: the A final's order, then the B final's without the drivers who bumped up, and so
 on. A driver's place in that order is their points for the round. The best **rounds counted** rounds are added (0
@@ -356,7 +359,9 @@ formats that name it; the numbers on the formats page are those of the last save
 system's current values. Exporting a format leaves the system out of the file (the scoring options in it are already the
 system's values), so a file imports the same on any club's machine. A system a format uses cannot be deleted. The
 scoring itself is unchanged: the same settings are read as before, so formats saved earlier score exactly as they did.
-Bump Up and Timed formats do not use systems yet.
+A Bump Up format has the same picker. It takes best heats count, tied places, BRCA qualifying, the two winner-scores-0
+switches, A final legs and legs counted; its grid size and bump spots stay its own, and the race window, cars per final
+and fill A first do not apply to it. Timed formats do not use systems yet.
 
 **On printouts.** The officials' results printouts (round summary, final results, meeting pack) say "Scored under
 <system name>" at the top of each class whose format was set from a scoring system. A class whose format was set by hand,

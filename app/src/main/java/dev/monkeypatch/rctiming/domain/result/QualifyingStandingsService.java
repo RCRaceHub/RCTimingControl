@@ -263,7 +263,8 @@ public class QualifyingStandingsService {
             return Optional.empty();
         }
         return Optional.of(switch (config) {
-            case BumpUpConfig bumpUp -> new RoundRules(Math.max(0, bumpUp.bestHeatsCount()), false, false, false);
+            case BumpUpConfig bumpUp -> new RoundRules(Math.max(0, bumpUp.bestHeatsCount()),
+                    bumpUp.splitTiedPlaces(), bumpUp.brcaQualifying(), bumpUp.winnerScoresZeroInQualifying());
             case PointsFinalsConfig points -> new RoundRules(Math.max(0, points.bestHeatsCount()),
                     points.splitTiedPlaces(), points.brcaQualifying(), points.winnerScoresZeroInQualifying());
             default -> new RoundRules(0, false, false, false);

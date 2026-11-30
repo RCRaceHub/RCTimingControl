@@ -49,6 +49,40 @@ describe('FormatConfigFields scoring system', () => {
   });
 });
 
+describe('FormatConfigFields Bump Up A final legs', () => {
+  const bump: BumpUpConfig = {
+    type: 'BUMP_UP', qualifyingHeats: 3, heatDurationMinutes: 5, bestHeatsCount: 2, gridSize: 10, bumpSpots: 3,
+    qualifyingStartType: 'STAGGER', finalsStartType: 'GRID', qualifyingType: 'ROUND_BY_ROUND',
+    racePaddingMinutes: 2, staggerIntervalSeconds: 5, finalsRounds: 3, finalsRoundsCounted: 2,
+  };
+
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('takes the legs and the leg rules from a scoring system and drops rounds of finals', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={bump} onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Scoring system' }));
+    fireEvent.click(screen.getByRole('option', { name: 'BRCA 1/10 off-road' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      scoringSystemId: 2, finalLegs: 3, legsCounted: 2, finalsRounds: 1, finalsRoundsCounted: 0,
+    }));
+  });
+
+  it('stops following the system when the legs are changed by hand', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={{ ...bump, scoringSystemId: 2 }} onChange={onChange} />);
+
+    const legs = screen.getByText('A Final Legs (1 = single race)').parentElement!.querySelector('input')!;
+    fireEvent.change(legs, { target: { value: '2' } });
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalLegs: 2, scoringSystemId: null }));
+  });
+});
+
 describe('FormatConfigFields gap between races', () => {
   const inputOf = (label: string) => screen.getByText(label).parentElement!.querySelector('input')!;
 
