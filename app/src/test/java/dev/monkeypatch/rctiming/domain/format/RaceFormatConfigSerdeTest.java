@@ -157,7 +157,7 @@ class RaceFormatConfigSerdeTest {
         BumpUpConfig bump = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
                 QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, new Pacing(8, 300, 420));
         PointsFinalsConfig points = new PointsFinalsConfig(3, 2, 5, 5, StartType.GRID, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 0, 0, false, false, null,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 0, 0, false, false, false, null,
                 new Pacing(8, 300, 420));
         ShikabaneConfig shikabane = new ShikabaneConfig(5, StartType.GRID, 5, 1, 1, 0, 0, 0, 0, false, null,
                 new Pacing(8, 300, 420));

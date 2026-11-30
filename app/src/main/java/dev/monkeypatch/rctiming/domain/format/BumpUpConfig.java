@@ -83,6 +83,16 @@ public record BumpUpConfig(
                 finalsRoundsCounted, false, false, 0, 0, false, false, false, null, new Pacing(maxCarsPerHeat, null, null));
     }
 
+    /** A config with its own pacing and no scoring options. */
+    public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int bumpSpots,
+                        StartType qualifyingStartType, StartType finalsStartType, QualifyingType qualifyingType,
+                        int racePaddingMinutes, int staggerIntervalSeconds, int finalsRounds, int finalsRoundsCounted,
+                        Pacing pacing) {
+        this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
+                finalsRoundsCounted, false, false, 0, 0, false, false, false, null, pacing);
+    }
+
     /**
      * This config with its scoring options and scoring system id replaced and everything else kept, so adding a
      * field to the record cannot be missed by a hand-written copy. Used when a template's scoring system is applied
