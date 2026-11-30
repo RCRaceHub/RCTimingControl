@@ -9,8 +9,8 @@ import java.util.Map;
 
 /**
  * Scores a final run in legs, as the BRCA A final is (#427): in each leg a driver scores their finishing place
- * (1 for the winner, or 0 where the rules say so, as in ROAR), the best {@code legsCounted} legs are added and the lowest total wins. A tie goes to the best
- * single counting leg, then the second best, then the most laps over the counting legs, then the least time over
+ * (1 for the winner, or 0 where the rules say so, as in ROAR), the best {@code legsCounted} legs are added and the
+ * lowest total wins. A tie goes to the best single counting leg, then the second best, then the most laps over the counting legs, then the least time over
  * them. A driver who did not run a leg (no laps) scores one more than the number of drivers.
  *
  * <p>Pure: no Spring, no database. {@link FinalLegsService} and the championship standings read the legs' results

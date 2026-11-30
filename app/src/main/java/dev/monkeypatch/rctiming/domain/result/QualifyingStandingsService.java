@@ -471,8 +471,10 @@ public class QualifyingStandingsService {
                 place = i + 1;
             }
             previous = raw;
-            // BRCA: a driver with no laps did not run, and scores the flat penalty rather than a place; ROAR and EFRA score the winner 0
-            int points = dnsPoints > 0 && raw.laps() == 0 ? dnsPoints : winnerScoresZero && place == 1 ? 0 : place;
+            // BRCA: a driver with no laps did not run, and scores the flat penalty rather than a place.
+            // ROAR, EFRA and BRCA Qual-Points score the winner 0
+            int points = dnsPoints > 0 && raw.laps() == 0 ? dnsPoints
+                    : winnerScoresZero && place == 1 && raw.laps() > 0 ? 0 : place;
             scored.put(entry.getKey(), new RoundScore(points, raw.laps(), raw.totalTimeMs(), raw.bestLapMs()));
         }
         return scored;

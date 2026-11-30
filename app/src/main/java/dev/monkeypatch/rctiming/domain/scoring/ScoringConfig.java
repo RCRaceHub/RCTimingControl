@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
- * The rules of a scoring system, chosen by the JSON {@code type} discriminator: {@code CLASSIC}, {@code BRCA} and {@code ROAR}
- * ({@link RaceScoringConfig}) for races, {@code PLACE_POINTS} ({@link ChampionshipScoringConfig}) for championships.
+ * The rules of a scoring system, chosen by the JSON {@code type} discriminator: {@code CLASSIC}, {@code BRCA} and
+ * {@code ROAR} ({@link RaceScoringConfig}) for races, {@code PLACE_POINTS} ({@link ChampionshipScoringConfig}) for championships.
  * A new kind of rule is a new subtype: one record, its {@link #validate()} and an editor form. The hierarchy is sealed
  * so code that handles a config can switch over it exhaustively, and a file cannot carry logic, only numbers and
  * switches. Stored as JSON text by {@link ScoringConfigConverter} and exported and imported by {@link ScoringCodec}.

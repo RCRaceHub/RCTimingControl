@@ -174,7 +174,8 @@ public class LiveFinalService {
         // With no other leg run there is no earlier order to compare with
         Map<Long, Integer> before = new HashMap<>();
         if (!runsWithoutThisLeg.isEmpty()) {
-            List<FinalLegScoring.Standing> baseline = FinalLegScoring.rank(runsWithoutThisLeg, drivers, legsCounted, zeroWinner);
+            List<FinalLegScoring.Standing> baseline = FinalLegScoring.rank(runsWithoutThisLeg, drivers,
+                    legsCounted, zeroWinner);
             for (int i = 0; i < baseline.size(); i++) {
                 before.put(baseline.get(i).entryId(), i + 1);
             }
