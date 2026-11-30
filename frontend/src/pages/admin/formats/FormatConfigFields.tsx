@@ -3,6 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
+import { DEFAULT_GAP_SECONDS, DEFAULT_MAX_CARS_PER_HEAT } from '@/lib/adminApi';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
 import { TIMED_DEFAULTS } from './formatDefaults';
 
@@ -24,9 +25,9 @@ const BUMP_UP_DEFAULTS: Omit<import('@/lib/adminApi').BumpUpConfig, 'type'> = {
   staggerIntervalSeconds: 5,
   finalsRounds: 1,
   finalsRoundsCounted: 0,
-  maxCarsPerHeat: 6,
-  qualifyingGapSeconds: 120,
-  finalsGapSeconds: 120,
+  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
+  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
+  finalsGapSeconds: DEFAULT_GAP_SECONDS,
 };
 
 const POINTS_FINALS_DEFAULTS: Omit<import('@/lib/adminApi').PointsFinalsConfig, 'type'> = {
@@ -39,9 +40,9 @@ const POINTS_FINALS_DEFAULTS: Omit<import('@/lib/adminApi').PointsFinalsConfig, 
   qualifyingType: 'ROUND_BY_ROUND',
   racePaddingMinutes: 2,
   staggerIntervalSeconds: 5,
-  maxCarsPerHeat: 6,
-  qualifyingGapSeconds: 120,
-  finalsGapSeconds: 120,
+  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
+  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
+  finalsGapSeconds: DEFAULT_GAP_SECONDS,
 };
 
 const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'> = {
@@ -56,9 +57,9 @@ const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'>
   mainGridSize: 8,
   promotionSpots: 1,
   zombieRound: false,
-  maxCarsPerHeat: 6,
-  qualifyingGapSeconds: 120,
-  finalsGapSeconds: 120,
+  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
+  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
+  finalsGapSeconds: DEFAULT_GAP_SECONDS,
 };
 
 /** Which part of a format a screen shows: how qualifying runs, or how the finals do. Left out shows all of it. */

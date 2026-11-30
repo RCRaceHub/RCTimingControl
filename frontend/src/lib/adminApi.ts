@@ -38,7 +38,21 @@ export interface TimedRaceConfig {
   staggerIntervalSeconds: number;
 }
 
-export interface BumpUpConfig {
+/** The heat size and gaps between races that every heat-and-finals format shares (backend `Pacing`, flat in the JSON). */
+export interface Pacing {
+  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as DEFAULT_MAX_CARS_PER_HEAT. */
+  maxCarsPerHeat?: number;
+  /** The pause between races in qualifying (and practice), in seconds; absent reads as DEFAULT_GAP_SECONDS. */
+  qualifyingGapSeconds?: number;
+  /** The pause between races in the finals, in seconds; absent reads as DEFAULT_GAP_SECONDS. */
+  finalsGapSeconds?: number;
+}
+
+/** What a format without a saved heat size or gap uses; the same numbers as the backend's RaceFormatConfig. */
+export const DEFAULT_MAX_CARS_PER_HEAT = 6;
+export const DEFAULT_GAP_SECONDS = 120;
+
+export interface BumpUpConfig extends Pacing {
   type: 'BUMP_UP';
   qualifyingHeats: number;
   heatDurationMinutes: number;
@@ -54,22 +68,10 @@ export interface BumpUpConfig {
   finalsRounds?: number;
   /** How many rounds of finals count towards the class result; 0 or absent means all. */
   finalsRoundsCounted?: number;
-  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
-  maxCarsPerHeat?: number;
-  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
-  qualifyingGapSeconds?: number;
-  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
-  finalsGapSeconds?: number;
 }
 
-export interface PointsFinalsConfig {
+export interface PointsFinalsConfig extends Pacing {
   type: 'POINTS_FINALS';
-  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
-  maxCarsPerHeat?: number;
-  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
-  qualifyingGapSeconds?: number;
-  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
-  finalsGapSeconds?: number;
   qualifyingHeats: number;
   finalsCount: number;
   finalDurationMinutes: number;
@@ -133,14 +135,8 @@ export interface ScoringSystemDto {
   config: ScoringConfig;
 }
 
-export interface ShikabaneConfig {
+export interface ShikabaneConfig extends Pacing {
   type: 'SHIKABANE';
-  /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
-  maxCarsPerHeat?: number;
-  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
-  qualifyingGapSeconds?: number;
-  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
-  finalsGapSeconds?: number;
   heatDurationMinutes: number;
   startType: StartType;
   /** Start of a main; absent in older saved formats, which then use startType. */

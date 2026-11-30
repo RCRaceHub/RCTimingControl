@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
- * The settings of a race format, one of three kinds chosen by the JSON {@code type} discriminator: {@code TIMED}
- * ({@link TimedRaceConfig}), {@code BUMP_UP} ({@link BumpUpConfig}) or {@code POINTS_FINALS} ({@link
- * PointsFinalsConfig}). The hierarchy is sealed so code that handles a config can switch over it exhaustively, and a
+ * The settings of a race format, one of four kinds chosen by the JSON {@code type} discriminator: {@code TIMED}
+ * ({@link TimedRaceConfig}), {@code BUMP_UP} ({@link BumpUpConfig}), {@code POINTS_FINALS} ({@link
+ * PointsFinalsConfig}) or {@code SHIKABANE} ({@link ShikabaneConfig}). The hierarchy is sealed so code that handles a config can switch over it exhaustively, and a
  * config is validated by whether Jackson can read it as one of them. Stored as JSON text on templates and on event
  * classes (see {@link RaceFormatConfigConverter}), and exported and imported by {@link RaceFormatCodec} (FORMAT-14).
  */
@@ -29,9 +29,9 @@ public sealed interface RaceFormatConfig
     /** The longest gap a format may set, in seconds. */
     int MAX_GAP_SECONDS = 3600;
 
-    /** A gap as saved: null reads as the default, and anything else is kept between 0 and {@link #MAX_GAP_SECONDS}. */
-    static int clampGap(Integer gapSeconds) {
-        return gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+    /** The format's heat size and gaps between races; a timed format, which is one race, answers the defaults. */
+    default Pacing pacing() {
+        return Pacing.DEFAULTS;
     }
 
     /**
@@ -39,6 +39,16 @@ public sealed interface RaceFormatConfig
      * start from it; a timed format, which is one race, answers the default and nothing reads it.
      */
     default int maxCarsPerHeat() {
-        return DEFAULT_MAX_CARS_PER_HEAT;
+        return pacing().maxCarsPerHeat();
+    }
+
+    /** The pause between races in qualifying and practice, in seconds. */
+    default int qualifyingGapSeconds() {
+        return pacing().qualifyingGapSeconds();
+    }
+
+    /** The pause between races in the finals, in seconds. */
+    default int finalsGapSeconds() {
+        return pacing().finalsGapSeconds();
     }
 }

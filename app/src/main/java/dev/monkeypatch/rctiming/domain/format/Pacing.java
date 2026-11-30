@@ -1,0 +1,43 @@
+package dev.monkeypatch.rctiming.domain.format;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+/**
+ * How a format paces its races: the most cars in a heat and the pause between one race finishing and the next
+ * starting. {@link BumpUpConfig}, {@link PointsFinalsConfig} and {@link ShikabaneConfig} each carry one as a
+ * {@code @JsonUnwrapped} component, so the saved JSON stays flat ({@code maxCarsPerHeat}, {@code qualifyingGapSeconds},
+ * {@code finalsGapSeconds} beside the format's own fields) and a config saved before any of them existed still loads.
+ * Add a setting that every heat-and-finals format shares here, once, instead of to each record.
+ *
+ * <p>{@code maxCarsPerHeat} is the most cars in one qualifying or practice heat (#869); 0 or less, as in a config
+ * saved before heats had a size, reads {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}.
+ * {@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the next
+ * starting in qualifying (and practice) and in the finals, 0 to {@link RaceFormatConfig#MAX_GAP_SECONDS}; null (a
+ * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a
+ * span's own gap, which auto run and the length estimates use. Built on whichever thread reads or saves a config;
+ * immutable.
+ *
+ * @param maxCarsPerHeat       the most cars in one qualifying or practice heat, at least 1 once built
+ * @param qualifyingGapSeconds the pause between races in qualifying and practice, in seconds, never null once built
+ * @param finalsGapSeconds     the pause between races in the finals, in seconds, never null once built
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds) {
+
+    /** The pacing of a config that sets none: the default heat size and gap. */
+    public static final Pacing DEFAULTS = new Pacing(0, null, null);
+
+    /** Reads a missing or out-of-range value as its default, so a saved config always has a usable pacing. */
+    public Pacing {
+        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : RaceFormatConfig.DEFAULT_MAX_CARS_PER_HEAT;
+        qualifyingGapSeconds = clampGap(qualifyingGapSeconds);
+        finalsGapSeconds = clampGap(finalsGapSeconds);
+    }
+
+    /** A gap as saved: null reads as the default, and anything else is kept between 0 and the maximum. */
+    private static int clampGap(Integer gapSeconds) {
+        return gapSeconds == null
+            ? RaceFormatConfig.DEFAULT_GAP_SECONDS
+            : Math.max(0, Math.min(RaceFormatConfig.MAX_GAP_SECONDS, gapSeconds));
+    }
+}

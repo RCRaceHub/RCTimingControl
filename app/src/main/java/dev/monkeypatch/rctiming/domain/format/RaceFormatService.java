@@ -319,11 +319,7 @@ public class RaceFormatService {
             return config;
         }
         RaceScoringConfig r = (RaceScoringConfig) system.getConfig();
-        return new PointsFinalsConfig(p.qualifyingHeats(), p.finalsCount(), p.finalDurationMinutes(),
-                p.heatDurationMinutes(), p.qualifyingStartType(), p.finalsStartType(), p.qualifyingType(),
-                p.racePaddingMinutes(), p.staggerIntervalSeconds(), r.bestHeatsCount(), r.splitTiedPlaces(),
-                r.brcaQualifying(), r.maxRaceWindowSeconds(), r.carsPerFinal(), r.fillTopFirst(), r.finalLegs(),
-                r.legsCounted(), p.scoringSystemId(), p.maxCarsPerHeat(), p.qualifyingGapSeconds(), p.finalsGapSeconds());
+        return p.withScoring(r, p.scoringSystemId());
     }
 
     /** Whether any format template is set from this scoring system, so it cannot be deleted. */
@@ -437,11 +433,7 @@ public class RaceFormatService {
     public RaceFormatConfig exportConfig(Long id) {
         RaceFormatConfig config = findById(id).getConfig();
         if (config instanceof PointsFinalsConfig p && p.scoringSystemId() != null) {
-            return new PointsFinalsConfig(p.qualifyingHeats(), p.finalsCount(), p.finalDurationMinutes(),
-                    p.heatDurationMinutes(), p.qualifyingStartType(), p.finalsStartType(), p.qualifyingType(),
-                    p.racePaddingMinutes(), p.staggerIntervalSeconds(), p.bestHeatsCount(), p.splitTiedPlaces(),
-                    p.brcaQualifying(), p.maxRaceWindowSeconds(), p.carsPerFinal(), p.fillTopFirst(), p.finalLegs(),
-                    p.legsCounted(), null, p.maxCarsPerHeat(), p.qualifyingGapSeconds(), p.finalsGapSeconds());
+            return p.withScoring(null, null);
         }
         return config;
     }

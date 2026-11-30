@@ -1,6 +1,8 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
 
 /**
  * Qualifying heats, then {@code finalsCount} finals scored on points (FORMAT-04). Heats run for
@@ -39,10 +41,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * maxRaceWindowSeconds}, {@code finalLegs}, {@code legsCounted}, {@code carsPerFinal} and {@code fillTopFirst}, so the
  * scoring code keeps reading those fields and an event class keeps its own copy.
  *
- * <p>{@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the
- * next starting in qualifying (and practice) and in the finals, 0 to 3600; null (a config saved without one) reads as
- * {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a span's own gap, which auto run and
- * the length estimates use.
+ * <p>{@code pacing} holds the heat size and the gaps between races, which every heat-and-finals format shares (see
+ * {@link Pacing}); its fields sit flat in the JSON, and a config saved without them reads the defaults.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PointsFinalsConfig(
@@ -64,19 +64,15 @@ public record PointsFinalsConfig(
     int finalLegs,
     int legsCounted,
     Long scoringSystemId,
-    int maxCarsPerHeat,
-    Integer qualifyingGapSeconds,
-    Integer finalsGapSeconds
+    @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
 
-    /** A config saved before heats had a size or a gap reads the defaults for them. */
+    /** A config saved before heats had a size or a gap reads the default pacing. */
     public PointsFinalsConfig {
-        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
-        qualifyingGapSeconds = RaceFormatConfig.clampGap(qualifyingGapSeconds);
-        finalsGapSeconds = RaceFormatConfig.clampGap(finalsGapSeconds);
+        pacing = pacing == null ? Pacing.DEFAULTS : pacing;
     }
 
-    /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
+    /** A config with a heat size and the default gaps between races. */
     public PointsFinalsConfig(int qualifyingHeats, int finalsCount, int finalDurationMinutes, int
                         heatDurationMinutes, StartType qualifyingStartType, StartType finalsStartType,
                         QualifyingType qualifyingType, int racePaddingMinutes, int staggerIntervalSeconds, int
@@ -86,7 +82,7 @@ public record PointsFinalsConfig(
         this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
                 splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
-                legsCounted, scoringSystemId, maxCarsPerHeat, null, null);
+                legsCounted, scoringSystemId, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config without a heat size. */
@@ -122,5 +118,27 @@ public record PointsFinalsConfig(
         this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, 0, false, false, 0, 0, false, 0, 0,
                 null);
+    }
+
+    /**
+     * This config with its scoring options and scoring system id replaced and everything else kept, so adding a field
+     * to the record cannot be missed by a hand-written copy. Used when a template's scoring system is applied and
+     * when it is exported (a system id is a row number in this club's database, so it is left out, {@code null}).
+     *
+     * @param scoring         the scoring options to take, or null to keep this config's own
+     * @param scoringSystemId the scoring system the options came from, or null for none
+     */
+    public PointsFinalsConfig withScoring(RaceScoringConfig scoring, Long scoringSystemId) {
+        return new PointsFinalsConfig(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes,
+                qualifyingStartType, finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds,
+                scoring == null ? bestHeatsCount : scoring.bestHeatsCount(),
+                scoring == null ? splitTiedPlaces : scoring.splitTiedPlaces(),
+                scoring == null ? brcaQualifying : scoring.brcaQualifying(),
+                scoring == null ? maxRaceWindowSeconds : scoring.maxRaceWindowSeconds(),
+                scoring == null ? carsPerFinal : scoring.carsPerFinal(),
+                scoring == null ? fillTopFirst : scoring.fillTopFirst(),
+                scoring == null ? finalLegs : scoring.finalLegs(),
+                scoring == null ? legsCounted : scoring.legsCounted(),
+                scoringSystemId, pacing);
     }
 }

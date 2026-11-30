@@ -1,4 +1,5 @@
 import type { DayPlanSpanDto, DaySpanType, RaceFormatConfig } from '@/lib/adminApi';
+import { DEFAULT_GAP_SECONDS } from '@/lib/adminApi';
 
 /** The span types that every entered class has to be in a group of before heats can be made. */
 const NEEDS_EVERY_CLASS: ReadonlySet<DaySpanType> = new Set<DaySpanType>(['QUALIFYING', 'FINALS']);
@@ -54,5 +55,5 @@ export function longestFormatGap(eventClassIds: number[], formats: Record<number
 /** A format's gap between races for a span of this type, or null for a timed format or none (see {@link longestFormatGap}). */
 export function formatGap(format: RaceFormatConfig | undefined, spanType: DaySpanType): number | null {
   if (!format || format.type === 'TIMED') return null;
-  return (spanType === 'FINALS' ? format.finalsGapSeconds : format.qualifyingGapSeconds) ?? 120;
+  return (spanType === 'FINALS' ? format.finalsGapSeconds : format.qualifyingGapSeconds) ?? DEFAULT_GAP_SECONDS;
 }
