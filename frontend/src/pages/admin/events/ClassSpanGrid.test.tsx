@@ -13,7 +13,14 @@ describe('ClassSpanGrid', () => {
   it('flags a class that a qualifying span leaves out', () => {
     render(<ClassSpanGrid spans={[qualifying]} eventClasses={[{ id: 1, name: '2WD' }, { id: 2, name: '4WD' }]}
       readOnly={false} onChangeSpan={() => {}} />);
-    expect(screen.getByText('Needs a group')).toBeInTheDocument();
+    expect(screen.getByText('Needs a group (in no qualifying span on any day)')).toBeInTheDocument();
+  });
+
+  it('does not flag a class that qualifies on another day', () => {
+    const dayTwo = { ...qualifying, groups: [{ ...qualifying.groups[0], eventClassIds: [2] }] };
+    render(<ClassSpanGrid spans={[qualifying]} planSpans={[qualifying, dayTwo]}
+      eventClasses={[{ id: 1, name: '2WD' }, { id: 2, name: '4WD' }]} readOnly={false} onChangeSpan={() => {}} />);
+    expect(screen.queryByText(/Needs a group/)).not.toBeInTheDocument();
   });
 
   it('puts a class into the chosen group', () => {
