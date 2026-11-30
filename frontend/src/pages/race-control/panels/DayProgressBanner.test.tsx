@@ -132,4 +132,27 @@ describe('DayProgressBanner', () => {
       .toHaveAttribute('href', '/race-control/practice/40');
     expect(screen.queryByRole('button', { name: 'Start practice session' })).not.toBeInTheDocument();
   });
+
+  it('warns, without stopping anything, once a running free practice passes its planned end', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(freePracticeFirst(true));
+    const clock = vi.spyOn(Date.prototype, 'getHours').mockReturnValue(9);
+    vi.spyOn(Date.prototype, 'getMinutes').mockReturnValue(45);
+    renderBanner();
+
+    expect(await screen.findByTestId('day-progress-time-up')).toHaveTextContent('was up at 09:30');
+    expect(screen.getByRole('link', { name: 'Open the practice session' })).toBeInTheDocument();
+    clock.mockRestore();
+    vi.restoreAllMocks();
+  });
+
+  it('shows no time-up warning before the planned end or when practice is not running', async () => {
+    vi.mocked(getDayProgress).mockResolvedValue(freePracticeFirst(true));
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValue(9);
+    vi.spyOn(Date.prototype, 'getMinutes').mockReturnValue(10);
+    renderBanner();
+
+    await screen.findByRole('link', { name: 'Open the practice session' });
+    expect(screen.queryByTestId('day-progress-time-up')).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
 });
