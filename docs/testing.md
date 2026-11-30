@@ -54,7 +54,7 @@ They use `http://localhost:8080` unless `BASE_URL` says otherwise. Delete `/tmp/
 - **Kind of test:** a class that starts Spring or touches the database is named `...IT` and extends `AbstractIntegrationTest`; a plain unit test is named `...Test`.
 - **Waiting:** never `Thread.sleep` to wait for the code under test. Use Awaitility (`await().atMost(...).until(...)`), a latch or an injected `Clock`. `TestConventionsTest` fails the build on a new sleep; a sleep that is part of a simulated slow peer is listed there with its reason.
 - **Time:** inject a fixed `Clock` rather than reading the real one. `MutableClock` (in the test root) is a UTC clock a test moves with `advance(Duration)`; use it instead of writing another.
-- **Signing in:** an integration test gets a signed-in official from `TestAuth` (`@Autowired TestAuth auth;`): `auth.tokenFor(Role.ADMIN)` makes a user and returns its bearer token, `auth.signIn(roles)` also gives the user's id, and `TestAuth.bearer(token)` builds the headers. Do not build a `User` and post to the login endpoint by hand.
+- **Signing in:** an integration test gets a signed-in official from `TestAuth` (`@Autowired TestAuth auth;`): `auth.tokenFor(Role.ADMIN)` makes a user and returns its bearer token, `auth.signIn(roles)` also gives the user's id (a third and fourth argument set the first and last name, for a test that reads an audit actor label back), and `TestAuth.bearer(token)` builds the headers. Do not build a `User` and post to the login endpoint by hand.
 
 ## Decoder protocol parser (`decoder-protocol/`)
 

@@ -82,7 +82,7 @@ public class TestAuth {
         return signIn(roles).token();
     }
 
-    /** Makes a user with these roles, signs them in and returns the bearer token. */
+    /** {@link #tokenFor(Set)} for a test that lists its roles inline. */
     public String tokenFor(Role... roles) {
         return tokenFor(Set.of(roles));
     }
@@ -100,7 +100,7 @@ public class TestAuth {
         user.setFirstName(firstName);
         user.setLastName(lastName);
         user.setRoles(roles);
-        Instant now = Instant.now();
+        Instant now = Instant.now(); // a test fixture's created time; no Clock is injected in tests
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         return users.save(user);
