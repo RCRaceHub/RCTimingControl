@@ -29,9 +29,9 @@ public sealed interface RaceFormatConfig
     /** The longest gap a format may set, in seconds. */
     int MAX_GAP_SECONDS = 3600;
 
-    /** A gap as saved: null reads as the default, and anything else is kept between 0 and {@link #MAX_GAP_SECONDS}. */
-    static int clampGap(Integer gapSeconds) {
-        return gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+    /** The format's heat size and gaps between races; a timed format, which is one race, answers the defaults. */
+    default Pacing pacing() {
+        return Pacing.DEFAULTS;
     }
 
     /**
@@ -39,6 +39,16 @@ public sealed interface RaceFormatConfig
      * start from it; a timed format, which is one race, answers the default and nothing reads it.
      */
     default int maxCarsPerHeat() {
-        return DEFAULT_MAX_CARS_PER_HEAT;
+        return pacing().maxCarsPerHeat();
+    }
+
+    /** The pause between races in qualifying and practice, in seconds. */
+    default int qualifyingGapSeconds() {
+        return pacing().qualifyingGapSeconds();
+    }
+
+    /** The pause between races in the finals, in seconds. */
+    default int finalsGapSeconds() {
+        return pacing().finalsGapSeconds();
     }
 }

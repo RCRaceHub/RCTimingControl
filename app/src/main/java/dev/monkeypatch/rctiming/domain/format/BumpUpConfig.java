@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 /**
  * Qualifying heats then bump-up finals (FORMAT-02, FORMAT-12): {@code qualifyingHeats} heats of
@@ -22,10 +23,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * the official can change; the backend does not read it. {@code gridSize} and {@code bumpSpots} lay out the finals
  * ({@code AutoFinalsSeedingService}); {@code bestHeatsCount} is read by qualifying scoring.
  *
- * <p>{@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the
- * next starting in qualifying (and practice) and in the finals, 0 to 3600; null (a config saved without one) reads as
- * {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a span's own gap, which auto run and
- * the length estimates use.
+ * <p>{@code pacing} holds the heat size and the gaps between races, which every heat-and-finals format shares (see
+ * {@link Pacing}); its fields sit flat in the JSON, and a config saved without them reads the defaults.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BumpUpConfig(
@@ -41,26 +40,22 @@ public record BumpUpConfig(
     int staggerIntervalSeconds,
     int finalsRounds,
     int finalsRoundsCounted,
-    int maxCarsPerHeat,
-    Integer qualifyingGapSeconds,
-    Integer finalsGapSeconds
+    @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
 
-    /** A config saved before heats had a size or a gap reads the defaults for them. */
+    /** A config saved before heats had a size or a gap reads the default pacing. */
     public BumpUpConfig {
-        maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
-        qualifyingGapSeconds = RaceFormatConfig.clampGap(qualifyingGapSeconds);
-        finalsGapSeconds = RaceFormatConfig.clampGap(finalsGapSeconds);
+        pacing = pacing == null ? Pacing.DEFAULTS : pacing;
     }
 
-    /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
+    /** A config with a heat size and the default gaps between races. */
     public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int
                         bumpSpots, StartType qualifyingStartType, StartType finalsStartType, QualifyingType
                         qualifyingType, int racePaddingMinutes, int staggerIntervalSeconds, int finalsRounds,
                         int finalsRoundsCounted, int maxCarsPerHeat) {
         this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
-                finalsRoundsCounted, maxCarsPerHeat, null, null);
+                finalsRoundsCounted, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config without a heat size. */

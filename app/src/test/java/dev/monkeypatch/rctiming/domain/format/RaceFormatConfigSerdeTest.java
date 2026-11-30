@@ -138,9 +138,9 @@ class RaceFormatConfigSerdeTest {
     @Test
     void gapSecondsRoundTripsThroughJsonAndZeroMeansNoPause() throws JacksonException {
         BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 300, 420);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, new Pacing(8, 300, 420));
         BumpUpConfig none = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 0, 0);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, new Pacing(8, 0, 0));
 
         BumpUpConfig read = (BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(config),
                 RaceFormatConfig.class);
@@ -153,9 +153,27 @@ class RaceFormatConfigSerdeTest {
     }
 
     @Test
+    void pacingStaysFlatInTheJsonForEveryFormatThatCarriesIt() throws JacksonException {
+        BumpUpConfig bump = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, new Pacing(8, 300, 420));
+        PointsFinalsConfig points = new PointsFinalsConfig(3, 2, 5, 5, StartType.GRID, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 0, 0, null,
+                new Pacing(8, 300, 420));
+        ShikabaneConfig shikabane = new ShikabaneConfig(5, StartType.GRID, 5, 1, 1, 0, 0, 0, 0, false, null,
+                new Pacing(8, 300, 420));
+
+        for (RaceFormatConfig config : new RaceFormatConfig[] {bump, points, shikabane}) {
+            String json = jsonMapper.writeValueAsString(config);
+            assertThat(json).contains("\"maxCarsPerHeat\":8", "\"qualifyingGapSeconds\":300",
+                    "\"finalsGapSeconds\":420").doesNotContain("pacing");
+            assertThat(jsonMapper.readValue(json, RaceFormatConfig.class)).isEqualTo(config);
+        }
+    }
+
+    @Test
     void aGapOutsideTheRangeIsClamped() {
         BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 99999, null);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, new Pacing(8, 99999, null));
 
         assertThat(config.qualifyingGapSeconds()).isEqualTo(RaceFormatConfig.MAX_GAP_SECONDS);
         assertThat(config.finalsGapSeconds()).isEqualTo(RaceFormatConfig.DEFAULT_GAP_SECONDS);
