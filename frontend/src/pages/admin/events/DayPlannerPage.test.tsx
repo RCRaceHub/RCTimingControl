@@ -141,7 +141,8 @@ describe('DayPlannerPage', () => {
 
   const PREVIEW = {
     runOrderExists: false,
-    spans: [{ spanId: 1, groups: [{ eventClassId: 9, eventClassIds: [9], rounds: 3, startType: 'GRID', heatSizes: [4, 3] }] }],
+    spans: [{ spanId: 1, groups: [{ eventClassId: 9, eventClassIds: [9], rounds: 3, startType: 'GRID', heatSizes: [2, 1],
+      heats: [[{ entryId: 1, name: 'Ann Racer' }, { entryId: 2, name: 'Bob Racer' }], [{ entryId: 3, name: 'Cat Racer' }]] }] }],
     checks: [{ kind: 'NO_ENTRIES', spanId: 1, eventClassIds: [9] }],
   };
 
@@ -150,14 +151,29 @@ describe('DayPlannerPage', () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Review and generate' }));
-    expect(await screen.findByText(/3 rounds of 2 heats: heat 1, 4 cars; heat 2, 3 cars/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 rounds of 2 heats/)).toBeInTheDocument();
     expect(screen.getByText(/2WD 10th has no confirmed driver/)).toBeInTheDocument();
     expect(mocks.generate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Generate heats and finals' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     // Blank by default: each class uses the most cars its own format allows
-    expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: null, replace: false });
+    expect(mocks.generate.mock.calls[0][0]).toEqual({ maxCarsPerHeat: null, replace: false, heatLineups: [] });
+  });
+
+  it('sends the heats as the official rearranged them', async () => {
+    mocks.preview.mockReturnValue(PREVIEW);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review and generate' }));
+    fireEvent.change(await screen.findByLabelText('Move Bob Racer to'), { target: { value: '1' } });
+    expect(screen.getAllByTestId('review-heat')[1]).toHaveTextContent('Bob Racer');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate heats and finals' }));
+
+    await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
+    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({
+      maxCarsPerHeat: null, replace: false, heatLineups: [{ spanId: 1, eventClassId: 9, heats: [[1], [3, 2]] }],
+    });
   });
 
   const ESTIMATE = { spans: [{ minutes: 63, gapMinutes: 6, lines: [
@@ -273,6 +289,6 @@ describe('DayPlannerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace the run order' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
-    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true });
+    expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true, heatLineups: [] });
   });
 });

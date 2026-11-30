@@ -1,6 +1,8 @@
 package dev.monkeypatch.rctiming.domain.round;
 
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.competitor.Competitor;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanView;
 import dev.monkeypatch.rctiming.domain.dayplan.HeatOrdering;
@@ -77,12 +79,13 @@ public class PlannedRoundGenerator {
     private final RaceFormatService raceFormatService;
     private final ChampionshipSeedingQuery championshipSeeding;
     private final FinalsRoundWriter finalsWriter;
+    private final CompetitorRepository competitorRepository;
 
     public PlannedRoundGenerator(DayPlanService dayPlans, RoundRepository roundRepository,
                                  RaceRepository raceRepository, RaceEntryRepository raceEntryRepository,
                                  EntryRepository entryRepository, EventClassRepository eventClassRepository,
                                  RaceFormatService raceFormatService, ChampionshipSeedingQuery championshipSeeding,
-                                 FinalsRoundWriter finalsWriter) {
+                                 FinalsRoundWriter finalsWriter, CompetitorRepository competitorRepository) {
         this.dayPlans = dayPlans;
         this.roundRepository = roundRepository;
         this.raceRepository = raceRepository;
@@ -92,6 +95,7 @@ public class PlannedRoundGenerator {
         this.raceFormatService = raceFormatService;
         this.championshipSeeding = championshipSeeding;
         this.finalsWriter = finalsWriter;
+        this.competitorRepository = competitorRepository;
     }
 
     /**
@@ -108,6 +112,22 @@ public class PlannedRoundGenerator {
      *                                of a practice or qualifying span has a confirmed driver
      */
     public int generate(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
+        return generate(eventId, maxCarsPerHeat, minCarsPerHeat, List.of());
+    }
+
+    /**
+     * As {@link #generate(Long, Integer, int)}, but a group's heats are the line-ups the official arranged on the
+     * review screen instead of the dealt ones.
+     *
+     * @param lineups the heats to use for the groups they name, matched by span and group class; a group not named
+     *                keeps its dealt heats. A heat left empty is dropped and the rest renumbered. The heat size limits
+     *                are not applied to them: the official's arrangement is the override
+     * @throws IllegalArgumentException (HTTP 400) when a line-up lists a driver twice
+     * @throws StateConflictException (HTTP 409) when a line-up no longer holds exactly the drivers the group would
+     *                                be dealt, or names a group the plan no longer has, because the plan or entries
+     *                                changed since the review
+     */
+    public int generate(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, List<HeatLineup> lineups) {
         if ((maxCarsPerHeat != null && maxCarsPerHeat < 1) || minCarsPerHeat < 1) {
             throw new IllegalArgumentException("Heat sizes must be at least 1 car");
         }
@@ -124,6 +144,7 @@ public class PlannedRoundGenerator {
         Map<Long, List<FinalsRoundWriter.SpanWindow>> finalsSpansOfClass = new LinkedHashMap<>();
         Map<Long, ClassFinalsConfig> finalsOverrides = new HashMap<>();
         List<SpanHeats> spans = new ArrayList<>();
+        List<HeatLineup> unused = new ArrayList<>(lineups);
         for (DayPlanView.Day day : plan.days()) {
             for (DayPlanView.Span span : day.spans()) {
                 if (span.span().getSpanType() == SpanType.FINALS) {
@@ -145,13 +166,18 @@ public class PlannedRoundGenerator {
                 if (type == null) {
                     continue;
                 }
-                List<GroupHeats> groups = heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat);
+                List<GroupHeats> groups = withLineups(span.span().getId(),
+                        heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat), unused);
                 if (!groups.isEmpty()) {
                     SpanHeats heats = new SpanHeats(span.span().getId(), type, span.span().isInterlaced(), groups);
                     spans.add(heats);
                     steps.add(heats);
                 }
             }
+        }
+        if (!unused.isEmpty()) {
+            throw new StateConflictException("A heat line-up names a group the plan no longer has, or names one twice. "
+                    + "Review the heats again before generating");
         }
         if (spans.isEmpty()) {
             throw new StateConflictException("No drivers are entered in any class of a practice or qualifying "
@@ -192,6 +218,42 @@ public class PlannedRoundGenerator {
     }
 
     /**
+     * One group's heats as arranged by an official on the review screen: the entry ids of each heat in car order, for
+     * the group of {@code spanId} whose heats are recorded against {@code eventClassId}.
+     */
+    public record HeatLineup(Long spanId, Long eventClassId, List<List<Long>> heats) {}
+
+    /**
+     * Swaps in the official's line-up for each group that has one, after checking it is the same drivers, and takes
+     * each line-up it used out of {@code unused}.
+     */
+    private List<GroupHeats> withLineups(Long spanId, List<GroupHeats> groups, List<HeatLineup> unused) {
+        List<GroupHeats> out = new ArrayList<>();
+        for (GroupHeats group : groups) {
+            HeatLineup lineup = unused.stream()
+                    .filter(l -> spanId.equals(l.spanId()) && group.representative().getId().equals(l.eventClassId()))
+                    .findFirst().orElse(null);
+            if (lineup == null) {
+                out.add(group);
+                continue;
+            }
+            List<Long> dealt = group.heats().stream().flatMap(List::stream).sorted().toList();
+            List<Long> arranged = lineup.heats().stream().flatMap(List::stream).sorted().toList();
+            if (arranged.stream().distinct().count() != arranged.size()) {
+                throw new IllegalArgumentException("A driver is in more than one heat of a line-up");
+            }
+            if (!dealt.equals(arranged)) {
+                throw new StateConflictException("The entries changed since the heats were reviewed. "
+                        + "Review the heats again before generating");
+            }
+            unused.remove(lineup);
+            out.add(new GroupHeats(group.representative(), group.eventClassIds(), group.startType(), group.rounds(),
+                    lineup.heats().stream().filter(heat -> !heat.isEmpty()).map(List::copyOf).toList()));
+        }
+        return out;
+    }
+
+    /**
      * Works out what {@link #generate} would make, without writing anything, for the planner's review screen (#885):
      * for each heat span the heats of each group with their car counts, for each finals span the classes that will
      * have finals, and the things worth a look before creating them. Unlike {@code generate} it does not refuse an
@@ -222,7 +284,7 @@ public class PlannedRoundGenerator {
                 if (span.span().getSpanType() == SpanType.FINALS) {
                     List<Long> classIds = finalsFor(span).classIds();
                     if (!classIds.isEmpty()) {
-                        spans.add(new SpanPreview(spanId, List.of(new GroupPreview(null, classIds, 0, null, List.of()))));
+                        spans.add(new SpanPreview(spanId, List.of(new GroupPreview(null, classIds, 0, null, List.of(), List.of()))));
                     }
                     continue;
                 }
@@ -233,7 +295,7 @@ public class PlannedRoundGenerator {
                 for (GroupHeats heats : heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat)) {
                     List<Integer> sizes = heats.heats().stream().map(List::size).toList();
                     groups.add(new GroupPreview(heats.representative().getId(), heats.eventClassIds(), heats.rounds(),
-                            heats.startType(), sizes));
+                            heats.startType(), sizes, driversOf(heats)));
                     if (sizes.stream().anyMatch(size -> size < minCarsPerHeat)) {
                         checks.add(new Check(CheckKind.SMALL_HEAT, spanId, heats.eventClassIds()));
                     }
@@ -268,10 +330,28 @@ public class PlannedRoundGenerator {
 
     /**
      * One group's heats: the class its heats are recorded against, its classes, how many rounds it runs, how its heats
-     * start and the number of cars in each heat (empty for finals, whose grids are seeded after qualifying).
+     * start, the number of cars in each heat and who is in each heat in car order (both empty for finals, whose grids
+     * are seeded after qualifying).
      */
     public record GroupPreview(Long eventClassId, List<Long> eventClassIds, int rounds, StartType startType,
-                               List<Integer> heatSizes) {}
+                               List<Integer> heatSizes, List<List<HeatDriver>> heats) {}
+
+    /** A driver in a previewed heat: the entry id the line-up is sent back by, and the name to show. */
+    public record HeatDriver(Long entryId, String name) {}
+
+    private List<List<HeatDriver>> driversOf(GroupHeats group) {
+        Map<Long, Entry> entries = new HashMap<>();
+        entryRepository.findAllById(group.heats().stream().flatMap(List::stream).toList())
+                .forEach(e -> entries.put(e.getId(), e));
+        Map<Long, String> names = new HashMap<>();
+        competitorRepository.findAllById(entries.values().stream().map(Entry::getCompetitorId)
+                .filter(Objects::nonNull).distinct().toList())
+                .forEach((Competitor c) -> names.put(c.getId(), c.getDisplayName()));
+        return group.heats().stream().map(heat -> heat.stream()
+                .map(id -> new HeatDriver(id, entries.containsKey(id)
+                        ? names.getOrDefault(entries.get(id).getCompetitorId(), "Driver") : "Driver"))
+                .toList()).toList();
+    }
 
     /** Something to look at before generating: what and where, with the classes it is about. */
     public record Check(CheckKind kind, Long spanId, List<Long> eventClassIds) {}

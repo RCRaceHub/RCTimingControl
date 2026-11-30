@@ -71,6 +71,20 @@ await step('run-order-spans', async () => {
   await shot('run-order-spans');
 });
 
+await step('run-order-day-end', async () => {
+  // The bar across the run order where the meeting moves from one day to the next
+  const bar = page.getByText(/End of day 1 · Start of day 2/).first();
+  await bar.scrollIntoViewIfNeeded();
+  await shot('run-order-day-end');
+});
+
+await step('review-heats', async () => {
+  await page.goto(`${BASE}/admin/events/${EVENT}/planner`);
+  await page.getByRole('button', { name: 'Review and generate' }).click();
+  await page.getByTestId('review-heat').first().waitFor();
+  await shot('day-planner-review');
+});
+
 await browser.close();
 if (failures.length) {
   console.log(`\n${failures.length} step(s) failed: ${failures.join(', ')}`);

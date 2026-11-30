@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type DayPlanDayDto, type RaceFormatConfig } from '@/lib/adminApi';
+import { adminApi, type DayPlanDayDto, type HeatLineupDto, type RaceFormatConfig } from '@/lib/adminApi';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from './adminQueryKeys';
 
@@ -41,8 +41,8 @@ export function useSaveDayPlan(eventId: number) {
 export function useGenerateFromPlan(eventId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { maxCarsPerHeat: number | null; replace: boolean }) =>
-      adminApi.dayPlan.generate(eventId, vars.maxCarsPerHeat, vars.replace),
+    mutationFn: (vars: { maxCarsPerHeat: number | null; replace: boolean; heatLineups?: HeatLineupDto[] }) =>
+      adminApi.dayPlan.generate(eventId, vars.maxCarsPerHeat, vars.replace, vars.heatLineups),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) });
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.all() });

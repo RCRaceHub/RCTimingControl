@@ -1051,6 +1051,13 @@ export interface DayPlanDayDto {
   spans: DayPlanSpanDto[];
 }
 
+/** One group's heats as arranged on the review screen: entry ids per heat in car order, for the group of a span. */
+export interface HeatLineupDto {
+  spanId: number;
+  eventClassId: number;
+  heats: number[][];
+}
+
 /** What generating would make (#885): each span's groups with the cars in each heat, and things worth a look. */
 export interface GeneratePreviewDto {
   runOrderExists: boolean;
@@ -1063,6 +1070,8 @@ export interface GeneratePreviewDto {
       startType: StartType | null;
       /** Cars in each heat, in heat order; empty for a finals span. */
       heatSizes: number[];
+      /** Who is in each heat, in car order; empty for a finals span. */
+      heats: { entryId: number; name: string }[][];
     }[];
   }[];
   checks: { kind: 'EMPTY_GROUP' | 'NO_ENTRIES' | 'SMALL_HEAT' | 'NOTHING_TO_GENERATE'; spanId: number | null; eventClassIds: number[] }[];
@@ -1589,9 +1598,9 @@ export const adminApi = {
      * Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started.
      * Without `maxCarsPerHeat` each class uses the most cars per heat set on its format.
      */
-    generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean) =>
+    generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean, heatLineups: HeatLineupDto[] = []) =>
       api.post<{ races: number }>(
-        `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
+        `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat, heatLineups },
       ).then(r => r.data),
     /** Shows what generating would make for the saved plan, without making it; nothing is stored. */
     generatePreview: (eventId: number, maxCarsPerHeat: number | null) =>

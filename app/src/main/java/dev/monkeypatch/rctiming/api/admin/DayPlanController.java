@@ -11,12 +11,14 @@ import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanEstimateService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
+import dev.monkeypatch.rctiming.domain.round.PlannedRoundGenerator;
 import dev.monkeypatch.rctiming.domain.round.PracticeSeedingService;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.security.AnyOfficial;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -130,7 +132,13 @@ public class DayPlanController {
 
     private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {
         return new GenerateFromPlanResponse(runOrder.generateFromPlan(CurrentOfficial.actor(), eventId,
-                request.maxCarsPerHeat(), minCars(request), replace));
+                request.maxCarsPerHeat(), minCars(request), replace, lineups(request)));
+    }
+
+    /** The heats the official arranged by hand, as the generator takes them; none when the request has none. */
+    private static List<PlannedRoundGenerator.HeatLineup> lineups(GenerateFromPlanRequest request) {
+        return request.heatLineups() == null ? List.of() : request.heatLineups().stream()
+                .map(l -> new PlannedRoundGenerator.HeatLineup(l.spanId(), l.eventClassId(), l.heats())).toList();
     }
 
     /** The request's fewest cars worth a heat, or the generator's default, so preview and generate agree. */
