@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.event;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -13,7 +14,7 @@ import java.time.LocalDate;
  * the {@code resultsExport*} fields drive the results sent back to RaceHub (#27). {@code eventDate} is the local race
  * day, a date with no time zone.
  */
-public class Event implements CreatedAt, UpdatedAt {
+public class Event implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

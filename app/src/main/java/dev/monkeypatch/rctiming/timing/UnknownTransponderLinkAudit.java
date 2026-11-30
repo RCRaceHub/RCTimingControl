@@ -1,12 +1,14 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 import java.time.Instant;
 
 /**
  * Record of a retroactive transponder link (TIMING-08): who linked which unknown transponder number to which
  * entry in which race. Maps to the {@code unknown_transponder_link} table.
  */
-public class UnknownTransponderLinkAudit {
+public class UnknownTransponderLinkAudit implements Identified {
 
     private Long id;
 
@@ -40,7 +42,7 @@ public class UnknownTransponderLinkAudit {
     }
 
     public Long getId() { return id; }
-    void setId(Long id) { this.id = id; }
+    public void setId(Long id) { this.id = id; }
     public Long getRaceId() { return raceId; }
     public String getTransponderNumber() { return transponderNumber; }
     public Long getEntryId() { return entryId; }

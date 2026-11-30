@@ -46,14 +46,4 @@ public class RaceEliminationRepository extends JooqRepository<RaceElimination, R
     protected void toRecord(RaceElimination e, RaceEliminationsRecord r) {
         MAPPER.toRecord(e, r);
     }
-
-    @Override
-    protected Long idOf(RaceElimination e) {
-        return e.getId();
-    }
-
-    @Override
-    protected void setId(RaceElimination e, Long id) {
-        e.setId(id);
-    }
 }

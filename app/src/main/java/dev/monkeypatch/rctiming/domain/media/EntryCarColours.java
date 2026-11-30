@@ -1,10 +1,12 @@
 package dev.monkeypatch.rctiming.domain.media;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 /**
  * The colours of an entry's car (table {@code entry_car_colours}), for screens that show a colour where there is no
  * photo. {@code colours} holds one to four {@code #rrggbb} values separated by commas, in the order given.
  */
-public class EntryCarColours {
+public class EntryCarColours implements Identified {
 
     private Long id;
     private Long entryId;

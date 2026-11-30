@@ -3,12 +3,10 @@ package dev.monkeypatch.rctiming.domain.competitor;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.CompetitorAuditLogRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog.COMPETITOR_AUDIT_LOG;
 
@@ -32,11 +30,6 @@ public class CompetitorAuditLogRepository extends JooqRepository<CompetitorAudit
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(COMPETITOR_AUDIT_LOG.CREATED_AT);
-    }
-
-    @Override
     protected CompetitorAuditLog toEntity(CompetitorAuditLogRecord r) {
         return MAPPER.toEntity(r);
     }
@@ -44,15 +37,5 @@ public class CompetitorAuditLogRepository extends JooqRepository<CompetitorAudit
     @Override
     protected void toRecord(CompetitorAuditLog log, CompetitorAuditLogRecord r) {
         MAPPER.toRecord(log, r);
-    }
-
-    @Override
-    protected Long idOf(CompetitorAuditLog log) {
-        return log.getId();
-    }
-
-    @Override
-    protected void setId(CompetitorAuditLog log, Long id) {
-        log.setId(id);
     }
 }

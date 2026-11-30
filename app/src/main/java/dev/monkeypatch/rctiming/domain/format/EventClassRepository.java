@@ -4,7 +4,6 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventClassesRecord
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import dev.monkeypatch.rctiming.persistence.convert.JsonMapConverter;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
@@ -112,21 +111,5 @@ public class EventClassRepository extends JooqRepository<EventClass, EventClasse
     @Override
     protected void toRecord(EventClass ec, EventClassesRecord r) {
         MAPPER.toRecord(ec, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(EVENT_CLASSES.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(EventClass ec) {
-        return ec.getId();
-    }
-
-    @Override
-    protected void setId(EventClass ec, Long id) {
-        ec.setId(id);
     }
 }

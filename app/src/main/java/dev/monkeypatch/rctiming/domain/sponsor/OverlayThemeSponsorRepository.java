@@ -34,14 +34,4 @@ public class OverlayThemeSponsorRepository extends JooqRepository<OverlayThemeSp
     protected void toRecord(OverlayThemeSponsor s, OverlayThemeSponsorsRecord r) {
         MAPPER.toRecord(s, r);
     }
-
-    @Override
-    protected Long idOf(OverlayThemeSponsor s) {
-        return s.getId();
-    }
-
-    @Override
-    protected void setId(OverlayThemeSponsor s, Long id) {
-        s.setId(id);
-    }
 }

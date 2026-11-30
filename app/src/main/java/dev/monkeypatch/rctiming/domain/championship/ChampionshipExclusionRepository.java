@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.championship;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ChampionshipExclusionsRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,11 +49,6 @@ public class ChampionshipExclusionRepository extends JooqRepository<Championship
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(CHAMPIONSHIP_EXCLUSIONS.CREATED_AT);
-    }
-
-    @Override
     protected ChampionshipExclusion toEntity(ChampionshipExclusionsRecord r) {
         return MAPPER.toEntity(r);
     }
@@ -62,15 +56,5 @@ public class ChampionshipExclusionRepository extends JooqRepository<Championship
     @Override
     protected void toRecord(ChampionshipExclusion c, ChampionshipExclusionsRecord r) {
         MAPPER.toRecord(c, r);
-    }
-
-    @Override
-    protected Long idOf(ChampionshipExclusion c) {
-        return c.getId();
-    }
-
-    @Override
-    protected void setId(ChampionshipExclusion c, Long id) {
-        c.setId(id);
     }
 }

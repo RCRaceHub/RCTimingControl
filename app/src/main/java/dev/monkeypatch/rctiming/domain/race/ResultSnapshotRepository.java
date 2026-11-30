@@ -33,14 +33,4 @@ public class ResultSnapshotRepository extends JooqRepository<ResultSnapshot, Res
     protected void toRecord(ResultSnapshot resultSnapshot, ResultSnapshotsRecord r) {
         MAPPER.toRecord(resultSnapshot, r);
     }
-
-    @Override
-    protected Long idOf(ResultSnapshot resultSnapshot) {
-        return resultSnapshot.getId();
-    }
-
-    @Override
-    protected void setId(ResultSnapshot resultSnapshot, Long id) {
-        resultSnapshot.setId(id);
-    }
 }

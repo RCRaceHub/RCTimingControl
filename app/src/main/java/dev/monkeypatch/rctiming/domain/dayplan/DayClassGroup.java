@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 
 /**
@@ -8,7 +9,7 @@ import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
  * read it unchanged; null means the group has no rules yet. The member classes live in {@code day_group_classes}
  * and are read and written through {@link DayClassGroupRepository}.
  */
-public class DayClassGroup {
+public class DayClassGroup implements Identified {
 
     private Long id;
     private Long spanId;

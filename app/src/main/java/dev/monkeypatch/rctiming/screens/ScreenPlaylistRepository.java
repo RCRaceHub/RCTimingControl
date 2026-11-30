@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.screens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DisplayPlaylistsRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
@@ -40,21 +39,5 @@ public class ScreenPlaylistRepository extends JooqRepository<ScreenPlaylist, Dis
     @Override
     protected void toRecord(ScreenPlaylist p, DisplayPlaylistsRecord r) {
         MAPPER.toRecord(p, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(DISPLAY_PLAYLISTS.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(ScreenPlaylist p) {
-        return p.getId();
-    }
-
-    @Override
-    protected void setId(ScreenPlaylist p, Long id) {
-        p.setId(id);
     }
 }

@@ -33,14 +33,4 @@ public class DecoderLoopRepository extends JooqRepository<DecoderLoop, DecoderLo
     protected void toRecord(DecoderLoop loop, DecoderLoopsRecord r) {
         MAPPER.toRecord(loop, r);
     }
-
-    @Override
-    protected Long idOf(DecoderLoop loop) {
-        return loop.getId();
-    }
-
-    @Override
-    protected void setId(DecoderLoop loop, Long id) {
-        loop.setId(id);
-    }
 }

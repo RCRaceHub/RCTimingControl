@@ -1,12 +1,14 @@
 package dev.monkeypatch.rctiming.domain.race;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 
 /**
  * An entry's place on a race's grid (table {@code race_entries}): one row per entry per race. {@code gridPosition} is
  * the starting order, {@code carNumber} the car number, {@code bumped} marks a driver moved up into this final from
  * the final below (#45), and {@code dns} a car an official marked as not started.
  */
-public class RaceEntry {
+public class RaceEntry implements Identified {
 
     private Long id;
 

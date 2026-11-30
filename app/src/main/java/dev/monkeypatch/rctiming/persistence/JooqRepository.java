@@ -9,6 +9,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.UpdatableRecord;
 import org.jooq.impl.DSL;
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -33,24 +34,48 @@ import java.util.Optional;
  * would need real row locks here.
  *
  * <p>{@link #save} stamps the creation time of a {@link CreatedAt} entity that has none, and the update time of
- * an {@link UpdatedAt} entity every time, so callers don't.
+ * an {@link UpdatedAt} entity every time, so callers don't. An {@link InsertOnlyCreatedAt} entity also keeps its
+ * creation time through updates.
  *
  * <p>{@link #getOrThrow} and {@link #requireExists} raise the domain's {@link EntityNotFoundException},
  * which the API answers with 404, so callers need not repeat the lookup.
  *
- * @param <E> the entity
+ * @param <E> the entity, which holds its own id
  * @param <R> the table's generated record
  */
-public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
+public abstract class JooqRepository<E extends Identified, R extends UpdatableRecord<R>> {
 
     protected final DSLContext dsl;
     protected final Table<R> table;
     protected final TableField<R, Long> id;
+    private final List<Field<?>> insertOnlyColumns;
 
     protected JooqRepository(DSLContext dsl, Table<R> table, TableField<R, Long> id) {
         this.dsl = dsl;
         this.table = table;
         this.id = id;
+        this.insertOnlyColumns = createdAtColumn(getClass(), table);
+    }
+
+    /**
+     * The table's {@code created_at} column when the entity is an {@link InsertOnlyCreatedAt}, so an update never
+     * rewrites it. The entity class is read from the subclass's type arguments.
+     *
+     * @throws IllegalStateException if the entity type cannot be read or its table has no such column
+     */
+    private static List<Field<?>> createdAtColumn(Class<?> repositoryClass, Table<?> table) {
+        Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(repositoryClass, JooqRepository.class);
+        if (arguments == null) {
+            throw new IllegalStateException("Cannot tell the entity type of " + repositoryClass.getName());
+        }
+        if (!InsertOnlyCreatedAt.class.isAssignableFrom(arguments[0])) {
+            return List.of();
+        }
+        Field<?> createdAt = table.fieldStream()
+                .filter(field -> field.getName().equals("created_at"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(table.getName() + " has no created_at column"));
+        return List.of(createdAt);
     }
 
     /** Builds an entity from a row. */
@@ -60,14 +85,16 @@ public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
     protected abstract void toRecord(E entity, R record);
 
     /** The entity's id, or null while it is new and unsaved. */
-    protected abstract Long idOf(E entity);
+    protected Long idOf(E entity) {
+        return entity.getId();
+    }
 
-    /** Sets the id the database gave a newly inserted entity. */
-    protected abstract void setId(E entity, Long id);
-
-    /** Columns written on insert and never changed by an update, such as a creation time. */
+    /**
+     * Columns written on insert and never changed by an update. By default the creation time of an
+     * {@link InsertOnlyCreatedAt} entity; a subclass overrides this only for some other column.
+     */
     protected List<Field<?>> insertOnly() {
-        return List.of();
+        return insertOnlyColumns;
     }
 
     /** The entity with this id, or empty. Reads on the read pool unless called inside a transaction. */
@@ -137,7 +164,7 @@ public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
         if (entityId == null) {
             record.touched(id, false);
             record.insert();
-            setId(entity, record.get(id));
+            entity.setId(record.get(id));
             return entity;
         }
         record.set(id, entityId);

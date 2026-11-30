@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.race;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
  * positions are not stored during a race. The JSON columns hold lists read and written with {@link ResultSnapshotJson}:
  * {@code positionsJson} the result rows, {@code lapHistoryJson} who was where after each lap.
  */
-public class ResultSnapshot implements CreatedAt {
+public class ResultSnapshot implements CreatedAt, Identified {
 
     private Long id;
 

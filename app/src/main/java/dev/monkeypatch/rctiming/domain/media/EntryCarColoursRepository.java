@@ -43,16 +43,6 @@ public class EntryCarColoursRepository extends JooqRepository<EntryCarColours, E
     }
 
     @Override
-    protected Long idOf(EntryCarColours c) {
-        return c.getId();
-    }
-
-    @Override
-    protected void setId(EntryCarColours c, Long id) {
-        c.setId(id);
-    }
-
-    @Override
     protected String entityName() {
         return "Entry car colours";
     }

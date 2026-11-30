@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.daytemplate;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayTemplatesRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.jooq.impl.DSL;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
@@ -50,21 +49,5 @@ public class DayTemplateRepository extends JooqRepository<DayTemplate, DayTempla
     @Override
     protected void toRecord(DayTemplate t, DayTemplatesRecord r) {
         MAPPER.toRecord(t, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(DAY_TEMPLATES.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(DayTemplate t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(DayTemplate t, Long id) {
-        t.setId(id);
     }
 }

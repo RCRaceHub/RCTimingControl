@@ -37,14 +37,4 @@ public class RoundRepository extends JooqRepository<Round, RoundsRecord> {
     protected void toRecord(Round round, RoundsRecord r) {
         MAPPER.toRecord(round, r);
     }
-
-    @Override
-    protected Long idOf(Round round) {
-        return round.getId();
-    }
-
-    @Override
-    protected void setId(Round round, Long id) {
-        round.setId(id);
-    }
 }

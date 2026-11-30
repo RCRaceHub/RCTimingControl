@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -10,7 +11,7 @@ import java.time.Instant;
  * A meeting imported with a linked format adds its classes using that template, so the club picks the format in
  * RaceHub and does not choose it again here.
  */
-public class RaceHubFormatLink implements CreatedAt, UpdatedAt {
+public class RaceHubFormatLink implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String formatKey;

@@ -39,14 +39,4 @@ public class RacePointPenaltyRepository extends JooqRepository<RacePointPenalty,
     protected void toRecord(RacePointPenalty p, RacePointPenaltiesRecord r) {
         MAPPER.toRecord(p, r);
     }
-
-    @Override
-    protected Long idOf(RacePointPenalty p) {
-        return p.getId();
-    }
-
-    @Override
-    protected void setId(RacePointPenalty p, Long id) {
-        p.setId(id);
-    }
 }

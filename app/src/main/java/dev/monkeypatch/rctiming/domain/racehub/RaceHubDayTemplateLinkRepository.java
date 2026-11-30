@@ -48,14 +48,4 @@ public class RaceHubDayTemplateLinkRepository
     protected void toRecord(RaceHubDayTemplateLink l, RacehubDayTemplateLinksRecord r) {
         MAPPER.toRecord(l, r);
     }
-
-    @Override
-    protected Long idOf(RaceHubDayTemplateLink l) {
-        return l.getId();
-    }
-
-    @Override
-    protected void setId(RaceHubDayTemplateLink l, Long id) {
-        l.setId(id);
-    }
 }

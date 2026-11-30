@@ -1,13 +1,15 @@
 package dev.monkeypatch.rctiming.domain.race;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 import java.time.Instant;
 
 /**
  * A penalty applied for a {@link MarshalAbsence} (table {@code marshal_penalties}). {@code kind} says what it costs the
  * driver (see {@link MarshalPenaltyKind}); it is worked out when results are scored, not when it is applied.
  */
-public class MarshalPenalty {
+public class MarshalPenalty implements Identified {
 
     private Long id;
 

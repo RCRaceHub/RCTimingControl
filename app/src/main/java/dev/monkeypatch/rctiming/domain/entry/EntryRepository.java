@@ -65,14 +65,4 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
     protected void toRecord(Entry e, EntriesRecord r) {
         MAPPER.toRecord(e, r);
     }
-
-    @Override
-    protected Long idOf(Entry e) {
-        return e.getId();
-    }
-
-    @Override
-    protected void setId(Entry e, Long id) {
-        e.setId(id);
-    }
 }

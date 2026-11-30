@@ -36,14 +36,4 @@ public class UnknownTransponderLinkAuditRepository
         r.setLinkedByUserId(a.getLinkedByUserId());
         r.setLinkedAt(a.getLinkedAt());
     }
-
-    @Override
-    protected Long idOf(UnknownTransponderLinkAudit a) {
-        return a.getId();
-    }
-
-    @Override
-    protected void setId(UnknownTransponderLinkAudit a, Long id) {
-        a.setId(id);
-    }
 }

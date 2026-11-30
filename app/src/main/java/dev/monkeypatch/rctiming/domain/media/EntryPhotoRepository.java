@@ -43,16 +43,6 @@ public class EntryPhotoRepository extends JooqRepository<EntryPhoto, EntryPhotos
     }
 
     @Override
-    protected Long idOf(EntryPhoto p) {
-        return p.getId();
-    }
-
-    @Override
-    protected void setId(EntryPhoto p, Long id) {
-        p.setId(id);
-    }
-
-    @Override
     protected String entityName() {
         return "Entry photo";
     }

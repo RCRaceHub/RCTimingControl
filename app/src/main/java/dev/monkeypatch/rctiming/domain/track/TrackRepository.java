@@ -82,14 +82,4 @@ public class TrackRepository extends JooqRepository<Track, TracksRecord> {
     protected void toRecord(Track t, TracksRecord r) {
         MAPPER.toRecord(t, r);
     }
-
-    @Override
-    protected Long idOf(Track t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(Track t, Long id) {
-        t.setId(id);
-    }
 }

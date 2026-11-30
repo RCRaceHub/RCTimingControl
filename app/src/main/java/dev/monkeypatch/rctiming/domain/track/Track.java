@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.track;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -10,7 +11,7 @@ import java.util.List;
  * A track the club races at (table {@code tracks}). {@code decoderLoops} and {@code lapThresholds} are loaded and saved
  * with it by {@link TrackRepository}.
  */
-public class Track implements CreatedAt, UpdatedAt {
+public class Track implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

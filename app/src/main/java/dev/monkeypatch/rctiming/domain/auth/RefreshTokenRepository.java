@@ -3,13 +3,11 @@ package dev.monkeypatch.rctiming.domain.auth;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RefreshTokensRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens.REFRESH_TOKENS;
@@ -96,11 +94,6 @@ public class RefreshTokenRepository extends JooqRepository<RefreshToken, Refresh
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(REFRESH_TOKENS.CREATED_AT);
-    }
-
-    @Override
     protected RefreshToken toEntity(RefreshTokensRecord r) {
         return MAPPER.toEntity(r);
     }
@@ -108,15 +101,5 @@ public class RefreshTokenRepository extends JooqRepository<RefreshToken, Refresh
     @Override
     protected void toRecord(RefreshToken t, RefreshTokensRecord r) {
         MAPPER.toRecord(t, r);
-    }
-
-    @Override
-    protected Long idOf(RefreshToken t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(RefreshToken t, Long id) {
-        t.setId(id);
     }
 }

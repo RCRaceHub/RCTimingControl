@@ -1,7 +1,9 @@
 package dev.monkeypatch.rctiming.domain.media;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 /** The photo of an entry's car for the event (table {@code entry_photos}); {@code carPhotoUrl} is its address in object storage. */
-public class EntryPhoto {
+public class EntryPhoto implements Identified {
 
     private Long id;
     private Long entryId;

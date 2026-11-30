@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.track;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -10,7 +11,7 @@ import java.time.Instant;
  * timed race waits for a quiet car once its clock has expired before it is finished automatically. Both are in
  * milliseconds.
  */
-public class TrackLapThreshold implements CreatedAt {
+public class TrackLapThreshold implements CreatedAt, Identified {
 
     private Long id;
     private Long trackId;

@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.practice;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.PracticeLapsRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.jooq.impl.DSL;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
@@ -52,29 +51,14 @@ public class PracticeLapRepository extends JooqRepository<PracticeLap, PracticeL
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(PRACTICE_LAPS.CREATED_AT);
-    }
-
-    @Override
     protected PracticeLap toEntity(PracticeLapsRecord r) {
         PracticeLap e = MAPPER.toEntity(r);
-        setId(e, r.getId());
+        e.setId(r.getId());
         return e;
     }
 
     @Override
     protected void toRecord(PracticeLap l, PracticeLapsRecord r) {
         MAPPER.toRecord(l, r);
-    }
-
-    @Override
-    protected Long idOf(PracticeLap l) {
-        return l.getId();
-    }
-
-    @Override
-    protected void setId(PracticeLap l, Long id) {
-        l.setId(id);
     }
 }
