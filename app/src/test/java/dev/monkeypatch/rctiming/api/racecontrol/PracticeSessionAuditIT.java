@@ -1,13 +1,10 @@
 package dev.monkeypatch.rctiming.api.racecontrol;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.practice.PracticeSessionRepository;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import dev.monkeypatch.rctiming.practice.PracticeSessionService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,13 +17,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,9 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Creating, starting and stopping a practice session, and linking a transponder in it, name the official (#139). */
 class PracticeSessionAuditIT extends AbstractIntegrationTest {
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
     @Autowired PracticeSessionService sessionService;
     @Autowired PracticeSessionRepository sessionRepository;
@@ -121,19 +114,8 @@ class PracticeSessionAuditIT extends AbstractIntegrationTest {
     }
 
     private String loginAsDirector() {
-        User user = new User();
-        user.setEmail("practice-audit-" + UUID.randomUUID() + "@example.com");
-        user.setPasswordHash(passwordEncoder.encode("password123"));
-        user.setFirstName("Practice");
-        user.setLastName("Director");
-        user.setRoles(Set.of(Role.RACE_DIRECTOR));
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        directorId = user.getId();
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(user.getEmail(), "password123"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        TestAuth.SignedIn signedIn = auth.signIn(Set.of(Role.RACE_DIRECTOR));
+        directorId = signedIn.userId();
+        return signedIn.token();
     }
 }

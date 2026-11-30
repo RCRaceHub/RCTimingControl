@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
@@ -15,11 +16,8 @@ import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -276,32 +274,5 @@ class RaceClockServiceTest {
     private void status(RaceStatus newStatus) {
         race.setStatus(newStatus);
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE_ID, newStatus));
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant now;
-
-        MutableClock(Instant start) {
-            this.now = start;
-        }
-
-        void advance(Duration by) {
-            now = now.plus(by);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 }

@@ -1,11 +1,8 @@
 package dev.monkeypatch.rctiming.api.racecontrol;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,13 +14,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,9 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Every race lifecycle command is written to the audit log with who gave it, in the command's own transaction (#139). */
 class RaceControlAuditIT extends AbstractIntegrationTest {
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
 
     private long eventId;
@@ -173,19 +166,8 @@ class RaceControlAuditIT extends AbstractIntegrationTest {
     }
 
     private String loginAsDirector() {
-        User user = new User();
-        user.setEmail("rc-audit-" + UUID.randomUUID() + "@example.com");
-        user.setPasswordHash(passwordEncoder.encode("password123"));
-        user.setFirstName("Race");
-        user.setLastName("Director");
-        user.setRoles(Set.of(Role.RACE_DIRECTOR));
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        directorId = user.getId();
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(user.getEmail(), "password123"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        TestAuth.SignedIn signedIn = auth.signIn(Set.of(Role.RACE_DIRECTOR), "Race", "Director");
+        directorId = signedIn.userId();
+        return signedIn.token();
     }
 }

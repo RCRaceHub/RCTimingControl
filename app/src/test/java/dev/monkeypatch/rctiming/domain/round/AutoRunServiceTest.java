@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
@@ -26,11 +27,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -51,7 +49,7 @@ class AutoRunServiceTest {
 
     private static final long EVENT_ID = 7;
 
-    private final MutableClock clock = new MutableClock();
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-10-17T10:00:00Z"));
     private final List<Race> races = new ArrayList<>();
     private final List<RunOrderItemDto> items = new ArrayList<>();
     private final RunOrderQuery runOrderQuery = mock(RunOrderQuery.class);
@@ -480,29 +478,6 @@ class AutoRunServiceTest {
 
     private static Map<String, Object> argThatText(String text) {
         return org.mockito.ArgumentMatchers.argThat(m -> m instanceof Map<?, ?> map && text.equals(map.get("text")));
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant now = Instant.parse("2026-10-17T10:00:00Z");
-
-        void advance(Duration d) {
-            now = now.plus(d);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 
     /** Gives a race a round that belongs to the given day plan span, as the plan-driven generator does (#881). */

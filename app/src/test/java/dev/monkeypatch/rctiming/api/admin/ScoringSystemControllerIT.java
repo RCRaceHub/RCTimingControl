@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
 import dev.monkeypatch.rctiming.domain.user.Role;
@@ -218,10 +219,7 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
     // --- helpers ---
 
     private HttpHeaders headers(String token) {
-        HttpHeaders h = new HttpHeaders();
-        h.setBearerAuth(token);
-        h.setContentType(MediaType.APPLICATION_JSON);
-        return h;
+        return TestAuth.bearer(token);
     }
 
     private ResponseEntity<Map> send(HttpMethod method, String url, Object body, String token) {

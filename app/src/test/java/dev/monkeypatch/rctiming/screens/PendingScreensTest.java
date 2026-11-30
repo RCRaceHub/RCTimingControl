@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.screens;
 
+import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.screens.viewer.ViewerInfo;
 import org.junit.jupiter.api.Test;
 
@@ -55,32 +56,5 @@ class PendingScreensTest {
         }
 
         assertThat(pending.list()).hasSize(PendingScreens.MAX);
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant now;
-
-        MutableClock(Instant start) {
-            this.now = start;
-        }
-
-        void advance(Duration by) {
-            now = now.plus(by);
-        }
-
-        @Override
-        public java.time.ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(java.time.ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 }

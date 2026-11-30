@@ -1,10 +1,8 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,10 +14,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +38,9 @@ class ConfigAdminOnlyIT extends AbstractIntegrationTest {
 
     private static final long MISSING = 987_654_321L;
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
     @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
 
     // The database is shared by every integration test, and others pick a user with findAll(), so the
     // accounts made here are removed again
@@ -134,19 +130,8 @@ class ConfigAdminOnlyIT extends AbstractIntegrationTest {
     }
 
     private String loginAs(Role role) {
-        User user = new User();
-        user.setEmail("config-" + UUID.randomUUID() + "@example.com");
-        user.setPasswordHash(passwordEncoder.encode("password123"));
-        user.setFirstName("Config");
-        user.setLastName(role.name());
-        user.setRoles(Set.of(role));
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        createdUserIds.add(user.getId());
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(user.getEmail(), "password123"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        TestAuth.SignedIn signedIn = auth.signIn(Set.of(role));
+        createdUserIds.add(signedIn.userId());
+        return signedIn.token();
     }
 }
