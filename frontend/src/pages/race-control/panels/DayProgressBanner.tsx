@@ -4,6 +4,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { QueryError } from '@/components/QueryError';
 import { useDayProgress, useSkipDaySpan, useStartDayPractice } from '@/hooks/race-control/useDayProgress';
 import type { DayProgressDto } from '@/lib/raceControlApi';
+import { useMinuteOfDay } from '@/hooks/useMinuteOfDay';
 import { behindText, clockText } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +25,7 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
   const startPractice = useStartDayPractice(eventId);
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
+  const minuteOfDay = useMinuteOfDay();
   if (isError) return <QueryError message="Could not load the day progress." onRetry={refetch} variant="banner" />;
   if (!progress?.planned) return null;
 
@@ -52,6 +54,11 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
         <p className="text-muted-foreground" data-testid="day-progress-next">
           Next: {next.name} at {clockText(next.plannedStart)}
           {current && !current.autoAdvance && ' (waits for you to confirm)'}
+        </p>
+      )}
+      {current?.type === 'FREE_PRACTICE' && current.practiceRunning && minuteOfDay >= current.plannedEnd && (
+        <p className="font-semibold text-warning" data-testid="day-progress-time-up">
+          The time for {current.name} was up at {clockText(current.plannedEnd)}. Practice keeps running until you stop it.
         </p>
       )}
       {current?.type === 'FREE_PRACTICE' && canControl && (
