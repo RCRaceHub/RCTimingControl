@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -13,16 +14,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useReplacePointsScale } from '@/hooks/admin/useAdminChampionships';
+import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
 import type { PointsScaleEntryDto } from '@/lib/adminApi';
-
-// Starting points for the editor. Choosing one only fills the draft; nothing is saved until Save.
-// BRCA 1/10th Electric Off-Road Rules 2026 V1, rule 18.2: the A final winner scores 130, second 129 and so on
-// down to 1 point at 130th place "and beyond" (so places 131 to 200, the most a scale holds, score 1).
-// See docs/scoring-references.md before changing it.
-const BRCA_PRESET: PointsScaleEntryDto[] = Array.from({ length: 200 }, (_, i) => ({
-  position: i + 1,
-  points: Math.max(130 - i, 1),
-}));
 
 interface Props {
   championshipId: number;
@@ -37,9 +30,13 @@ export function PointsScaleEditor({ championshipId, initialScale }: Props) {
   const [draft, setDraft] = useState<PointsScaleEntryDto[]>(initialScale);
   const [isDirty, setIsDirty] = useState(false);
   const replace = useReplacePointsScale(championshipId);
+  const { data: systems = [] } = useScoringSystems('CHAMPIONSHIP');
 
-  function applyPreset(preset: PointsScaleEntryDto[]) {
-    setDraft([...preset]);
+  /** Fills the draft with a saved system's points scale; nothing is saved until Save. */
+  function loadFromSystem(systemId: string) {
+    const system = systems.find(s => String(s.id) === systemId);
+    if (!system || system.config.type !== 'PLACE_POINTS') return;
+    setDraft(system.config.pointsScale.map(row => ({ ...row })));
     setIsDirty(true);
   }
 
@@ -90,10 +87,17 @@ export function PointsScaleEditor({ championshipId, initialScale }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">Presets:</span>
-        <Button variant="outline" size="sm" onClick={() => applyPreset(BRCA_PRESET)}>
-          BRCA
-        </Button>
+        <span className="text-sm text-muted-foreground">Start from:</span>
+        <Select value="" onValueChange={loadFromSystem}>
+          <SelectTrigger className="w-64" aria-label="Start from a saved scoring system">
+            <SelectValue placeholder="A saved scoring system" />
+          </SelectTrigger>
+          <SelectContent>
+            {systems.map(sys => (
+              <SelectItem key={sys.id} value={String(sys.id)}>{sys.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="rounded-lg border">
