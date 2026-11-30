@@ -20,7 +20,7 @@ import {
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
-import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
+import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, HeatLineupDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { GenerateReviewDialog } from './GenerateReviewDialog';
@@ -183,8 +183,8 @@ export default function DayPlannerPage() {
       onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the day plan.'),
     });
 
-  const runGenerate = (replace: boolean) => {
-    generate.mutate({ maxCarsPerHeat: maxCars, replace }, {
+  const runGenerate = (replace: boolean, heatLineups: HeatLineupDto[]) => {
+    generate.mutate({ maxCarsPerHeat: maxCars, replace, heatLineups }, {
       onSuccess: result => {
         setReviewOpen(false);
         toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`);

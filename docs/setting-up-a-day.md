@@ -2,7 +2,9 @@
 
 Every event has a **Plan the day** button. This guide shows the usual ways to lay a day out, with an example of each. The screen itself is explained step by step in the [user manual](user-manual.md#the-day-planner). Everything here works without RaceHub; what RaceHub adds is at the end.
 
-A day is a row of **spans**, in running order: practice (free, timed or seeded), qualifying, finals, a one-off race and breaks. Each span can hold **class groups**: classes that race in it together. Setting up a day is two steps. First lay out the spans and give each a target time. Then put the classes into groups. A class has one race format for the event, and each span shows and edits only the part of it that applies: a qualifying span shows how qualifying runs, a finals span how the finals run, and a practice span shows none. Save the plan, then press **Review and generate**. A review shows, span by span, the heats that will be made and how many cars are in each, and flags anything worth a look (a group with no class, a class with no confirmed driver, a heat with very few cars). Nothing is made until you confirm there, and race control then runs the day from the run order.
+A day is a row of **spans**, in running order: practice (free, timed or seeded), qualifying, finals, a one-off race and breaks. Each span can hold **class groups**: classes that race in it together. Setting up a day is two steps. First lay out the spans and give each a target time. Then put the classes into groups. A class has one race format for the event, and each span shows and edits only the part of it that applies: a qualifying span shows how qualifying runs, a finals span how the finals run, and a practice span shows none. Save the plan, then press **Review and generate**. A review shows, span by span, the heats that will be made and how many cars are in each, and flags anything worth a look (a group with no class, a class with no confirmed driver, a heat with very few cars). Each heat lists its drivers in car order: drag a driver to another heat of the same group, or pick a heat in the **Move to…** box beside them, to even the heats up before they are made. A heat you empty is left out, and a group you do not touch is dealt as usual. Nothing is made until you confirm there, and race control then runs the day from the run order.
+
+![The review: each heat lists its drivers, with Move to… beside each](images/day-planner-review.png)
 
 ## One class, one rule set, qualifying then finals
 
@@ -31,6 +33,8 @@ A class is in one group per span. Choosing another group in the **Classes by spa
 **Heat order.** For a span with several groups, one group runs all its rounds before the next starts. Interlacing the groups' heats is not offered.
 
 **The run order in race control.** Race control's run order groups the heats under their span's name, for every day of a meeting. Where a meeting moves from one day to the next, a bar across the list reads "End of day 1 · Start of day 2". A heading above each span's heats, with a line under it before the next span (including the move from qualifying to finals), shows where one span ends and the next begins.
+
+![The bar across the run order between the last heat of day 1 and the first of day 2](images/run-order-day-end.png)
 
 ![Race control's run order with each span's heats under its name](images/run-order-spans.png)
 
