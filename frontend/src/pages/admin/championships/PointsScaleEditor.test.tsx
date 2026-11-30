@@ -24,7 +24,7 @@ describe('PointsScaleEditor', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('fills the draft from a saved scoring system and offers Save', () => {
+  it('fills the draft from a saved scoring system, and again when the same one is chosen twice', () => {
     render(<PointsScaleEditor championshipId={9} initialScale={[{ position: 1, points: 10 }]} />);
 
     fireEvent.click(screen.getByRole('combobox', { name: 'Start from a saved scoring system' }));
@@ -32,5 +32,10 @@ describe('PointsScaleEditor', () => {
 
     const points = screen.getAllByRole('spinbutton').map(i => (i as HTMLInputElement).value);
     expect(points).toEqual(['1', '25', '2', '20']);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[0] ?? screen.getAllByRole('button')[0]);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Start from a saved scoring system' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Club season' }));
+    expect(screen.getAllByRole('spinbutton')).toHaveLength(4);
   });
 });

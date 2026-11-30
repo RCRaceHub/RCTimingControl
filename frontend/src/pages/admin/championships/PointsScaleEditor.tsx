@@ -89,7 +89,7 @@ export function PointsScaleEditor({ championshipId, initialScale }: Props) {
       <div className="flex items-center gap-2">
         <span className="text-sm text-muted-foreground">Start from:</span>
         <Select value="" onValueChange={loadFromSystem}>
-          <SelectTrigger className="w-64" aria-label="Start from a saved scoring system">
+          <SelectTrigger className="w-64" disabled={systems.length === 0} aria-label="Start from a saved scoring system">
             <SelectValue placeholder="A saved scoring system" />
           </SelectTrigger>
           <SelectContent>
