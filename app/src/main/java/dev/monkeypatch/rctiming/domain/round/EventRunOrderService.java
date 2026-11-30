@@ -12,7 +12,6 @@ import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
@@ -37,7 +36,6 @@ public class EventRunOrderService {
     private final RacingClassRepository racingClassRepository;
     private final AuditService audit;
     private final PlannedRoundGenerator plannedRoundGenerator;
-    private final ExperimentalSettingsService experimental;
 
     public EventRunOrderService(RoundGeneratorService roundGeneratorService,
                                 BumpUpSeedingService bumpUpSeedingService,
@@ -46,8 +44,7 @@ public class EventRunOrderService {
                                 EventClassRepository eventClassRepository,
                                 RacingClassRepository racingClassRepository,
                                 AuditService audit,
-                                PlannedRoundGenerator plannedRoundGenerator,
-                                ExperimentalSettingsService experimental) {
+                                PlannedRoundGenerator plannedRoundGenerator) {
         this.roundGeneratorService = roundGeneratorService;
         this.bumpUpSeedingService = bumpUpSeedingService;
         this.qualifyingStandingsService = qualifyingStandingsService;
@@ -56,7 +53,6 @@ public class EventRunOrderService {
         this.racingClassRepository = racingClassRepository;
         this.audit = audit;
         this.plannedRoundGenerator = plannedRoundGenerator;
-        this.experimental = experimental;
     }
 
     /**
@@ -83,14 +79,10 @@ public class EventRunOrderService {
      * order that has not started is thrown away first, in the same transaction, so a refused plan leaves it as it was.
      *
      * @return the number of races made
-     * @throws StateConflictException (HTTP 409) when the day planner switch is off, the event already has a run order
+     * @throws StateConflictException (HTTP 409) when the event already has a run order
      *                                and {@code replace} is false, or the existing one has started
      */
     public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
-        if (!experimental.get().dayPlanner()) {
-            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
-                    + "Experimental features");
-        }
         Event event = eventRepository.getOrThrow(eventId);
         if (replace) {
             roundGeneratorService.clearRunOrder(eventId);
@@ -112,14 +104,10 @@ public class EventRunOrderService {
     /**
      * What {@link #generateFromPlan} would make, without making it: the planner's review screen (#885). Read only.
      *
-     * @throws StateConflictException (HTTP 409) when the day planner switch is off or the event has no plan
+     * @throws StateConflictException (HTTP 409) when the event has no plan
      */
     @ReadTransaction
     public PlannedRoundGenerator.Preview previewFromPlan(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
-        if (!experimental.get().dayPlanner()) {
-            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
-                    + "Experimental features");
-        }
         eventRepository.getOrThrow(eventId);
         return plannedRoundGenerator.preview(eventId, maxCarsPerHeat, minCarsPerHeat);
     }

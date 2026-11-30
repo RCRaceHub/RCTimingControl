@@ -15,7 +15,7 @@ const NO_LINK = 'none';
 
 /**
  * The club's RaceHub race formats, each with the day template an imported meeting offers as its plan (#871), shown
- * instead of the format template picker while the experimental Day planner is on. A format with no link changes
+ * beside the format template picker. A format with no link changes
  * nothing: the official starts the plan from a template, or blank, by hand. RaceHub is asked for its format list each
  * time the page opens; the links themselves are local, so they can be seen with RaceHub unreachable.
  */

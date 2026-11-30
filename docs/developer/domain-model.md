@@ -96,7 +96,7 @@ classDiagram
     class IncidentReport
 
     Event "1" --> "*" EventClass
-    Event "1" --> "*" DayPlan : experimental day planner
+    Event "1" --> "*" DayPlan : day planner
     DayPlan "1" --> "*" DaySpan
     DaySpan "1" --> "*" DayClassGroup
     DaySpan "1" --> "*" Round : plan-driven rounds record their span
@@ -202,7 +202,7 @@ The core of the SQLite schema (`app/src/main/resources/db/migration/sqlite`). Au
 erDiagram
     tracks ||--o{ events : "hosts"
     events ||--o{ event_classes : ""
-    events ||--o{ day_plans : "day planner, experimental"
+    events ||--o{ day_plans : "day planner"
     day_plans ||--o{ day_spans : ""
     day_spans ||--o{ day_class_groups : ""
     day_spans ||--o{ rounds : "rounds made from a plan (nullable)"

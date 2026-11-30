@@ -46,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>It holds, rather than carrying on, after the last qualifier when the event asks for that, so the finals can
  * be checked and seeded again before an official lets them run, and when the next race has no drivers or a
- * command is refused. With a day plan (experimental, #881) it instead holds at the end of a span whose
+ * command is refused. With a day plan (#881) it instead holds at the end of a span whose
  * {@code autoAdvance} switch is off, see {@link SpanHandover}. It also stops by itself when the run order is
  * finished.
  *

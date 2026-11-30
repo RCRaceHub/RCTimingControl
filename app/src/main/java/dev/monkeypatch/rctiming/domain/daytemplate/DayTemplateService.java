@@ -25,7 +25,7 @@ import java.util.Set;
  * racing class ids and applying turns them back into the target event's class ids; a template class the event does not
  * enter is left out and counted. Applying replaces the event's whole plan through {@link DayPlanService#replace}, so it
  * keeps that service's checks. Each method that writes is one write transaction with its audit row; nothing here needs
- * RaceHub, and the planner it feeds is reachable only while the experimental switch is on (#886).
+ * RaceHub.
  */
 @Service
 public class DayTemplateService {

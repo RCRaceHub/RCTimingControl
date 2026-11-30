@@ -21,7 +21,6 @@ vi.mock('@/lib/adminApi', () => ({
     listRacingClasses: vi.fn(),
     resolveRaceHubClasses: vi.fn(),
     formats: { list: vi.fn() },
-    experimental: { get: vi.fn() },
     dayPlan: { get: vi.fn() },
     dayTemplates: { list: vi.fn(), apply: vi.fn() },
   },
@@ -92,7 +91,6 @@ describe('RaceHubImportDialog', () => {
     // Reset, not just clear: an unused mockResolvedValueOnce must not leak into the next test
     vi.resetAllMocks();
     vi.mocked(adminApi.formats.list).mockResolvedValue([]);
-    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: false });
     vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([]);
     api.listRacingClasses.mockResolvedValue([
       { id: 101, name: '2WD Buggy', description: null },
@@ -335,8 +333,7 @@ describe('RaceHubImportDialog', () => {
     expect(screen.getAllByRole('combobox')[0]).toHaveValue('');
   });
 
-  it('starts the day plan from the linked day template when the planner is on and the event has no plan', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: true });
+  it('starts the day plan from the linked day template when the event has no plan', async () => {
     vi.mocked(adminApi.dayPlan.get).mockResolvedValue({ eventId: 5, days: [], problems: [], classFormats: {} });
     vi.mocked(adminApi.dayTemplates.list).mockResolvedValue([
       { id: 9, name: 'Standard day', description: null, dayCount: 1, spanCount: 3, groupCount: 2,
@@ -359,7 +356,6 @@ describe('RaceHubImportDialog', () => {
   });
 
   it('does not offer the day template when the event already has a plan', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue({ dayPlanner: true });
     vi.mocked(adminApi.dayPlan.get).mockResolvedValue({
       eventId: 5, problems: [], classFormats: {},
       days: [{ planDate: null, startMinute: 540, spans: [] }],
@@ -375,7 +371,9 @@ describe('RaceHubImportDialog', () => {
     chooseFile(exportFile());
     await screen.findByTestId('racehub-preview');
 
-    expect(screen.queryByText(/Standard day/)).not.toBeInTheDocument();
+    // The plan stays as it is: only the note about placing new classes shows, never the offer to start from it
+    expect(await screen.findByText(/already has a day plan/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Standard day/ })).not.toBeInTheDocument();
   });
 
   it('confirms the import and closes', async () => {

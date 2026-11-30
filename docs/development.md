@@ -293,7 +293,7 @@ They are made by `frontend/scripts/manual-screenshots.mjs`, which drives the rea
 3. For the setup wizard pictures, start a second copy on a new, empty data folder with no profile and `--server.port=8081`.
 4. From `frontend/`, run `node scripts/manual-screenshots.mjs`. Name sections (`raceday`, `practice`, `tour`, `setup`) to run only those. It takes about seven minutes, because it lets real races run for a short while. `BASE_URL`, `SETUP_URL`, `SHOTS_DIR` and `PW_CHROMIUM` (a Chrome binary, if Playwright's own is not installed) change where it looks and writes.
 
-The day planner pictures (`day-planner*.png`, `format-timeline.png`, `run-order-spans.png`) come from `frontend/scripts/day-planner-screenshots.mjs`. Start the demo app on an empty data folder as above, turn on **Experimental → Day planner**, make the run order of *Wyvern Spring Nationals* with `POST /api/v1/admin/events/10/day-plan/generate` (body `{"maxCarsPerHeat":6}`), then run `node scripts/day-planner-screenshots.mjs` from `frontend/`.
+The day planner pictures (`day-planner*.png`, `format-timeline.png`, `run-order-spans.png`) come from `frontend/scripts/day-planner-screenshots.mjs`. Start the demo app on an empty data folder as above, make the run order of *Wyvern Spring Nationals* with `POST /api/v1/admin/events/10/day-plan/generate` (body `{"maxCarsPerHeat":6}`), then run `node scripts/day-planner-screenshots.mjs` from `frontend/`.
 
 The RaceHub walkthrough's pictures (`racehub-*.png`) come from `frontend/scripts/racehub-screenshots.mjs` instead. It needs no backend: run `npm run dev -- --port 5199` and then `BASE_URL=http://localhost:5199 node scripts/racehub-screenshots.mjs`, and it answers the API calls itself with made-up Wyvern RC Club data. The import part of that walkthrough (`racehub-entries-waiting`, `racehub-import-held`, `racehub-event-classes`, `racehub-change-format`) comes from `scripts/racehub-import-screenshots.mjs` the same way.
 5. Look at the pictures that changed, and commit them with the doc change. A step that fails is listed at the end; set `FAIL_DIR` to a folder to get a screenshot of where it stopped.
@@ -424,6 +424,10 @@ Moving to another database means:
 - **Tabs** keep the chosen tab in the address with `useTabParam` (`?tab=name`), so a refresh or a link lands on it. Tab and page labels are in sentence case ("Scoring systems"). Pages converted so far: Racing setup and RaceHub.
 - **Words in the UI.** Use **event** for what an official creates and runs in the admin panel (Events, an event's page, "the event's classes"). **Meeting** is the club's word for the day itself and is fine in guides and in RaceHub-facing text ("Start meeting", "meeting pack"); do not mix the two in one sentence. **Race control** is the area and the page; the cockpit is its main screen. **Displays** is the admin area for custom views, screens and the overlay designer. **RaceHub** is the admin area for the connection, class and format links and sent results.
 - **Forms:** a form with more than one field, or any validation, uses React Hook Form with a Zod schema (`zodResolver`). A single-field inline editor may use `useState`.
+
+### Shipping a feature behind an experimental switch
+
+A new feature that needs trying before it is for everyone ships behind an admin switch (#886). Add an `ExperimentalFeature` (key, label, description) to `ExperimentalFeatures.LIVE`, gate the backend code with `ExperimentalSettingsService.isOn(key)` and the screens with the feature's `enabled` flag from `useExperimentalSettings()`. The admin menu's **Experimental** entry and its page appear only while `LIVE` is not empty, and the switch is saved under the feature's key. When the feature becomes the normal way, remove the gating and delete its entry; the saved switch is dropped on the next save. The day planner (#869) was the first and graduated on 2026-11-30, so `LIVE` is empty.
 
 ### Submitting a PR
 

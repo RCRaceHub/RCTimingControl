@@ -17,7 +17,6 @@ vi.mock('@/lib/adminApi', () => ({
     raceHubFormats: { list: vi.fn(), link: vi.fn() },
     formats: { list: vi.fn() },
     raceHubAddress: { set: vi.fn() },
-    experimental: { get: vi.fn() },
     raceHubDayTemplateLinks: { list: vi.fn(), link: vi.fn() },
     dayTemplates: { list: vi.fn() },
   },
@@ -64,7 +63,6 @@ describe('RaceHubClassesTab', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.raceHubFormats.list.mockResolvedValue({ formats: [], error: null });
-    api.experimental.get.mockResolvedValue({ dayPlanner: false });
     api.formats.list.mockResolvedValue([]);
     api.listRacingClasses.mockResolvedValue([
       { id: 101, name: '2WD Buggy', description: null },

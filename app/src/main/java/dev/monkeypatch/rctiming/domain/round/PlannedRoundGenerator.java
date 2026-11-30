@@ -46,8 +46,8 @@ import java.util.stream.Collectors;
 /**
  * Makes an event's practice and qualifying heats, and its empty finals, from its saved day plan instead of the
  * old per-class formats
- * (#872). It is a separate path beside {@link RoundGeneratorService}, used only while the experimental day planner
- * switch is on, and leaves the old generator alone. A group's classes share its rules but each races its own heats
+ * (#872). It is a separate path beside {@link RoundGeneratorService}, used by the day planner, and leaves the old generator
+ * alone. A group's classes share its rules but each races its own heats
  * and has its own result, unless the group is marked to race together. A group's rules are copied onto its
  * classes' formats when heats are made, because race control, scoring and finals read the class's format. Not yet
  * carried over: the Shikabane random first draw.

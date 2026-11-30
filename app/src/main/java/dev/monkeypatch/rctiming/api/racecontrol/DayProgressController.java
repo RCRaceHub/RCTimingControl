@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Where the day is against its plan (#882): {@code GET /api/v1/race-control/events/{eventId}/day-progress}, for
  * the banner at the top of race control. Read only, for the RACE_DIRECTOR, REFEREE or ADMIN role; 404 for an unknown
- * event. Answers {@code planned: false} while the experimental day planner switch is off or the event has no plan.
+ * event. Answers {@code planned: false} when the event has no plan.
  */
 @RestController
 @RequestMapping("/api/v1/race-control/events/{eventId}/day-progress")

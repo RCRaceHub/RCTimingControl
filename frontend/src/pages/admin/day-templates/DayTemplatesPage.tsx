@@ -19,7 +19,6 @@ import { QueryError } from '@/components/QueryError';
 import PageLoading from '@/components/PageLoading';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useRoles } from '@/hooks/useRoles';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useAdminEventsList } from '@/hooks/admin/useAdminEvents';
 import {
   useApplyDayTemplate,
@@ -56,12 +55,11 @@ function EventSelect({ id, events, value, onChange }: {
 }
 
 /**
- * The club's day templates (#871), an experimental part of the day planner (#886): save an event's day plan as a
+ * The club's day templates (#871): save an event's day plan as a
  * template, start another event's plan from one, rename and delete. Director or admin changes them; a referee only
  * reads. Needs no RaceHub.
  */
 export default function DayTemplatesPage() {
-  const settings = useExperimentalSettings();
   const templates = useDayTemplates();
   const events = useAdminEventsList();
   const save = useSaveDayTemplate();
@@ -80,18 +78,7 @@ export default function DayTemplatesPage() {
   const [renameName, setRenameName] = useState('');
   const [renameDescription, setRenameDescription] = useState('');
 
-  if (settings.isLoading || templates.isLoading) return <PageLoading />;
-  if (settings.isError) {
-    return <QueryError variant="page" message="Could not load the experimental settings." onRetry={settings.refetch} />;
-  }
-  if (settings.data?.dayPlanner !== true) {
-    return (
-      <p className="max-w-xl text-muted-foreground">
-        Day templates are part of the experimental Day planner, which is switched off. An admin can switch it on
-        under Experimental.
-      </p>
-    );
-  }
+  if (templates.isLoading) return <PageLoading />;
   if (templates.isError || !templates.data) {
     return <QueryError variant="page" message="Could not load the day templates." onRetry={templates.refetch} />;
   }

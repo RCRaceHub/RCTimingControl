@@ -4,15 +4,12 @@ import DayTemplatesPage from './DayTemplatesPage';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const state = vi.hoisted(() => ({ dayPlanner: true, canRunEvent: true, isAdmin: true }));
+const state = vi.hoisted(() => ({ canRunEvent: true, isAdmin: true }));
 const save = vi.fn();
 const apply = vi.fn();
 
 vi.mock('@/hooks/useRoles', () => ({
   useRoles: () => ({ isAdmin: state.isAdmin, canRunEvent: state.canRunEvent, isOfficial: true }),
-}));
-vi.mock('@/hooks/admin/useAdminExperimental', () => ({
-  useExperimentalSettings: () => ({ data: { dayPlanner: state.dayPlanner }, isLoading: false }),
 }));
 vi.mock('@/hooks/admin/useAdminEvents', () => ({
   useAdminEventsList: () => ({
@@ -39,17 +36,8 @@ describe('DayTemplatesPage', () => {
   beforeEach(() => {
     save.mockReset();
     apply.mockReset();
-    state.dayPlanner = true;
     state.canRunEvent = true;
     state.isAdmin = true;
-  });
-
-  it('says the planner is switched off when the experimental switch is off', () => {
-    state.dayPlanner = false;
-    render(<DayTemplatesPage />);
-
-    expect(screen.getByText(/switched off/)).toBeInTheDocument();
-    expect(screen.queryByText('Club day')).not.toBeInTheDocument();
   });
 
   it('lists the templates with what they hold', () => {

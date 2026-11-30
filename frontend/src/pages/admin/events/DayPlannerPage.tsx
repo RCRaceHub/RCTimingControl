@@ -17,7 +17,6 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
@@ -38,13 +37,12 @@ function flatIndex(days: DayPlanDayDto[], dayIndex: number, spanIndex: number): 
 }
 
 /**
- * The experimental day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from
- * an event while the Experimental features switch is on. The plan is edited here and saved in one go.
+ * The day planner (#873): lay out a meeting as typed spans, then put class groups into each. Opened from an event with
+ * Plan the day. The plan is edited here and saved in one go.
  */
 export default function DayPlannerPage() {
   const eventId = Number(useParams().id);
   const { canRunEvent } = useRoles();
-  const experimental = useExperimentalSettings();
   const event = useAdminEventDetail(eventId);
   const racingClasses = useRacingClasses();
   const plan = useDayPlan(eventId);
@@ -107,25 +105,11 @@ export default function DayPlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan.data, canRunEvent]);
 
-  if (experimental.isLoading || event.isLoading || plan.isLoading) return <PageLoading />;
-  if (experimental.isError) {
-    return <QueryError variant="page" message="Could not load the experimental settings." onRetry={experimental.refetch} />;
-  }
+  if (event.isLoading || plan.isLoading) return <PageLoading />;
   if (event.isError || !event.data) {
     return <QueryError variant="page" message="Could not load the event." onRetry={event.refetch} />;
   }
   if (plan.isError) return <QueryError variant="page" message="Could not load the day plan." onRetry={plan.refetch} />;
-  if (!experimental.data?.dayPlanner) {
-    return (
-      <Alert>
-        <AlertDescription>
-          The day planner is an experimental feature and is switched off. An admin can switch it on under
-          Experimental features.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
   const classNames = new Map((racingClasses.data ?? []).map(c => [c.id, c.name]));
   const eventClasses = event.data.classes.map(ec => ({
     id: ec.id,

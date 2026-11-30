@@ -27,10 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * An event's day plan (#873), under {@code /api/v1/admin/events/{eventId}/day-plan}: the experimental day planner's
- * saved plan. Any official can read it; the race director or an admin saves it, and every save is audited. The
- * screens that use it show only while the experimental day planner switch is on.
- */
+ * An event's day plan (#873), under {@code /api/v1/admin/events/{eventId}/day-plan}: the day planner's
+ * saved plan. Any official can read it; the race director or an admin saves it, and every save is audited. */
 @RestController
 @RequestMapping("/api/v1/admin/events/{eventId}/day-plan")
 @AnyOfficial
@@ -83,7 +81,7 @@ public class DayPlanController {
 
     /**
      * Makes the event's heats and empty finals from its saved plan. {@code POST /generate}; race director or admin;
-     * audited; 409 when the planner switch is off or the event already has a run order.
+     * audited; 409 when the event already has a run order.
      */
     @Audited("audit_log")
     @PostMapping("/generate")
@@ -107,7 +105,7 @@ public class DayPlanController {
 
     /**
      * Shows what generating would make, without making it. {@code POST /generate-preview}; any official; 409 when the
-     * planner switch is off or the event has no plan; stores nothing.
+     * the event has no plan; stores nothing.
      */
     @PostMapping("/generate-preview")
     @AnyOfficial
@@ -119,7 +117,7 @@ public class DayPlanController {
 
     /**
      * Re-deals the qualifying heats that have not been called, fastest practice lap first. {@code POST
-     * /seed-from-practice}; race director or admin; audited; 409 when the planner switch is off, practice has not
+     * /seed-from-practice}; race director or admin; audited; 409 when practice has not
      * finished or a qualifying heat has been called.
      */
     @Audited("audit_log")

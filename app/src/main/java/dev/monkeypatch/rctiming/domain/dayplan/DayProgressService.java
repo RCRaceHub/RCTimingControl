@@ -7,7 +7,6 @@ import dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.PracticeRun;
@@ -33,28 +32,26 @@ import java.util.Map;
  * and the club's clock now is how far behind (positive) or ahead (negative) the day is. The estimated end of day is
  * the planned end moved by the same gap. It is an estimate: it assumes the rest of the day keeps to its plan, and it
  * reads 0 until the first race of the day has started. All times are minutes after midnight in the club's time zone.
- * Only answers while the experimental day planner switch is on.
+ * Answers {@link DayProgress#none()} for an event with no plan.
  */
 @Service
 public class DayProgressService {
 
     private final DayPlanService dayPlans;
     private final DayProgressQuery races;
-    private final ExperimentalSettingsService experimental;
     private final ClubProfileService clubProfileService;
     private final Clock clock;
 
     @Autowired
-    public DayProgressService(DayPlanService dayPlans, DayProgressQuery races, ExperimentalSettingsService experimental,
+    public DayProgressService(DayPlanService dayPlans, DayProgressQuery races,
                               ClubProfileService clubProfileService) {
-        this(dayPlans, races, experimental, clubProfileService, Clock.systemUTC());
+        this(dayPlans, races, clubProfileService, Clock.systemUTC());
     }
 
-    DayProgressService(DayPlanService dayPlans, DayProgressQuery races, ExperimentalSettingsService experimental,
+    DayProgressService(DayPlanService dayPlans, DayProgressQuery races,
                        ClubProfileService clubProfileService, Clock clock) {
         this.dayPlans = dayPlans;
         this.races = races;
-        this.experimental = experimental;
         this.clubProfileService = clubProfileService;
         this.clock = clock;
     }
@@ -86,7 +83,7 @@ public class DayProgressService {
     public record RaceSpan(long spanId, String name, int dayNumber, List<Long> raceIds) {}
 
     /**
-     * The day's progress; {@code planned} is false when the switch is off or the event has no plan, and then the
+     * The day's progress; {@code planned} is false when the event has no plan, and then the
      * other fields are empty.
      *
      * @param behindMinutes     minutes behind the plan, negative when ahead
@@ -112,7 +109,7 @@ public class DayProgressService {
     @ReadTransaction
     public DayProgress progress(long eventId) {
         DayPlanView view = dayPlans.get(eventId);
-        if (!experimental.get().dayPlanner() || view.days().isEmpty()) {
+        if (view.days().isEmpty()) {
             return DayProgress.none();
         }
         Map<Long, SpanRaces> counts = races.racesBySpan(eventId);

@@ -1,6 +1,6 @@
 # Setting up a day
 
-With the **Day planner** switched on (admin menu, **Experimental**), an event has a **Plan the day** button. This guide shows the usual ways to lay a day out, with an example of each. The screen itself is explained step by step in the [user manual](user-manual.md#experimental-features). Everything here works without RaceHub; what RaceHub adds is at the end.
+Every event has a **Plan the day** button. This guide shows the usual ways to lay a day out, with an example of each. The screen itself is explained step by step in the [user manual](user-manual.md#the-day-planner). Everything here works without RaceHub; what RaceHub adds is at the end.
 
 A day is a row of **spans**, in running order: practice (free, timed or seeded), qualifying, finals, a one-off race and breaks. Each span can hold **class groups**: classes that race in it together. Setting up a day is two steps. First lay out the spans and give each a target time. Then put the classes into groups. A class has one race format for the event, and each span shows and edits only the part of it that applies: a qualifying span shows how qualifying runs, a finals span how the finals run, and a practice span shows none. Save the plan, then press **Review and generate**. A review shows, span by span, the heats that will be made and how many cars are in each, and flags anything worth a look (a group with no class, a class with no confirmed driver, a heat with very few cars). Nothing is made until you confirm there, and race control then runs the day from the run order.
 

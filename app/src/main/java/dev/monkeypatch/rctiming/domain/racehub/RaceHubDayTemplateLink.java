@@ -7,8 +7,8 @@ import java.time.Instant;
 /**
  * Links a race format of the club's RaceHub to one of the club's day templates, once for the whole club (table
  * {@code racehub_day_template_links}, #871). The key is the id RaceHub sends as the entry export's
- * {@code event.race_format_id}. It replaces {@link RaceHubFormatLink}, which links to a format template, once the
- * experimental Day planner is on; an event imported with a linked format is offered that day template as its plan.
+ * {@code event.race_format_id}. Beside {@link RaceHubFormatLink}, which links to a format template, an event imported with a
+ * linked format is offered that day template as its plan.
  */
 public class RaceHubDayTemplateLink implements CreatedAt, UpdatedAt {
 

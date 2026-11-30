@@ -30,8 +30,7 @@ import java.util.List;
 /**
  * Day templates under {@code /api/v1/admin/day-templates} (#871): the club's saved day plans. Reads are open to
  * ADMIN, RACE_DIRECTOR and REFEREE; saving a plan as a template, applying one to an event and renaming are for a race
- * director or admin; deleting is admin only. Every change is audited. The day planner that uses these is an
- * experimental feature (#886), and the endpoints work with no RaceHub.
+ * director or admin; deleting is admin only. Every change is audited. The endpoints work with no RaceHub.
  */
 @RestController
 @RequestMapping("/api/v1/admin/day-templates")
