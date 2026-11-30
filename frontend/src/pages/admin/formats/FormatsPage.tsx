@@ -33,6 +33,7 @@ import type { RaceFormatConfig, RaceFormatTemplateDto } from '@/lib/adminApi';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { TextField } from '@/components/TextField';
 import { QueryError } from '@/components/QueryError';
+import { getApiErrorMessage } from '@/lib/errors';
 
 const DEFAULT_CONFIG: RaceFormatConfig = {
   type: 'TIMED',
@@ -120,8 +121,8 @@ export default function FormatsPage() {
       toast.success('Format template created');
       setCreateOpen(false);
       setCreateKey(k => k + 1);
-    } catch {
-      toast.error('Could not create format template. Try again.');
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not create format template. Try again.'));
     }
   }
 
@@ -131,8 +132,9 @@ export default function FormatsPage() {
       await updateMutation.mutateAsync({ id: editTarget.id, body: { name, config } });
       toast.success('Format template updated');
       setEditTarget(null);
-    } catch {
-      toast.error('Could not update format template. Try again.');
+    } catch (err) {
+      // The server's reason (a number out of range, an unknown scoring system) says what to change
+      toast.error(getApiErrorMessage(err, 'Could not update format template. Try again.'));
     }
   }
 

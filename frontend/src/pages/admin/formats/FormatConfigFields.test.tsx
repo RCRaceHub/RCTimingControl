@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { FormatConfigFields } from './FormatConfigFields';
-import type { PointsFinalsConfig } from '@/lib/adminApi';
+import type { BumpUpConfig, PointsFinalsConfig } from '@/lib/adminApi';
 
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({
   useScoringSystems: () => ({
@@ -79,5 +79,36 @@ describe('FormatConfigFields gap between races', () => {
 
     expect(screen.queryByText('Gap between qualifying races (s)')).not.toBeInTheDocument();
     expect(screen.queryByText('Gap between finals (s)')).not.toBeInTheDocument();
+  });
+});
+
+/** The number box under a label (the labels are not tied to their inputs). */
+function numInput(label: string): HTMLInputElement {
+  return screen.getByText(label).parentElement!.querySelector('input')!;
+}
+
+describe('FormatConfigFields rounds of finals', () => {
+  const bump: BumpUpConfig = {
+    type: 'BUMP_UP', qualifyingHeats: 3, heatDurationMinutes: 5, bestHeatsCount: 2, gridSize: 6, bumpSpots: 2,
+    qualifyingStartType: 'STAGGER', finalsStartType: 'GRID', qualifyingType: 'FTQ', racePaddingMinutes: 2,
+    staggerIntervalSeconds: 5, finalsRounds: 3, finalsRoundsCounted: 3,
+  };
+
+  it('lowers the rounds counted when the rounds run drop below it', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={bump} onChange={onChange} slice="finals" />);
+
+    fireEvent.change(numInput('Rounds of Finals (1 to 10)'), { target: { value: '2' } });
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsRounds: 2, finalsRoundsCounted: 2 }));
+  });
+
+  it('does not count more rounds than are run', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={{ ...bump, finalsRounds: 2, finalsRoundsCounted: 0 }} onChange={onChange} slice="finals" />);
+
+    fireEvent.change(numInput('Rounds Counted (0 = all)'), { target: { value: '5' } });
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsRoundsCounted: 2 }));
   });
 });

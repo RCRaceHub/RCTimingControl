@@ -1,5 +1,8 @@
 package dev.monkeypatch.rctiming.api.admin;
 
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
+import java.util.LinkedHashMap;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
@@ -92,7 +95,7 @@ class FormatControllerIT extends AbstractIntegrationTest {
     @Test
     void createBumpUpFormat_returns201() {
         // Map.of() supports max 10 entries; use ofEntries for 11 fields
-        Map<String, Object> config = new java.util.LinkedHashMap<>();
+        Map<String, Object> config = new LinkedHashMap<>();
         config.put("type", "BUMP_UP");
         config.put("qualifyingHeats", 3);
         config.put("heatDurationMinutes", 5);
@@ -337,7 +340,7 @@ class FormatControllerIT extends AbstractIntegrationTest {
     void snapshotImmutability_templateEditDoesNotAffectEventClass() {
         // Create template with 5-minute timed config
         TimedRaceConfig originalConfig = new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3);
-        RaceFormatTemplate template = raceFormatService.create(dev.monkeypatch.rctiming.domain.audit.Actor.system("test"), "Snapshot Test Template", originalConfig);
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"), "Snapshot Test Template", originalConfig);
 
         // Assign template to EventClass — creates a snapshot
         EventClass eventClass = raceFormatService.assignTemplateToEventClass(template);
@@ -366,6 +369,58 @@ class FormatControllerIT extends AbstractIntegrationTest {
         assertThat(snapshot.durationMinutes())
                 .as("Snapshot should still have original 5 minutes, not the updated 10")
                 .isEqualTo(5);
+    }
+
+    @Test
+    void updatingATemplateWithTheGapAndHeatSizeFields_returns200() {
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"),
+                "Edit Me", new BumpUpConfig(3, 5, 2, 10, 2, StartType.STAGGER,
+                        StartType.GRID, QualifyingType.FTQ, 2, 3, 1, 0, 6));
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("type", "BUMP_UP");
+        config.put("qualifyingHeats", 3);
+        config.put("heatDurationMinutes", 5);
+        config.put("bestHeatsCount", 2);
+        config.put("gridSize", 10);
+        config.put("bumpSpots", 2);
+        config.put("qualifyingStartType", "STAGGER");
+        config.put("finalsStartType", "GRID");
+        config.put("qualifyingType", "FTQ");
+        config.put("racePaddingMinutes", 2);
+        config.put("staggerIntervalSeconds", 3);
+        config.put("finalsRounds", 1);
+        config.put("finalsRoundsCounted", 0);
+        config.put("maxCarsPerHeat", 8);
+        config.put("qualifyingGapSeconds", 90);
+        config.put("finalsGapSeconds", 150);
+        var response = restTemplate.exchange("/api/v1/admin/formats/" + template.getId(), HttpMethod.PUT,
+                new HttpEntity<>(Map.of("name", "Edited", "config", config), adminHeaders()), String.class);
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+    }
+
+    @Test
+    void updatingEveryTypeOfTemplate_returns200() {
+        RaceFormatTemplate template = raceFormatService.create(Actor.system("test"),
+                "Edit Me Too", new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3));
+        String[] bodies = {
+            "{\"type\":\"TIMED\",\"durationMinutes\":5,\"startType\":\"STAGGER\",\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5}",
+            "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":3,\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"STAGGER\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"ROUND_BY_ROUND\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5}",
+            "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":3,\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"STAGGER\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"ROUND_BY_ROUND\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5,\"maxCarsPerHeat\":6,\"qualifyingGapSeconds\":120,\"finalsGapSeconds\":120,\"scoringSystemId\":null}",
+            "{\"type\":\"SHIKABANE\",\"heatLaps\":0,\"heatDurationMinutes\":5,\"startType\":\"GRID\",\"staggerIntervalSeconds\":5,\"falseStartPenaltyPoints\":1,\"zombieBonusPoints\":1,\"mains\":3,\"mainGridSize\":8,\"promotionSpots\":1,\"zombieRound\":false,\"maxCarsPerHeat\":6,\"qualifyingGapSeconds\":120,\"finalsGapSeconds\":120}",
+            "{\"type\":\"BUMP_UP\",\"qualifyingHeats\":3,\"heatDurationMinutes\":5,\"bestHeatsCount\":2,\"gridSize\":10,\"bumpSpots\":2,\"qualifyingStartType\":\"STAGGER\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5}",
+            "{\"type\":\"TIMED\",\"durationMinutes\":5,\"startType\":\"GRID\",\"qualifyingType\":\"FASTEST_LAP\",\"racePaddingMinutes\":1,\"staggerIntervalSeconds\":5,\"finalsStartType\":\"GRID\"}",
+            "{\"type\":\"BUMP_UP\",\"qualifyingHeats\":3,\"heatDurationMinutes\":5,\"bestHeatsCount\":2,\"gridSize\":6,\"bumpSpots\":2,\"qualifyingStartType\":\"GRID\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5}",
+            "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":3,\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"STAGGER\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5,\"carsPerFinal\":4,\"fillTopFirst\":true}",
+            "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":2,\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"GRID\",\"finalsStartType\":\"GRID\",\"qualifyingType\":\"ROUND_BY_ROUND\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5,\"bestHeatsCount\":2,\"splitTiedPlaces\":true,\"brcaQualifying\":true,\"maxRaceWindowSeconds\":400,\"carsPerFinal\":5,\"fillTopFirst\":true,\"finalLegs\":3,\"legsCounted\":2}",
+            "{\"type\":\"SHIKABANE\",\"heatDurationMinutes\":5,\"startType\":\"GRID\",\"staggerIntervalSeconds\":3,\"falseStartPenaltyPoints\":3,\"zombieBonusPoints\":1,\"heatLaps\":5,\"mains\":3,\"mainGridSize\":6,\"promotionSpots\":2,\"zombieRound\":true,\"finalsStartType\":\"GRID\"}",
+            "{\"type\":\"SHIKABANE\",\"heatDurationMinutes\":3,\"startType\":\"STAGGER\",\"staggerIntervalSeconds\":3,\"falseStartPenaltyPoints\":3,\"zombieBonusPoints\":1,\"heatLaps\":0,\"mains\":0,\"mainGridSize\":0,\"promotionSpots\":0,\"zombieRound\":false}"
+        };
+        HttpHeaders headers = adminHeaders();
+        for (String config : bodies) {
+            var response = restTemplate.exchange("/api/v1/admin/formats/" + template.getId(), HttpMethod.PUT,
+                    new HttpEntity<>("{\"name\":\"Edited\",\"config\":" + config + "}", headers), String.class);
+            assertThat(response.getStatusCode().value()).as(config + " -> " + response.getBody()).isEqualTo(200);
+        }
     }
 
     // --- helpers ---
