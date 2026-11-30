@@ -25,14 +25,14 @@ const summaries = [
   { classes: '2WD 10th', rules: 'Bump-up · 120 min' },
 ];
 
-function setup(readOnly = false, openIndex: number | null = null, editor?: ReactNode) {
+function setup(readOnly = false, openIndex: number | null = null, editor?: ReactNode, foldOthers?: boolean) {
   const onResize = vi.fn();
   const onMove = vi.fn();
   const onOpen = vi.fn();
   const { rerender } = render(
     <DayTimeline
       spans={spans} summaries={summaries} startMinute={540} readOnly={readOnly} openIndex={openIndex}
-      onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor}
+      onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor} foldOthers={foldOthers}
     />,
   );
   return { onResize, onMove, onOpen, rerender };
@@ -74,6 +74,39 @@ describe('DayTimeline', () => {
     expect(screen.getByText('Editor for finals')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Qualifying' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Change the length of Qualifying')).not.toBeInTheDocument();
+  });
+
+  it('keeps the other blocks full size and resizable around the open one on a wide window', () => {
+    setup(false, 1, <div>Editor for finals</div>, false);
+
+    expect(screen.getByText('Editor for finals')).toBeInTheDocument();
+    expect(screen.getByText('Timed · 60 min')).toBeInTheDocument();
+    expect(screen.getByLabelText('Change the length of Qualifying')).toBeInTheDocument();
+  });
+
+  it('closes the open editor with Escape, but not for an Escape meant for a menu inside it', () => {
+    const { onOpen } = setup(false, 0, <div><div role="listbox"><button>Option</button></div></div>);
+
+    fireEvent.keyDown(screen.getByText('Option'), { key: 'Escape' });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Qualifying' }), { key: 'Escape' });
+    expect(onOpen).toHaveBeenCalledWith(null);
+  });
+
+  it('moves focus into the editor when a span opens', () => {
+    const { rerender } = setup(false, null, undefined);
+    rerender(
+      <DayTimeline spans={spans} summaries={summaries} startMinute={540} readOnly={false} openIndex={0}
+        onOpen={vi.fn()} onResize={vi.fn()} onMove={vi.fn()} editor={<div>Editor</div>} />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Qualifying' })).toHaveFocus();
+  });
+
+  it('shows the open block with its time range', () => {
+    setup(false, 0, <div>Editor</div>);
+
+    expect(screen.getByText('09:00 to 10:00')).toBeInTheDocument();
   });
 
   it('changes a span by five minutes with the arrow keys on its edge', () => {
