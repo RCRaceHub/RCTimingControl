@@ -215,6 +215,17 @@ describe('DayPlannerPage', () => {
     expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
   });
 
+  it('sets the gap between races on a span in minutes', () => {
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    const gap = screen.getByLabelText('Gap between races (min)');
+    expect(gap).toHaveValue(2);
+    fireEvent.change(gap, { target: { value: '5' } });
+
+    expect(screen.getByLabelText('Gap between races (min)')).toHaveValue(5);
+  });
+
   it('unticking Auto leaves the span off Auto and says why there is nothing to apply, until the window differs', () => {
     mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
     renderPage();

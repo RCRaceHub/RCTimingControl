@@ -187,6 +187,12 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
                   onBlur={() => { if (!gapValid) setGap(null); }}
                 />
               </div>
+              {state?.planGapSeconds != null && (
+                <p className="text-xs text-muted-foreground" data-testid="auto-run-plan-gap">
+                  The day plan sets {state.planGapSeconds / 60} min before the next race, so that is used instead.
+                  This box applies to races outside the plan.
+                </p>
+              )}
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="auto-run-hold"

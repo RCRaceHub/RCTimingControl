@@ -35,6 +35,18 @@ function autoRunOf(state: AutoRunStateDto) {
 describe('AutoRunPanel', () => {
   afterEach(() => { vi.useRealTimers(); });
 
+  it('says when the day plan sets the gap before the next race', () => {
+    render(<AutoRunPanel autoRun={autoRunOf(stateOf({ armed: true, planGapSeconds: 300 }))} canControl />);
+
+    expect(screen.getByTestId('auto-run-plan-gap')).toHaveTextContent('The day plan sets 5 min');
+  });
+
+  it('shows no plan gap note for a race outside a plan', () => {
+    render(<AutoRunPanel autoRun={autoRunOf(stateOf({ armed: true }))} canControl />);
+
+    expect(screen.queryByTestId('auto-run-plan-gap')).not.toBeInTheDocument();
+  });
+
   it('offers Go when auto run is off', () => {
     const autoRun = autoRunOf(stateOf());
     render(<AutoRunPanel autoRun={autoRun} canControl />);

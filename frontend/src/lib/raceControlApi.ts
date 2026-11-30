@@ -536,6 +536,8 @@ export type AutoRunStateDto = {
   heldReason: AutoRunHeldReason | null;
   heldMessage: string | null;
   gapSeconds: number;
+  /** The gap the day plan sets before the next race; it wins over gapSeconds. Null for a race outside a plan. */
+  planGapSeconds?: number | null;
   holdBeforeFinals: boolean;
   /** Whether auto run switches itself on when a race is started by hand. */
   autoStart: boolean;
