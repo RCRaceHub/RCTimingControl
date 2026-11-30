@@ -25,14 +25,14 @@ const summaries = [
   { classes: '2WD 10th', rules: 'Bump-up · 120 min' },
 ];
 
-function setup(readOnly = false, openIndex: number | null = null, editor?: ReactNode) {
+function setup(readOnly = false, openIndex: number | null = null, editor?: ReactNode, foldOthers?: boolean) {
   const onResize = vi.fn();
   const onMove = vi.fn();
   const onOpen = vi.fn();
   const { rerender } = render(
     <DayTimeline
       spans={spans} summaries={summaries} startMinute={540} readOnly={readOnly} openIndex={openIndex}
-      onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor}
+      onOpen={onOpen} onResize={onResize} onMove={onMove} editor={editor} foldOthers={foldOthers}
     />,
   );
   return { onResize, onMove, onOpen, rerender };
@@ -74,6 +74,20 @@ describe('DayTimeline', () => {
     expect(screen.getByText('Editor for finals')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Qualifying' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Change the length of Qualifying')).not.toBeInTheDocument();
+  });
+
+  it('keeps the other blocks full size and resizable around the open one on a wide window', () => {
+    setup(false, 1, <div>Editor for finals</div>, false);
+
+    expect(screen.getByText('Editor for finals')).toBeInTheDocument();
+    expect(screen.getByText('Timed · 60 min')).toBeInTheDocument();
+    expect(screen.getByLabelText('Change the length of Qualifying')).toBeInTheDocument();
+  });
+
+  it('shows the open block with its time range', () => {
+    setup(false, 0, <div>Editor</div>);
+
+    expect(screen.getByText('09:00 to 10:00')).toBeInTheDocument();
   });
 
   it('changes a span by five minutes with the arrow keys on its edge', () => {

@@ -36,7 +36,7 @@ A class is in one group per span. Choosing another group in the **Classes by spa
 
 ## Practice
 
-![A practice span open beside the timeline, with its Practice type](images/day-planner-practice-span.png)
+![A practice span opened in place in the timeline, with its Practice type](images/day-planner-practice-span.png)
 
 A practice span has one button, **Practice**, and its **Practice type** chooses what it is:
 
@@ -50,7 +50,7 @@ Add a **Break** for lunch or a track repair: it only takes time, so the estimate
 
 ## A span's target time
 
-A span's window is a target. The day's times are estimates: real heats stretch or shrink a span, and the **Day plan** panel in race control shows how far ahead or behind the plan the day is. The day is a timeline down the page, each span a block as tall as its window that says what is in it. Click a block to open its settings (beside the timeline on a wide window, inside the block on a narrow one). Drag a block's bottom edge to change its window, or type the minutes.
+A span's window is a target. The day's times are estimates: real heats stretch or shrink a span, and the **Day plan** panel in race control shows how far ahead or behind the plan the day is. The day is a timeline down the page, each span a block as tall as its window that says what is in it. Click a block to open its settings: the block grows downward to hold them and the spans below move down, so you stay in the timeline. One span is open at a time, and on a narrow window the others fold to one line meanwhile. Close it with **Close** or the Escape key. Drag a block's bottom edge to change its window, or type the minutes.
 
 **Estimate a span's length.** Open a qualifying, finals, practice or one-off span and press **Estimate**. It works out how long the span needs from the confirmed entries of its classes and their formats, and shows the working under the button, for example "14 entries, 3 heats a round × 3 rounds × 5 min = 45 min", with the gaps between races added. Heats per round come from the class's **Max cars per heat** (in its format's Qualifying settings, 6 unless you change it), with the same split the heat maker uses. Finals come from the format: Bump Up the entries over the grid size and its rounds of finals, Points Finals its finals (or cars per final) and the A final's extra legs, Shikabane its mains, Timed its one race. **Apply** puts the suggestion in the span's window; nothing changes until you do. It uses the plan as it is on screen, saved or not. Free practice and breaks have no estimate, since they last as long as you say. Tick **Auto** to keep a span's length up to date: it takes the suggestion now, and each time the planner opens it is worked out again, so a change in entries changes the window (save the plan to keep it). A span with no entries in its classes is left alone.
 

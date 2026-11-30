@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { DaySpanType } from '@/lib/adminApi';
@@ -41,11 +42,13 @@ interface Props {
   onOpen: (index: number | null) => void;
   onResize: (index: number, windowMinutes: number) => void;
   onMove: (from: number, to: number) => void;
-  /**
-   * Where the open span's editor goes: inside its own row (narrow windows) with every other block folded to one
-   * line. Left out on a wide window, where the page puts the editor beside the timeline and every block stays full.
-   */
+  /** The open span's editor, shown inside its own block so the timeline stays one column. */
   editor?: ReactNode;
+  /**
+   * Fold every block but the open one to a single line, to keep the page short on a narrow window. On a wide one the
+   * other blocks keep their full size, so the day still reads to scale around the open span.
+   */
+  foldOthers?: boolean;
 }
 
 /** A resize in progress: which span, where the pointer was, and its window then. */
@@ -65,7 +68,7 @@ interface ResizeDrag {
  * turning into a scroll) to it and nothing is left listening afterwards.
  */
 export function DayTimeline({
-  spans, summaries, startMinute, readOnly, openIndex, onOpen, onResize, onMove, editor,
+  spans, summaries, startMinute, readOnly, openIndex, onOpen, onResize, onMove, editor, foldOthers = true,
 }: Props) {
   const resizeRef = useRef<ResizeDrag | null>(null);
   const [resizing, setResizing] = useState(false);
@@ -73,7 +76,7 @@ export function DayTimeline({
   const [dropOn, setDropOn] = useState<number | null>(null);
   // Each span's start: the day's start plus the windows before it
   const starts = spans.map((_, i) => startMinute + spans.slice(0, i).reduce((sum, s) => sum + s.windowMinutes, 0));
-  const folded = editor !== undefined && openIndex !== null;
+  const folded = foldOthers && editor !== undefined && openIndex !== null;
 
   const setWindow = (index: number, minutes: number) => {
     const next = Math.min(MAX_SPAN_MINUTES, Math.max(MIN_SPAN_MINUTES, minutes));
@@ -181,7 +184,13 @@ export function DayTimeline({
                   onKeyDown={e => { if (e.key === 'Escape') onOpen(null); }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <b>{label}</b>
+                    <span className="flex items-center gap-1">
+                      <ChevronDown className="h-4 w-4" aria-hidden />
+                      <b>{label}</b>
+                      <span className="text-xs text-muted-foreground">
+                        {formatMinute(starts[index])} to {formatMinute(starts[index] + span.windowMinutes)}
+                      </span>
+                    </span>
                     <button type="button" className="text-xs underline" onClick={() => onOpen(null)}>Close</button>
                   </div>
                   {editor}
@@ -197,7 +206,10 @@ export function DayTimeline({
                   onKeyDown={e => keyBlock(e, index)}
                   className={cn('min-w-0', mini && 'flex flex-wrap items-baseline gap-x-2')}
                 >
-                  <div className="truncate font-medium">{label}</div>
+                  <div className="flex items-center gap-1 truncate font-medium">
+                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="truncate">{label}</span>
+                  </div>
                   <div id={`span-summary-${index}`} className="min-w-0">
                     {summary?.classes && <div className="truncate">{summary.classes}</div>}
                     {!mini && summary?.rules && <div className="truncate text-xs text-muted-foreground">{summary.rules}</div>}

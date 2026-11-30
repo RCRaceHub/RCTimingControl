@@ -21,14 +21,13 @@ import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
-import { cn } from '@/lib/utils';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { MeetingOverview } from './MeetingOverview';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan, spanLabel } from './dayPlanTimes';
+import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -65,7 +64,7 @@ export default function DayPlannerPage() {
   const [dayIndex, setDayIndex] = useState(0);
   // The span whose editor is open, in the shown day; null when none is
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  // On a wide window the editor sits beside the timeline, on a narrow one inside the block
+  // The open span grows in place; on a narrow window the other spans fold to one line meanwhile
   const wide = useMediaQuery('(min-width: 1024px)');
   const saved = plan.data && plan.data.days.length > 0 ? plan.data.days : [EMPTY_DAY];
   const days = edited ?? saved;
@@ -289,43 +288,26 @@ export default function DayPlannerPage() {
         </CardContent>
       </Card>
 
-      <div className={cn('gap-4', wide && openSpan !== null ? 'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start' : 'space-y-3')}>
-        <div className="space-y-3">
-          {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
-          {day.spans.length > 0 && (
-            <DayTimeline
-              spans={day.spans}
-              summaries={summaries}
-              startMinute={day.startMinute}
-              readOnly={readOnly}
-              openIndex={openSpan}
-              onOpen={setOpenIndex}
-              onResize={(spanIndex, windowMinutes) => changeDay({
-                spans: resizeSpan(day.spans, spanIndex, windowMinutes).map((s, i) => (i === spanIndex ? { ...s, autoLength: false } : s)),
-              }, true)}
-              onMove={(from, to) => {
-                changeDay({ spans: moveSpanTo(day.spans, from, to) });
-                setOpenIndex(null);
-              }}
-              editor={!wide && openSpan !== null ? editor : undefined}
-            />
-          )}
-        </div>
-        {wide && openSpan !== null && (
-          <Card className="sticky top-4">
-            <CardContent className="space-y-3 pt-6">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <b>{spanLabel(day.spans[openSpan])}</b>
-                  <span className="ml-2 text-sm text-muted-foreground">
-                    {formatMinute(layout.spans[openSpan].start)} to {formatMinute(layout.spans[openSpan].end)}
-                  </span>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => setOpenIndex(null)}>Close</Button>
-              </div>
-              {editor}
-            </CardContent>
-          </Card>
+      <div className="space-y-3">
+        {day.spans.length === 0 && <p className="text-muted-foreground">No spans yet. Add one below.</p>}
+        {day.spans.length > 0 && (
+          <DayTimeline
+            spans={day.spans}
+            summaries={summaries}
+            startMinute={day.startMinute}
+            readOnly={readOnly}
+            openIndex={openSpan}
+            onOpen={setOpenIndex}
+            onResize={(spanIndex, windowMinutes) => changeDay({
+              spans: resizeSpan(day.spans, spanIndex, windowMinutes).map((s, i) => (i === spanIndex ? { ...s, autoLength: false } : s)),
+            }, true)}
+            onMove={(from, to) => {
+              changeDay({ spans: moveSpanTo(day.spans, from, to) });
+              setOpenIndex(null);
+            }}
+            editor={openSpan !== null ? editor : undefined}
+            foldOthers={!wide}
+          />
         )}
       </div>
 

@@ -97,7 +97,7 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
       </div>
 
       {span.type !== 'FREE_PRACTICE' && span.type !== 'BREAK' && (
-        <div className="space-y-2 rounded-md border bg-muted/40 p-3" data-testid="span-estimate">
+        <div className="space-y-2 rounded-md border bg-background p-3" data-testid="span-estimate">
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="outline" disabled={estimating} onClick={() => onEstimate(false)}>Estimate</Button>
             <div className="flex items-center gap-2">
