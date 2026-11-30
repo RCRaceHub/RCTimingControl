@@ -494,7 +494,7 @@ public class BumpUpSeedingService {
             }
         }
         // The later legs of an A final run in legs take the grid the bump-ups have just filled
-        FinalLegs.syncGrids(raceRepository, raceEntryRepository, finishedRace.getEventClassId());
+        FinalLegs.copyToLaterLegs(raceRepository, raceEntryRepository, finishedRace.getEventClassId());
         if (!promoted.isEmpty()) {
             // Nobody asked for this: it follows a final finishing, so the system is the actor
             Long eventId = roundRepository.findById(nextFinal.getRoundId()).map(Round::getEventId).orElse(null);
