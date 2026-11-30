@@ -50,3 +50,11 @@ export function battleChasers(groups: BattleGroup[]): Map<number, BattleLink> {
   }
   return chasers;
 }
+
+/** The arrow that shows whether a battle's gap is closing, growing or holding; empty when the trend is unknown. */
+export const TREND_ARROW: Record<BattleTrend, string> = { CLOSING: '▲', GROWING: '▼', HOLDING: '▬', UNKNOWN: '' };
+
+/** A gap as seconds to one decimal place, e.g. "0.8s". */
+export function fmtGap(ms: number): string {
+  return `${(ms / 1000).toFixed(1)}s`;
+}

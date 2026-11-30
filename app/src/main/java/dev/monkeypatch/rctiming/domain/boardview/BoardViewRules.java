@@ -24,15 +24,6 @@ final class BoardViewRules {
         return clean;
     }
 
-    /** The name without outer spaces. @throws IllegalArgumentException (400) if it is blank or over 255 characters */
-    static String cleanName(String name) {
-        String clean = name == null ? "" : name.strip();
-        if (clean.isEmpty() || clean.length() > 255) {
-            throw new IllegalArgumentException("The name must be between 1 and 255 characters");
-        }
-        return clean;
-    }
-
     /**
      * Checks the layout and returns the panels as they are stored: a live top panel always has a number of places
      * (ten when none is given) and the others none.

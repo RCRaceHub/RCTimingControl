@@ -78,8 +78,7 @@ public class HeatMoveService {
         }
         requirePending(source);
         requirePending(target);
-        raceEntryRepository.findByRaceIdAndEntryId(source.getId(), entryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));
+        raceEntryRepository.getByRaceIdAndEntryId(source.getId(), entryId);
         if (raceEntryRepository.findByRaceIdOrderByGridPosition(source.getId()).size() == 1) {
             throw new IllegalArgumentException(
                     "That is the only driver in the heat; abandon the heat instead of emptying it");
@@ -233,8 +232,7 @@ public class HeatMoveService {
      * the driver take the next free one there.
      */
     private void move(Long entryId, Race from, Race to) {
-        RaceEntry moving = raceEntryRepository.findByRaceIdAndEntryId(from.getId(), entryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + entryId + " is not in race " + from.getId()));
+        RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(from.getId(), entryId);
         if (raceEntryRepository.findByRaceIdAndEntryId(to.getId(), entryId).isPresent()) {
             throw new StateConflictException("The driver is already in heat " + to.getHeatNumber());
         }

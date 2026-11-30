@@ -253,8 +253,7 @@ public class FinalsLineupService {
             throw new IllegalArgumentException("Pick a different final to move the driver to");
         }
         requireEditableFinals(source, target);
-        RaceEntry moving = raceEntryRepository.findByRaceIdAndEntryId(source.getId(), entryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));
+        RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(source.getId(), entryId);
         if (raceEntryRepository.findByRaceIdAndEntryId(target.getId(), entryId).isPresent()) {
             throw new StateConflictException("The driver is already in final " + target.getFinalLetter());
         }
@@ -298,10 +297,8 @@ public class FinalsLineupService {
             throw new IllegalArgumentException("Pick two different drivers to swap");
         }
         requireEditableFinals(first, second);
-        RaceEntry a = raceEntryRepository.findByRaceIdAndEntryId(first.getId(), entryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));
-        RaceEntry b = raceEntryRepository.findByRaceIdAndEntryId(second.getId(), otherEntryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + otherEntryId + " is not in race " + otherRaceId));
+        RaceEntry a = raceEntryRepository.getByRaceIdAndEntryId(first.getId(), entryId);
+        RaceEntry b = raceEntryRepository.getByRaceIdAndEntryId(second.getId(), otherEntryId);
         if (a.isBumped() || b.isBumped()) {
             throw new StateConflictException("A driver bumped up into a final can't be swapped");
         }

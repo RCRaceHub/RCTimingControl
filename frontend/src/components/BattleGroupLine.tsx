@@ -1,16 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
-import type { BattleCar, BattleGroup, BattleLink } from '@/lib/battles';
+import { fmtGap, TREND_ARROW, type BattleCar, type BattleGroup, type BattleLink } from '@/lib/battles';
 import { cn } from '@/lib/utils';
 
-/** The gap as seconds to one decimal place, e.g. "0.8s". */
-function fmtGap(ms: number): string {
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
 const TREND_TEXT = {
-  CLOSING: { arrow: '▲', label: 'closing', className: 'text-success' },
-  GROWING: { arrow: '▼', label: 'pulling away', className: 'text-destructive' },
-  HOLDING: { arrow: '▬', label: 'holding', className: 'text-muted-foreground' },
+  CLOSING: { arrow: TREND_ARROW.CLOSING, label: 'closing', className: 'text-success' },
+  GROWING: { arrow: TREND_ARROW.GROWING, label: 'pulling away', className: 'text-destructive' },
+  HOLDING: { arrow: TREND_ARROW.HOLDING, label: 'holding', className: 'text-muted-foreground' },
 } as const;
 
 /** What one link of a battle says in words, for the screen reader and the hover text. */

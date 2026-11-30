@@ -236,8 +236,7 @@ public class RaceControlService {
     @ReadTransaction
     public void featureDriver(long raceId, long entryId) {
         raceRepository.requireExists(raceId);
-        raceEntryRepository.findByRaceIdAndEntryId(raceId, entryId)
-                .orElseThrow(() -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));
+        raceEntryRepository.getByRaceIdAndEntryId(raceId, entryId);
         hub.broadcastFeaturedDriver(raceId, entryId);
     }
 

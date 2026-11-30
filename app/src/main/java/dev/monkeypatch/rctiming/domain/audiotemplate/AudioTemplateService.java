@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.audiotemplate;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
@@ -105,10 +106,8 @@ public class AudioTemplateService {
     }
 
     private String uniqueName(String name, Long ownId) {
-        String clean = name == null ? "" : name.strip();
-        if (clean.isEmpty() || clean.length() > MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException("The name must be between 1 and " + MAX_NAME_LENGTH + " characters");
-        }
+        String clean = Text.requireName(name, MAX_NAME_LENGTH,
+                "The name must be between 1 and " + MAX_NAME_LENGTH + " characters");
         repository.findByName(clean).filter(other -> !other.getId().equals(ownId)).ifPresent(other -> {
             throw new StateConflictException("There is already an audio template called " + other.getName());
         });

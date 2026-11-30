@@ -9,12 +9,7 @@ import { useBoardViewMutations, useBoardViews } from '@/hooks/admin/useAdminBoar
 import { NEW_BOARD_VIEW, PANEL_TYPES, type BoardView, type BoardViewInput } from '@/lib/boardViewsApi';
 import { BoardViewDialog } from './BoardViewDialog';
 import { QueryError } from '@/components/QueryError';
-
-/** The server's explanation of a refused request (its problem detail), else the fallback. */
-function reason(error: unknown, fallback: string): string {
-  const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-  return detail ?? fallback;
-}
+import { getApiErrorMessage } from '@/lib/errors';
 
 type DialogState = { mode: 'create' } | { mode: 'edit'; view: BoardView };
 
@@ -39,7 +34,7 @@ export default function BoardViewsPage() {
       }
       setDialog(null);
     } catch (e) {
-      toast.error(reason(e, 'Could not save the custom view. Try again.'));
+      toast.error(getApiErrorMessage(e, 'Could not save the custom view. Try again.'));
     }
   }
 
@@ -55,7 +50,7 @@ export default function BoardViewsPage() {
       await m.remove.mutateAsync(view.id);
       toast.success('Custom view deleted');
     } catch (e) {
-      toast.error(reason(e, 'Could not delete the custom view.'));
+      toast.error(getApiErrorMessage(e, 'Could not delete the custom view.'));
     }
   }
 

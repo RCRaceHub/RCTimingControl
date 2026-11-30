@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
 import dev.monkeypatch.rctiming.domain.ExternalSources;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
@@ -135,7 +136,7 @@ public class RaceHubImportService {
         }
         String source = sourceOf(export);
         boolean fromRaceHub = ExternalSources.RACEHUB.equals(source);
-        String racehubEventId = !fromRaceHub || export.event() == null ? null : blankToNull(export.event().id());
+        String racehubEventId = !fromRaceHub || export.event() == null ? null : Text.blankToNull(export.event().id());
 
         List<String> errors = new ArrayList<>();
         // Another system's event id means nothing to RaceHub, so only a RaceHub file links the event
@@ -211,14 +212,14 @@ public class RaceHubImportService {
      * names no format.
      */
     private RaceHubImportResult.RaceFormat raceFormatOf(RaceHubEntryExport export) {
-        if (export.event() == null || blankToNull(export.event().raceFormatId()) == null) {
+        if (export.event() == null || Text.blankToNull(export.event().raceFormatId()) == null) {
             return null;
         }
         String id = export.event().raceFormatId().strip();
         Long templateId = formatLinkRepository.findByFormatKey(id).map(RaceHubFormatLink::getTemplateId).orElse(null);
         Long dayTemplateId = dayTemplateLinkRepository.findByFormatKey(id)
                 .map(RaceHubDayTemplateLink::getDayTemplateId).orElse(null);
-        return new RaceHubImportResult.RaceFormat(id, blankToNull(export.event().raceFormatName()), templateId,
+        return new RaceHubImportResult.RaceFormat(id, Text.blankToNull(export.event().raceFormatName()), templateId,
                 dayTemplateId);
     }
 
@@ -425,7 +426,7 @@ public class RaceHubImportService {
      */
     private void checkBrcaShared(ExportEntry row, String name, String source, Map<String, BrcaHolder> brcaHolders,
                                  Set<String> checked, List<String> errors, List<String> warnings) {
-        String brca = blankToNull(row.brcaNumber());
+        String brca = Text.blankToNull(row.brcaNumber());
         if (brca == null || !checked.add(row.driverProfileId())) {
             return;
         }
@@ -574,8 +575,8 @@ public class RaceHubImportService {
         String name = row.driverDisplayName();
         String unnamed = ExternalSources.RACEHUB.equals(source) ? "RaceHub driver " : "Driver ";
         c.setDisplayName(name == null || name.isBlank() ? unnamed + row.driverProfileId() : name.trim());
-        c.setBrcaNumber(blankToNull(row.brcaNumber()));
-        c.setHomeClub(blankToNull(row.homeClub()));
+        c.setBrcaNumber(Text.blankToNull(row.brcaNumber()));
+        c.setHomeClub(Text.blankToNull(row.homeClub()));
         c = competitorRepository.save(c);
         competitors.put(row.driverProfileId(), c);
         return c;
@@ -583,24 +584,20 @@ public class RaceHubImportService {
 
     /** The entry's primary number. With only a secondary given, that becomes the primary. */
     private static String primaryOf(ExportEntry row) {
-        String primary = blankToNull(row.primaryTransponder());
+        String primary = Text.blankToNull(row.primaryTransponder());
         if (primary != null) {
             return primary;
         }
-        String secondary = blankToNull(row.secondaryTransponder());
+        String secondary = Text.blankToNull(row.secondaryTransponder());
         return secondary != null ? secondary : "";
     }
 
     private static String secondaryOf(ExportEntry row) {
-        return blankToNull(row.primaryTransponder()) == null ? null : blankToNull(row.secondaryTransponder());
+        return Text.blankToNull(row.primaryTransponder()) == null ? null : Text.blankToNull(row.secondaryTransponder());
     }
 
     private static boolean isBlank(String s) {
         return s == null || s.isBlank();
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private record Planned(ExportEntry row, Action action, Entry existing, Long eventClassId, Transponders transponders) {}

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.csvimport;
 
+import dev.monkeypatch.rctiming.domain.Text;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import dev.monkeypatch.rctiming.domain.ExternalSources;
@@ -303,10 +304,10 @@ public class CsvImportService {
                 && !competitor.getDisplayName().equals(row.name())) {
             changes.add(new Change("Name", competitor.getDisplayName(), row.name()));
         }
-        if (!Objects.equals(blankToNull(existing.getTransponderNumberSnapshot()), blankToNull(primaryOf(row)))) {
+        if (!Objects.equals(Text.blankToNull(existing.getTransponderNumberSnapshot()), Text.blankToNull(primaryOf(row)))) {
             changes.add(new Change("Transponder", existing.getTransponderNumberSnapshot(), primaryOf(row)));
         }
-        if (!Objects.equals(blankToNull(existing.getSecondaryTransponderNumber()), secondaryOf(row))) {
+        if (!Objects.equals(Text.blankToNull(existing.getSecondaryTransponderNumber()), secondaryOf(row))) {
             changes.add(new Change("Second transponder", existing.getSecondaryTransponderNumber(), secondaryOf(row)));
         }
         return changes;
@@ -416,10 +417,6 @@ public class CsvImportService {
 
     private static String text(Long number) {
         return number == null ? null : number.toString();
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     /**

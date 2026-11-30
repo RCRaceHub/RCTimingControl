@@ -49,7 +49,7 @@ public class RacingClassService {
     /** A racing class; a 404 if there is none. */
     @ReadTransaction
     public RacingClass findById(Long id) {
-        return getRacingClassOrThrow(id);
+        return racingClassRepository.getOrThrow(id);
     }
 
     /** Adds a class ({@code colour} is {@code #rrggbb} or blank for none) and records {@code CLASS_CREATED}. */
@@ -67,7 +67,7 @@ public class RacingClassService {
 
     /** Renames, re-describes or recolours a class and records {@code CLASS_UPDATED}; a 404 if there is none. */
     public RacingClass update(Actor actor, Long id, String name, String description, String colour) {
-        RacingClass racingClass = getRacingClassOrThrow(id);
+        RacingClass racingClass = racingClassRepository.getOrThrow(id);
         Map<String, Object> before = values(racingClass);
         racingClass.setName(name);
         racingClass.setDescription(description);
@@ -81,7 +81,7 @@ public class RacingClassService {
 
     /** Removes a class and records {@code CLASS_DELETED}; a 404 if there is none. */
     public void delete(Actor actor, Long id) {
-        RacingClass racingClass = getRacingClassOrThrow(id);
+        RacingClass racingClass = racingClassRepository.getOrThrow(id);
         racingClassRepository.deleteById(id);
         audit.entry(actor, "CLASS_DELETED").entity("racing_class", id)
                 .summary("Removed the class " + racingClass.getName())
@@ -98,9 +98,5 @@ public class RacingClassService {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private RacingClass getRacingClassOrThrow(Long id) {
-        return racingClassRepository.getOrThrow(id);
     }
 }

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.setup;
 
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService.ClubDetails;
@@ -57,8 +58,8 @@ public class ProvisioningService {
                             + "the decoder address is kept in the club profile");
         }
         int port = decoder.port() == null ? 5100 : decoder.port();
-        String protocol = blankToNull(decoder.protocol()) == null ? "RC4" : decoder.protocol().strip();
-        String timezone = blankToNull(club.timezone()) == null ? "UTC" : club.timezone().strip();
+        String protocol = Text.blankToNull(decoder.protocol()) == null ? "RC4" : decoder.protocol().strip();
+        String timezone = Text.blankToNull(club.timezone()) == null ? "UTC" : club.timezone().strip();
         if (hasDecoder && (port < 1 || port > 65535)) {
             throw new IllegalStateException("rctiming.provisioning.decoder.port must be 1 to 65535");
         }
@@ -77,7 +78,7 @@ public class ProvisioningService {
                 admin.firstName().strip(), admin.lastName().strip());
         if (hasClub) {
             clubProfileService.createOrUpdateProfile(ACTOR, new ClubDetails(club.name().strip(),
-                    blankToNull(club.email()), blankToNull(club.phone()), blankToNull(club.websiteUrl()),
+                    Text.blankToNull(club.email()), Text.blankToNull(club.phone()), Text.blankToNull(club.websiteUrl()),
                     null, null, timezone));
         }
         if (hasDecoder) {
@@ -90,9 +91,5 @@ public class ProvisioningService {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException(setting + " is needed when rctiming.provisioning.admin.email is set");
         }
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }

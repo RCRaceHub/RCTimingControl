@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.overlaytheme;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
@@ -144,10 +145,7 @@ public class OverlayThemeService {
     }
 
     private void fill(OverlayTheme theme, String name, JsonNode design) {
-        String clean = name == null ? "" : name.trim();
-        if (clean.isEmpty() || clean.length() > 100) {
-            throw new IllegalArgumentException("A theme needs a name of up to 100 characters");
-        }
+        String clean = Text.requireName(name, 100, "A theme needs a name of up to 100 characters");
         if (design == null || !design.isObject()) {
             throw new IllegalArgumentException("A theme's design must be a JSON object");
         }

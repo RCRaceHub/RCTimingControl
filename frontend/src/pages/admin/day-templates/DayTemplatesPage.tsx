@@ -27,12 +27,8 @@ import {
   useSaveDayTemplate,
   useUpdateDayTemplate,
 } from '@/hooks/admin/useAdminDayTemplates';
-import { getApiErrorData } from '@/lib/errors';
+import { getApiErrorMessage } from '@/lib/errors';
 import type { AdminEventListDto, DayTemplateDto } from '@/lib/adminApi';
-
-function errorText(error: unknown, fallback: string) {
-  return getApiErrorData(error)?.detail ?? fallback;
-}
 
 /** A plain select of events, for saving from and applying to. */
 function EventSelect({ id, events, value, onChange }: {
@@ -112,7 +108,7 @@ export default function DayTemplatesPage() {
           setSaveDescription('');
           setSaveEventId(null);
         },
-        onError: e => toast.error(errorText(e, 'Could not save the day template.')),
+        onError: e => toast.error(getApiErrorMessage(e, 'Could not save the day template.')),
       },
     );
   }
@@ -127,7 +123,7 @@ export default function DayTemplatesPage() {
         setApplyTarget(null);
         setApplyEventId(null);
       },
-      onError: e => toast.error(errorText(e, 'Could not start the plan from the template.')),
+      onError: e => toast.error(getApiErrorMessage(e, 'Could not start the plan from the template.')),
     });
   }
 
@@ -137,7 +133,7 @@ export default function DayTemplatesPage() {
       { id: renameTarget.id, name: renameName.trim(), description: renameDescription.trim() || undefined },
       {
         onSuccess: () => { toast.success('Day template changed'); setRenameTarget(null); },
-        onError: e => toast.error(errorText(e, 'Could not change the day template.')),
+        onError: e => toast.error(getApiErrorMessage(e, 'Could not change the day template.')),
       },
     );
   }
@@ -152,7 +148,7 @@ export default function DayTemplatesPage() {
     if (!confirmed) return;
     remove.mutate(t.id, {
       onSuccess: () => toast.success('Day template deleted'),
-      onError: e => toast.error(errorText(e, 'Could not delete the day template.')),
+      onError: e => toast.error(getApiErrorMessage(e, 'Could not delete the day template.')),
     });
   }
 

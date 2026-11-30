@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.boardview;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
@@ -108,7 +109,7 @@ public class BoardViewService {
         });
         List<BoardPanel> checked = BoardViewRules.validate(columns, panels);
         view.setSlug(cleanSlug);
-        view.setName(BoardViewRules.cleanName(name));
+        view.setName(Text.requireName(name, 255, "The name must be between 1 and 255 characters"));
         view.setColumns(columns);
         try {
             view.setPanels(json.writeValueAsString(checked));
