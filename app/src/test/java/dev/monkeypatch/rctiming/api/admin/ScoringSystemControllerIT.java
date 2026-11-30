@@ -62,12 +62,17 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
     @Test
     void theBuiltInsAreListedByKindAndLocked() {
         List<Map<String, Object>> race = list("?kind=RACE");
-        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road");
+        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road", "ROAR electric");
         assertThat(race).allSatisfy(m -> assertThat(m.get("kind")).isEqualTo("RACE"));
         Map<String, Object> brca = race.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat(brca.get("builtIn")).isEqualTo(true);
         assertThat(((Map<?, ?>) brca.get("config")).get("type")).isEqualTo("BRCA");
         assertThat(((Map<?, ?>) brca.get("config")).get("finalLegs")).isEqualTo(3);
+        assertThat(((Map<?, ?>) brca.get("config")).get("winnerScoresZeroInQualifying")).isEqualTo(true);
+        assertThat(((Map<?, ?>) brca.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(false);
+        Map<String, Object> roar = race.stream().filter(m -> "ROAR electric".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat(((Map<?, ?>) roar.get("config")).get("type")).isEqualTo("ROAR");
+        assertThat(((Map<?, ?>) roar.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(true);
 
         List<Map<String, Object>> champ = list("?kind=CHAMPIONSHIP");
         Map<String, Object> champBrca = champ.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();

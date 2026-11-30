@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.query.championship;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.competitor.CategoryTags;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
@@ -537,9 +538,11 @@ public class ChampionshipStandingsQuery {
             }
             runs.add(legRuns);
         }
-        int legsCounted = eventClassRepository.findById(eventClassId).map(raceFormatService::legsCounted).orElse(0);
+        EventClass legClass = eventClassRepository.findById(eventClassId).orElse(null);
+        int legsCounted = legClass == null ? 0 : raceFormatService.legsCounted(legClass);
+        boolean zeroWinner = legClass != null && raceFormatService.winnerScoresZeroInLegs(legClass);
         List<ResultSnapshotDto.ResultRow> rows = new ArrayList<>();
-        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted)) {
+        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted, zeroWinner)) {
             ResultSnapshotDto.ResultRow row = sample.get(standing.entryId());
             rows.add(new ResultSnapshotDto.ResultRow(rows.size() + 1, standing.entryId(),
                     row == null ? null : row.competitorId(), row == null ? "" : row.driverName(),
