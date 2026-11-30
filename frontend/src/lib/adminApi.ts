@@ -1057,7 +1057,7 @@ export interface GeneratePreviewDto {
       heatSizes: number[];
     }[];
   }[];
-  checks: { kind: 'EMPTY_GROUP' | 'NO_ENTRIES' | 'SMALL_HEAT'; spanId: number; eventClassIds: number[] }[];
+  checks: { kind: 'EMPTY_GROUP' | 'NO_ENTRIES' | 'SMALL_HEAT' | 'NOTHING_TO_GENERATE'; spanId: number | null; eventClassIds: number[] }[];
 }
 
 /** An event's day plan with what is still missing from it, in words (#873). */

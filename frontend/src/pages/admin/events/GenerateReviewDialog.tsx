@@ -9,7 +9,7 @@ import {
 import { useGeneratePreview } from '@/hooks/admin/useAdminDayPlan';
 import { getApiErrorData } from '@/lib/errors';
 import type { DayPlanDayDto, GeneratePreviewDto } from '@/lib/adminApi';
-import { formatMinute, spanLabel } from './dayPlanTimes';
+import { formatMinute, layoutDay, spanLabel } from './dayPlanTimes';
 
 interface Props {
   eventId: number;
@@ -26,8 +26,9 @@ interface Props {
 
 const CHECK_TEXT: Record<GeneratePreviewDto['checks'][number]['kind'], (names: string) => string> = {
   EMPTY_GROUP: () => 'A group has no class, so it makes no heats.',
+  NOTHING_TO_GENERATE: () => 'No practice or qualifying span has a confirmed driver, so there are no heats to make.',
   NO_ENTRIES: names => `${names} ${names.includes(',') ? 'have' : 'has'} no confirmed driver, so no heats are made.`,
-  SMALL_HEAT: names => `${names} has a heat with very few cars. Raise the entries or the heat size if that is not wanted.`,
+  SMALL_HEAT: names => `${names} has a heat with very few cars. That may be all the class has entered.`,
 };
 
 /**
@@ -45,12 +46,11 @@ export function GenerateReviewDialog({ eventId, open, onOpenChange, days, eventC
   const nameOf = (id: number) => eventClasses.find(c => c.id === id)?.name ?? `Class ${id}`;
   const names = (ids: number[]) => ids.map(nameOf).join(', ');
   const data = preview.data;
-  const spanOf = (spanId: number) => {
+  const spanOf = (spanId: number | null) => {
     for (const [dayIndex, day] of days.entries()) {
-      let minute = day.startMinute;
-      for (const span of day.spans) {
-        if (span.id === spanId) return { span, dayIndex, start: minute };
-        minute += span.windowMinutes + Math.ceil(span.gapSeconds / 60);
+      const layout = layoutDay(day);
+      for (const [i, span] of day.spans.entries()) {
+        if (span.id === spanId) return { span, dayIndex, start: layout.spans[i].start };
       }
     }
     return null;
@@ -129,7 +129,7 @@ export function GenerateReviewDialog({ eventId, open, onOpenChange, days, eventC
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
             variant={data?.runOrderExists ? 'destructive' : 'default'}
-            disabled={!data || pending || data.spans.length === 0}
+            disabled={!data || pending || data.spans.length === 0 || data.checks.some(c => c.kind === 'NOTHING_TO_GENERATE')}
             onClick={() => onConfirm(!!data?.runOrderExists)}
           >
             {data?.runOrderExists ? 'Replace the run order' : 'Generate heats and finals'}

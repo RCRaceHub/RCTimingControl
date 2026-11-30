@@ -19,14 +19,15 @@ public record GeneratePreviewResponse(boolean runOrderExists, List<Span> spans, 
     public record Group(Long eventClassId, List<Long> eventClassIds, int rounds, StartType startType,
                         List<Integer> heatSizes) {}
 
-    /** Something worth a look: {@code kind} is EMPTY_GROUP, NO_ENTRIES or SMALL_HEAT. */
-    public record Check(String kind, Long spanId, List<Long> eventClassIds) {}
+    /** Something worth a look: {@code kind} names which; {@code spanId} is null for a whole-plan check. */
+    public record Check(PlannedRoundGenerator.CheckKind kind, Long spanId, List<Long> eventClassIds) {}
 
+    /** The response for a preview the generator worked out. */
     public static GeneratePreviewResponse from(PlannedRoundGenerator.Preview preview) {
         return new GeneratePreviewResponse(preview.runOrderExists(),
                 preview.spans().stream().map(s -> new Span(s.spanId(), s.groups().stream()
                         .map(g -> new Group(g.eventClassId(), g.eventClassIds(), g.rounds(), g.startType(), g.heatSizes()))
                         .toList())).toList(),
-                preview.checks().stream().map(c -> new Check(c.kind().name(), c.spanId(), c.eventClassIds())).toList());
+                preview.checks().stream().map(c -> new Check(c.kind(), c.spanId(), c.eventClassIds())).toList());
     }
 }

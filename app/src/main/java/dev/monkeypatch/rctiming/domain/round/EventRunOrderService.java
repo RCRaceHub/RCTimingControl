@@ -15,6 +15,7 @@ import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,7 +114,7 @@ public class EventRunOrderService {
      *
      * @throws StateConflictException (HTTP 409) when the day planner switch is off or the event has no plan
      */
-    @Transactional(readOnly = true)
+    @ReadTransaction
     public PlannedRoundGenerator.Preview previewFromPlan(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
         if (!experimental.get().dayPlanner()) {
             throw new StateConflictException("The day planner is switched off. An admin turns it on under "

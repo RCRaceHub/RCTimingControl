@@ -118,6 +118,35 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void previewHeatSizesMatchTheRacesGenerateMakes() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 9);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+        PlannedRoundGenerator.Preview preview = generator.preview(eventId, 4, 2);
+
+        generator.generate(eventId, 4, 2);
+
+        List<Integer> made = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .flatMap(r -> raceRepository.findByRoundIdOrderBySequenceInRound(r.getId()).stream())
+                .map(race -> raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId()).size()).toList();
+        assertThat(made).containsExactlyInAnyOrderElementsOf(preview.spans().get(0).groups().get(0).heatSizes());
+    }
+
+    @Test
+    void previewSaysThereIsNothingToGenerateWhenNoHeatSpanHasADriver() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+
+        assertThat(generator.preview(eventId, 4, 2).checks()).extracting(PlannedRoundGenerator.Check::kind)
+                .contains(PlannedRoundGenerator.CheckKind.NOTHING_TO_GENERATE);
+    }
+
+    @Test
     void previewFlagsAHeatSmallerThanTheFewestCarsWorthAHeatAndSaysWhenARunOrderExists() {
         Long eventId = newEvent();
         Long classId = newClassWithEntries(eventId, 2);

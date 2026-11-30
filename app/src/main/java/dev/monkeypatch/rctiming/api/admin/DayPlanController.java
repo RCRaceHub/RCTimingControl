@@ -3,8 +3,8 @@ package dev.monkeypatch.rctiming.api.admin;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanEstimateResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
-import dev.monkeypatch.rctiming.api.admin.dto.GeneratePreviewResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
+import dev.monkeypatch.rctiming.api.admin.dto.GeneratePreviewResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
@@ -113,9 +113,8 @@ public class DayPlanController {
     @AnyOfficial
     public GeneratePreviewResponse generatePreview(@PathVariable Long eventId,
                                                    @RequestBody @Valid GenerateFromPlanRequest request) {
-        int min = request.minCarsPerHeat() != null ? request.minCarsPerHeat()
-                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
-        return GeneratePreviewResponse.from(runOrder.previewFromPlan(eventId, request.maxCarsPerHeat(), min));
+        return GeneratePreviewResponse.from(runOrder.previewFromPlan(eventId, request.maxCarsPerHeat(),
+                minCars(request)));
     }
 
     /**
@@ -132,9 +131,13 @@ public class DayPlanController {
     }
 
     private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {
-        int min = request.minCarsPerHeat() != null ? request.minCarsPerHeat()
-                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
         return new GenerateFromPlanResponse(runOrder.generateFromPlan(CurrentOfficial.actor(), eventId,
-                request.maxCarsPerHeat(), min, replace));
+                request.maxCarsPerHeat(), minCars(request), replace));
+    }
+
+    /** The request's fewest cars worth a heat, or the generator's default, so preview and generate agree. */
+    private static int minCars(GenerateFromPlanRequest request) {
+        return request.minCarsPerHeat() != null ? request.minCarsPerHeat()
+                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
     }
 }

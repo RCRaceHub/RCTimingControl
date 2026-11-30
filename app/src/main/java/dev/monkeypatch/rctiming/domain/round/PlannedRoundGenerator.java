@@ -197,8 +197,8 @@ public class PlannedRoundGenerator {
      * have finals, and the things worth a look before creating them. Unlike {@code generate} it does not refuse an
      * event that already has a run order (the screen offers Replace then) or one with no driver anywhere.
      *
-     * <p>Read only: it runs in the caller's read transaction on the write connection's view, saves nothing and does
-     * not copy group rules onto classes.
+     * <p>Read only: it saves nothing and does not copy group rules onto classes. It joins the caller's transaction,
+     * which is a read-pool one when it comes through {@code EventRunOrderService.previewFromPlan}.
      *
      * @param eventId        the event whose saved plan to use
      * @param maxCarsPerHeat as for {@link #generate}
@@ -206,7 +206,6 @@ public class PlannedRoundGenerator {
      * @throws IllegalArgumentException (HTTP 400) when a heat size is below 1
      * @throws StateConflictException (HTTP 409) when the event has no plan, or a mixed group has a driver in two classes
      */
-    @Transactional(readOnly = true)
     public Preview preview(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
         if ((maxCarsPerHeat != null && maxCarsPerHeat < 1) || minCarsPerHeat < 1) {
             throw new IllegalArgumentException("Heat sizes must be at least 1 car");
@@ -222,7 +221,9 @@ public class PlannedRoundGenerator {
                 Long spanId = span.span().getId();
                 if (span.span().getSpanType() == SpanType.FINALS) {
                     List<Long> classIds = finalsFor(span).classIds();
-                    spans.add(new SpanPreview(spanId, List.of(new GroupPreview(null, classIds, 0, null, List.of()))));
+                    if (!classIds.isEmpty()) {
+                        spans.add(new SpanPreview(spanId, List.of(new GroupPreview(null, classIds, 0, null, List.of()))));
+                    }
                     continue;
                 }
                 if (roundType(span.span().getSpanType()) == null) {
@@ -247,8 +248,14 @@ public class PlannedRoundGenerator {
                         checks.add(new Check(CheckKind.NO_ENTRIES, spanId, empty));
                     }
                 }
-                spans.add(new SpanPreview(spanId, groups));
+                if (!groups.isEmpty()) {
+                    spans.add(new SpanPreview(spanId, groups));
+                }
             }
+        }
+        if (spans.stream().noneMatch(span -> span.groups().stream().anyMatch(g -> !g.heatSizes().isEmpty()))) {
+            // generate refuses this with a 409, so the review says so instead of offering a button that fails
+            checks.add(new Check(CheckKind.NOTHING_TO_GENERATE, null, List.of()));
         }
         return new Preview(roundRepository.existsByEventId(eventId), spans, checks);
     }
@@ -276,7 +283,9 @@ public class PlannedRoundGenerator {
         /** Classes in a heat span with no confirmed driver, so they get no heats. */
         NO_ENTRIES,
         /** A heat with fewer cars than the fewest worth a heat of their own. */
-        SMALL_HEAT
+        SMALL_HEAT,
+        /** No heat span has a driver in it, so generating is refused. */
+        NOTHING_TO_GENERATE
     }
 
     /**
