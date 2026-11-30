@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.domain.user;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 import java.util.HashSet;
@@ -12,7 +12,7 @@ import java.util.Set;
  * user by {@link UserRepository}. Only an email and a password hash are kept: no racer logins exist (L10, #18). Never
  * delete one, since audit rows point at it; an admin disables the account instead.
  */
-public class User implements CreatedAt, UpdatedAt, Identified {
+public class User implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
 

@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.screens;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
 import java.time.Instant;
@@ -10,7 +10,7 @@ import java.time.Instant;
  * A saved playlist (table {@code display_playlists}): an ordered list of pages with a dwell time and a label each,
  * pushed to one or more screens (#708). The items are kept as JSON text; {@link ScreenService} reads and writes them.
  */
-public class ScreenPlaylist implements CreatedAt, UpdatedAt, Identified {
+public class ScreenPlaylist implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

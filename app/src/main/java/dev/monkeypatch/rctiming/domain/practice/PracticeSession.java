@@ -2,7 +2,7 @@ package dev.monkeypatch.rctiming.domain.practice;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 
@@ -11,7 +11,7 @@ import java.time.Instant;
  * it is {@link PracticeStatus#RUNNING}, whether or not it is entered in an event. {@code eventId} is null for a
  * standalone session. {@code bestLapN} is how many consecutive laps the best average is taken over.
  */
-public class PracticeSession implements CreatedAt, UpdatedAt, Identified {
+public class PracticeSession implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
 

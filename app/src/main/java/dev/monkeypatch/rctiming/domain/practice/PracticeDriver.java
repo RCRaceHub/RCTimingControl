@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.domain.practice;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import java.time.Instant;
 
 /**
@@ -9,7 +9,7 @@ import java.time.Instant;
  * official names a transponder as a competitor for the session; a transponder is named once per session. Moves to
  * another competitor when two are merged.
  */
-public class PracticeDriver implements CreatedAt, Identified {
+public class PracticeDriver implements InsertOnlyCreatedAt, Identified {
 
     private Long id;
 

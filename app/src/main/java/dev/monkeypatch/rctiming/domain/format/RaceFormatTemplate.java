@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.domain.format;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 
@@ -10,7 +10,7 @@ import java.time.Instant;
  * RaceFormatConfig} stored as JSON text. A template is only a starting point: a class copies it when it is added to an
  * event, so changing or deleting a template does not affect events already set up (FORMAT-06).
  */
-public class RaceFormatTemplate implements CreatedAt, UpdatedAt, Identified {
+public class RaceFormatTemplate implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

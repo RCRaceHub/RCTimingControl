@@ -3,8 +3,10 @@ package dev.monkeypatch.rctiming.domain.user;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.OfficialAuditLogRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.OfficialAuditLog.OFFICIAL_AUDIT_LOG;
 
@@ -17,6 +19,11 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
 
     public OfficialAuditLogRepository(DSLContext dsl) {
         super(dsl, OFFICIAL_AUDIT_LOG, OFFICIAL_AUDIT_LOG.ID);
+    }
+
+    @Override
+    protected List<Field<?>> insertOnly() {
+        return List.of(OFFICIAL_AUDIT_LOG.CREATED_AT);
     }
 
     @Override
@@ -33,4 +40,5 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
         r.setDetail(a.getDetail());
         r.setCreatedAt(a.getCreatedAt());
     }
+
 }

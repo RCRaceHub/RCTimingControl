@@ -2,7 +2,7 @@ package dev.monkeypatch.rctiming.domain.audiotemplate;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
 import java.time.Instant;
@@ -12,7 +12,7 @@ import java.time.Instant;
  * such as "BRCA meeting", "Club night" or "Practice". The copy never holds the club's own sound files; applying a
  * template leaves those as they are.
  */
-public class AudioTemplate implements CreatedAt, UpdatedAt, Identified {
+public class AudioTemplate implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

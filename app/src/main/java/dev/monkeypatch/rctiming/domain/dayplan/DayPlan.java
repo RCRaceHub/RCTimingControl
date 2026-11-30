@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
 import java.time.Instant;
@@ -10,7 +10,7 @@ import java.time.Instant;
  * One day of an event's plan (table {@code day_plans}, #870): the day number, an optional calendar date and the
  * minute of the day the first span starts. A one-day event has one plan. Its spans are {@link DaySpan}s.
  */
-public class DayPlan implements CreatedAt, UpdatedAt, Identified {
+public class DayPlan implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private Long eventId;

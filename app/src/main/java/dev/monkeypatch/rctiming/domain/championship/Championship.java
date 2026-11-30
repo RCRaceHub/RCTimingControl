@@ -2,7 +2,7 @@ package dev.monkeypatch.rctiming.domain.championship;
 
 
 import dev.monkeypatch.rctiming.persistence.Identified;
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 
@@ -16,7 +16,7 @@ import java.time.Instant;
  * from Y" drop rule (null means unset, and a class may override them); {@code tqBonusPoints} and {@code
  * afinalWinnerBonusPoints} are added per driver, per class and per round after the drops.
  */
-public class Championship implements CreatedAt, UpdatedAt, Identified {
+public class Championship implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
 

@@ -57,13 +57,13 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
     }
 
     /**
-     * The table's {@code created_at} column when the entity is a {@link CreatedAt}, so an update never rewrites
-     * it. The entity class is read from the subclass's type arguments.
+     * The table's {@code created_at} column when the entity is an {@link InsertOnlyCreatedAt}, so an update never
+     * rewrites it. The entity class is read from the subclass's type arguments.
      */
     private List<Field<?>> createdAtColumn(Table<R> table) {
         Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(getClass(), JooqRepository.class);
-        Field<?> createdAt = table.field("created_at");
-        if (arguments == null || !CreatedAt.class.isAssignableFrom(arguments[0]) || createdAt == null) {
+        Field<?> createdAt = table.fieldStream().filter(field -> field.getName().equals("created_at")).findFirst().orElse(null);
+        if (arguments == null || !InsertOnlyCreatedAt.class.isAssignableFrom(arguments[0]) || createdAt == null) {
             return List.of();
         }
         return List.of(createdAt);
@@ -81,7 +81,7 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
     }
 
     /**
-     * Columns written on insert and never changed by an update. By default the creation time of a {@link CreatedAt}
+     * Columns written on insert and never changed by an update. By default the creation time of an {@link InsertOnlyCreatedAt}
      * entity; a subclass overrides this only for some other column.
      */
     protected List<Field<?>> insertOnly() {
