@@ -16,7 +16,12 @@ import java.util.Map;
 public record ExperimentalSettings(Map<String, Boolean> enabled) {
 
     public ExperimentalSettings {
-        enabled = enabled == null ? Map.of() : Map.copyOf(enabled);
+        // A null value in a hand-edited document reads as off rather than failing the whole read
+        Map<String, Boolean> kept = new java.util.HashMap<>();
+        if (enabled != null) {
+            enabled.forEach((key, on) -> kept.put(key, Boolean.TRUE.equals(on)));
+        }
+        enabled = Map.copyOf(kept);
     }
 
     /** Everything off, as on a club that has never opened the switch. */

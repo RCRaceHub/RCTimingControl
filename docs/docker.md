@@ -52,7 +52,7 @@ The demo has seven open events named `Demo: ...`, each with a field sized to sho
 | Demo: Shikabane heats and mains | Shikabane, 5 lap heats | 14 | A, B and C mains of 6, promotion and the zombie round |
 | Demo: Shikabane timed heats | Shikabane, 3 minute heats | 8 | Heats only, eliminations by hand |
 
-**Two-day meeting for the day planner.** The demo also has **Wyvern Spring Nationals** (5 and 6 December 2026): 2WD and 4WD buggy with twelve drivers each, and a saved two-day plan. Saturday has seeded practice, qualifying, a lunch break and the 2WD finals, and Sunday has the 4WD finals. The Day planner switch is already on. Open the event, press **Plan the day**, then **Review and generate** and confirm, and run it with the simulator. See [Setting up a day](setting-up-a-day.md).
+**Two-day meeting for the day planner.** The demo also has **Wyvern Spring Nationals** (5 and 6 December 2026): 2WD and 4WD buggy with twelve drivers each, and a saved two-day plan. Saturday has seeded practice, qualifying, a lunch break and the 2WD finals, and Sunday has the 4WD finals. Open the event, press **Plan the day**, then **Review and generate** and confirm, and run it with the simulator. See [Setting up a day](setting-up-a-day.md).
 
 **Single day with no plan.** **Club Night Practice and Race** (12 December 2026) has 2WD buggy and six drivers entered but no plan, so you can try planning a day from nothing: press **Plan the day**, add Qualifying and Finals, put the class in a group, save and generate. The end-to-end tests do exactly this.
 

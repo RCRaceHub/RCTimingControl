@@ -16,7 +16,7 @@ function tone(progress: DayProgressDto): string {
 /**
  * The day plan's progress at the top of race control (#882): the span being run and the one after it, how far ahead
  * of or behind the plan the day is, and when it now looks like finishing beside the plan's own end. Shows nothing for
- * an event with no day plan or while the experimental day planner switch is off, so a club that does not use the
+ * an event with no day plan, so a club that does not use the
  * planner sees no change.
  */
 export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventId: number; autoRunning: boolean; canControl: boolean }) {

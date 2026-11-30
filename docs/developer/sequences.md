@@ -541,7 +541,7 @@ sequenceDiagram
         AR->>UI: HELD, SPAN_HANDOVER, Confirm button
         UI->>AR: POST go (director confirms)
         AR->>AR: release, count down to the next heat
-    else autoAdvance on, same span, no plan or switch off
+    else autoAdvance on, same span, no plan
         SH-->>AR: no hold
         AR->>AR: count down after the usual gap
     end

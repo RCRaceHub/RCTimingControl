@@ -79,7 +79,7 @@ public class EventRunOrderService {
      * order that has not started is thrown away first, in the same transaction, so a refused plan leaves it as it was.
      *
      * @return the number of races made
-     * @throws StateConflictException (HTTP 409) when the day planner switch is off, the event already has a run order
+     * @throws StateConflictException (HTTP 409) when the event already has a run order
      *                                and {@code replace} is false, or the existing one has started
      */
     public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace) {
@@ -104,7 +104,7 @@ public class EventRunOrderService {
     /**
      * What {@link #generateFromPlan} would make, without making it: the planner's review screen (#885). Read only.
      *
-     * @throws StateConflictException (HTTP 409) when the day planner switch is off or the event has no plan
+     * @throws StateConflictException (HTTP 409) when the event has no plan
      */
     @ReadTransaction
     public PlannedRoundGenerator.Preview previewFromPlan(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {

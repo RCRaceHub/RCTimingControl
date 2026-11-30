@@ -247,34 +247,32 @@ export default function EventDetailPage() {
           </div>
         </div>
 
-        {(
-          <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" onClick={() => navigate(`/admin/events/${data.id}/planner`)}>
-              Plan the day
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" onClick={() => navigate(`/admin/events/${data.id}/planner`)}>
+            Plan the day
+          </Button>
+          {hasResults && <DownloadResultsButton eventId={id} />}
+          {canRunEvent && validNextStatuses.map(target => (
+            <Button
+              key={target}
+              variant={
+                isDestructiveTransition(target)
+                  ? 'destructive'
+                  : isSecondaryTransition(target)
+                  ? 'outline'
+                  : 'default'
+              }
+              size="sm"
+              disabled={transitionMutation.isPending}
+              onClick={() => requestTransition(target)}
+            >
+              {transitionMutation.isPending && (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              )}
+              {transitionLabelFor(target, data, transitionLabel)}
             </Button>
-            {hasResults && <DownloadResultsButton eventId={id} />}
-            {canRunEvent && validNextStatuses.map(target => (
-              <Button
-                key={target}
-                variant={
-                  isDestructiveTransition(target)
-                    ? 'destructive'
-                    : isSecondaryTransition(target)
-                    ? 'outline'
-                    : 'default'
-                }
-                size="sm"
-                disabled={transitionMutation.isPending}
-                onClick={() => requestTransition(target)}
-              >
-                {transitionMutation.isPending && (
-                  <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                )}
-                {transitionLabelFor(target, data, transitionLabel)}
-              </Button>
-            ))}
-          </div>
-        )}
+          ))}
+        </div>
       </div>
 
       <Tabs defaultValue={startTab}>

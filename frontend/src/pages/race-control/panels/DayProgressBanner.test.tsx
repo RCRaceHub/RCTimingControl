@@ -60,7 +60,7 @@ describe('DayProgressBanner', () => {
     expect(screen.getByTestId('day-progress-end')).toHaveTextContent('Estimated end 16:12 (plan 16:00)');
   });
 
-  it('shows nothing when the event has no day plan or the switch is off', async () => {
+  it('shows nothing when the event has no day plan', async () => {
     vi.mocked(getDayProgress).mockResolvedValue({ ...base, planned: false, spans: [] });
     renderBanner();
 

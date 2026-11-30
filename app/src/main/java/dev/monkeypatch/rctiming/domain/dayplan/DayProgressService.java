@@ -83,7 +83,7 @@ public class DayProgressService {
     public record RaceSpan(long spanId, String name, int dayNumber, List<Long> raceIds) {}
 
     /**
-     * The day's progress; {@code planned} is false when the switch is off or the event has no plan, and then the
+     * The day's progress; {@code planned} is false when the event has no plan, and then the
      * other fields are empty.
      *
      * @param behindMinutes     minutes behind the plan, negative when ahead

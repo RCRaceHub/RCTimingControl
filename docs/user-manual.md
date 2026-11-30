@@ -78,7 +78,7 @@ The times are estimates from the target windows.
 - **Run order by span.** The run order on the left is grouped under the name of the span each heat belongs to, such as Qualifying and Finals.
 - **Skip the rest of a span.** A race director or admin can press **Skip rest of <span>** in the Day plan panel. After a confirmation, every race of that span that has not yet been called to the grid is abandoned, and the day moves on (holding first if the span waits for you). Races on the grid, running or finished are left alone. Use it to cut qualifying short or drop a span altogether; an abandoned race can be restarted from its own page if you change your mind.
 
-Without a plan, or with the switch off, auto run and race control work exactly as before.
+Without a plan, auto run and race control work exactly as before.
 
 **Day templates** (while the Day planner is on, under **Day templates** in the admin menu): save an event's day plan as a template, then start another event's plan from it. A template keeps the days, spans, class groups, rounds and rules, and holds its classes by racing class, so it fits any event that enters those classes; classes the new event does not enter are left out, and classes the event enters that no group holds are for you to place. Starting a plan from a template replaces that event's whole plan with a copy, and editing or deleting a template never changes plans already made from it. A race director or admin saves, starts and renames; only an admin deletes. Template names are unique. It all works with no RaceHub.
 
