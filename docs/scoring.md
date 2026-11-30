@@ -114,7 +114,7 @@ In a low-points qualifying class the DNS car scores as a driver who did not run:
 ### Maximum race window
 
 A timed race ends when its clock runs out and each car takes the flag on its next crossing. A Points Finals format can
-also set a **max race window**, in seconds from the start of the race (from the last car's start in a stagger start).
+also set a **max race window**, counted from the start of the race (from the last car's start in a stagger start). The format editor takes it in minutes.
 BRCA uses 390 seconds, 6:30, for a 5 minute race. When the window is reached the race is finished, whatever the cars
 are doing, and a car that has not crossed the line to complete its last lap keeps the laps it completed (its lap in
 progress is not counted). Such a car is marked **DNF** beside its laps on the results (race control, the public results

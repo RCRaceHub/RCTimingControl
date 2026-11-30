@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { secondsToMinutesText } from '@/lib/minutes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -152,6 +154,45 @@ function NumField({
   );
 }
 
+/**
+ * A pause or window the format stores in seconds, shown and typed in minutes (decimals allowed, so 2.5 is
+ * 2 min 30 s) to match the day planner. The draft text is kept while typing so "2." is not cut short.
+ */
+function MinutesField({
+  label,
+  seconds,
+  onChange,
+  maxSeconds = 3600,
+}: {
+  label: string;
+  seconds: number;
+  onChange: (seconds: number) => void;
+  maxSeconds?: number;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs">{label}</Label>
+      <Input
+        type="number"
+        min={0}
+        max={maxSeconds / 60}
+        step="any"
+        value={draft ?? secondsToMinutesText(seconds)}
+        onChange={e => {
+          setDraft(e.target.value);
+          const minutes = Number(e.target.value);
+          if (e.target.value !== '' && Number.isFinite(minutes)) {
+            onChange(Math.round(Math.min(maxSeconds, Math.max(0, minutes * 60))));
+          }
+        }}
+        onBlur={() => setDraft(null)}
+        className="h-8"
+      />
+    </div>
+  );
+}
+
 function StartTypeField({
   label,
   value,
@@ -279,8 +320,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
-          {show('qualifyingGapSeconds') && <NumField label="Gap between qualifying races (s)" value={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', Math.min(3600, Math.max(0, v)))} />}
-          {show('finalsGapSeconds') && <NumField label="Gap between finals (s)" value={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', Math.min(3600, Math.max(0, v)))} />}
+          {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
+          {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />}
           {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
@@ -327,13 +368,13 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('finalDurationMinutes') && <NumField label="Final Duration (min)" value={value.finalDurationMinutes} onChange={v => patch('finalDurationMinutes', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
-          {show('qualifyingGapSeconds') && <NumField label="Gap between qualifying races (s)" value={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', Math.min(3600, Math.max(0, v)))} />}
-          {show('finalsGapSeconds') && <NumField label="Gap between finals (s)" value={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', Math.min(3600, Math.max(0, v)))} />}
+          {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
+          {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
           {show('bestHeatsCount') && <NumField label="Best Heats Count (0 = all)" value={value.bestHeatsCount ?? 0} onChange={v => patchScoring('bestHeatsCount', v)} />}
-          {show('maxRaceWindowSeconds') && <NumField label="Max Race Window (s, 0 = none)" value={value.maxRaceWindowSeconds ?? 0} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
+          {show('maxRaceWindowSeconds') && <MinutesField label="Max Race Window (min, 0 = none)" seconds={value.maxRaceWindowSeconds ?? 0} maxSeconds={Number.MAX_SAFE_INTEGER} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
           {show('carsPerFinal') && <NumField label="Cars per Final (0 = even split)" value={value.carsPerFinal ?? 0} onChange={v => patchScoring('carsPerFinal', v)} />}
           {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => patchScoring('finalLegs', v)} />}
           {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', v)} />}
@@ -375,8 +416,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('heatLaps') && <NumField label="Heat Laps (0 = timed)" value={value.heatLaps} onChange={v => patch('heatLaps', v)} />}
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min, if timed)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
-          {show('qualifyingGapSeconds') && <NumField label="Gap between qualifying races (s)" value={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', Math.min(3600, Math.max(0, v)))} />}
-          {show('finalsGapSeconds') && <NumField label="Gap between finals (s)" value={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', Math.min(3600, Math.max(0, v)))} />}
+          {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
+          {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
           {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Mains Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
