@@ -9,6 +9,7 @@ import {
   finishRace,
   abandonRace,
   restartRace,
+  moveRaceLater,
   skipToRace,
   marshalAdjustment,
   raiseIncident,
@@ -71,6 +72,12 @@ export function useRaceStateMutations(raceId: number, eventId: number) {
     restart: useMutation({
       mutationFn: () => restartRace(raceId),
       onSuccess: () => { invalidateRunOrder(); invalidateSnapshot(); invalidateHistory(); },
+    }),
+    // The server restarts the race too when asked (a heat the decoder restart spoiled), once the move is allowed
+    runLater: useMutation({
+      mutationFn: (req: { afterRaceId: number; restartFirst: boolean }) =>
+        moveRaceLater(raceId, req.afterRaceId, req.restartFirst),
+      onSettled: () => { invalidateRunOrder(); invalidateSnapshot(); invalidateHistory(); },
     }),
     marshalAdj: useMutation({
       mutationFn: (req: MarshalAdjustmentRequest) => marshalAdjustment(raceId, req),

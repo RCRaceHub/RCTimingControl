@@ -44,6 +44,7 @@ public class FinalsRunOrderService {
     private final RunOrderQuery runOrderQuery;
     private final AuditService audit;
     private final AutoRunService autoRunService;
+    private final RunRanker runRanker;
 
     public FinalsRunOrderService(RaceRepository raceRepository,
                                  RoundRepository roundRepository,
@@ -51,7 +52,8 @@ public class FinalsRunOrderService {
                                  RaceFormatService raceFormatService,
                                  RunOrderQuery runOrderQuery,
                                  AuditService audit,
-                                 AutoRunService autoRunService) {
+                                 AutoRunService autoRunService,
+                                 RunRanker runRanker) {
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
         this.eventClassRepository = eventClassRepository;
@@ -59,6 +61,7 @@ public class FinalsRunOrderService {
         this.runOrderQuery = runOrderQuery;
         this.audit = audit;
         this.autoRunService = autoRunService;
+        this.runRanker = runRanker;
     }
 
     /**
@@ -96,13 +99,7 @@ public class FinalsRunOrderService {
         List<RunOrderItemDto> reordered = new ArrayList<>(order);
         reordered.set(at, neighbour);
         reordered.set(to, moving);
-        for (int i = 0; i < reordered.size(); i++) {
-            Race each = raceRepository.getOrThrow(reordered.get(i).raceId());
-            if (!Objects.equals(each.getRunRank(), i + 1)) {
-                each.setRunRank(i + 1);
-                raceRepository.save(each);
-            }
-        }
+        runRanker.rank(reordered.stream().map(RunOrderItemDto::raceId).toList());
 
         // Auto run may be counting down to the race that has just moved
         autoRunService.requestReplan(eventId);
