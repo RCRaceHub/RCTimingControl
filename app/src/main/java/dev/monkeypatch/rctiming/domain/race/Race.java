@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.race;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
@@ -13,7 +14,7 @@ import java.time.Instant;
  * race, and the live positions are never stored here: they are worked out in memory and only the result is stored, as a
  * {@link ResultSnapshot} when the race finishes.
  */
-public class Race implements CreatedAt, UpdatedAt {
+public class Race implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
 

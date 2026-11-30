@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.championship;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
  * CHAMP-02). That round then scores nothing for the driver, bonuses included. {@code driverId} is a competitor id and
  * {@code createdBy} the official who recorded it; the audit row written with it keeps the reason after a delete.
  */
-public class ChampionshipExclusion implements CreatedAt {
+public class ChampionshipExclusion implements CreatedAt, Identified {
 
     private Long id;
 

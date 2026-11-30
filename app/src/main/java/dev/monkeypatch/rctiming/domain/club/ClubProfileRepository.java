@@ -36,14 +36,4 @@ public class ClubProfileRepository extends JooqRepository<ClubProfile, ClubProfi
     protected void toRecord(ClubProfile p, ClubProfilesRecord r) {
         MAPPER.toRecord(p, r);
     }
-
-    @Override
-    protected Long idOf(ClubProfile p) {
-        return p.getId();
-    }
-
-    @Override
-    protected void setId(ClubProfile p, Long id) {
-        p.setId(id);
-    }
 }

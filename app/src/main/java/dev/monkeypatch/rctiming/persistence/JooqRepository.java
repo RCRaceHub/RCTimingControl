@@ -9,6 +9,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.UpdatableRecord;
 import org.jooq.impl.DSL;
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -38,19 +39,34 @@ import java.util.Optional;
  * <p>{@link #getOrThrow} and {@link #requireExists} raise the domain's {@link EntityNotFoundException},
  * which the API answers with 404, so callers need not repeat the lookup.
  *
- * @param <E> the entity
+ * @param <E> the entity, which holds its own id
  * @param <R> the table's generated record
  */
-public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
+public abstract class JooqRepository<E extends Identified, R extends UpdatableRecord<R>> {
 
     protected final DSLContext dsl;
     protected final Table<R> table;
     protected final TableField<R, Long> id;
+    private final List<Field<?>> insertOnlyColumns;
 
     protected JooqRepository(DSLContext dsl, Table<R> table, TableField<R, Long> id) {
         this.dsl = dsl;
         this.table = table;
         this.id = id;
+        this.insertOnlyColumns = createdAtColumn(table);
+    }
+
+    /**
+     * The table's {@code created_at} column when the entity is a {@link CreatedAt}, so an update never rewrites
+     * it. The entity class is read from the subclass's type arguments.
+     */
+    private List<Field<?>> createdAtColumn(Table<R> table) {
+        Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(getClass(), JooqRepository.class);
+        Field<?> createdAt = table.field("created_at");
+        if (arguments == null || !CreatedAt.class.isAssignableFrom(arguments[0]) || createdAt == null) {
+            return List.of();
+        }
+        return List.of(createdAt);
     }
 
     /** Builds an entity from a row. */
@@ -60,14 +76,16 @@ public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
     protected abstract void toRecord(E entity, R record);
 
     /** The entity's id, or null while it is new and unsaved. */
-    protected abstract Long idOf(E entity);
+    protected Long idOf(E entity) {
+        return entity.getId();
+    }
 
-    /** Sets the id the database gave a newly inserted entity. */
-    protected abstract void setId(E entity, Long id);
-
-    /** Columns written on insert and never changed by an update, such as a creation time. */
+    /**
+     * Columns written on insert and never changed by an update. By default the creation time of a {@link CreatedAt}
+     * entity; a subclass overrides this only for some other column.
+     */
     protected List<Field<?>> insertOnly() {
-        return List.of();
+        return insertOnlyColumns;
     }
 
     /** The entity with this id, or empty. Reads on the read pool unless called inside a transaction. */
@@ -137,7 +155,7 @@ public abstract class JooqRepository<E, R extends UpdatableRecord<R>> {
         if (entityId == null) {
             record.touched(id, false);
             record.insert();
-            setId(entity, record.get(id));
+            entity.setId(record.get(id));
             return entity;
         }
         record.set(id, entityId);

@@ -28,14 +28,4 @@ public class GoverningBodyAffiliationRepository
     protected void toRecord(GoverningBodyAffiliation a, GoverningBodyAffiliationsRecord r) {
         MAPPER.toRecord(a, r);
     }
-
-    @Override
-    protected Long idOf(GoverningBodyAffiliation a) {
-        return a.getId();
-    }
-
-    @Override
-    protected void setId(GoverningBodyAffiliation a, Long id) {
-        a.setId(id);
-    }
 }

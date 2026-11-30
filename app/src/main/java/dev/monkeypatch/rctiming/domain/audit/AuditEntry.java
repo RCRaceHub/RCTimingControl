@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.audit;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import java.time.Instant;
 
 /**
@@ -12,7 +13,7 @@ import java.time.Instant;
  * {@code entityId} say what it happened to (the id is text because not every entity has a numeric one). {@code eventId}
  * and {@code raceId} are optional links used to filter an event's or race's history.
  */
-public class AuditEntry {
+public class AuditEntry implements Identified {
 
     private Long id;
     /** When the row was written, as UTC microseconds in the database. */

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.daytemplate;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
@@ -10,7 +11,7 @@ import java.time.Instant;
  * only a starting point: applying it copies it into the event, so changing or deleting a template does not touch plans
  * already made from it. Names are unique across the club.
  */
-public class DayTemplate implements CreatedAt, UpdatedAt {
+public class DayTemplate implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

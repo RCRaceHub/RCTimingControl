@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.overlaytheme;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.OverlayThemesRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
@@ -45,21 +44,5 @@ public class OverlayThemeRepository extends JooqRepository<OverlayTheme, Overlay
     @Override
     protected void toRecord(OverlayTheme t, OverlayThemesRecord r) {
         MAPPER.toRecord(t, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(OVERLAY_THEMES.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(OverlayTheme t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(OverlayTheme t, Long id) {
-        t.setId(id);
     }
 }

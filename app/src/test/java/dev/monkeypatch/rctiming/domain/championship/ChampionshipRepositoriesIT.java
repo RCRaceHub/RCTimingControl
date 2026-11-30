@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.championship;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
@@ -184,7 +185,7 @@ class ChampionshipRepositoriesIT extends AbstractIntegrationTest {
     }
 
     /** Saving an entity with a changed creation time leaves the stored one alone. */
-    private static <E> void assertCreatedAtIsInsertOnly(JooqRepository<E, ?> repo, E saved, Function<E, Long> id,
+    private static <E extends Identified> void assertCreatedAtIsInsertOnly(JooqRepository<E, ?> repo, E saved, Function<E, Long> id,
                                                          Function<E, Instant> createdAt, Consumer<Instant> setCreatedAt) {
         Instant original = createdAt.apply(saved);
         setCreatedAt.accept(original.plus(1, ChronoUnit.DAYS));

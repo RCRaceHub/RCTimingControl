@@ -1,12 +1,13 @@
 package dev.monkeypatch.rctiming.domain.user;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import java.time.Instant;
 
 /**
  * One change to an official's account, and who made it (#61; table {@code official_audit_log}). Never holds a
  * password. This is a separate log from the main audit log, written by {@link OfficialService}.
  */
-public class OfficialAuditLog {
+public class OfficialAuditLog implements Identified {
 
     /** What was changed. */
     public enum Action { ADDED, ROLES_CHANGED, PASSWORD_SET, DISABLED, ENABLED }
@@ -46,7 +47,7 @@ public class OfficialAuditLog {
     }
 
     public Long getId() { return id; }
-    void setId(Long id) { this.id = id; }
+    public void setId(Long id) { this.id = id; }
     public Long getOfficialUserId() { return officialUserId; }
     public Long getActorUserId() { return actorUserId; }
     public String getAction() { return action; }

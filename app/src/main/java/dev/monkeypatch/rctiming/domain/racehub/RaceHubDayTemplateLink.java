@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -10,7 +11,7 @@ import java.time.Instant;
  * {@code event.race_format_id}. Beside {@link RaceHubFormatLink}, which links to a format template, an event imported with a
  * linked format is offered that day template as its plan.
  */
-public class RaceHubDayTemplateLink implements CreatedAt, UpdatedAt {
+public class RaceHubDayTemplateLink implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String formatKey;

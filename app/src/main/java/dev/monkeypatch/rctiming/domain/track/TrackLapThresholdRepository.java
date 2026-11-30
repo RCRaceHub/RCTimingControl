@@ -79,14 +79,4 @@ public class TrackLapThresholdRepository extends JooqRepository<TrackLapThreshol
     protected void toRecord(TrackLapThreshold t, TrackLapThresholdsRecord r) {
         MAPPER.toRecord(t, r);
     }
-
-    @Override
-    protected Long idOf(TrackLapThreshold t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(TrackLapThreshold t, Long id) {
-        t.setId(id);
-    }
 }

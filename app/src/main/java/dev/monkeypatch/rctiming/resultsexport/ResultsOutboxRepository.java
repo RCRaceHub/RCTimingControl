@@ -4,7 +4,6 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.ResultsOutboxRecor
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,29 +110,14 @@ public class ResultsOutboxRepository extends JooqRepository<ResultsOutboxItem, R
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(RESULTS_OUTBOX.CREATED_AT);
-    }
-
-    @Override
     protected ResultsOutboxItem toEntity(ResultsOutboxRecord r) {
         ResultsOutboxItem e = MAPPER.toEntity(r);
-        setId(e, r.getId());
+        e.setId(r.getId());
         return e;
     }
 
     @Override
     protected void toRecord(ResultsOutboxItem i, ResultsOutboxRecord r) {
         MAPPER.toRecord(i, r);
-    }
-
-    @Override
-    protected Long idOf(ResultsOutboxItem i) {
-        return i.getId();
-    }
-
-    @Override
-    protected void setId(ResultsOutboxItem i, Long id) {
-        i.setId(id);
     }
 }

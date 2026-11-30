@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.championship;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -8,7 +9,7 @@ import java.time.Instant;
  * A racing class that counts toward a championship (table {@code championship_classes}); a driver is scored per class.
  * A non-null {@code bestXFromYX} or {@code bestXFromYY} overrides the championship's value for this class only.
  */
-public class ChampionshipClass implements CreatedAt {
+public class ChampionshipClass implements CreatedAt, Identified {
 
     private Long id;
 

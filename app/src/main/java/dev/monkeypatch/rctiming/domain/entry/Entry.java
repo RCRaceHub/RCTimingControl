@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.entry;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import java.util.List;
  * unique index. A withdrawn entry is kept, never deleted. {@code externalSource}, {@code externalEntryId} and {@code
  * externalEntryVersion} identify an imported entry so a re-import updates it; all three are null for a walk-in.
  */
-public class Entry implements UpdatedAt {
+public class Entry implements UpdatedAt, Identified {
 
     private Long id;
 

@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.entryfeed;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EntryFeedsRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,11 +36,6 @@ public class EntryFeedRepository extends JooqRepository<EntryFeed, EntryFeedsRec
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(ENTRY_FEEDS.CREATED_AT);
-    }
-
-    @Override
     protected EntryFeed toEntity(EntryFeedsRecord r) {
         return MAPPER.toEntity(r);
     }
@@ -49,15 +43,5 @@ public class EntryFeedRepository extends JooqRepository<EntryFeed, EntryFeedsRec
     @Override
     protected void toRecord(EntryFeed f, EntryFeedsRecord r) {
         MAPPER.toRecord(f, r);
-    }
-
-    @Override
-    protected Long idOf(EntryFeed f) {
-        return f.getId();
-    }
-
-    @Override
-    protected void setId(EntryFeed f, Long id) {
-        f.setId(id);
     }
 }

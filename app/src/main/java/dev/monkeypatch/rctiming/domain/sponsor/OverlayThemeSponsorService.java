@@ -26,7 +26,7 @@ import java.util.Objects;
  */
 @Service
 @Transactional
-public class OverlayThemeSponsorService {
+public class OverlayThemeSponsorService implements SponsorAdminService<OverlayThemeSponsor> {
 
     private final OverlayThemeSponsorRepository repository;
     private final OverlayThemeRepository themeRepository;
@@ -55,6 +55,7 @@ public class OverlayThemeSponsorService {
      * @throws EntityNotFoundException (404) if there is no such theme
      */
     @ReadTransaction
+    @Override
     public List<OverlayThemeSponsor> list(long themeId) {
         themeRepository.requireExists(themeId);
         return repository.findByThemeId(themeId);
@@ -75,6 +76,7 @@ public class OverlayThemeSponsorService {
      * @throws IllegalArgumentException (400) if the name is blank or too long
      * @throws EntityNotFoundException (404) if there is no such theme
      */
+    @Override
     public OverlayThemeSponsor create(Actor actor, long themeId, String name) {
         themeRepository.requireExists(themeId);
         OverlayThemeSponsor sponsor = new OverlayThemeSponsor();
@@ -89,6 +91,7 @@ public class OverlayThemeSponsorService {
     }
 
     /** Renames a sponsor. @throws IllegalArgumentException (400) for a bad name; EntityNotFoundException (404) */
+    @Override
     public OverlayThemeSponsor rename(Actor actor, long themeId, long sponsorId, String name) {
         OverlayThemeSponsor sponsor = ofTheme(themeId, sponsorId);
         String before = sponsor.getName();
@@ -107,6 +110,7 @@ public class OverlayThemeSponsorService {
      * @throws IllegalArgumentException (400) if an id is missing or repeated
      * @throws EntityNotFoundException (404) if the theme, or an id's sponsor, is not found
      */
+    @Override
     public List<OverlayThemeSponsor> reorder(Actor actor, long themeId, List<Long> orderedIds) {
         themeRepository.requireExists(themeId);
         List<OverlayThemeSponsor> all = repository.findByThemeId(themeId);
@@ -136,6 +140,7 @@ public class OverlayThemeSponsorService {
     }
 
     /** Removes a sponsor. @throws EntityNotFoundException (404) */
+    @Override
     public void delete(Actor actor, long themeId, long sponsorId) {
         OverlayThemeSponsor sponsor = ofTheme(themeId, sponsorId);
         repository.deleteById(sponsorId);
@@ -149,6 +154,7 @@ public class OverlayThemeSponsorService {
      * @throws IllegalArgumentException (400) for a missing, oversized, unsupported or unreadable file
      * @throws EntityNotFoundException (404) if the sponsor is not on this theme
      */
+    @Override
     public OverlayThemeSponsor uploadLogo(Actor actor, long themeId, long sponsorId, MultipartFile file) {
         // Decoding and scaling can take seconds: do it before the sponsor is loaded
         byte[] normalised = SponsorLogos.normalise(file);

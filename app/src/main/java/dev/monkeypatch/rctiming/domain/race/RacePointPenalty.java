@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.race;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import java.time.Instant;
 
 /**
@@ -7,7 +8,7 @@ import java.time.Instant;
  * start. {@code points} is the number applied when it was given; it is added to the car's heat points. Timestamps
  * are UTC microseconds in the table.
  */
-public class RacePointPenalty {
+public class RacePointPenalty implements Identified {
 
     private Long id;
 

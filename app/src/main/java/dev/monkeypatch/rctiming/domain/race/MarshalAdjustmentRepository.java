@@ -38,14 +38,4 @@ public class MarshalAdjustmentRepository extends JooqRepository<MarshalAdjustmen
     protected void toRecord(MarshalAdjustment m, MarshalAdjustmentsRecord r) {
         MAPPER.toRecord(m, r);
     }
-
-    @Override
-    protected Long idOf(MarshalAdjustment m) {
-        return m.getId();
-    }
-
-    @Override
-    protected void setId(MarshalAdjustment m, Long id) {
-        m.setId(id);
-    }
 }

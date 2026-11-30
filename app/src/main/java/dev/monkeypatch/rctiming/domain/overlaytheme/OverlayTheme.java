@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.overlaytheme;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
  * A saved overlay theme (table {@code overlay_themes}): a named look for the streaming overlay. The design is a JSON
  * object kept as text; the Overlay Designer writes it and the overlay reads it, so its fields are the front end's.
  */
-public class OverlayTheme implements CreatedAt, UpdatedAt {
+public class OverlayTheme implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

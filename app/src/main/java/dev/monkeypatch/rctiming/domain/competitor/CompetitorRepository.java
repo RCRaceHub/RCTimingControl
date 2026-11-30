@@ -74,14 +74,4 @@ public class CompetitorRepository extends JooqRepository<Competitor, Competitors
     protected void toRecord(Competitor c, CompetitorsRecord r) {
         MAPPER.toRecord(c, r);
     }
-
-    @Override
-    protected Long idOf(Competitor c) {
-        return c.getId();
-    }
-
-    @Override
-    protected void setId(Competitor c, Long id) {
-        c.setId(id);
-    }
 }

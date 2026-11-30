@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.entry;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -13,7 +14,7 @@ import java.util.Map;
  *
  * <p>The snapshots hold names and transponder numbers, so they are blanked when the competitor is anonymised.
  */
-public class EntryAuditLog implements CreatedAt {
+public class EntryAuditLog implements CreatedAt, Identified {
 
     private Long id;
     private Long entryId;

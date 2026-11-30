@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.competitor;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -7,7 +8,7 @@ import java.time.Instant;
  * One change to a competitor and who made it (table {@code competitor_audit_log}): today, how their name is said aloud.
  * It moves with the competitor when two are merged and is emptied of its values when one is anonymised.
  */
-public class CompetitorAuditLog implements CreatedAt {
+public class CompetitorAuditLog implements CreatedAt, Identified {
 
     public static final String SPOKEN_NAME_CHANGED = "SPOKEN_NAME_CHANGED";
 

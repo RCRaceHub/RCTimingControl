@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.club;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -12,7 +13,7 @@ import java.time.Instant;
  * The decoder host, port and protocol are null until the setup wizard has set them, and the decoder listener reads them
  * from here. {@code audioSettings} is stored as JSON text (see {@link ClubAudioSettingsConverter}).
  */
-public class ClubProfile implements CreatedAt, UpdatedAt {
+public class ClubProfile implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

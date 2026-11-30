@@ -47,14 +47,4 @@ public class RaceHubClassLinkRepository extends JooqRepository<RaceHubClassLink,
     protected void toRecord(RaceHubClassLink l, RacehubClassLinksRecord r) {
         MAPPER.toRecord(l, r);
     }
-
-    @Override
-    protected Long idOf(RaceHubClassLink l) {
-        return l.getId();
-    }
-
-    @Override
-    protected void setId(RaceHubClassLink l, Long id) {
-        l.setId(id);
-    }
 }

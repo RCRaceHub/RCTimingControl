@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.race;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import java.time.Instant;
 
 /**
@@ -9,7 +10,7 @@ import java.time.Instant;
  * record of the revival (worth a bonus point) and no longer counts as an elimination. Timestamps are UTC
  * microseconds in the table.
  */
-public class RaceElimination {
+public class RaceElimination implements Identified {
 
     private Long id;
 

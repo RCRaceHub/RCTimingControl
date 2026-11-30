@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.championship;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ChampionshipEventLinksRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +43,6 @@ public class ChampionshipEventLinkRepository extends JooqRepository<Championship
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(CHAMPIONSHIP_EVENT_LINKS.CREATED_AT);
-    }
-
-    @Override
     protected ChampionshipEventLink toEntity(ChampionshipEventLinksRecord r) {
         return MAPPER.toEntity(r);
     }
@@ -56,15 +50,5 @@ public class ChampionshipEventLinkRepository extends JooqRepository<Championship
     @Override
     protected void toRecord(ChampionshipEventLink c, ChampionshipEventLinksRecord r) {
         MAPPER.toRecord(c, r);
-    }
-
-    @Override
-    protected Long idOf(ChampionshipEventLink c) {
-        return c.getId();
-    }
-
-    @Override
-    protected void setId(ChampionshipEventLink c, Long id) {
-        c.setId(id);
     }
 }

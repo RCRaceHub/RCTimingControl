@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.race;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import java.time.Instant;
 
 /**
@@ -9,7 +10,7 @@ import java.time.Instant;
  * kept as an audit trail and triggers a position recalculation and re-broadcast. {@code actingUserName} is kept as text
  * so the row still reads right if the official is renamed.
  */
-public class MarshalAdjustment {
+public class MarshalAdjustment implements Identified {
 
     private Long id;
 

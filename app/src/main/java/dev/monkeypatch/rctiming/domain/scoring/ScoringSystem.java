@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.scoring;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
  * A named, reusable set of scoring rules (table {@code scoring_systems}). A built-in system is written by a migration
  * and is locked: it cannot be changed or deleted, only cloned. The {@link #getKind() kind} always matches the config.
  */
-public class ScoringSystem implements CreatedAt, UpdatedAt {
+public class ScoringSystem implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private ScoringKind kind;

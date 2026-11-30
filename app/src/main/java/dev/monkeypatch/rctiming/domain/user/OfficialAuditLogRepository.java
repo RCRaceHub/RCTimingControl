@@ -3,10 +3,8 @@ package dev.monkeypatch.rctiming.domain.user;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.OfficialAuditLogRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.OfficialAuditLog.OFFICIAL_AUDIT_LOG;
 
@@ -22,11 +20,6 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(OFFICIAL_AUDIT_LOG.CREATED_AT);
-    }
-
-    @Override
     protected OfficialAuditLog toEntity(OfficialAuditLogRecord r) {
         return new OfficialAuditLog(r.getId(), r.getOfficialUserId(), r.getActorUserId(), r.getAction(),
                 r.getDetail(), r.getCreatedAt());
@@ -39,15 +32,5 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
         r.setAction(a.getAction());
         r.setDetail(a.getDetail());
         r.setCreatedAt(a.getCreatedAt());
-    }
-
-    @Override
-    protected Long idOf(OfficialAuditLog a) {
-        return a.getId();
-    }
-
-    @Override
-    protected void setId(OfficialAuditLog a, Long id) {
-        a.setId(id);
     }
 }

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.entryfeed;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -8,7 +9,7 @@ import java.time.Instant;
  * Where an event's entries are pulled from, and how the latest fetch went (#42), one row per event (table
  * {@code entry_feeds}, see V13). With {@code autoFetch} on, {@link EntryFeedScheduler} fetches it every few minutes.
  */
-public class EntryFeed implements CreatedAt, UpdatedAt {
+public class EntryFeed implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private Long eventId;

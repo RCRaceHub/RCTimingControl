@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -10,7 +11,7 @@ import java.time.Instant;
  * key (table {@code racehub_class_mappings}); an import that meets a class with no mapping and no matching name is
  * blocked until an official maps it.
  */
-public class RaceHubClassMapping implements CreatedAt, UpdatedAt {
+public class RaceHubClassMapping implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private Long eventId;

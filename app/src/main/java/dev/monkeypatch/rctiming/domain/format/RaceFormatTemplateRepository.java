@@ -3,11 +3,9 @@ package dev.monkeypatch.rctiming.domain.format;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RaceFormatTemplatesRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.RaceFormatTemplates.RACE_FORMAT_TEMPLATES;
 
@@ -34,21 +32,5 @@ public class RaceFormatTemplateRepository extends JooqRepository<RaceFormatTempl
     @Override
     protected void toRecord(RaceFormatTemplate t, RaceFormatTemplatesRecord r) {
         MAPPER.toRecord(t, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(RACE_FORMAT_TEMPLATES.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(RaceFormatTemplate t) {
-        return t.getId();
-    }
-
-    @Override
-    protected void setId(RaceFormatTemplate t, Long id) {
-        t.setId(id);
     }
 }

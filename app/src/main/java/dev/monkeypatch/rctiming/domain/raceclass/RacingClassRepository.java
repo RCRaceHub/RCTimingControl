@@ -27,14 +27,4 @@ public class RacingClassRepository extends JooqRepository<RacingClass, RacingCla
     protected void toRecord(RacingClass c, RacingClassesRecord r) {
         MAPPER.toRecord(c, r);
     }
-
-    @Override
-    protected Long idOf(RacingClass c) {
-        return c.getId();
-    }
-
-    @Override
-    protected void setId(RacingClass c, Long id) {
-        c.setId(id);
-    }
 }

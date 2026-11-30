@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.format;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -15,7 +16,7 @@ import java.util.Map;
  * Classes sharing a non-null {@code combinedRaceGroup} race together but are scored separately (EVENT-06). {@code
  * finalsCount} is the number of finals the round generator made for the class.
  */
-public class EventClass implements CreatedAt, UpdatedAt {
+public class EventClass implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private RaceFormatConfig configSnapshot;

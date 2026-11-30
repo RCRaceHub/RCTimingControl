@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.practice;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -10,7 +11,7 @@ import java.time.Instant;
  * starts a new run, and the pause itself is not a lap. {@code userId} is only set on laps recorded before racers
  * stopped having logins (L10).
  */
-public class PracticeLap implements CreatedAt {
+public class PracticeLap implements CreatedAt, Identified {
 
     private Long id;
 
@@ -33,7 +34,7 @@ public class PracticeLap implements CreatedAt {
 
     // Getters and setters
     public Long getId() { return id; }
-    void setId(Long id) { this.id = id; }
+    public void setId(Long id) { this.id = id; }
 
     public Long getPracticeSessionId() { return practiceSessionId; }
     public void setPracticeSessionId(Long practiceSessionId) { this.practiceSessionId = practiceSessionId; }

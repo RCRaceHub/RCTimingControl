@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.boardview;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
@@ -9,7 +10,7 @@ import java.time.Instant;
  * A saved board view (table {@code board_views}): a named screen built from panels and opened at {@code
  * /boards/view/{slug}}. The panels are kept as JSON text; {@link BoardViewService} reads and writes them.
  */
-public class BoardView implements CreatedAt, UpdatedAt {
+public class BoardView implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String slug;

@@ -57,14 +57,4 @@ public class EventRepository extends JooqRepository<Event, EventsRecord> {
     protected void toRecord(Event e, EventsRecord r) {
         MAPPER.toRecord(e, r);
     }
-
-    @Override
-    protected Long idOf(Event e) {
-        return e.getId();
-    }
-
-    @Override
-    protected void setId(Event e, Long id) {
-        e.setId(id);
-    }
 }

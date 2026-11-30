@@ -34,14 +34,4 @@ public class EventSponsorRepository extends JooqRepository<EventSponsor, EventSp
     protected void toRecord(EventSponsor s, EventSponsorsRecord r) {
         MAPPER.toRecord(s, r);
     }
-
-    @Override
-    protected Long idOf(EventSponsor s) {
-        return s.getId();
-    }
-
-    @Override
-    protected void setId(EventSponsor s, Long id) {
-        s.setId(id);
-    }
 }
