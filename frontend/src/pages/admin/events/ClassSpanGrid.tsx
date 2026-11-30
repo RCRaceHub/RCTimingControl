@@ -18,6 +18,15 @@ interface Props {
 }
 
 /**
+ * Why a cell is flagged. A class needs one qualifying and one finals span in the whole plan, on any day, so the
+ * text says it is missing from every span of that kind, not just this column.
+ */
+function needsText(type: DayPlanSpanDto['type']): string {
+  const kind = type === 'FINALS' ? 'finals' : 'qualifying';
+  return `Needs a group (in no ${kind} span on any day)`;
+}
+
+/**
  * The day's classes by its spans: one row per entered class, one column per span that holds groups, and in each cell
  * the group the class races in for that span. A cell the span still needs is flagged "needs a group".
  */
@@ -75,7 +84,7 @@ export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, classF
                     {missing && (
                       <div id={warningId} className="flex items-center gap-1 px-1 pt-1 text-xs text-warning">
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                        {span.groups.length === 0 ? 'Add a group to this span' : 'Needs a group'}
+                        {span.groups.length === 0 ? 'Add a group to this span' : needsText(span.type)}
                       </div>
                     )}
                   </div>
