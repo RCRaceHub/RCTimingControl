@@ -73,12 +73,10 @@ export function useRaceStateMutations(raceId: number, eventId: number) {
       mutationFn: () => restartRace(raceId),
       onSuccess: () => { invalidateRunOrder(); invalidateSnapshot(); invalidateHistory(); },
     }),
-    // Restarting first when asked (a heat the decoder restart spoiled), then putting the race after another one
+    // The server restarts the race too when asked (a heat the decoder restart spoiled), once the move is allowed
     runLater: useMutation({
-      mutationFn: async (req: { afterRaceId: number; restartFirst: boolean }) => {
-        if (req.restartFirst) await restartRace(raceId);
-        await moveRaceLater(raceId, req.afterRaceId);
-      },
+      mutationFn: (req: { afterRaceId: number; restartFirst: boolean }) =>
+        moveRaceLater(raceId, req.afterRaceId, req.restartFirst),
       onSettled: () => { invalidateRunOrder(); invalidateSnapshot(); invalidateHistory(); },
     }),
     marshalAdj: useMutation({

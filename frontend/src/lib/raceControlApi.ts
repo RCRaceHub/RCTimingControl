@@ -220,8 +220,8 @@ export async function moveFinal(raceId: number, direction: 'UP' | 'DOWN'): Promi
 }
 
 /** Runs a pending race later (#838): puts it straight after a later pending race of the event. */
-export async function moveRaceLater(raceId: number, afterRaceId: number): Promise<void> {
-  await api.post(`/api/v1/race-control/race/${raceId}/move-later`, { afterRaceId });
+export async function moveRaceLater(raceId: number, afterRaceId: number, restartFirst = false): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/move-later`, { afterRaceId, restartFirst });
 }
 
 export async function marshalAdjustment(

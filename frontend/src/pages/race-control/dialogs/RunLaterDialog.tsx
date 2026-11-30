@@ -16,7 +16,7 @@ import type { RunOrderItemDto } from '@/lib/raceControlApi';
 type Props = {
   /** The race to run later. */
   race: RunOrderItemDto;
-  /** The event's whole run order; the races after {@code race} that have not been called are offered. */
+  /** The event's whole run order; the races after `race` that have not been called are offered. */
   runOrder: RunOrderItemDto[];
   /** True when the race has started, so it is restarted from scratch before it moves. */
   restartFirst: boolean;
@@ -78,7 +78,7 @@ export function RunLaterDialog({ race, runOrder, restartFirst, open, busy, onOpe
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel
           </Button>
-          <Button type="button" onClick={() => onConfirm(Number(afterRaceId))} disabled={!afterRaceId || busy}>
+          <Button type="button" variant={restartFirst ? 'destructive' : 'default'} onClick={() => onConfirm(Number(afterRaceId))} disabled={!afterRaceId || busy}>
             {busy ? 'Moving…' : restartFirst ? 'Restart and run later' : 'Run later'}
           </Button>
         </DialogFooter>

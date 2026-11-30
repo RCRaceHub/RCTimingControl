@@ -475,7 +475,7 @@ function CockpitView() {
           >
             Restart
           </Button>
-          {canControlRace && (
+          {canControlRace && selectedRace?.status !== 'PENDING' && (
             <Button
               variant="outline"
               onClick={() => { close(); setRunLaterOpen(true); }}

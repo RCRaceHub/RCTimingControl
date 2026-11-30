@@ -66,7 +66,7 @@ class HeatRunOrderIT extends AbstractIntegrationTest {
         Race h2 = fx.race(q1, 2, RaceStatus.PENDING);
         Race h3 = fx.race(q1, 3, RaceStatus.PENDING);
 
-        service.moveLater(Actor.system("test"), h1.getId(), h3.getId());
+        service.moveLater(Actor.system("test"), h1.getId(), h3.getId(), false);
 
         assertThat(order()).containsExactly("Q1.2", "Q1.3", "Q1.1");
         assertThat(raceRepository.getOrThrow(h2.getId()).getRunRank()).isEqualTo(1);
@@ -97,6 +97,22 @@ class HeatRunOrderIT extends AbstractIntegrationTest {
         fx.save(h3);
         assertThatThrownBy(() -> service.moveLater(Actor.system("test"), h2.getId(), h3.getId()))
                 .isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void aRunningHeatIsRestartedAndMovedWhenAskedAndLeftAloneWhenTheMoveIsRefused() {
+        Round q1 = fx.round(RoundType.QUALIFIER, 1, 1);
+        Race h1 = fx.race(q1, 1, RaceStatus.RUNNING);
+        Race h2 = fx.race(q1, 2, RaceStatus.PENDING);
+        Race q2h1 = fx.race(fx.round(RoundType.QUALIFIER, 2, 2), 1, RaceStatus.PENDING);
+
+        assertThatThrownBy(() -> service.moveLater(Actor.system("test"), h1.getId(), q2h1.getId(), true))
+                .isInstanceOf(StateConflictException.class);
+        assertThat(raceRepository.getOrThrow(h1.getId()).getStatus()).isEqualTo(RaceStatus.RUNNING);
+
+        service.moveLater(Actor.system("test"), h1.getId(), h2.getId(), true);
+        assertThat(raceRepository.getOrThrow(h1.getId()).getStatus()).isEqualTo(RaceStatus.PENDING);
+        assertThat(order()).containsExactly("Q1.2", "Q1.1", "Q2.1");
     }
 
     @Test

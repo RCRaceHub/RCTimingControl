@@ -9,8 +9,10 @@ import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class HeatRunOrderService {
     private final AuditService audit;
     private final AutoRunService autoRunService;
     private final RunRanker runRanker;
+    private final RaceControlService raceControlService;
 
     public HeatRunOrderService(RaceRepository raceRepository,
                                RoundRepository roundRepository,
@@ -57,7 +60,8 @@ public class HeatRunOrderService {
                                RunOrderQuery runOrderQuery,
                                AuditService audit,
                                AutoRunService autoRunService,
-                               RunRanker runRanker) {
+                               RunRanker runRanker,
+                               RaceControlService raceControlService) {
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
         this.eventClassRepository = eventClassRepository;
@@ -66,19 +70,23 @@ public class HeatRunOrderService {
         this.audit = audit;
         this.autoRunService = autoRunService;
         this.runRanker = runRanker;
+        this.raceControlService = raceControlService;
     }
 
     /**
      * Moves a pending race to run straight after another pending race that is later in the run order.
      *
-     * @param afterRaceId the race it should run after
+     * @param afterRaceId  the race it should run after
+     * @param restartFirst when true the race may be on the grid, running or stopped, and is restarted from scratch
+     *                     (as {@link RaceControlService#restart}, audited) in the same transaction, after every
+     *                     check has passed, so a refused move never discards a race's timing
      * @throws EntityNotFoundException if either race is not in the event's run order (HTTP 404)
      * @throws StateConflictException  (HTTP 409) if either race has been called or started, the target is not
      *                                 later in the order, the race belongs to a Bump Up class, the move would pass
      *                                 a race of the same class that must stay after it, or it would leave its
      *                                 day plan span
      */
-    public void moveLater(Actor actor, Long raceId, Long afterRaceId) {
+    public void moveLater(Actor actor, Long raceId, Long afterRaceId, boolean restartFirst) {
         Race race = raceRepository.getOrThrow(raceId);
         Round round = roundRepository.getOrThrow(race.getRoundId());
         long eventId = round.getEventId();
@@ -90,14 +98,16 @@ public class HeatRunOrderService {
         }
         RunOrderItemDto moving = order.get(at);
         RunOrderItemDto target = order.get(to);
-        requirePending(moving);
-        requirePending(target);
-        boolean bumpUp = eventClassRepository.findById(moving.eventClassId())
+        // The entities are read in this write transaction, so a grid call committed a moment ago is seen
+        Race targetRace = raceRepository.getOrThrow(afterRaceId);
+        requireMovable(moving, race.getStatus(), restartFirst);
+        requirePending(target, targetRace.getStatus());
+        boolean bumpUp = "FINAL".equals(moving.roundType()) && eventClassRepository.findById(moving.eventClassId())
                 .map(raceFormatService::getEffectiveConfig).orElse(null) instanceof BumpUpConfig;
-        if (bumpUp && "FINAL".equals(moving.roundType())) {
+        if (bumpUp) {
             throw new StateConflictException(label(moving) + " is a bump-up final, which always runs in its set order");
         }
-        Round targetRound = roundRepository.getOrThrow(raceRepository.getOrThrow(afterRaceId).getRoundId());
+        Round targetRound = roundRepository.getOrThrow(targetRace.getRoundId());
         if (!Objects.equals(round.getDaySpanId(), targetRound.getDaySpanId())) {
             throw new StateConflictException(label(moving) + " can't move out of its part of the day plan");
         }
@@ -108,6 +118,10 @@ public class HeatRunOrderService {
             }
         }
 
+        boolean restart = restartFirst && race.getStatus() != RaceStatus.PENDING;
+        if (restart) {
+            raceControlService.restart(actor, raceId);
+        }
         List<Long> reordered = new ArrayList<>(order.stream().map(RunOrderItemDto::raceId).toList());
         reordered.remove(at);
         reordered.add(to, raceId);
@@ -120,15 +134,24 @@ public class HeatRunOrderService {
         after.put("afterRaceId", afterRaceId);
         after.put("fromPlace", at + 1);
         after.put("toPlace", to + 1);
+        after.put("restarted", restart);
         audit.entry(actor, "HEAT_MOVED_LATER").entity("race", raceId).race(raceId).event(eventId)
                 .summary("Moved " + label(moving) + " later in the run order, to run after " + label(target))
                 .after(after).record();
     }
 
-    private static void requirePending(RunOrderItemDto item) {
-        if (!"PENDING".equals(item.status())) {
+    private static void requirePending(RunOrderItemDto item, RaceStatus status) {
+        if (status != RaceStatus.PENDING) {
             throw new StateConflictException(label(item) + " has been called or started; restart it first to move it");
         }
+    }
+
+    /** The race to move must be pending, or with {@code restartFirst} anything but finished. */
+    private static void requireMovable(RunOrderItemDto item, RaceStatus status, boolean restartFirst) {
+        if (restartFirst && status != RaceStatus.FINISHED) {
+            return;
+        }
+        requirePending(item, status);
     }
 
     /** Two heats of one qualifying or practice round may swap places; nothing else of the same class may. */
@@ -143,7 +166,7 @@ public class HeatRunOrderService {
                 return i;
             }
         }
-        throw new EntityNotFoundException("Race " + raceId + " is not in a run order");
+        throw new EntityNotFoundException("Race " + raceId + " is not in this event's run order");
     }
 
     private static String label(RunOrderItemDto item) {
