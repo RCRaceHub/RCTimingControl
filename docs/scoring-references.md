@@ -56,3 +56,24 @@ scale from spec)* championship system is **not** from a ROAR document: ROAR publ
 96, 95, then one less per place down to 1) comes from the club's own ROAR spec file, which calls it the usual high-points
 industry model, and its name says so. Nothing else in that spec (attendance and fastest lap bonuses, the finale
 multiplier) is built.
+
+## EFRA
+
+There is no EFRA rule text in the repository. The built-in *EFRA electric (from spec)* race system and *EFRA GP (series
+scale from spec)* championship system (migration V88) come from the club's EFRA electric scoring spec, which cites
+Appendix 3 rules 10.3 to 10.7 but does not quote them. Check them against the EFRA rules before relying on them.
+
+| Setting | Value | Spec |
+|---|---|---|
+| Qualifying | 0 for the round's best, 2 for second, 3 for third and so on; equal laps and time share the place; best 3 of 5 rounds count | 2.2 |
+| Qualifying tie-break | Best single round, then laps and time of the counting rounds in order | 2.2 step C |
+| Finals | 10 cars, filled from the top, no bump-ups; the A final in 3 legs scored 1, 2, 3 and so on, best 2 count | 2.3 |
+| Sit-out | A driver who wins legs 1 and 2 does not run leg 3 | 2.3 step B |
+| Series scale | 150, 147, 145, 144, 143, then one less per place to 1 at 147th | 3.1 |
+
+Where RCTC differs from the spec: a driver with no laps scores entrants plus one (the spec says entrants); a driver who
+sits out leg 3 scores the did-not-run points, one more than the drivers, not 10 or 9 by car number; the tie-break
+compares laps and time over the counting rounds and legs together, not the highest-finishing leg first; the number of
+rounds that count does not fall to 2 or 1 when fewer rounds run, so set it on the format; 1/10 track and 1/12 track run
+every final in legs, which needs the event's "legs on every final" option; and the series drop rounds (best 2 of 3 GPs, 3
+of 4) and tie-breaks are not built, so set best X of Y on the championship by hand.

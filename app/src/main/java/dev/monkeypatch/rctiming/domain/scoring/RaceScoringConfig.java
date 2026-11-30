@@ -134,4 +134,20 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
             return true;
         }
     }
+
+    /**
+     * The EFRA electric rules as Dave's EFRA spec states them (not from the EFRA rule text): Qual-Points of 0, 2, 3 and
+     * so on with the best 3 of 5 rounds counting, A final legs scored 1, 2, 3 with the best 2 of 3 counting, and the
+     * winner of the first two legs sitting out the third. Reads the same round and leg settings as {@link Roar}.
+     * Differences from the spec are listed in {@code docs/scoring-references.md}.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Efra(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
+                int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+        @Override
+        public boolean brcaQualifying() {
+            return true;
+        }
+    }
 }

@@ -62,7 +62,8 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
     @Test
     void theBuiltInsAreListedByKindAndLocked() {
         List<Map<String, Object>> race = list("?kind=RACE");
-        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road", "ROAR electric");
+        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road", "ROAR electric",
+                "EFRA electric (from spec)");
         assertThat(race).allSatisfy(m -> assertThat(m.get("kind")).isEqualTo("RACE"));
         Map<String, Object> brca = race.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat(brca.get("builtIn")).isEqualTo(true);
@@ -74,7 +75,14 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
         assertThat(((Map<?, ?>) roar.get("config")).get("type")).isEqualTo("ROAR");
         assertThat(((Map<?, ?>) roar.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(true);
 
+        Map<String, Object> efra = race.stream().filter(m -> "EFRA electric (from spec)".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat(((Map<?, ?>) efra.get("config")).get("type")).isEqualTo("EFRA");
+        assertThat(((Map<?, ?>) efra.get("config")).get("bestHeatsCount")).isEqualTo(3);
+        assertThat(((Map<?, ?>) efra.get("config")).get("doubleWinnerSitsOut")).isEqualTo(true);
+
         List<Map<String, Object>> champ = list("?kind=CHAMPIONSHIP");
+        Map<String, Object> champEfra = champ.stream().filter(m -> "EFRA GP (series scale from spec)".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat((List<?>) ((Map<?, ?>) champEfra.get("config")).get("pointsScale")).hasSize(147);
         Map<String, Object> champBrca = champ.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat((List<?>) ((Map<?, ?>) champBrca.get("config")).get("pointsScale")).hasSize(200);
 

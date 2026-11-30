@@ -308,13 +308,13 @@ a race or championship system, edit or delete a custom one, clone any system, ex
 new system. The same operations are available under `/api/v1/admin/scoring-systems`. Race directors and referees can read
 and export them through the API.
 
-Six are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship); clone one to change it. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
+Eight are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship), and *EFRA electric (from spec)* (race) and *EFRA GP (series scale from spec)* (championship); clone one to change it. The EFRA systems come from the club's own EFRA scoring spec, not from the EFRA rule text, and the names say so. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
 championship system holds the published BRCA points: 130 for 1st, 129 for 2nd and so on down to 1 (130th place and
 beyond score 1), one extra point for the TQ, and the best 4 of 6 rounds counting (2026 BRCA 1/10th Electric Off-Road
 Rules, rules 5.2 and 18.2). Those are the National Championship values, so applying it to a regional championship needs
 the best X changed (regional series count the best 3 of their rounds), and the TQ point applies only at National and
 Regional events. Where each built-in value comes from is in `docs/scoring-references.md` in the repository. Each system
-is JSON with a `type`: `CLASSIC`, `BRCA` or `ROAR` for races, `PLACE_POINTS` for championships. A file carries only numbers and
+is JSON with a `type`: `CLASSIC`, `BRCA`, `ROAR` or `EFRA` for races, `PLACE_POINTS` for championships. A file carries only numbers and
 switches, never logic, so a genuinely new kind of rule is a new `type` in the app. Values are range-checked on save and
 import, and every change is audited.
 

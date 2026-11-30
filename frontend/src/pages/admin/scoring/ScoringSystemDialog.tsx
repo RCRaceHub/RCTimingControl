@@ -40,6 +40,7 @@ function RaceFields({ value, onChange }: { value: RaceScoringConfig; onChange: (
             <SelectItem value="CLASSIC">Classic (each option set below)</SelectItem>
             <SelectItem value="BRCA">BRCA (flat DNS points and tie-break)</SelectItem>
             <SelectItem value="ROAR">ROAR (flat DNS points and tie-break)</SelectItem>
+            <SelectItem value="EFRA">EFRA (flat DNS points and tie-break)</SelectItem>
           </SelectContent>
         </Select>
       </div>

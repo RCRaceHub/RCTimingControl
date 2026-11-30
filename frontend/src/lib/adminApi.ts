@@ -123,9 +123,9 @@ export interface PointsFinalsConfig extends Pacing {
   scoringSystemId?: number | null;
 }
 
-/** The rules of a race scoring system (type CLASSIC, BRCA or ROAR). */
+/** The rules of a race scoring system (type CLASSIC, BRCA, ROAR or EFRA). */
 export interface RaceScoringConfig {
-  type: 'CLASSIC' | 'BRCA' | 'ROAR';
+  type: 'CLASSIC' | 'BRCA' | 'ROAR' | 'EFRA';
   bestHeatsCount: number;
   splitTiedPlaces: boolean;
   maxRaceWindowSeconds: number;
