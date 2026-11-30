@@ -438,7 +438,13 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
             onChange({ ...value, finalsRounds: rounds, finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, Math.max(1, rounds)) });
           }} />}
           {show('finalsRoundsCounted') && <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', Math.min(v, Math.max(1, value.finalsRounds ?? 1)))} />}
-          {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => patchScoring('finalLegs', Math.min(10, v))} />}
+          {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => {
+            const legs = Math.min(10, v);
+            // Legs and rounds of finals cannot both be set, which the server refuses
+            onChange({ ...value, finalLegs: legs, scoringSystemId: null,
+              legsCounted: Math.min(value.legsCounted ?? 0, Math.max(1, legs)),
+              ...(legs > 1 ? { finalsRounds: 1, finalsRoundsCounted: 0 } : {}) });
+          }} />}
           {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', Math.min(v, Math.max(1, value.finalLegs ?? 1)))} />}
           {show('finalLegs') && <p className="col-span-2 text-xs text-muted-foreground">
             Legs run only the A final more than once: D, C and B run once, the bump-ups settle into the A grid, then the A runs its legs.

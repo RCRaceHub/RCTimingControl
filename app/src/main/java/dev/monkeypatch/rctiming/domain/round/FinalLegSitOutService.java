@@ -70,7 +70,8 @@ public class FinalLegSitOutService {
      * @return the entry that sits out, or empty when nobody does
      */
     public Optional<Long> applyAfterLeg(Race finished) {
-        if (finished.getFinalLetter() == null || finished.getHeatNumber() != 2 || finished.getFinalsRound() != null) {
+        // ROAR's rule is for the A main only, whatever the event's legs scope
+        if (!"A".equals(finished.getFinalLetter()) || finished.getHeatNumber() != 2 || finished.getFinalsRound() != null) {
             return Optional.empty();
         }
         EventClass eventClass = eventClassRepository.findById(finished.getEventClassId()).orElse(null);

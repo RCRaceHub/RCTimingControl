@@ -331,7 +331,12 @@ public class RaceStateMachineService {
             if (!isShikabane(finishedRace)) {
                 applyBumpUpPromotion(finishedRace, null);
                 // After the snapshot, which move() has taken: the winner of legs 1 and 2 sits out leg 3 (ROAR)
-                finalLegSitOutService.applyAfterLeg(finishedRace);
+                // Not allowed to fail the finish (as for the bump-ups, #217)
+                try {
+                    finalLegSitOutService.applyAfterLeg(finishedRace);
+                } catch (RuntimeException e) {
+                    log.warn("Leg sit-out not applied after race {}: {}", finishedRace.getId(), e.getMessage());
+                }
             }
             return;
         }
