@@ -33,7 +33,8 @@ import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
  * class copies the system's {@code bestHeatsCount}, {@code splitTiedPlaces}, {@code brcaQualifying},
  * {@code finalLegs}, {@code legsCounted} and the two winner switches over the format's own, as for
  * {@link PointsFinalsConfig}. The system's finals layout defaults and race window do not apply to a Bump Up format.
- * All are off (0, false or null) in configs saved before they existed.
+ * {@code doubleWinnerSitsOut} makes a driver who wins the first two A final legs sit out the third (ROAR; see
+ * {@code FinalLegSitOutService}). All are off (0, false or null) in configs saved before they existed.
  *
  * <p>{@code qualifyingHeats} is the round generator's starting number of qualifying rounds in the browser form, which
  * the official can change; the backend does not read it. {@code gridSize} and {@code bumpSpots} lay out the finals
@@ -62,6 +63,7 @@ public record BumpUpConfig(
     int legsCounted,
     boolean winnerScoresZeroInQualifying,
     boolean winnerScoresZeroInLegs,
+    boolean doubleWinnerSitsOut,
     Long scoringSystemId,
     @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
@@ -78,7 +80,7 @@ public record BumpUpConfig(
                         int finalsRoundsCounted, int maxCarsPerHeat) {
         this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
-                finalsRoundsCounted, false, false, 0, 0, false, false, null, new Pacing(maxCarsPerHeat, null, null));
+                finalsRoundsCounted, false, false, 0, 0, false, false, false, null, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /**
@@ -103,6 +105,7 @@ public record BumpUpConfig(
                 scoring == null ? legsCounted : scoring.legsCounted(),
                 scoring == null ? winnerScoresZeroInQualifying : scoring.winnerScoresZeroInQualifying(),
                 scoring == null ? winnerScoresZeroInLegs : scoring.winnerScoresZeroInLegs(),
+                scoring == null ? doubleWinnerSitsOut : scoring.doubleWinnerSitsOut(),
                 scoringSystemId, pacing);
     }
 

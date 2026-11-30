@@ -252,6 +252,9 @@ other, and the editor refuses both.
 - **Legs counted** says how many of a driver's legs count (0 for all); the lowest total of finishing places wins.
   A scoring system with **A final leg winner scores 0** (ROAR) scores each leg 0, 2, 3 and so on.
 - Choosing a scoring system with several A final legs puts Rounds of finals back to 1.
+- With **winner of the first two legs sits out the third** on (the ROAR system sets it), a driver who wins legs 1 and 2
+  is taken off leg 3's grid when leg 2 finishes and scores the did-not-run points for leg 3. See
+  [Scoring](scoring.md#winner-scores-0-roar-efra-and-brca-qual-points).
 
 The grid size and bump spots shape the seeding. The number of finals comes from the round generator (below), not from
 the format.

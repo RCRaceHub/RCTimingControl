@@ -200,7 +200,7 @@ class RaceFormatServiceTest {
         systemExists(9L, ScoringKind.RACE,
                 new RaceScoringConfig.Roar(2, false, 0, 3, 2, 10, true, true, true));
         BumpUpConfig bump = new BumpUpConfig(3, 5, 4, 8, 2, StartType.GRID, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 0, 5, 3, 2, false, false, 0, 0, false, false, 9L, null);
+                QualifyingType.ROUND_BY_ROUND, 0, 5, 3, 2, false, false, 0, 0, false, false, false, 9L, null);
 
         BumpUpConfig resolved = (BumpUpConfig) service.resolveScoring(bump, true);
 
@@ -219,7 +219,7 @@ class RaceFormatServiceTest {
     @Test
     void finalLegs_areReadFromABumpUpFormatToo() {
         BumpUpConfig bump = new BumpUpConfig(3, 5, 2, 10, 2, StartType.GRID, StartType.GRID,
-                QualifyingType.FTQ, 0, 5, 1, 0, false, false, 3, 2, true, false, null, null);
+                QualifyingType.FTQ, 0, 5, 1, 0, false, false, 3, 2, true, false, false, null, null);
         EventClass eventClass = classWith(bump);
 
         assertThat(service.finalLegs(eventClass)).isEqualTo(3);

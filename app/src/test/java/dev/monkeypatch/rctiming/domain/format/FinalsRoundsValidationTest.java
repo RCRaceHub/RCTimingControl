@@ -32,7 +32,7 @@ class FinalsRoundsValidationTest {
 
     private static BumpUpConfig withLegs(int rounds, int legs, int legsCounted) {
         return new BumpUpConfig(3, 5, 2, 10, 2, StartType.GRID, StartType.GRID, QualifyingType.FTQ, 0, 5,
-                rounds, 0, false, false, legs, legsCounted, false, false, null, null);
+                rounds, 0, false, false, legs, legsCounted, false, false, false, null, null);
     }
 
     @Test

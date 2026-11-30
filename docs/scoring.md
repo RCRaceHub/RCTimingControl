@@ -120,6 +120,12 @@ winner scores 0** does the same in each leg of an A final run in legs, which is 
 2, 3 (rule 18.3). Counting rounds, tie-breaks and drops work as before; only the winner's points change. A system sets
 both switches.
 
+**Winner of the first two legs sits out the third** (ROAR 14.3.7 and 8.8.6) is a third switch on the same formats and
+systems, off unless a system turns it on (the built-in ROAR electric system does). When the second A final leg finishes,
+a driver who won both leg 1 and leg 2 is taken off leg 3's grid, and scores the did-not-run points for it (one more than
+the number of drivers, as for any leg a driver did not run). It only acts while leg 3 has not been called, and a leg
+with no stored result (abandoned) never triggers it. The change is written to the audit log as `A_FINAL_LEG_SIT_OUT`.
+
 Example (ROAR, best 2 of 3 rounds): Ann 1st, 3rd, 2nd scores 0, 3, 2, so her best two are 0 + 2 = 2; Bob 2nd, 1st, 5th
 scores 2, 0, 5 and also 2. The tie goes to the best single round, which is Ann's and Bob's 0, then to laps and time.
 

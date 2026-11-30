@@ -80,6 +80,8 @@ export interface BumpUpConfig extends Pacing {
   winnerScoresZeroInQualifying?: boolean;
   /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
   winnerScoresZeroInLegs?: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR). */
+  doubleWinnerSitsOut?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
@@ -115,6 +117,8 @@ export interface PointsFinalsConfig extends Pacing {
   winnerScoresZeroInQualifying?: boolean;
   /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
   winnerScoresZeroInLegs?: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR). */
+  doubleWinnerSitsOut?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
@@ -131,6 +135,8 @@ export interface RaceScoringConfig {
   fillTopFirst: boolean;
   winnerScoresZeroInQualifying: boolean;
   winnerScoresZeroInLegs: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR 14.3.7); missing counts as false. */
+  doubleWinnerSitsOut?: boolean;
 }
 
 /** The rules of a championship scoring system (type PLACE_POINTS). */

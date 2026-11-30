@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
 import dev.monkeypatch.rctiming.domain.round.BumpUpSeedingService;
+import dev.monkeypatch.rctiming.domain.round.FinalLegSitOutService;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
 import dev.monkeypatch.rctiming.domain.round.RoundGeneratorService;
 import dev.monkeypatch.rctiming.domain.round.ShikabaneGridService;
@@ -77,6 +78,7 @@ public class RaceStateMachineService {
     private final MarshalAdjustmentRepository marshalAdjustmentRepository;
     private final PenaltyRepository penaltyRepository;
     private final ShikabaneGridService shikabaneGridService;
+    private final FinalLegSitOutService finalLegSitOutService;
     private final Clock clock;
 
     @Autowired
@@ -90,11 +92,12 @@ public class RaceStateMachineService {
                                    RacePointPenaltyRepository racePointPenaltyRepository,
                                    MarshalAdjustmentRepository marshalAdjustmentRepository,
                                    PenaltyRepository penaltyRepository,
-                                   ShikabaneGridService shikabaneGridService) {
+                                   ShikabaneGridService shikabaneGridService,
+                                   FinalLegSitOutService finalLegSitOutService) {
         this(liveTimingHub, roundGeneratorService, raceRepository, lapTimingService, roundRepository,
              resultSnapshotService, eventPublisher, bumpUpSeedingService, raceFormatService, eventClassRepository,
              raceEliminationRepository, racePointPenaltyRepository, marshalAdjustmentRepository, penaltyRepository,
-             shikabaneGridService, Clock.systemUTC());
+             shikabaneGridService, finalLegSitOutService, Clock.systemUTC());
     }
 
     RaceStateMachineService(LiveTimingHub liveTimingHub, RoundGeneratorService roundGeneratorService,
@@ -106,7 +109,8 @@ public class RaceStateMachineService {
                             RacePointPenaltyRepository racePointPenaltyRepository,
                             MarshalAdjustmentRepository marshalAdjustmentRepository,
                             PenaltyRepository penaltyRepository,
-                            ShikabaneGridService shikabaneGridService, Clock clock) {
+                            ShikabaneGridService shikabaneGridService,
+                            FinalLegSitOutService finalLegSitOutService, Clock clock) {
         this.liveTimingHub = liveTimingHub;
         this.roundGeneratorService = roundGeneratorService;
         this.raceRepository = raceRepository;
@@ -122,6 +126,7 @@ public class RaceStateMachineService {
         this.marshalAdjustmentRepository = marshalAdjustmentRepository;
         this.penaltyRepository = penaltyRepository;
         this.shikabaneGridService = shikabaneGridService;
+        this.finalLegSitOutService = finalLegSitOutService;
         this.clock = clock;
     }
 
@@ -325,6 +330,8 @@ public class RaceStateMachineService {
             // A Shikabane main is promoted from its stored result instead, after the snapshot (see move)
             if (!isShikabane(finishedRace)) {
                 applyBumpUpPromotion(finishedRace, null);
+                // After the snapshot, which move() has taken: the winner of legs 1 and 2 sits out leg 3 (ROAR)
+                finalLegSitOutService.applyAfterLeg(finishedRace);
             }
             return;
         }

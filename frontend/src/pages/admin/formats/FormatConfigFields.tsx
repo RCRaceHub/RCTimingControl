@@ -79,8 +79,8 @@ export type FormatPart = FormatSlice | 'class';
  */
 const CLASS_FIELDS: Record<RaceFormatConfig['type'], string[]> = {
   TIMED: [],
-  BUMP_UP: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs'],
-  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs'],
+  BUMP_UP: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
+  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
   SHIKABANE: [],
 };
 
@@ -103,13 +103,13 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'bestHeatsCount', 'staggerIntervalSeconds',
       'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
-      'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'finalsStartType'],
+      'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'finalsStartType'],
   },
   POINTS_FINALS: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
       'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
-      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs'],
+      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
   },
   SHIKABANE: {
     qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
@@ -288,6 +288,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
         legsCounted: c.legsCounted,
         winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
         winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
+        doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
         // Legs and rounds of finals cannot both be set
         finalsRounds: c.finalLegs > 1 ? 1 : value.finalsRounds,
         finalsRoundsCounted: c.finalLegs > 1 ? 0 : value.finalsRoundsCounted,
@@ -307,6 +308,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
       fillTopFirst: c.fillTopFirst,
       winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
       winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
+      doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
     });
   }
 
@@ -374,6 +376,16 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
               onCheckedChange={checked => patchScoring('winnerScoresZeroInLegs', checked === true)}
             />
             <Label htmlFor="points-zero-legs" className="text-xs">A final leg winner scores 0 (then 2, 3, ...)</Label>
+          </div>
+          )}
+          {show('doubleWinnerSitsOut') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-sit-out"
+              checked={scored.doubleWinnerSitsOut === true}
+              onCheckedChange={checked => patchScoring('doubleWinnerSitsOut', checked === true)}
+            />
+            <Label htmlFor="points-sit-out" className="text-xs">Winner of the first two A final legs sits out the third</Label>
           </div>
           )}
     </>

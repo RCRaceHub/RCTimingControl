@@ -44,7 +44,7 @@ does set is how one event is scored:
 | Qualifying ties | Best single finishing rank, then the best single laps/time of the two counting rounds | 14.3.6 |
 | Only two rounds run | The single best points count, the second best round breaks a tie | 14.3.6 |
 | Triple A Main | National Championship electric classes run three A-Mains scored with Qual-Points, the best two count; ties go to the best single finishing rank, then the most laps in the least time of the fastest counting run | 14.3.7 |
-| Triple A sit-out | A driver who wins the first two mains sits out the third | 14.3.7, 8.8.6 |
+| Triple A sit-out | A driver who wins the first two mains sits out the third | 14.3.7, 8.8.6 (built; migration V87 turns it on for the ROAR electric system) |
 | Bump-ups | Mains are set with two bump-ups (club-level 3.11 scoring) | 3.11.6 |
 
 ROAR National Guidelines, Appendix C (https://www.roarracing.com/downloads/roarnationalsguidelines.pdf, revised

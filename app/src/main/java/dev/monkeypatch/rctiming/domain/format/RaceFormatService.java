@@ -214,6 +214,13 @@ public class RaceFormatService {
                 .orElse(false);
     }
 
+    /** Whether a driver who wins the first two A final legs sits out the third, for the class's format (ROAR). */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean doubleWinnerSitsOut(EventClass eventClass) {
+        return legSetting(eventClass, PointsFinalsConfig::doubleWinnerSitsOut, BumpUpConfig::doubleWinnerSitsOut)
+                .orElse(false);
+    }
+
     /** The most finals (A to Z) a class can have, the letters a final can be named by. */
     private static final int MAX_FINALS = 26;
 
