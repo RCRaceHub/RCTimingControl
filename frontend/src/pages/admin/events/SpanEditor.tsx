@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
-import { longestFormatGap } from './dayPlanClasses';
+import { formatGap, longestFormatGap } from './dayPlanClasses';
 import { ClassFormatSlices } from './ClassFormatSlices';
 import { PRACTICE_KINDS, practiceKind, type PracticeKind } from './dayPlanTimes';
 
@@ -76,9 +76,9 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
   const changeClassFormat = (eventClassId: number, format: RaceFormatConfig) => {
     onChangeClassFormat(eventClassId, format);
     const before = classFormats[eventClassId];
-    if (before && before.type === format.type && (before as { gapSeconds?: number }).gapSeconds
-        === (format as { gapSeconds?: number }).gapSeconds) return;
-    const gap = longestFormatGap(span.groups.flatMap(g => g.eventClassIds), { ...classFormats, [eventClassId]: format });
+    if (before && before.type === format.type && formatGap(before, span.type) === formatGap(format, span.type)) return;
+    const gap = longestFormatGap(span.groups.flatMap(g => g.eventClassIds), { ...classFormats, [eventClassId]: format },
+      span.type);
     if (gap != null) onChange({ gapSeconds: gap });
   };
 
@@ -252,7 +252,7 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                         const groups = span.groups.map((g, i) => (i === groupIndex
                           ? { ...g, eventClassIds, mixClasses: eventClassIds.length > 1 && g.mixClasses } : g));
                         // A class joining the span brings its format's gap between races
-                        const gap = checked ? longestFormatGap(groups.flatMap(g => g.eventClassIds), classFormats) : null;
+                        const gap = checked ? longestFormatGap(groups.flatMap(g => g.eventClassIds), classFormats, span.type) : null;
                         onChange(gap == null ? { groups } : { groups, gapSeconds: gap });
                       }}
                     />

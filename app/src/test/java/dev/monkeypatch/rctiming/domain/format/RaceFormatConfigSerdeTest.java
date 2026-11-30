@@ -132,28 +132,33 @@ class RaceFormatConfigSerdeTest {
 
         BumpUpConfig config = (BumpUpConfig) jsonMapper.readValue(json, RaceFormatConfig.class);
 
-        assertThat(config.gapSeconds()).isEqualTo(RaceFormatConfig.DEFAULT_GAP_SECONDS);
+        assertThat(config.qualifyingGapSeconds()).isEqualTo(RaceFormatConfig.DEFAULT_GAP_SECONDS);
     }
 
     @Test
     void gapSecondsRoundTripsThroughJsonAndZeroMeansNoPause() throws JacksonException {
         BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 300);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 300, 420);
         BumpUpConfig none = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 0);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 0, 0);
 
-        assertThat(((BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(config),
-                RaceFormatConfig.class)).gapSeconds()).isEqualTo(300);
-        assertThat(((BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(none),
-                RaceFormatConfig.class)).gapSeconds()).isZero();
+        BumpUpConfig read = (BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(config),
+                RaceFormatConfig.class);
+        assertThat(read.qualifyingGapSeconds()).isEqualTo(300);
+        assertThat(read.finalsGapSeconds()).isEqualTo(420);
+        BumpUpConfig readNone = (BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(none),
+                RaceFormatConfig.class);
+        assertThat(readNone.qualifyingGapSeconds()).isZero();
+        assertThat(readNone.finalsGapSeconds()).isZero();
     }
 
     @Test
     void aGapOutsideTheRangeIsClamped() {
         BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
-                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 99999);
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 99999, null);
 
-        assertThat(config.gapSeconds()).isEqualTo(RaceFormatConfig.MAX_GAP_SECONDS);
+        assertThat(config.qualifyingGapSeconds()).isEqualTo(RaceFormatConfig.MAX_GAP_SECONDS);
+        assertThat(config.finalsGapSeconds()).isEqualTo(RaceFormatConfig.DEFAULT_GAP_SECONDS);
     }
 
     @Test

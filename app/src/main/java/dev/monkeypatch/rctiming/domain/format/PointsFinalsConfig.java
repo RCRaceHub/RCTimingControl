@@ -39,9 +39,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * maxRaceWindowSeconds}, {@code finalLegs}, {@code legsCounted}, {@code carsPerFinal} and {@code fillTopFirst}, so the
  * scoring code keeps reading those fields and an event class keeps its own copy.
  *
- * <p>{@code gapSeconds} is the pause between one race finishing and the next starting, 0 to 3600; null (a
- * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies it onto a
- * span's own gap, which auto run and the length estimates use.
+ * <p>{@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the
+ * next starting in qualifying (and practice) and in the finals, 0 to 3600; null (a config saved without one) reads as
+ * {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a span's own gap, which auto run and
+ * the length estimates use.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PointsFinalsConfig(
@@ -64,13 +65,15 @@ public record PointsFinalsConfig(
     int legsCounted,
     Long scoringSystemId,
     int maxCarsPerHeat,
-    Integer gapSeconds
+    Integer qualifyingGapSeconds,
+    Integer finalsGapSeconds
 ) implements RaceFormatConfig {
 
     /** A config saved before heats had a size or a gap reads the defaults for them. */
     public PointsFinalsConfig {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
-        gapSeconds = gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+        qualifyingGapSeconds = RaceFormatConfig.clampGap(qualifyingGapSeconds);
+        finalsGapSeconds = RaceFormatConfig.clampGap(finalsGapSeconds);
     }
 
     /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
@@ -83,7 +86,7 @@ public record PointsFinalsConfig(
         this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
                 splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
-                legsCounted, scoringSystemId, maxCarsPerHeat, null);
+                legsCounted, scoringSystemId, maxCarsPerHeat, null, null);
     }
 
     /** A config without a heat size. */

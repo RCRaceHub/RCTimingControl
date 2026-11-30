@@ -44,15 +44,17 @@ describe('dayPlanClasses', () => {
 
 describe('longestFormatGap', () => {
   const timed = { type: 'TIMED' } as RaceFormatConfig;
-  const shikabane = { type: 'SHIKABANE', gapSeconds: 300 } as RaceFormatConfig;
+  const shikabane = { type: 'SHIKABANE', qualifyingGapSeconds: 300, finalsGapSeconds: 60 } as RaceFormatConfig;
   const bumpUp = { type: 'BUMP_UP' } as RaceFormatConfig;
 
-  it('takes the longest gap of the classes, reading an older format as 120 seconds', () => {
-    expect(longestFormatGap([1, 2], { 1: bumpUp, 2: shikabane })).toBe(300);
-    expect(longestFormatGap([1], { 1: bumpUp })).toBe(120);
+  it('takes the longest gap of the classes for the span type, reading an older format as 120 seconds', () => {
+    expect(longestFormatGap([1, 2], { 1: bumpUp, 2: shikabane }, 'QUALIFYING')).toBe(300);
+    expect(longestFormatGap([1, 2], { 1: bumpUp, 2: shikabane }, 'FINALS')).toBe(120);
+    expect(longestFormatGap([2], { 2: shikabane }, 'FINALS')).toBe(60);
+    expect(longestFormatGap([1], { 1: bumpUp }, 'QUALIFYING')).toBe(120);
   });
 
   it('is null when no class has a format that sets one', () => {
-    expect(longestFormatGap([1, 3], { 1: timed })).toBeNull();
+    expect(longestFormatGap([1, 3], { 1: timed }, 'QUALIFYING')).toBeNull();
   });
 });

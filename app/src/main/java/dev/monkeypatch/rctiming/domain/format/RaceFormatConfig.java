@@ -29,6 +29,11 @@ public sealed interface RaceFormatConfig
     /** The longest gap a format may set, in seconds. */
     int MAX_GAP_SECONDS = 3600;
 
+    /** A gap as saved: null reads as the default, and anything else is kept between 0 and {@link #MAX_GAP_SECONDS}. */
+    static int clampGap(Integer gapSeconds) {
+        return gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+    }
+
     /**
      * The most cars in one qualifying or practice heat (#869). The round generator and the planner's length estimate
      * start from it; a timed format, which is one race, answers the default and nothing reads it.

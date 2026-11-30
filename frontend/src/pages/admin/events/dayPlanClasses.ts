@@ -37,14 +37,22 @@ export function classesNeedingAGroup(span: DayPlanSpanDto, eventClassIds: number
 }
 
 /**
- * The longest gap between races, in seconds, among the formats of the given classes, or null when none has one (a
- * timed format is one race and sets none). A span copies this when a class joins it or a format changes, so the
- * format's pause is the span's starting gap; the span's own box can still override it.
+ * The longest gap between races, in seconds, among the formats of the given classes for a span of this type (a finals
+ * span reads each format's finals gap, any other the qualifying gap), or null when none has one (a timed format is
+ * one race and sets none). A span copies this when a class joins it or a format changes, so the format's pause is the
+ * span's starting gap; the span's own box can still override it.
  */
-export function longestFormatGap(eventClassIds: number[], formats: Record<number, RaceFormatConfig>): number | null {
+export function longestFormatGap(eventClassIds: number[], formats: Record<number, RaceFormatConfig>,
+                                 spanType: DaySpanType): number | null {
   const gaps = eventClassIds.flatMap(id => {
-    const format = formats[id];
-    return format && format.type !== 'TIMED' ? [format.gapSeconds ?? 120] : [];
+    const gap = formatGap(formats[id], spanType);
+    return gap == null ? [] : [gap];
   });
   return gaps.length === 0 ? null : Math.max(...gaps);
+}
+
+/** A format's gap between races for a span of this type, or null for a timed format or none (see {@link longestFormatGap}). */
+export function formatGap(format: RaceFormatConfig | undefined, spanType: DaySpanType): number | null {
+  if (!format || format.type === 'TIMED') return null;
+  return (spanType === 'FINALS' ? format.finalsGapSeconds : format.qualifyingGapSeconds) ?? 120;
 }
