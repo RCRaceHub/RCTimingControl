@@ -24,6 +24,7 @@ import { getApiErrorData } from '@/lib/errors';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
+import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
@@ -57,6 +58,7 @@ export default function DayPlannerPage() {
   const { confirm, dialog: confirmDialog } = useConfirm();
   // Blank: each class heats to the most cars its own format allows
   const [maxCars, setMaxCars] = useState<number | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -197,18 +199,12 @@ export default function DayPlannerPage() {
       onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the day plan.'),
     });
 
-  const runGenerate = async (replace: boolean) => {
-    const ok = await confirm({
-      title: replace ? 'Replace the run order?' : 'Make the heats and finals?',
-      description: replace
-        ? 'The existing heats and finals are thrown away and made again from the plan. This only works while no race has been called or started.'
-        : `${maxCars === null ? 'Heats of up to each class\'s own most cars (its format)' : `Heats of up to ${maxCars} cars`} are made for every class in a practice or qualifying span, and empty finals for the finals spans.`,
-      confirmLabel: replace ? 'Replace' : 'Generate',
-      destructive: replace,
-    });
-    if (!ok) return;
+  const runGenerate = (replace: boolean) => {
     generate.mutate({ maxCarsPerHeat: maxCars, replace }, {
-      onSuccess: result => toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`),
+      onSuccess: result => {
+        setReviewOpen(false);
+        toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`);
+      },
       onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not make the heats.'),
     });
   };
@@ -358,11 +354,8 @@ export default function DayPlannerPage() {
                 placeholder="Per class"
                 onChange={e => setMaxCars(e.target.value === '' ? null : Math.min(64, Math.max(1, Number(e.target.value) || 1)))} />
             </div>
-            <Button disabled={dirty || generate.isPending} onClick={() => runGenerate(false)}>
-              Generate heats and finals
-            </Button>
-            <Button variant="outline" disabled={dirty || generate.isPending} onClick={() => runGenerate(true)}>
-              Replace the run order
+            <Button disabled={dirty || generate.isPending} onClick={() => setReviewOpen(true)}>
+              Review and generate
             </Button>
             <Button variant="outline" disabled={seedFromPractice.isPending} onClick={runSeedFromPractice}>
               Seed qualifying from practice
@@ -370,6 +363,9 @@ export default function DayPlannerPage() {
           </div>
         </div>
       )}
+      <GenerateReviewDialog
+        eventId={eventId} open={reviewOpen} onOpenChange={setReviewOpen} days={plan.data?.days ?? []}
+        eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending} />
       {confirmDialog}
     </div>
   );

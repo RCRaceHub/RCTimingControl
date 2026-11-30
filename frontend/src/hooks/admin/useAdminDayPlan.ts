@@ -20,6 +20,13 @@ export function useEstimateDayPlan(eventId: number) {
   });
 }
 
+/** Works out what generating would make for the saved plan, for the review screen (#885); nothing is stored. */
+export function useGeneratePreview(eventId: number) {
+  return useMutation({
+    mutationFn: (maxCarsPerHeat: number | null) => adminApi.dayPlan.generatePreview(eventId, maxCarsPerHeat),
+  });
+}
+
 /** Saves the whole plan and the classes' formats (race director or admin) and shows the server's copy. */
 export function useSaveDayPlan(eventId: number) {
   const queryClient = useQueryClient();

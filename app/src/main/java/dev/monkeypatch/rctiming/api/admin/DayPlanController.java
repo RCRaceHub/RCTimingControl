@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanEstimateResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
+import dev.monkeypatch.rctiming.api.admin.dto.GeneratePreviewResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
@@ -105,6 +106,18 @@ public class DayPlanController {
     }
 
     /**
+     * Shows what generating would make, without making it. {@code POST /generate-preview}; any official; 409 when the
+     * planner switch is off or the event has no plan; stores nothing.
+     */
+    @PostMapping("/generate-preview")
+    @AnyOfficial
+    public GeneratePreviewResponse generatePreview(@PathVariable Long eventId,
+                                                   @RequestBody @Valid GenerateFromPlanRequest request) {
+        return GeneratePreviewResponse.from(runOrder.previewFromPlan(eventId, request.maxCarsPerHeat(),
+                minCars(request)));
+    }
+
+    /**
      * Re-deals the qualifying heats that have not been called, fastest practice lap first. {@code POST
      * /seed-from-practice}; race director or admin; audited; 409 when the planner switch is off, practice has not
      * finished or a qualifying heat has been called.
@@ -118,9 +131,13 @@ public class DayPlanController {
     }
 
     private GenerateFromPlanResponse generateFromPlan(Long eventId, GenerateFromPlanRequest request, boolean replace) {
-        int min = request.minCarsPerHeat() != null ? request.minCarsPerHeat()
-                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
         return new GenerateFromPlanResponse(runOrder.generateFromPlan(CurrentOfficial.actor(), eventId,
-                request.maxCarsPerHeat(), min, replace));
+                request.maxCarsPerHeat(), minCars(request), replace));
+    }
+
+    /** The request's fewest cars worth a heat, or the generator's default, so preview and generate agree. */
+    private static int minCars(GenerateFromPlanRequest request) {
+        return request.minCarsPerHeat() != null ? request.minCarsPerHeat()
+                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
     }
 }

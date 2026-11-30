@@ -15,6 +15,7 @@ import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -106,6 +107,21 @@ public class EventRunOrderService {
                         + " from its day plan: " + races + " races, " + (maxCarsPerHeat == null ? "heats sized by each class's format" : "up to " + maxCarsPerHeat + " cars a heat"))
                 .after(after).record();
         return races;
+    }
+
+    /**
+     * What {@link #generateFromPlan} would make, without making it: the planner's review screen (#885). Read only.
+     *
+     * @throws StateConflictException (HTTP 409) when the day planner switch is off or the event has no plan
+     */
+    @ReadTransaction
+    public PlannedRoundGenerator.Preview previewFromPlan(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
+        if (!experimental.get().dayPlanner()) {
+            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
+                    + "Experimental features");
+        }
+        eventRepository.getOrThrow(eventId);
+        return plannedRoundGenerator.preview(eventId, maxCarsPerHeat, minCarsPerHeat);
     }
 
     private void recordGenerated(Actor actor, Event event, RoundGenerationRequest request, String action, String verb) {

@@ -57,8 +57,9 @@ test.describe('Day planner', () => {
     await expect(page.getByText('Day plan saved')).toBeVisible();
     await expect(page.getByText('Still to do')).toHaveCount(0);
 
+    await page.getByRole('button', { name: 'Review and generate' }).click();
+    await expect(page.getByText('Review the heats')).toBeVisible();
     await page.getByRole('button', { name: 'Generate heats and finals' }).click();
-    await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await expect(page.getByText(/Made \d+ races/)).toBeVisible();
   });
 });

@@ -1043,6 +1043,23 @@ export interface DayPlanDayDto {
   spans: DayPlanSpanDto[];
 }
 
+/** What generating would make (#885): each span's groups with the cars in each heat, and things worth a look. */
+export interface GeneratePreviewDto {
+  runOrderExists: boolean;
+  spans: {
+    spanId: number;
+    groups: {
+      eventClassId: number | null;
+      eventClassIds: number[];
+      rounds: number;
+      startType: StartType | null;
+      /** Cars in each heat, in heat order; empty for a finals span. */
+      heatSizes: number[];
+    }[];
+  }[];
+  checks: { kind: 'EMPTY_GROUP' | 'NO_ENTRIES' | 'SMALL_HEAT' | 'NOTHING_TO_GENERATE'; spanId: number | null; eventClassIds: number[] }[];
+}
+
 /** An event's day plan with what is still missing from it, in words (#873). */
 export interface DayPlanDto {
   eventId: number;
@@ -1560,6 +1577,11 @@ export const adminApi = {
     generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean) =>
       api.post<{ races: number }>(
         `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
+      ).then(r => r.data),
+    /** Shows what generating would make for the saved plan, without making it; nothing is stored. */
+    generatePreview: (eventId: number, maxCarsPerHeat: number | null) =>
+      api.post<GeneratePreviewDto>(
+        `/api/v1/admin/events/${eventId}/day-plan/generate-preview`, { maxCarsPerHeat },
       ).then(r => r.data),
     /** Re-deals the uncalled qualifying heats by the event's practice ranking, once practice has finished. */
     seedFromPractice: (eventId: number) =>

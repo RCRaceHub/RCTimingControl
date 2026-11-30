@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   generate: vi.fn(),
   seed: vi.fn(),
   estimate: vi.fn(),
+  preview: vi.fn(),
 }));
 
 vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
@@ -22,6 +23,7 @@ vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useGenerateFromPlan: () => ({ mutate: mocks.generate, isPending: false }),
   useSeedFromPractice: () => ({ mutate: mocks.seed, isPending: false }),
   useEstimateDayPlan: () => ({ mutate: mocks.estimate, isPending: false }),
+  useGeneratePreview: () => ({ mutate: vi.fn(), isPending: false, isError: false, data: mocks.preview() }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
@@ -42,6 +44,7 @@ function openQualifying() {
 
 describe('DayPlannerPage', () => {
   beforeEach(() => {
+    mocks.preview.mockReturnValue(undefined);
     mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: true } });
     mocks.event.mockReturnValue({ isLoading: false, isError: false, data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5 }] } });
     mocks.plan.mockReturnValue({
@@ -139,11 +142,21 @@ describe('DayPlannerPage', () => {
     expect(screen.queryByLabelText('Practice heat length (min)')).not.toBeInTheDocument();
   });
 
-  it('asks before making the heats and sends the heat size', async () => {
+  const PREVIEW = {
+    runOrderExists: false,
+    spans: [{ spanId: 1, groups: [{ eventClassId: 9, eventClassIds: [9], rounds: 3, startType: 'GRID', heatSizes: [4, 3] }] }],
+    checks: [{ kind: 'NO_ENTRIES', spanId: 1, eventClassIds: [9] }],
+  };
+
+  it('shows the heats for review before making them, then sends the heat size', async () => {
+    mocks.preview.mockReturnValue(PREVIEW);
     renderPage();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Review and generate' }));
+    expect(await screen.findByText(/3 rounds of 2 heats: heat 1, 4 cars; heat 2, 3 cars/)).toBeInTheDocument();
+    expect(screen.getByText(/2WD 10th has no confirmed driver/)).toBeInTheDocument();
+    expect(mocks.generate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Generate heats and finals' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     // Blank by default: each class uses the most cars its own format allows
@@ -225,12 +238,13 @@ describe('DayPlannerPage', () => {
     await waitFor(() => expect(mocks.seed).toHaveBeenCalled());
   });
 
-  it('replaces the run order only after a confirm that says so', async () => {
+  it('replaces the run order only from the review that says one exists', async () => {
+    mocks.preview.mockReturnValue({ ...PREVIEW, runOrderExists: true, checks: [] });
     renderPage();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Review and generate' }));
+    expect(await screen.findByText(/already has a run order/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Replace the run order' }));
-    expect(await screen.findByText('Replace the run order?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true });
