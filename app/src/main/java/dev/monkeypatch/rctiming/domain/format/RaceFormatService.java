@@ -323,7 +323,7 @@ public class RaceFormatService {
                 p.heatDurationMinutes(), p.qualifyingStartType(), p.finalsStartType(), p.qualifyingType(),
                 p.racePaddingMinutes(), p.staggerIntervalSeconds(), r.bestHeatsCount(), r.splitTiedPlaces(),
                 r.brcaQualifying(), r.maxRaceWindowSeconds(), r.carsPerFinal(), r.fillTopFirst(), r.finalLegs(),
-                r.legsCounted(), p.scoringSystemId());
+                r.legsCounted(), p.scoringSystemId(), p.maxCarsPerHeat(), p.gapSeconds());
     }
 
     /** Whether any format template is set from this scoring system, so it cannot be deleted. */
@@ -441,7 +441,7 @@ public class RaceFormatService {
                     p.heatDurationMinutes(), p.qualifyingStartType(), p.finalsStartType(), p.qualifyingType(),
                     p.racePaddingMinutes(), p.staggerIntervalSeconds(), p.bestHeatsCount(), p.splitTiedPlaces(),
                     p.brcaQualifying(), p.maxRaceWindowSeconds(), p.carsPerFinal(), p.fillTopFirst(), p.finalLegs(),
-                    p.legsCounted());
+                    p.legsCounted(), null, p.maxCarsPerHeat(), p.gapSeconds());
         }
         return config;
     }

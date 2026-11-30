@@ -38,6 +38,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * copies the system's values over {@code bestHeatsCount}, {@code splitTiedPlaces}, {@code brcaQualifying}, {@code
  * maxRaceWindowSeconds}, {@code finalLegs}, {@code legsCounted}, {@code carsPerFinal} and {@code fillTopFirst}, so the
  * scoring code keeps reading those fields and an event class keeps its own copy.
+ *
+ * <p>{@code gapSeconds} is the pause between one race finishing and the next starting, 0 to 3600; null (a
+ * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies it onto a
+ * span's own gap, which auto run and the length estimates use.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PointsFinalsConfig(
@@ -59,12 +63,27 @@ public record PointsFinalsConfig(
     int finalLegs,
     int legsCounted,
     Long scoringSystemId,
-    int maxCarsPerHeat
+    int maxCarsPerHeat,
+    Integer gapSeconds
 ) implements RaceFormatConfig {
 
-    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    /** A config saved before heats had a size or a gap reads the defaults for them. */
     public PointsFinalsConfig {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+        gapSeconds = gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+    }
+
+    /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
+    public PointsFinalsConfig(int qualifyingHeats, int finalsCount, int finalDurationMinutes, int
+                        heatDurationMinutes, StartType qualifyingStartType, StartType finalsStartType,
+                        QualifyingType qualifyingType, int racePaddingMinutes, int staggerIntervalSeconds, int
+                        bestHeatsCount, boolean splitTiedPlaces, boolean brcaQualifying, int
+                        maxRaceWindowSeconds, int carsPerFinal, boolean fillTopFirst, int finalLegs, int
+                        legsCounted, Long scoringSystemId, int maxCarsPerHeat) {
+        this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
+                splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
+                legsCounted, scoringSystemId, maxCarsPerHeat, null);
     }
 
     /** A config without a heat size. */

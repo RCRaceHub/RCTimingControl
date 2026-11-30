@@ -124,6 +124,39 @@ class RaceFormatConfigSerdeTest {
     }
 
     @Test
+    void aConfigSavedBeforeTheGapLoadsWithTheDefault() throws JacksonException {
+        String json = """
+                {"type":"BUMP_UP","qualifyingHeats":3,"heatDurationMinutes":5,"bestHeatsCount":2,"gridSize":10,
+                 "bumpSpots":3,"qualifyingStartType":"STAGGER","finalsStartType":"GRID",
+                 "qualifyingType":"ROUND_BY_ROUND","racePaddingMinutes":2,"staggerIntervalSeconds":5}""";
+
+        BumpUpConfig config = (BumpUpConfig) jsonMapper.readValue(json, RaceFormatConfig.class);
+
+        assertThat(config.gapSeconds()).isEqualTo(RaceFormatConfig.DEFAULT_GAP_SECONDS);
+    }
+
+    @Test
+    void gapSecondsRoundTripsThroughJsonAndZeroMeansNoPause() throws JacksonException {
+        BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 300);
+        BumpUpConfig none = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 0);
+
+        assertThat(((BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(config),
+                RaceFormatConfig.class)).gapSeconds()).isEqualTo(300);
+        assertThat(((BumpUpConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(none),
+                RaceFormatConfig.class)).gapSeconds()).isZero();
+    }
+
+    @Test
+    void aGapOutsideTheRangeIsClamped() {
+        BumpUpConfig config = new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 1, 0, 8, 99999);
+
+        assertThat(config.gapSeconds()).isEqualTo(RaceFormatConfig.MAX_GAP_SECONDS);
+    }
+
+    @Test
     void timedRaceConfig_roundTrips_throughYaml() throws JacksonException {
         TimedRaceConfig original = new TimedRaceConfig(8, StartType.GRID, QualifyingType.CONSECUTIVE_LAPS, 3, 0);
 

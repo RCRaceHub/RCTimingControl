@@ -20,6 +20,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * when it finishes. With {@code zombieRound} (and at least two mains) a zombie round runs after the lower mains and
  * before the A main: every driver not already in the A main races once more, and the winner takes a place in it.
  * Unknown JSON properties are ignored, so older saved configs still load (and have no mains).
+ *
+ * <p>{@code gapSeconds} is the pause between one race finishing and the next starting, 0 to 3600; null (a
+ * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies it onto a
+ * span's own gap, which auto run and the length estimates use.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ShikabaneConfig(
@@ -34,12 +38,24 @@ public record ShikabaneConfig(
     int promotionSpots,
     boolean zombieRound,
     StartType finalsStartType,
-    int maxCarsPerHeat
+    int maxCarsPerHeat,
+    Integer gapSeconds
 ) implements RaceFormatConfig {
 
-    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    /** A config saved before heats had a size or a gap reads the defaults for them. */
     public ShikabaneConfig {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+        gapSeconds = gapSeconds == null ? DEFAULT_GAP_SECONDS : Math.max(0, Math.min(MAX_GAP_SECONDS, gapSeconds));
+    }
+
+    /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
+    public ShikabaneConfig(int heatDurationMinutes, StartType startType, int staggerIntervalSeconds, int
+                        falseStartPenaltyPoints, int zombieBonusPoints, int heatLaps, int mains, int
+                        mainGridSize, int promotionSpots, boolean zombieRound, StartType finalsStartType, int
+                        maxCarsPerHeat) {
+        this(heatDurationMinutes, startType, staggerIntervalSeconds, falseStartPenaltyPoints, zombieBonusPoints,
+                heatLaps, mains, mainGridSize, promotionSpots, zombieRound, finalsStartType, maxCarsPerHeat,
+                null);
     }
 
     /** A config without a heat size. */

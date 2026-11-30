@@ -48,3 +48,22 @@ describe('FormatConfigFields scoring system', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ legsCounted: 1, scoringSystemId: null }));
   });
 });
+
+describe('FormatConfigFields gap between races', () => {
+  it('shows the gap as a setting of the whole format, 120 seconds when none was saved', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={base} onChange={onChange} />);
+
+    const gap = screen.getByText('Gap between races (s)').parentElement!.querySelector('input')!;
+    expect(gap).toHaveValue(120);
+    fireEvent.change(gap, { target: { value: '300' } });
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ gapSeconds: 300 }));
+  });
+
+  it('has no gap for a timed format, which is one race', () => {
+    render(<FormatConfigFields value={{ type: 'TIMED', durationMinutes: 5, startType: 'GRID', qualifyingType: 'ROUND_BY_ROUND', racePaddingMinutes: 0, staggerIntervalSeconds: 5 }} onChange={vi.fn()} />);
+
+    expect(screen.queryByText('Gap between races (s)')).not.toBeInTheDocument();
+  });
+});
