@@ -215,6 +215,24 @@ describe('DayPlannerPage', () => {
     expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
   });
 
+  it('unticking Auto leaves the span off Auto and says why there is nothing to apply, until the window differs', () => {
+    mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
+    renderPage();
+
+    fireEvent.click(openQualifying());
+    fireEvent.click(screen.getByLabelText(/Auto: keep the length up to date/));
+    fireEvent.click(screen.getByLabelText(/Auto: keep the length up to date/));
+
+    expect(screen.getByLabelText(/Auto: keep the length up to date/)).not.toBeChecked();
+    expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
+    expect(screen.queryByRole('button', { name: 'Apply 63 min' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('span-estimate-matches')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Window (min)'), { target: { value: '90' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply 63 min' }));
+    expect(screen.getByLabelText('Window (min)')).toHaveValue(63);
+  });
+
   it('typing a length by hand takes the span off Auto', () => {
     mocks.estimate.mockImplementation((_vars, options) => options.onSuccess(ESTIMATE));
     renderPage();
