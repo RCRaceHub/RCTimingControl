@@ -52,7 +52,8 @@ public record ShikabaneConfig(
                         mainGridSize, int promotionSpots, boolean zombieRound, StartType finalsStartType, int
                         maxCarsPerHeat) {
         this(heatDurationMinutes, startType, staggerIntervalSeconds, falseStartPenaltyPoints, zombieBonusPoints,
-                heatLaps, mains, mainGridSize, promotionSpots, zombieRound, finalsStartType, new Pacing(maxCarsPerHeat, null, null));
+                heatLaps, mains, mainGridSize, promotionSpots, zombieRound, finalsStartType,
+                new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config without a heat size. */
