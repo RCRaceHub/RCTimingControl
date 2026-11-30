@@ -121,7 +121,7 @@ describe('AutoRunPanel', () => {
     const autoRun = autoRunOf(stateOf());
     render(<AutoRunPanel autoRun={autoRun} canControl />);
 
-    fireEvent.change(screen.getByLabelText('Gap between races (seconds)'), { target: { value: '240' } });
+    fireEvent.change(screen.getByLabelText('Gap between races (min)'), { target: { value: '4' } });
     expect(autoRun.settings.mutate).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(900); });
 
@@ -152,7 +152,7 @@ describe('AutoRunPanel', () => {
     const autoRun = autoRunOf(stateOf());
     render(<AutoRunPanel autoRun={autoRun} canControl />);
 
-    fireEvent.change(screen.getByLabelText('Gap between races (seconds)'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('Gap between races (min)'), { target: { value: '90' } });
     act(() => { vi.advanceTimersByTime(2000); });
 
     expect(autoRun.settings.mutate).not.toHaveBeenCalled();

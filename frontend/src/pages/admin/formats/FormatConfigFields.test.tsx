@@ -56,29 +56,29 @@ describe('FormatConfigFields gap between races', () => {
     const onChange = vi.fn();
     render(<FormatConfigFields value={base} onChange={onChange} />);
 
-    expect(inputOf('Gap between qualifying races (s)')).toHaveValue(120);
-    expect(inputOf('Gap between finals (s)')).toHaveValue(120);
-    fireEvent.change(inputOf('Gap between finals (s)'), { target: { value: '300' } });
+    expect(inputOf('Gap between qualifying races (min)')).toHaveValue(2);
+    expect(inputOf('Gap between finals (min)')).toHaveValue(2);
+    fireEvent.change(inputOf('Gap between finals (min)'), { target: { value: '5' } });
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsGapSeconds: 300 }));
   });
 
   it('shows each pause only in its own part of the format', () => {
     const { unmount } = render(<FormatConfigFields value={base} onChange={vi.fn()} slice="qualifying" />);
-    expect(screen.getByText('Gap between qualifying races (s)')).toBeInTheDocument();
-    expect(screen.queryByText('Gap between finals (s)')).not.toBeInTheDocument();
+    expect(screen.getByText('Gap between qualifying races (min)')).toBeInTheDocument();
+    expect(screen.queryByText('Gap between finals (min)')).not.toBeInTheDocument();
     unmount();
 
     render(<FormatConfigFields value={base} onChange={vi.fn()} slice="finals" />);
-    expect(screen.getByText('Gap between finals (s)')).toBeInTheDocument();
-    expect(screen.queryByText('Gap between qualifying races (s)')).not.toBeInTheDocument();
+    expect(screen.getByText('Gap between finals (min)')).toBeInTheDocument();
+    expect(screen.queryByText('Gap between qualifying races (min)')).not.toBeInTheDocument();
   });
 
   it('has no gap for a timed format, which is one race', () => {
     render(<FormatConfigFields value={{ type: 'TIMED', durationMinutes: 5, startType: 'GRID', qualifyingType: 'ROUND_BY_ROUND', racePaddingMinutes: 0, staggerIntervalSeconds: 5 }} onChange={vi.fn()} />);
 
-    expect(screen.queryByText('Gap between qualifying races (s)')).not.toBeInTheDocument();
-    expect(screen.queryByText('Gap between finals (s)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Gap between qualifying races (min)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Gap between finals (min)')).not.toBeInTheDocument();
   });
 });
 

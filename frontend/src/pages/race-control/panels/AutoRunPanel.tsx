@@ -53,9 +53,10 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
   const startInSeconds = Number(startIn);
   const startInValid = startIn !== '' && Number.isInteger(startInSeconds) && startInSeconds >= 0
     && startInSeconds <= MAX_START_IN_SECONDS;
-  const gapValue = gap ?? String(state?.gapSeconds ?? '');
-  const gapSeconds = Number(gapValue);
-  const gapValid = gapValue !== '' && Number.isInteger(gapSeconds) && gapSeconds >= 0 && gapSeconds <= 3600;
+  // Shown and typed in minutes, like the day planner; the server keeps seconds
+  const gapValue = gap ?? (state ? String(state.gapSeconds / 60) : '');
+  const gapSeconds = Math.round(Number(gapValue) * 60);
+  const gapValid = gapValue !== '' && Number.isFinite(gapSeconds) && gapSeconds >= 0 && gapSeconds <= 3600;
   const wanted = state && gapValid
     ? { gapSeconds, holdBeforeFinals: hold ?? state.holdBeforeFinals, autoStart: autoStart ?? state.autoStart }
     : null;
@@ -69,7 +70,7 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
 
   // Once the server shows what was typed or ticked, go back to showing the server's value (set while rendering)
   if (state) {
-    if (gap !== null && Number(gap) === state.gapSeconds) setGap(null);
+    if (gap !== null && Math.round(Number(gap) * 60) === state.gapSeconds) setGap(null);
     if (hold === state.holdBeforeFinals) setHold(null);
     if (autoStart === state.autoStart) setAutoStart(null);
   }
@@ -175,12 +176,13 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
           {canControl && (
             <>
               <div className="flex items-center gap-2">
-                <Label htmlFor="auto-run-gap" className="text-xs">Gap between races (seconds)</Label>
+                <Label htmlFor="auto-run-gap" className="text-xs">Gap between races (min)</Label>
                 <Input
                   id="auto-run-gap"
                   type="number"
                   min={0}
-                  max={3600}
+                  max={60}
+                  step={0.5}
                   className="h-8 w-20"
                   value={gapValue}
                   onChange={(e) => setGap(e.target.value)}
