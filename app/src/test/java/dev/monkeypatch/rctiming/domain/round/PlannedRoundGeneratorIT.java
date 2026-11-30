@@ -95,6 +95,45 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void previewShowsTheHeatsGeneratingWouldMakeAndWritesNothing() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 7);
+        Long emptyClass = newClassWithEntries(eventId, 0);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 2, false, List.of(classId, emptyClass), RULES))))))));
+
+        PlannedRoundGenerator.Preview preview = generator.preview(eventId, 4, 2);
+
+        assertThat(preview.runOrderExists()).isFalse();
+        assertThat(preview.spans()).hasSize(1);
+        PlannedRoundGenerator.GroupPreview group = preview.spans().get(0).groups().get(0);
+        assertThat(group.eventClassId()).isEqualTo(classId);
+        assertThat(group.rounds()).isEqualTo(2);
+        assertThat(group.heatSizes()).containsExactlyInAnyOrder(4, 3);
+        assertThat(preview.checks()).extracting(PlannedRoundGenerator.Check::kind)
+                .containsExactly(PlannedRoundGenerator.CheckKind.NO_ENTRIES);
+        assertThat(preview.checks().get(0).eventClassIds()).containsExactly(emptyClass);
+        assertThat(roundRepository.existsByEventId(eventId)).isFalse();
+    }
+
+    @Test
+    void previewFlagsAHeatSmallerThanTheFewestCarsWorthAHeatAndSaysWhenARunOrderExists() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 2);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), RULES))))))));
+        generator.generate(eventId, 4, 2);
+
+        PlannedRoundGenerator.Preview preview = generator.preview(eventId, 4, 3);
+
+        assertThat(preview.runOrderExists()).isTrue();
+        assertThat(preview.checks()).extracting(PlannedRoundGenerator.Check::kind)
+                .containsExactly(PlannedRoundGenerator.CheckKind.SMALL_HEAT);
+    }
+
+    @Test
     void savingThePlanAgainKeepsRoundsLinkedToSpansThatStayInPlace() {
         Long eventId = newEvent();
         Long classId = newClassWithEntries(eventId, 3);

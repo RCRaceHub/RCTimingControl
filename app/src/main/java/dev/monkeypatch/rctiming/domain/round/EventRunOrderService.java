@@ -108,6 +108,21 @@ public class EventRunOrderService {
         return races;
     }
 
+    /**
+     * What {@link #generateFromPlan} would make, without making it: the planner's review screen (#885). Read only.
+     *
+     * @throws StateConflictException (HTTP 409) when the day planner switch is off or the event has no plan
+     */
+    @Transactional(readOnly = true)
+    public PlannedRoundGenerator.Preview previewFromPlan(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
+        if (!experimental.get().dayPlanner()) {
+            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
+                    + "Experimental features");
+        }
+        eventRepository.getOrThrow(eventId);
+        return plannedRoundGenerator.preview(eventId, maxCarsPerHeat, minCarsPerHeat);
+    }
+
     private void recordGenerated(Actor actor, Event event, RoundGenerationRequest request, String action, String verb) {
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("practiceRoundsCount", request.practiceRoundsCount());

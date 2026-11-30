@@ -192,6 +192,94 @@ public class PlannedRoundGenerator {
     }
 
     /**
+     * Works out what {@link #generate} would make, without writing anything, for the planner's review screen (#885):
+     * for each heat span the heats of each group with their car counts, for each finals span the classes that will
+     * have finals, and the things worth a look before creating them. Unlike {@code generate} it does not refuse an
+     * event that already has a run order (the screen offers Replace then) or one with no driver anywhere.
+     *
+     * <p>Read only: it runs in the caller's read transaction on the write connection's view, saves nothing and does
+     * not copy group rules onto classes.
+     *
+     * @param eventId        the event whose saved plan to use
+     * @param maxCarsPerHeat as for {@link #generate}
+     * @param minCarsPerHeat as for {@link #generate}
+     * @throws IllegalArgumentException (HTTP 400) when a heat size is below 1
+     * @throws StateConflictException (HTTP 409) when the event has no plan, or a mixed group has a driver in two classes
+     */
+    @Transactional(readOnly = true)
+    public Preview preview(Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat) {
+        if ((maxCarsPerHeat != null && maxCarsPerHeat < 1) || minCarsPerHeat < 1) {
+            throw new IllegalArgumentException("Heat sizes must be at least 1 car");
+        }
+        DayPlanView plan = dayPlans.get(eventId);
+        if (plan.days().isEmpty()) {
+            throw new StateConflictException("This event has no day plan yet");
+        }
+        List<SpanPreview> spans = new ArrayList<>();
+        List<Check> checks = new ArrayList<>();
+        for (DayPlanView.Day day : plan.days()) {
+            for (DayPlanView.Span span : day.spans()) {
+                Long spanId = span.span().getId();
+                if (span.span().getSpanType() == SpanType.FINALS) {
+                    List<Long> classIds = finalsFor(span).classIds();
+                    spans.add(new SpanPreview(spanId, List.of(new GroupPreview(null, classIds, 0, null, List.of()))));
+                    continue;
+                }
+                if (roundType(span.span().getSpanType()) == null) {
+                    continue;
+                }
+                List<GroupPreview> groups = new ArrayList<>();
+                for (GroupHeats heats : heatsFor(eventId, span, maxCarsPerHeat, minCarsPerHeat)) {
+                    List<Integer> sizes = heats.heats().stream().map(List::size).toList();
+                    groups.add(new GroupPreview(heats.representative().getId(), heats.eventClassIds(), heats.rounds(),
+                            heats.startType(), sizes));
+                    if (sizes.stream().anyMatch(size -> size < minCarsPerHeat)) {
+                        checks.add(new Check(CheckKind.SMALL_HEAT, spanId, heats.eventClassIds()));
+                    }
+                }
+                for (DayPlanView.Group group : span.groups()) {
+                    List<Long> empty = group.eventClassIds().stream()
+                            .filter(id -> entryRepository.findByEventClassIdAndStatus(id, EntryStatus.CONFIRMED).isEmpty())
+                            .toList();
+                    if (group.eventClassIds().isEmpty()) {
+                        checks.add(new Check(CheckKind.EMPTY_GROUP, spanId, List.of()));
+                    } else if (!empty.isEmpty()) {
+                        checks.add(new Check(CheckKind.NO_ENTRIES, spanId, empty));
+                    }
+                }
+                spans.add(new SpanPreview(spanId, groups));
+            }
+        }
+        return new Preview(roundRepository.existsByEventId(eventId), spans, checks);
+    }
+
+    /** What generating would make: whether a run order exists already, each span's groups, and the checks. */
+    public record Preview(boolean runOrderExists, List<SpanPreview> spans, List<Check> checks) {}
+
+    /** A span of the plan that makes races: its groups (a finals span has one, listing the classes with finals). */
+    public record SpanPreview(Long spanId, List<GroupPreview> groups) {}
+
+    /**
+     * One group's heats: the class its heats are recorded against, its classes, how many rounds it runs, how its heats
+     * start and the number of cars in each heat (empty for finals, whose grids are seeded after qualifying).
+     */
+    public record GroupPreview(Long eventClassId, List<Long> eventClassIds, int rounds, StartType startType,
+                               List<Integer> heatSizes) {}
+
+    /** Something to look at before generating: what and where, with the classes it is about. */
+    public record Check(CheckKind kind, Long spanId, List<Long> eventClassIds) {}
+
+    /** The kinds of {@link Check}. */
+    public enum CheckKind {
+        /** A group of a span has no class. */
+        EMPTY_GROUP,
+        /** Classes in a heat span with no confirmed driver, so they get no heats. */
+        NO_ENTRIES,
+        /** A heat with fewer cars than the fewest worth a heat of their own. */
+        SMALL_HEAT
+    }
+
+    /**
      * Copies each group's rules onto its classes' formats. Race control, scoring, finals and seeding all read the
      * class's format, so this is how a group's heat length, scoring and finals style take effect. A class that sits
      * in two groups with different rules has no single format to take, so that is refused before anything is written.
@@ -285,7 +373,8 @@ public class PlannedRoundGenerator {
     }
 
     /** One group's heats (each a list of entry ids, in car order) and how many rounds it runs. */
-    private record GroupHeats(EventClass representative, StartType startType, int rounds, List<List<Long>> heats) {}
+    private record GroupHeats(EventClass representative, List<Long> eventClassIds, StartType startType, int rounds,
+                              List<List<Long>> heats) {}
 
     private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, Integer maxCars, int minCars) {
         List<GroupHeats> out = new ArrayList<>();
@@ -359,7 +448,7 @@ public class PlannedRoundGenerator {
         for (int i = 0; i < entries.size(); i++) {
             heats.get(RoundGeneratorService.snakeHeat(i, heatCount)).add(entries.get(i).getId());
         }
-        out.add(new GroupHeats(representative,
+        out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
                 group.group().getRounds(), heats));
     }

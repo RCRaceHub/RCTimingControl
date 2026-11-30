@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.api.admin;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanDto;
 import dev.monkeypatch.rctiming.api.admin.dto.DayPlanEstimateResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.GeneratePreviewResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateFromPlanResponse;
 import dev.monkeypatch.rctiming.api.admin.dto.SaveDayPlanRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SeedFromPracticeResponse;
@@ -102,6 +103,19 @@ public class DayPlanController {
     public GenerateFromPlanResponse regenerate(@PathVariable Long eventId,
                                                @RequestBody @Valid GenerateFromPlanRequest request) {
         return generateFromPlan(eventId, request, true);
+    }
+
+    /**
+     * Shows what generating would make, without making it. {@code POST /generate-preview}; any official; 409 when the
+     * planner switch is off or the event has no plan; stores nothing.
+     */
+    @PostMapping("/generate-preview")
+    @AnyOfficial
+    public GeneratePreviewResponse generatePreview(@PathVariable Long eventId,
+                                                   @RequestBody @Valid GenerateFromPlanRequest request) {
+        int min = request.minCarsPerHeat() != null ? request.minCarsPerHeat()
+                : RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT;
+        return GeneratePreviewResponse.from(runOrder.previewFromPlan(eventId, request.maxCarsPerHeat(), min));
     }
 
     /**

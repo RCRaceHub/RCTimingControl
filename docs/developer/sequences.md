@@ -633,3 +633,21 @@ sequenceDiagram
     C-->>UI: spans (minutes, gapMinutes, lines)
     UI->>UI: Apply or Auto sets the span's window, Save keeps it
 ```
+
+## Reviewing the heats before generating (#885)
+
+The planner's Review and generate button asks for a preview of the saved plan. `PlannedRoundGenerator.preview` deals the heats exactly as `generate` does (same `heatsFor`, same snake deal) but writes nothing and does not copy group rules onto classes. It also returns checks: a group with no class, classes with no confirmed driver, a heat smaller than the fewest cars worth a heat. The screen shows them, and its confirm button calls generate (or regenerate when a run order exists).
+
+```mermaid
+sequenceDiagram
+    participant UI as Review dialog
+    participant C as DayPlanController
+    participant O as EventRunOrderService
+    participant G as PlannedRoundGenerator
+    UI->>C: POST /day-plan/generate-preview (maxCarsPerHeat)
+    C->>O: previewFromPlan(eventId, max, min)
+    O->>G: preview (read only)
+    G-->>O: spans, heat sizes, checks, runOrderExists
+    O-->>UI: shown span by span
+    UI->>C: POST /generate or /regenerate on confirm
+```
