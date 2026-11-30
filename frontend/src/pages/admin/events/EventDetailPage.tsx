@@ -34,7 +34,6 @@ import {
 } from '@/hooks/admin/useAdminEvents';
 import { useTracksList } from '@/hooks/admin/useAdminTracks';
 import { useEntryFeed } from '@/hooks/admin/useEntryFeed';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { EntryFeedNote } from '@/components/EntryFeedNote';
 import type { EventStatus } from '@/lib/adminApi';
 import { useRoles } from '@/hooks/useRoles';
@@ -126,7 +125,6 @@ export default function EventDetailPage() {
   const transitionMutation = useTransitionEvent(id);
   const { data: tracks = [] } = useTracksList();
   const { isAdmin, canRunEvent } = useRoles();
-  const dayPlannerOn = useExperimentalSettings().data?.dayPlanner === true;
 
   const [transitionTarget, setTransitionTarget] = useState<EventStatus | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -249,13 +247,11 @@ export default function EventDetailPage() {
           </div>
         </div>
 
-        {((canRunEvent && validNextStatuses.length > 0) || hasResults || dayPlannerOn) && (
+        {(
           <div className="flex gap-2 flex-wrap">
-            {dayPlannerOn && (
-              <Button variant="outline" onClick={() => navigate(`/admin/events/${data.id}/planner`)}>
-                Plan the day
-              </Button>
-            )}
+            <Button variant="outline" onClick={() => navigate(`/admin/events/${data.id}/planner`)}>
+              Plan the day
+            </Button>
             {hasResults && <DownloadResultsButton eventId={id} />}
             {canRunEvent && validNextStatuses.map(target => (
               <Button

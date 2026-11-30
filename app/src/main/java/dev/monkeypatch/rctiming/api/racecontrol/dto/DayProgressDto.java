@@ -11,7 +11,7 @@ import java.util.List;
  * midnight in the club's time zone; {@code behindMinutes} is negative when the day is ahead of the plan.
  *
  * @param raceSpans every span of every day with its races, in plan order
- * @param planned whether the event has a day plan and the experimental switch is on; false means show nothing
+ * @param planned whether the event has a day plan; false means show nothing
  */
 public record DayProgressDto(boolean planned, boolean started, boolean complete, int dayNumber, int behindMinutes,
                              int plannedEndMinute, int estimatedEndMinute, List<Span> spans,

@@ -5,8 +5,6 @@ import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettings;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.SpanRaces;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,12 +29,10 @@ class DayProgressServiceTest {
 
     private final DayPlanService dayPlans = mock(DayPlanService.class);
     private final DayProgressQuery races = mock(DayProgressQuery.class);
-    private final ExperimentalSettingsService experimental = mock(ExperimentalSettingsService.class);
     private final ClubProfileService club = mock(ClubProfileService.class);
 
     @BeforeEach
     void setUp() {
-        when(experimental.get()).thenReturn(new ExperimentalSettings(true));
         ClubProfile profile = new ClubProfile();
         profile.setTimezone("UTC");
         when(club.getProfile()).thenReturn(Optional.of(profile));
@@ -71,12 +67,12 @@ class DayProgressServiceTest {
     private DayProgressService serviceAt(int hour, int minute) {
         Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z").plusSeconds(hour * 3600L + minute * 60L),
                 ZoneOffset.UTC);
-        return new DayProgressService(dayPlans, races, experimental, club, clock);
+        return new DayProgressService(dayPlans, races, club, clock);
     }
 
     @Test
-    void answersNothingWhileTheSwitchIsOff() {
-        when(experimental.get()).thenReturn(ExperimentalSettings.defaults());
+    void answersNothingForAnEventWithNoPlan() {
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of()));
 
         assertThat(serviceAt(9, 0).progress(EVENT).planned()).isFalse();
         assertThat(serviceAt(9, 0).progress(EVENT).raceSpans()).isEmpty();

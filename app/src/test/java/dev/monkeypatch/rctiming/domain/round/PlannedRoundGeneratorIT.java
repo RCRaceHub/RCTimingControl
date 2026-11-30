@@ -60,7 +60,6 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired RaceRepository raceRepository;
     @Autowired RaceEntryRepository raceEntryRepository;
     @Autowired EventRunOrderService runOrder;
-    @Autowired dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService experimental;
     @Autowired DayProgressQuery dayProgressQuery;
     @Autowired RaceControlService raceControlService;
     @Autowired PracticeSeedingService practiceSeeding;
@@ -291,123 +290,98 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Test
     void seedingQualifyingFromPracticeDealsTheFastestLapsAcrossTheHeats() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            var e = practiceAndQualifying(eventId);
-            // Fastest lap order: e2, e1, e3, e4
-            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
-                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        // Fastest lap order: e2, e1, e3, e4
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
 
-            assertThat(practiceSeeding.seedQualifyingFromPractice(actor, eventId))
-                    .isEqualTo(new PracticeSeedingService.Seeded(4, 0));
+        assertThat(practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                .isEqualTo(new PracticeSeedingService.Seeded(4, 0));
 
-            assertThat(qualifyingHeats(eventId)).containsExactly(
-                    List.of(e.get(1).getId(), e.get(3).getId()), List.of(e.get(0).getId(), e.get(2).getId()));
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        assertThat(qualifyingHeats(eventId)).containsExactly(
+                List.of(e.get(1).getId(), e.get(3).getId()), List.of(e.get(0).getId(), e.get(2).getId()));
     }
 
     @Test
     void aTimedPracticeIsRacedButDoesNotSeedQualifying() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            var e = practiceAndQualifying(eventId, false);
-            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
-                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId, false);
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
 
-            assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
-                    .anyMatch(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
-            assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
-                    .isInstanceOf(StateConflictException.class).hasMessageContaining("timed practice does not count");
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId))
+                .anyMatch(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
+        assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("timed practice does not count");
     }
 
     @Test
     void theEventsPracticeRankingDecidesWhatCountsAsQuickest() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            var event = eventRepository.findById(eventId).orElseThrow();
-            event.setPracticeRanking(dev.monkeypatch.rctiming.domain.event.PracticeRanking.BEST_2);
-            eventRepository.save(event);
-            var e = practiceAndQualifying(eventId);
-            // e2 has the single fastest lap, but e1 is quickest over 2 laps in a row
-            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000, 70_000, 70_000},
-                    e.get(1).getId(), new long[] {50_000, 200_000, 200_000},
-                    e.get(2).getId(), new long[] {80_000, 80_000, 80_000},
-                    e.get(3).getId(), new long[] {90_000, 90_000, 90_000}));
+        Long eventId = newEvent();
+        var event = eventRepository.findById(eventId).orElseThrow();
+        event.setPracticeRanking(dev.monkeypatch.rctiming.domain.event.PracticeRanking.BEST_2);
+        eventRepository.save(event);
+        var e = practiceAndQualifying(eventId);
+        // e2 has the single fastest lap, but e1 is quickest over 2 laps in a row
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000, 70_000, 70_000},
+                e.get(1).getId(), new long[] {50_000, 200_000, 200_000},
+                e.get(2).getId(), new long[] {80_000, 80_000, 80_000},
+                e.get(3).getId(), new long[] {90_000, 90_000, 90_000}));
 
-            practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+        practiceSeeding.seedQualifyingFromPractice(actor, eventId);
 
-            // Quickest over two laps: e1, e3, e4, e2, so heat 1 is e1 and e2, heat 2 is e3 and e4
-            assertThat(qualifyingHeats(eventId)).containsExactly(
-                    List.of(e.get(0).getId(), e.get(1).getId()), List.of(e.get(2).getId(), e.get(3).getId()));
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        // Quickest over two laps: e1, e3, e4, e2, so heat 1 is e1 and e2, heat 2 is e3 and e4
+        assertThat(qualifyingHeats(eventId)).containsExactly(
+                List.of(e.get(0).getId(), e.get(1).getId()), List.of(e.get(2).getId(), e.get(3).getId()));
     }
 
     @Test
     void seedingIsRefusedBeforePracticeFinishesAndOnceQualifyingHasBeenCalled() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            var e = practiceAndQualifying(eventId);
-            assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
-                    .isInstanceOf(StateConflictException.class).hasMessageContaining("No practice lap times");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("No practice lap times");
 
-            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
-                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
-            Round qualifying = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
-                    .filter(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER)
-                    .findFirst().orElseThrow();
-            Race called = raceRepository.findByRoundIdOrderBySequenceInRound(qualifying.getId()).get(0);
-            called.setStatus(RaceStatus.GRID);
-            raceRepository.save(called);
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
+        Round qualifying = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .filter(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER)
+                .findFirst().orElseThrow();
+        Race called = raceRepository.findByRoundIdOrderBySequenceInRound(qualifying.getId()).get(0);
+        called.setStatus(RaceStatus.GRID);
+        raceRepository.save(called);
 
-            assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
-                    .isInstanceOf(StateConflictException.class).hasMessageContaining("called or started");
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        assertThatThrownBy(() -> practiceSeeding.seedQualifyingFromPractice(actor, eventId))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("called or started");
     }
 
     @Test
     void seedingTwiceChangesNothingAndAWithdrawnDriverIsLeftOutOfTheDeal() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            var e = practiceAndQualifying(eventId);
-            // e4 is the fastest in practice but has withdrawn since the heats were made
-            finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
-                    e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {40_000}));
-            var withdrawn = e.get(3);
-            withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
-            entryRepository.save(withdrawn);
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        // e4 is the fastest in practice but has withdrawn since the heats were made
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {40_000}));
+        var withdrawn = e.get(3);
+        withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
+        entryRepository.save(withdrawn);
 
-            var first = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
-            List<List<Long>> afterFirst = qualifyingHeats(eventId);
-            var second = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+        var first = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+        List<List<Long>> afterFirst = qualifyingHeats(eventId);
+        var second = practiceSeeding.seedQualifyingFromPractice(actor, eventId);
 
-            assertThat(first.drivers()).isEqualTo(3);
-            assertThat(second).isEqualTo(first);
-            assertThat(qualifyingHeats(eventId)).isEqualTo(afterFirst);
-            assertThat(afterFirst.stream().flatMap(List::stream).toList())
-                    .contains(e.get(0).getId(), e.get(1).getId(), e.get(2).getId());
-            // The quickest of those three, e2, leads heat 1
-            assertThat(afterFirst.get(0).get(0)).isEqualTo(e.get(1).getId());
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        assertThat(first.drivers()).isEqualTo(3);
+        assertThat(second).isEqualTo(first);
+        assertThat(qualifyingHeats(eventId)).isEqualTo(afterFirst);
+        assertThat(afterFirst.stream().flatMap(List::stream).toList())
+                .contains(e.get(0).getId(), e.get(1).getId(), e.get(2).getId());
+        // The quickest of those three, e2, leads heat 1
+        assertThat(afterFirst.get(0).get(0)).isEqualTo(e.get(1).getId());
     }
 
     @Test
@@ -637,30 +611,25 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Test
     void replacingTheRunOrderMakesItAgainAndIsRefusedOnceARaceHasStarted() {
         dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
-        experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(true));
-        try {
-            Long eventId = newEvent();
-            Long a = newClassWithEntries(eventId, 3);
-            dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
-                    new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
-                            List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))))))));
+        Long eventId = newEvent();
+        Long a = newClassWithEntries(eventId, 3);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
+                        List.of(new DayPlanSpec.Group("Q", 1, false, List.of(a), RULES))))))));
 
-            assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, false)).isEqualTo(1);
-            Long firstRound = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0).getId();
-            assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, true)).isEqualTo(1);
-            List<Round> again = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
-            assertThat(again).hasSize(1);
-            assertThat(again.get(0).getId()).isNotEqualTo(firstRound);
+        assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, false)).isEqualTo(1);
+        Long firstRound = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).get(0).getId();
+        assertThat(runOrder.generateFromPlan(actor, eventId, 10, 2, true)).isEqualTo(1);
+        List<Round> again = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
+        assertThat(again).hasSize(1);
+        assertThat(again.get(0).getId()).isNotEqualTo(firstRound);
 
-            Race race = raceRepository.findByRoundIdOrderBySequenceInRound(again.get(0).getId()).get(0);
-            race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID);
-            raceRepository.save(race);
-            assertThatThrownBy(() -> runOrder.generateFromPlan(actor, eventId, 10, 2, true))
-                    .isInstanceOf(StateConflictException.class);
-            assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).hasSize(1);
-        } finally {
-            experimental.save(actor, new dev.monkeypatch.rctiming.experimental.ExperimentalSettings(false));
-        }
+        Race race = raceRepository.findByRoundIdOrderBySequenceInRound(again.get(0).getId()).get(0);
+        race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID);
+        raceRepository.save(race);
+        assertThatThrownBy(() -> runOrder.generateFromPlan(actor, eventId, 10, 2, true))
+                .isInstanceOf(StateConflictException.class);
+        assertThat(roundRepository.findByEventIdOrderBySequenceInEvent(eventId)).hasSize(1);
     }
 
     @Test

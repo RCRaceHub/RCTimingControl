@@ -3,8 +3,6 @@ package dev.monkeypatch.rctiming.domain.round;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettings;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,14 +21,12 @@ import static org.mockito.Mockito.when;
 class SpanHandoverTest {
 
     private final DaySpanRepository spans = mock(DaySpanRepository.class);
-    private final ExperimentalSettingsService experimental = mock(ExperimentalSettingsService.class);
     private final AutoFinalsSeedingService seeding = mock(AutoFinalsSeedingService.class);
     private final FinalsLineupService lineup = mock(FinalsLineupService.class);
-    private final SpanHandover handover = new SpanHandover(spans, experimental, seeding, lineup);
+    private final SpanHandover handover = new SpanHandover(spans, seeding, lineup);
 
     @BeforeEach
     void setUp() {
-        when(experimental.get()).thenReturn(new ExperimentalSettings(true));
     }
 
     private DaySpan span(long id, SpanType type, String name, boolean autoAdvance) {
@@ -66,16 +62,6 @@ class SpanHandoverTest {
         assertThat(handover.holdBetween(1L, 1L)).isEmpty();
         assertThat(handover.holdBetween(null, 1L)).isEmpty();
         assertThat(handover.holdBetween(1L, null)).isEmpty();
-    }
-
-    @Test
-    void doesNothingWhileTheExperimentalSwitchIsOff() {
-        when(experimental.get()).thenReturn(ExperimentalSettings.defaults());
-        span(1, SpanType.QUALIFYING, "Qualifying", false);
-        span(2, SpanType.FINALS, "Finals", false);
-
-        assertThat(handover.holdBetween(1L, 2L)).isEmpty();
-        assertThat(handover.planDriven(1L, 2L)).isFalse();
     }
 
     @Test

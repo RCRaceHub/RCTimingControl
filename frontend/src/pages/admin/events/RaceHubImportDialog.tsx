@@ -19,7 +19,6 @@ import { useFormatsList } from '@/hooks/admin/useAdminFormats';
 import { useRaceHubImport, useResolveRaceHubClasses } from '@/hooks/admin/useRaceHubImport';
 import { useRaceHubClasses } from '@/hooks/admin/useRaceHubClasses';
 import { useEntryFeedImport } from '@/hooks/admin/useEntryFeed';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useDayPlan } from '@/hooks/admin/useAdminDayPlan';
 import { useApplyDayTemplate, useDayTemplates, usePlaceDayTemplateClasses } from '@/hooks/admin/useAdminDayTemplates';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -73,10 +72,9 @@ export default function RaceHubImportDialog({
   const raceHubClasses = useRaceHubClasses(false);
   const resolveClasses = useResolveRaceHubClasses(eventId);
   const { data: formats = [] } = useFormatsList();
-  // The experimental day planner (#871): a meeting whose RaceHub format is linked to a day template offers it as the
-  // event's plan, only while the event has no plan yet, so an import never replaces a plan someone made
-  const dayPlannerOn = useExperimentalSettings().data?.dayPlanner === true;
-  const { data: dayPlan } = useDayPlan(dayPlannerOn ? eventId : 0);
+  // The day planner (#871): a meeting whose RaceHub format is linked to a day template offers it as the event's
+  // plan, only while the event has no plan yet, so an import never replaces a plan someone made
+  const { data: dayPlan } = useDayPlan(eventId);
   const { data: dayTemplates = [] } = useDayTemplates();
   const applyDayTemplate = useApplyDayTemplate();
   const placeClasses = usePlaceDayTemplateClasses();
@@ -117,9 +115,9 @@ export default function RaceHubImportDialog({
   }
 
   const linkedDayTemplate = dayTemplates.find(t => t.id === preview?.raceFormat?.linkedDayTemplateId);
-  const offerDayTemplate = dayPlannerOn && linkedDayTemplate != null && dayPlan != null && dayPlan.days.length === 0;
+  const offerDayTemplate = linkedDayTemplate != null && dayPlan != null && dayPlan.days.length === 0;
   // An event that already has a plan keeps it, but classes the import adds are put into its groups from the template
-  const placeIntoPlan = dayPlannerOn && linkedDayTemplate != null && dayPlan != null && dayPlan.days.length > 0;
+  const placeIntoPlan = linkedDayTemplate != null && dayPlan != null && dayPlan.days.length > 0;
 
   /** The template the club linked to the meeting's RaceHub race format, when it still exists. */
   const meetingFormat = formats.find(f => f.id === preview?.raceFormat?.linkedTemplateId)?.id;

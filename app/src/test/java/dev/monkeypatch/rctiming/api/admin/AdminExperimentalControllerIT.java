@@ -25,7 +25,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The experimental feature switches: any official reads them, only an admin changes them, and a change is audited (#886). */
+/** The experimental feature switches: any official reads the list of features in test, only an admin changes it, and a change is audited (#886). */
 class AdminExperimentalControllerIT extends AbstractIntegrationTest {
 
     private static final String URL = "/api/v1/admin/experimental";
@@ -35,22 +35,23 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
     @Autowired PasswordEncoder passwordEncoder;
 
     @Test
-    void anAdminSwitchesTheDayPlannerOnAndOffAndAnyOfficialSeesIt() {
+    void anAdminSavesAndAnyOfficialSeesAnEmptyListWhileNothingIsInTest() {
         String admin = loginAs(Set.of(Role.ADMIN));
         String referee = loginAs(Set.of(Role.REFEREE));
 
-        assertThat(put(admin, true).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(get(referee).getBody().get("dayPlanner").asBoolean()).isTrue();
+        // A switch for a feature that is not in test is dropped, so a stale one cannot linger
+        assertThat(put(admin, Map.of("dayPlanner", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        assertThat(put(admin, false).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(get(referee).getBody().get("dayPlanner").asBoolean()).isFalse();
+        ResponseEntity<JsonNode> seen = get(referee);
+        assertThat(seen.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(seen.getBody().get("features")).isEmpty();
     }
 
     @Test
     void aRaceDirectorCannotChangeTheSwitches() {
         String director = loginAs(Set.of(Role.RACE_DIRECTOR));
 
-        assertThat(put(director, true).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(put(director, Map.of()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -64,9 +65,9 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
         return restTemplate.exchange(URL, HttpMethod.GET, new HttpEntity<>(headers(token)), JsonNode.class);
     }
 
-    private ResponseEntity<JsonNode> put(String token, boolean dayPlanner) {
+    private ResponseEntity<JsonNode> put(String token, Map<String, Boolean> enabled) {
         return restTemplate.exchange(URL, HttpMethod.PUT,
-                new HttpEntity<>(Map.of("dayPlanner", dayPlanner), headers(token)), JsonNode.class);
+                new HttpEntity<>(Map.of("enabled", enabled), headers(token)), JsonNode.class);
     }
 
     private HttpHeaders headers(String token) {

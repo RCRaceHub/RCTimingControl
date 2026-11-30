@@ -8,8 +8,9 @@ import { useExperimentalSettings, useSaveExperimentalSettings } from '@/hooks/ad
 import { getApiErrorData } from '@/lib/errors';
 
 /**
- * Switches for features still being tried out (#886). Admin only. With every switch off RCTC is exactly as it was,
- * so a switch can be turned back off at any time to return to the current screens.
+ * Switches for the features still being tried out (#886). Admin only. The menu shows this page only while at least
+ * one feature is in test; with every switch off RCTC is exactly as it was, so a switch can be turned back off at any
+ * time to return to the current screens.
  */
 export default function ExperimentalPage() {
   const settings = useExperimentalSettings();
@@ -19,13 +20,16 @@ export default function ExperimentalPage() {
   if (settings.isError || !settings.data) {
     return <QueryError variant="page" message="Could not load the experimental settings." onRetry={settings.refetch} />;
   }
-  const current = settings.data;
+  const { features } = settings.data;
 
-  const setDayPlanner = (dayPlanner: boolean) =>
-    save.mutate({ ...current, dayPlanner }, {
-      onSuccess: () => toast.success(dayPlanner ? 'Day planner switched on' : 'Day planner switched off'),
-      onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the experimental settings.'),
-    });
+  const setFeature = (key: string, label: string, on: boolean) =>
+    save.mutate(
+      Object.fromEntries(features.map(f => [f.key, f.key === key ? on : f.enabled])),
+      {
+        onSuccess: () => toast.success(`${label} switched ${on ? 'on' : 'off'}`),
+        onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the experimental settings.'),
+      },
+    );
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -36,24 +40,26 @@ export default function ExperimentalPage() {
           recorded is changed by switching.
         </p>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Day planner</CardTitle>
-          <CardDescription>
-            Lay out a meeting as a day of practice, qualifying and finals, with rules for each group of classes.
-            Switching it on adds a Planner page, opened from an event.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center gap-3">
-          <Switch
-            id="experimental-day-planner"
-            checked={current.dayPlanner}
-            disabled={save.isPending}
-            onCheckedChange={setDayPlanner}
-          />
-          <Label htmlFor="experimental-day-planner">{current.dayPlanner ? 'On' : 'Off'}</Label>
-        </CardContent>
-      </Card>
+      {features.length === 0 && (
+        <p className="text-sm text-muted-foreground">Nothing is in test right now.</p>
+      )}
+      {features.map(feature => (
+        <Card key={feature.key}>
+          <CardHeader>
+            <CardTitle>{feature.label}</CardTitle>
+            <CardDescription>{feature.description}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center gap-3">
+            <Switch
+              id={`experimental-${feature.key}`}
+              checked={feature.enabled}
+              disabled={save.isPending}
+              onCheckedChange={on => setFeature(feature.key, feature.label, on)}
+            />
+            <Label htmlFor={`experimental-${feature.key}`}>{feature.enabled ? 'On' : 'Off'}</Label>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }

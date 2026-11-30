@@ -22,7 +22,6 @@ import dev.monkeypatch.rctiming.domain.race.ResultSnapshotRepository;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,13 +51,12 @@ import java.util.Map;
  * and place in the run order; only who is in them changes, by moving the existing race entries, and each moved driver
  * takes the car number of the new place (and the grid place, in the round that had grid places).
  *
- * <p>Runs on the request thread in one write transaction. Needs the experimental day planner switch.
+ * <p>Runs on the request thread in one write transaction.
  */
 @Service
 @Transactional
 public class PracticeSeedingService {
 
-    private final ExperimentalSettingsService experimental;
     private final EventRepository eventRepository;
     private final RoundRepository roundRepository;
     private final RaceRepository raceRepository;
@@ -69,12 +67,11 @@ public class PracticeSeedingService {
     private final AuditService audit;
     private final DaySpanRepository daySpans;
 
-    public PracticeSeedingService(ExperimentalSettingsService experimental, EventRepository eventRepository,
+    public PracticeSeedingService(EventRepository eventRepository,
                                   RoundRepository roundRepository, RaceRepository raceRepository,
                                   RaceEntryRepository raceEntryRepository, EntryRepository entryRepository,
                                   ResultSnapshotRepository snapshotRepository, ResultSnapshotJson snapshotJson,
                                   AuditService audit, DaySpanRepository daySpans) {
-        this.experimental = experimental;
         this.eventRepository = eventRepository;
         this.roundRepository = roundRepository;
         this.raceRepository = raceRepository;
@@ -93,16 +90,12 @@ public class PracticeSeedingService {
      * Re-deals the event's waiting qualifying heats by practice result and records
      * {@code QUALIFYING_SEEDED_FROM_PRACTICE}.
      *
-     * @throws StateConflictException (HTTP 409) when the planner switch is off, the event has no practice or no
+     * @throws StateConflictException (HTTP 409) when the event has no practice or no
      *                                qualifying, a practice heat is on the grid or running, no practice lap time
      *                                exists, a qualifying round is part way through, or none is left waiting
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (HTTP 404) when there is no such event
      */
     public Seeded seedQualifyingFromPractice(Actor actor, Long eventId) {
-        if (!experimental.get().dayPlanner()) {
-            throw new StateConflictException("The day planner is switched off. An admin turns it on under "
-                    + "Experimental features");
-        }
         Event event = eventRepository.getOrThrow(eventId);
         List<Round> rounds = roundRepository.findByEventIdOrderBySequenceInEvent(eventId);
         List<Round> practice = rounds.stream().filter(r -> r.getType() == RoundType.PRACTICE && seeds(r)).toList();

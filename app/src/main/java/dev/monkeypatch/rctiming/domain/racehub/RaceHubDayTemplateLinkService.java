@@ -13,7 +13,7 @@ import java.util.Map;
 
 /**
  * Links a RaceHub race format to one of the club's day templates, once for the whole club (#871). It does what
- * {@link RaceHubFormatsService} does for format templates, for the experimental day planner: the organiser picks a
+ * {@link RaceHubFormatsService} does for format templates, for the day planner: the organiser picks a
  * format per meeting in RaceHub, and an import of that meeting offers the linked day template as the event's plan.
  * Nothing here asks RaceHub, so it works whether or not RaceHub is reachable or configured; an unlinked format changes
  * nothing and the official starts the plan from a template, or blank, by hand. Each write is one transaction, ADMIN

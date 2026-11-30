@@ -1,7 +1,6 @@
 import { RaceHubClassesPanel } from './RaceHubClassesPanel';
 import { RaceHubDayTemplateLinksPanel } from './RaceHubDayTemplateLinksPanel';
 import { RaceHubFormatsPanel } from './RaceHubFormatsPanel';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 
 /**
  * Links the club's RaceHub classes and race formats to its own, once. The list and the links are in
@@ -9,8 +8,6 @@ import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
  * "Classes and formats" tab of the RaceHub page.
  */
 export function RaceHubClassesTab() {
-  // With the experimental Day planner on, a format picks a day template; otherwise a format template, as before
-  const dayPlanner = useExperimentalSettings().data?.dayPlanner === true;
   return (
     <div className="space-y-4">
       <div>
@@ -24,11 +21,19 @@ export function RaceHubClassesTab() {
       <div className="space-y-2 pt-2">
         <h2 className="text-lg font-semibold">Race formats</h2>
         <p className="text-sm text-muted-foreground max-w-2xl">
-          {dayPlanner
-            ? 'The organiser picks one race format for each meeting in RaceHub. Link each to one of your day templates, once, and an imported meeting offers it as the event\'s plan. A format you leave unlinked changes nothing: you start the plan by hand.'
-            : 'The organiser picks one race format for each meeting in RaceHub. Link each to one of your formats, once, and an imported meeting adds its classes with it. A format you leave unlinked is asked for at import, as before.'}
+          The organiser picks one race format for each meeting in RaceHub. Link each to one of your day templates, once,
+          and an imported meeting offers it as the event's plan. A format you leave unlinked changes nothing: you start
+          the plan by hand.
         </p>
-        {dayPlanner ? <RaceHubDayTemplateLinksPanel /> : <RaceHubFormatsPanel />}
+        <RaceHubDayTemplateLinksPanel />
+      </div>
+      <div className="space-y-2 pt-2">
+        <h2 className="text-lg font-semibold">Format templates</h2>
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          A race format can also be linked to one of your format templates. An imported meeting adds its classes with
+          that template as their format. A format you leave unlinked is asked for at import, as before.
+        </p>
+        <RaceHubFormatsPanel />
       </div>
     </div>
   );

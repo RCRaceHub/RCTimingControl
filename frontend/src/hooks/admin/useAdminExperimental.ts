@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, type ExperimentalSettingsDto } from '@/lib/adminApi';
+import { adminApi } from '@/lib/adminApi';
 import { adminQueryKeys } from './adminQueryKeys';
 
-/** Which experimental features are on (#886). Any official may read it, so menus can follow it as features arrive. */
+/** The features in test and which are on (#886). Any official may read it, so the menu can hide itself when empty. */
 export function useExperimentalSettings() {
   return useQuery({
     queryKey: adminQueryKeys.experimental.settings(),
@@ -14,7 +14,7 @@ export function useExperimentalSettings() {
 export function useSaveExperimentalSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (settings: ExperimentalSettingsDto) => adminApi.experimental.save(settings),
+    mutationFn: (enabled: Record<string, boolean>) => adminApi.experimental.save(enabled),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminQueryKeys.experimental.settings() }),
   });
 }

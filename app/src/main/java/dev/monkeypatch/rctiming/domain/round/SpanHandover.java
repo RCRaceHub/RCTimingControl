@@ -4,7 +4,6 @@ import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.dayplan.DayProgressService;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpan;
 import dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -19,8 +18,8 @@ import java.util.Optional;
  *
  * <p>At a span boundary it also calculates the finals ({@link #seedFinals}).
  *
- * <p>Only active while the experimental day planner switch is on; with it off every method answers as if there
- * were no plan, so auto run behaves exactly as before. Called from {@link AutoRunService} on the scheduler thread
+ * <p>A race made without a plan has no span, and every method then answers as if there were no plan, so auto run
+ * behaves as it does without one. Called from {@link AutoRunService} on the scheduler thread
  * and on request threads; each call is a couple of single-row reads.
  */
 @Service
@@ -29,14 +28,12 @@ public class SpanHandover {
     private static final Logger log = LoggerFactory.getLogger(SpanHandover.class);
 
     private final DaySpanRepository spans;
-    private final ExperimentalSettingsService experimental;
     private final AutoFinalsSeedingService finalsSeeding;
     private final FinalsLineupService finalsLineup;
 
-    public SpanHandover(DaySpanRepository spans, ExperimentalSettingsService experimental,
-                        AutoFinalsSeedingService finalsSeeding, FinalsLineupService finalsLineup) {
+    public SpanHandover(DaySpanRepository spans, AutoFinalsSeedingService finalsSeeding,
+                        FinalsLineupService finalsLineup) {
         this.spans = spans;
-        this.experimental = experimental;
         this.finalsSeeding = finalsSeeding;
         this.finalsLineup = finalsLineup;
     }
@@ -75,12 +72,11 @@ public class SpanHandover {
      *
      * @param finishedSpanId the span of the race that just finished, or null for a race made without a plan
      * @param nextSpanId     the span of the next race, or null for a race made without a plan
-     * @return the hold to apply, or empty when the spans are the same, either is unknown, the span that ended
-     *         carries on by itself, or the day planner switch is off
+     * @return the hold to apply, or empty when the spans are the same, either is unknown, or the span that ended
+     *         carries on by itself
      */
     public Optional<Hold> holdBetween(Long finishedSpanId, Long nextSpanId) {
-        if (finishedSpanId == null || nextSpanId == null || finishedSpanId.equals(nextSpanId)
-                || !experimental.get().dayPlanner()) {
+        if (finishedSpanId == null || nextSpanId == null || finishedSpanId.equals(nextSpanId)) {
             return Optional.empty();
         }
         Optional<DaySpan> finished = spans.findById(finishedSpanId);
@@ -97,6 +93,6 @@ public class SpanHandover {
      * the plan keeps the old behaviour.
      */
     public boolean planDriven(Long finishedSpanId, Long nextSpanId) {
-        return finishedSpanId != null && nextSpanId != null && experimental.get().dayPlanner();
+        return finishedSpanId != null && nextSpanId != null;
     }
 }

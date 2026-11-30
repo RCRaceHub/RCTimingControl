@@ -28,7 +28,7 @@ import java.util.TreeSet;
 
 /**
  * Stores and checks an event's day plan (#870). The plan is additive to the old per-class formats: nothing here
- * changes how a race runs yet, and the planner is reachable only while the experimental switch is on (#886).
+ * changes how a race runs yet.
  *
  * <p>Saving ({@link #replace}) refuses what could never be valid: a break holding groups, a class that is not in
  * the event, or in two groups of one span. Gaps that a half-built plan has, such as no qualifying span yet, are

@@ -522,7 +522,7 @@ RaceHub is only ever asked, never called. See [racehub-expectations.md](../raceh
 
 ## Auto run at the end of a day plan span
 
-With the experimental day planner on, a plan-driven round records its span (`rounds.day_span_id`). When a race finishes, auto run notes the span it belonged to. Planning the next race, it asks `SpanHandover` whether to hold between the two spans: only when the span that ended is set to wait for the director. The Auto run panel's Confirm button is the ordinary `go` call.
+A plan-driven round records its span (`rounds.day_span_id`). When a race finishes, auto run notes the span it belonged to. Planning the next race, it asks `SpanHandover` whether to hold between the two spans: only when the span that ended is set to wait for the director. The Auto run panel's Confirm button is the ordinary `go` call.
 
 ```mermaid
 sequenceDiagram
@@ -549,7 +549,7 @@ sequenceDiagram
 
 ## Day plan: making heats and finals, and finals across days
 
-With the experimental day planner on, `PlannedRoundGenerator` turns the saved plan into rounds. Practice and qualifying spans make heats. A class in several finals spans (finals begun on one day and finished on the next) still gets one set of finals: `FinalsRoundWriter` writes each final once, lowest first, and gives each round to the first of the class's finals spans with time left (`SpanWindow` budgets), the last span taking the rest. A class's qualifying and finals results are read across all its rounds, so a later day picks up where the class left off.
+`PlannedRoundGenerator` turns the saved plan into rounds. Practice and qualifying spans make heats. A class in several finals spans (finals begun on one day and finished on the next) still gets one set of finals: `FinalsRoundWriter` writes each final once, lowest first, and gives each round to the first of the class's finals spans with time left (`SpanWindow` budgets), the last span taking the rest. A class's qualifying and finals results are read across all its rounds, so a later day picks up where the class left off.
 
 ```mermaid
 sequenceDiagram

@@ -1,9 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AdminPanelLayout from './AdminPanelLayout';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelpProvider } from '@/context/HelpContext';
+
+const experimental = vi.hoisted(() => ({ features: [] as { key: string }[] }));
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({
+  useExperimentalSettings: () => ({ data: { features: experimental.features } }),
+}));
 
 // Mock useAuth to provide a basic admin user
 vi.mock('@/hooks/useAuth', () => ({
@@ -40,5 +45,34 @@ describe('AdminPanelLayout', () => {
     for (const link of links) {
       expect(link.getAttribute('href')).toMatch(/\/setup$/);
     }
+  });
+
+  function renderLayout() {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/admin']}>
+          <HelpProvider>
+            <AdminPanelLayout />
+          </HelpProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+
+  describe('Experimental menu entry', () => {
+    beforeEach(() => { experimental.features = []; });
+
+    it('is hidden while nothing is in test', () => {
+      renderLayout();
+
+      expect(screen.queryByRole('link', { name: 'Experimental' })).not.toBeInTheDocument();
+    });
+
+    it('shows while a feature is in test', () => {
+      experimental.features = [{ key: 'tryout' }];
+      renderLayout();
+
+      expect(screen.getByRole('link', { name: 'Experimental' })).toHaveAttribute('href', '/admin/experimental');
+    });
   });
 });

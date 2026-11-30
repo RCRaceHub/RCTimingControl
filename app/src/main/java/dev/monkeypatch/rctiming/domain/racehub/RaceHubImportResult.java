@@ -32,7 +32,7 @@ public record RaceHubImportResult(
      * The race format the file's meeting was given in RaceHub, null when the file names none. {@code linkedTemplateId}
      * is the club's RCTC format template linked to it, null when the club has not linked it yet; the screen then
      * offers it for each class the import adds, so one meeting runs to one format. {@code linkedDayTemplateId} is the
-     * club's day template linked to it for the experimental day planner (#871), null when not linked.
+     * club's day template linked to it for the day planner (#871), null when not linked.
      */
     public record RaceFormat(String id, String name, Long linkedTemplateId, Long linkedDayTemplateId) {
     }

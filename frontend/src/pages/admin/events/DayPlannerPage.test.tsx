@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DayPlannerPage from './DayPlannerPage';
 
 const mocks = vi.hoisted(() => ({
-  experimental: vi.fn(),
   event: vi.fn(),
   plan: vi.fn(),
   generate: vi.fn(),
@@ -14,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
 }));
 
-vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentalSettings: mocks.experimental }));
 vi.mock('@/hooks/admin/useAdminEvents', () => ({ useAdminEventDetail: mocks.event }));
 vi.mock('@/hooks/admin/useAdminEventClasses', () => ({ useRacingClasses: () => ({ data: [{ id: 5, name: '2WD 10th' }] }) }));
 vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
@@ -45,7 +43,6 @@ function openQualifying() {
 describe('DayPlannerPage', () => {
   beforeEach(() => {
     mocks.preview.mockReturnValue(undefined);
-    mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: true } });
     mocks.event.mockReturnValue({ isLoading: false, isError: false, data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5 }] } });
     mocks.plan.mockReturnValue({
       isLoading: false, isError: false,
@@ -248,12 +245,5 @@ describe('DayPlannerPage', () => {
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true });
-  });
-
-  it('says the planner is switched off when the experimental switch is off', () => {
-    mocks.experimental.mockReturnValue({ isLoading: false, data: { dayPlanner: false } });
-    renderPage();
-
-    expect(screen.getByText(/switched off/)).toBeInTheDocument();
   });
 });

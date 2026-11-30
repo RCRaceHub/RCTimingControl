@@ -12,12 +12,16 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Reads and saves the experimental feature switches (#886). With every switch off RCTC behaves exactly as it did
  * before the experiments, so a missing or unreadable saved document means off: it is logged and the defaults are
  * used, so the app always opens. Read from request threads (the menu asks for it) and by features that gate on a
- * switch; saving runs in one write transaction with its audit row.
+ * switch (none today; see {@link ExperimentalFeatures}); saving runs in one write transaction with its audit row.
  */
 @Service
 public class ExperimentalSettingsService {
@@ -25,19 +29,21 @@ public class ExperimentalSettingsService {
     private static final Logger log = LoggerFactory.getLogger(ExperimentalSettingsService.class);
 
     private final ExperimentalSettingsRepository repository;
+    private final ExperimentalFeatures features;
     private final AuditService audit;
     private final ObjectMapper json;
     private final Clock clock;
 
     @Autowired
-    public ExperimentalSettingsService(ExperimentalSettingsRepository repository, AuditService audit,
-                                       ObjectMapper json) {
-        this(repository, audit, json, Clock.systemUTC());
+    public ExperimentalSettingsService(ExperimentalSettingsRepository repository, ExperimentalFeatures features,
+                                       AuditService audit, ObjectMapper json) {
+        this(repository, features, audit, json, Clock.systemUTC());
     }
 
-    ExperimentalSettingsService(ExperimentalSettingsRepository repository, AuditService audit, ObjectMapper json,
-                                Clock clock) {
+    ExperimentalSettingsService(ExperimentalSettingsRepository repository, ExperimentalFeatures features,
+                                AuditService audit, ObjectMapper json, Clock clock) {
         this.repository = repository;
+        this.features = features;
         this.audit = audit;
         this.json = json;
         this.clock = clock;
@@ -59,18 +65,38 @@ public class ExperimentalSettingsService {
         }
     }
 
+    /** Whether the feature with this key is on. Features that gate on a switch call this. */
+    public boolean isOn(String key) {
+        return get().isOn(key);
+    }
+
     /**
-     * Replaces the switches with {@code settings} and returns what was saved. Audited, with each feature that
-     * changed named in the summary.
+     * Saves the switches and returns what was saved. Keys that name no feature in test are dropped, so a stale
+     * switch of a feature that has become normal cannot linger. Audited, with each feature that changed named in
+     * the summary.
      */
     @Transactional
-    public ExperimentalSettings save(Actor actor, ExperimentalSettings settings) {
+    public ExperimentalSettings save(Actor actor, Map<String, Boolean> requested) {
         ExperimentalSettings before = get();
+        Map<String, Boolean> kept = new LinkedHashMap<>();
+        List<String> changed = new ArrayList<>();
+        for (ExperimentalFeature feature : features.all()) {
+            boolean on = Boolean.TRUE.equals(requested.get(feature.key()));
+            kept.put(feature.key(), on);
+            if (on != before.isOn(feature.key())) {
+                changed.add(feature.label() + (on ? " on" : " off"));
+            }
+        }
+        ExperimentalSettings settings = new ExperimentalSettings(kept);
         repository.save(json.writeValueAsString(settings), clock.instant());
-        String state = settings.dayPlanner() ? "on" : "off";
-        String changed = before.dayPlanner() == settings.dayPlanner() ? " (unchanged)" : "";
         audit.entry(actor, "EXPERIMENTAL_SETTINGS_SAVED")
-                .summary("Saved the experimental features: day planner " + state + changed).record();
+                .summary("Saved the experimental features: " + (changed.isEmpty() ? "no change" : String.join(", ", changed)))
+                .record();
         return settings;
+    }
+
+    /** The features in test, for the page that lists them. */
+    public List<ExperimentalFeature> features() {
+        return features.all();
     }
 }

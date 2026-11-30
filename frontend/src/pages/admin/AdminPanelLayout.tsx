@@ -45,6 +45,8 @@ interface NavEntry {
   adminOnly?: boolean;
   /** Hidden from a referee, for pages only an admin or a race director can use. */
   runEventOnly?: boolean;
+  /** Shown only while a feature is in test behind an experimental switch (#886). */
+  whenExperiments?: boolean;
 }
 
 const eventsGroup: NavEntry[] = [
@@ -66,7 +68,7 @@ const adminOnlyOperations: NavEntry[] = [
   { to: '/admin/racehub', label: 'RaceHub', Icon: CloudUpload },
   { to: '/admin/officials', label: 'Officials', Icon: UserCog },
   { to: '/admin/audit', label: 'Audit log', Icon: ScrollText },
-  { to: '/admin/experimental', label: 'Experimental', Icon: FlaskConical },
+  { to: '/admin/experimental', label: 'Experimental', Icon: FlaskConical, whenExperiments: true },
 ];
 
 const configGroup: NavEntry[] = [
@@ -130,7 +132,8 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const { user, logout } = useAuth();
   const { isAdmin, canRunEvent } = useRoles();
   const eventId = useMatch('/admin/events/:id/*')?.params.id;
-  const dayPlanner = useExperimentalSettings().data?.dayPlanner === true;
+  // The Experimental entry shows only while at least one feature is in test (#886)
+  const hasExperiments = (useExperimentalSettings().data?.features.length ?? 0) > 0;
 
   return (
     <div className="flex flex-col h-full">
@@ -146,10 +149,7 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
         {visibleTo(eventsGroup, isAdmin).map(({ to, label, Icon }) => (
           <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
         ))}
-        {/* Experimental: shown only while the Day planner switch is on (#886) */}
-        {dayPlanner && (
-          <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
-        )}
+        <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
 
         <div className="pt-4">
           <Separator />
@@ -164,6 +164,7 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
         {isAdmin &&
           adminOnlyOperations
             // Always listed: a standalone club opens the page to see how to connect
+            .filter(entry => !entry.whenExperiments || hasExperiments)
             .map(({ to, label, Icon }) => (
               <NavItem
                 key={to}

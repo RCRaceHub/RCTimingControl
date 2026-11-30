@@ -27,10 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * An event's day plan (#873), under {@code /api/v1/admin/events/{eventId}/day-plan}: the experimental day planner's
- * saved plan. Any official can read it; the race director or an admin saves it, and every save is audited. The
- * screens that use it show only while the experimental day planner switch is on.
- */
+ * An event's day plan (#873), under {@code /api/v1/admin/events/{eventId}/day-plan}: the day planner's
+ * saved plan. Any official can read it; the race director or an admin saves it, and every save is audited. */
 @RestController
 @RequestMapping("/api/v1/admin/events/{eventId}/day-plan")
 @AnyOfficial

@@ -10,6 +10,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const api = vi.mocked(adminApi, true);
 
+const TRYOUT = { key: 'tryout', label: 'Try-out', description: 'A feature in test', enabled: false };
+
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -22,22 +24,30 @@ function renderPage() {
 describe('ExperimentalPage', () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it('shows the day planner switched off by default', async () => {
-    api.experimental.get.mockResolvedValue({ dayPlanner: false });
+  it('says so when nothing is in test', async () => {
+    api.experimental.get.mockResolvedValue({ features: [] });
     renderPage();
 
-    const toggle = await screen.findByRole('switch');
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(await screen.findByText('Nothing is in test right now.')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('saves the switch when it is turned on', async () => {
-    api.experimental.get.mockResolvedValue({ dayPlanner: false });
-    api.experimental.save.mockResolvedValue({ dayPlanner: true });
+  it('lists each feature in test, switched off by default', async () => {
+    api.experimental.get.mockResolvedValue({ features: [TRYOUT] });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('switch'));
+    expect(await screen.findByText('A feature in test')).toBeInTheDocument();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  });
 
-    await waitFor(() => expect(api.experimental.save).toHaveBeenCalledWith({ dayPlanner: true }));
+  it('saves every feature switch when one is turned on', async () => {
+    api.experimental.get.mockResolvedValue({ features: [TRYOUT, { ...TRYOUT, key: 'other', label: 'Other' }] });
+    api.experimental.save.mockResolvedValue({ features: [{ ...TRYOUT, enabled: true }] });
+    renderPage();
+
+    fireEvent.click((await screen.findAllByRole('switch'))[0]);
+
+    await waitFor(() => expect(api.experimental.save).toHaveBeenCalledWith({ tryout: true, other: false }));
   });
 
   it('offers a retry when the settings cannot be loaded', async () => {

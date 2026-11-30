@@ -55,11 +55,9 @@ A championship adds up results from several events with a best-X-from-Y rule, a 
 
 ---
 
-## Experimental features
+## The day planner
 
-Features still being tried out sit behind switches under **Experimental** in the admin menu (admins only). Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The first one is the **Day planner**, which lays out a meeting as a day of practice, qualifying and finals.
-
-With the Day planner on, an event gets a **Plan the day** button. It opens the planner:
+The day planner lays out a meeting as a day of practice, qualifying and finals. Every event has a **Plan the day** button. It opens the planner:
 
 ![The day planner](images/day-planner.png)
 
@@ -87,6 +85,10 @@ Without a plan, or with the switch off, auto run and race control work exactly a
 **Day templates** (while the Day planner is on, under **Day templates** in the admin menu): save an event's day plan as a template, then start another event's plan from it. A template keeps the days, spans, class groups, rounds and rules, and holds its classes by racing class, so it fits any event that enters those classes; classes the new event does not enter are left out, and classes the event enters that no group holds are for you to place. Starting a plan from a template replaces that event's whole plan with a copy, and editing or deleting a template never changes plans already made from it. A race director or admin saves, starts and renames; only an admin deletes. Template names are unique. It all works with no RaceHub. If the club is linked to RaceHub, an admin can link each RaceHub race format to a day template (**RaceHub → Classes and formats**, in place of the format template links while the planner is on). Importing a meeting whose format is linked then offers to start the event's plan from that template, only when the event has no plan yet.
 
 ---
+
+## Experimental features
+
+A feature that is still being tried out sits behind a switch under **Experimental** in the admin menu (admins only). The menu entry appears only while at least one feature is in test, so when nothing is, you see nothing about it. Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The day planner was the first and is now part of RCTC for everyone.
 
 ## Race types and formats
 
