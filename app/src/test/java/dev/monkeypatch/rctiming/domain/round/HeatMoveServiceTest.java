@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
@@ -66,6 +67,12 @@ class HeatMoveServiceTest {
             long raceId = inv.getArgument(0);
             long entryId = inv.getArgument(1);
             return inRace(raceId).stream().filter(r -> r.getEntryId() == entryId).findFirst();
+        });
+        lenient().when(raceEntryRepository.getByRaceIdAndEntryId(any(), any())).thenAnswer(inv -> {
+            long raceId = inv.getArgument(0);
+            long entryId = inv.getArgument(1);
+            return inRace(raceId).stream().filter(r -> r.getEntryId() == entryId).findFirst().orElseThrow(
+                    () -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));
         });
         lenient().when(raceEntryRepository.findByRaceIdOrderByGridPosition(any()))
                 .thenAnswer(inv -> inRace(inv.getArgument(0)));

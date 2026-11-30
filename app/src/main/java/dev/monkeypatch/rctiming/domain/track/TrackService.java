@@ -48,7 +48,7 @@ public class TrackService {
     /** A track with its loops and thresholds; a 404 if there is none. */
     @ReadTransaction
     public Track findById(Long id) {
-        return getTrackOrThrow(id);
+        return trackRepository.getOrThrow(id);
     }
 
     /** Adds a track and records {@code TRACK_CREATED}. */
@@ -66,7 +66,7 @@ public class TrackService {
 
     /** Changes a track's own details and records {@code TRACK_UPDATED}; a 404 if there is none. */
     public Track update(Actor actor, Long id, String name, String venueNotes, Double trackLength) {
-        Track track = getTrackOrThrow(id);
+        Track track = trackRepository.getOrThrow(id);
         Map<String, Object> before = trackValues(track);
         track.setName(name);
         track.setVenueNotes(venueNotes);
@@ -80,7 +80,7 @@ public class TrackService {
 
     /** Removes a track with its loops and thresholds and records {@code TRACK_DELETED}; a 404 if there is none. */
     public void delete(Actor actor, Long id) {
-        Track track = getTrackOrThrow(id);
+        Track track = trackRepository.getOrThrow(id);
         Map<String, Object> before = trackValues(track);
         trackRepository.deleteById(id);
         audit.entry(actor, "TRACK_DELETED").entity("track", id)
@@ -91,7 +91,7 @@ public class TrackService {
     /** Adds a decoder loop to a track and records {@code DECODER_LOOP_ADDED}; a 404 if there is no such track. */
     public DecoderLoop addDecoderLoop(Actor actor, Long trackId, String loopId, String displayName,
                                       LoopType loopType, boolean scoringLoop) {
-        Track track = getTrackOrThrow(trackId);
+        Track track = trackRepository.getOrThrow(trackId);
         DecoderLoop loop = new DecoderLoop();
         loop.setTrackId(track.getId());
         loop.setLoopId(loopId);
@@ -136,7 +136,7 @@ public class TrackService {
      */
     public TrackLapThreshold setLapThreshold(Actor actor, Long trackId, Long racingClassId, Integer minLapMs,
                                              Integer maxLastLapMs) {
-        Track track = getTrackOrThrow(trackId);
+        Track track = trackRepository.getOrThrow(trackId);
 
         // Find existing threshold for this track + class combination (upsert)
         TrackLapThreshold threshold;
@@ -218,9 +218,5 @@ public class TrackService {
         m.put("minLapMs", t.getMinLapMs());
         m.put("maxLastLapMs", t.getMaxLastLapMs());
         return m;
-    }
-
-    private Track getTrackOrThrow(Long id) {
-        return trackRepository.getOrThrow(id);
     }
 }

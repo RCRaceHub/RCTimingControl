@@ -42,6 +42,8 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static dev.monkeypatch.rctiming.domain.Text.blankToNull;
+
 /**
  * Imports RaceHub Entry Export v1 into an event (L7, #15).
  *
@@ -597,10 +599,6 @@ public class RaceHubImportService {
 
     private static boolean isBlank(String s) {
         return s == null || s.isBlank();
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private record Planned(ExportEntry row, Action action, Entry existing, Long eventClassId, Transponders transponders) {}

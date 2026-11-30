@@ -114,7 +114,7 @@ public class EventClassService {
      *         {@code withdrawEntries} is false (HTTP 409)
      */
     public void removeClassFromEvent(Actor actor, Long eventId, Long classId, boolean withdrawEntries) {
-        EventClass ec = getEventClassOrThrow(classId);
+        EventClass ec = eventClassRepository.getOrThrow(classId);
         if (!eventId.equals(ec.getEventId())) {
             throw new IllegalArgumentException("EventClass " + classId + " does not belong to event " + eventId);
         }
@@ -151,7 +151,7 @@ public class EventClassService {
      * @throws IllegalArgumentException if the class belongs to another event or the override does not fit the format
      */
     public EventClass updateOverrides(Actor actor, Long eventId, Long classId, Map<String, Object> requested) {
-        EventClass ec = getEventClassOrThrow(classId);
+        EventClass ec = eventClassRepository.getOrThrow(classId);
         if (!eventId.equals(ec.getEventId())) {
             throw new IllegalArgumentException("EventClass " + classId + " does not belong to event " + eventId);
         }
@@ -180,7 +180,7 @@ public class EventClassService {
      * @throws StateConflictException if races exist for the class (HTTP 409)
      */
     public EventClass changeFormat(Actor actor, Long eventId, Long classId, Long templateId) {
-        EventClass ec = getEventClassOrThrow(classId);
+        EventClass ec = eventClassRepository.getOrThrow(classId);
         if (!eventId.equals(ec.getEventId())) {
             throw new IllegalArgumentException("EventClass " + classId + " does not belong to event " + eventId);
         }
@@ -224,7 +224,7 @@ public class EventClassService {
         List<EventClass> result = new ArrayList<>();
         List<String> names = new ArrayList<>();
         for (Long id : eventClassIds) {
-            EventClass ec = getEventClassOrThrow(id);
+            EventClass ec = eventClassRepository.getOrThrow(id);
             if (ec.getEventId() == null || !ec.getEventId().equals(eventId)) {
                 throw new IllegalArgumentException("EventClass " + id + " does not belong to event " + eventId);
             }
@@ -261,9 +261,5 @@ public class EventClassService {
     private String describe(EventClass ec) {
         return racingClassRepository.findById(ec.getRacingClassId()).map(RacingClass::getName)
                 .orElse("class " + ec.getRacingClassId());
-    }
-
-    private EventClass getEventClassOrThrow(Long id) {
-        return eventClassRepository.getOrThrow(id);
     }
 }

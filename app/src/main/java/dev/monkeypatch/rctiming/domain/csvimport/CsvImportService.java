@@ -40,6 +40,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import static dev.monkeypatch.rctiming.domain.Text.blankToNull;
+
 /**
  * Imports an RC-Timing style driver CSV into an event (#39), as a lossy adapter beside the RaceHub
  * import. The file has no entry ids, versions or withdrawals, so nothing is applied on trust:
@@ -416,10 +418,6 @@ public class CsvImportService {
 
     private static String text(Long number) {
         return number == null ? null : number.toString();
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 
     /**

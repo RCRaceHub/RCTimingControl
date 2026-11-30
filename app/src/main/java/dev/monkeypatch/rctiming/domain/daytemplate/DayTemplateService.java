@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.daytemplate;
 
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
@@ -81,7 +82,8 @@ public class DayTemplateService {
     @Transactional
     public DayTemplate saveFromEvent(Actor actor, Long eventId, String name, String description,
                                      boolean replaceExisting) {
-        String cleanName = cleanName(name);
+        String cleanName = Text.requireName(name, MAX_NAME,
+                "A day template needs a name of up to " + MAX_NAME + " characters");
         String cleanDescription = cleanDescription(description);
         DayTemplate existing = templates.findByNameIgnoreCase(cleanName).orElse(null);
         if (existing != null && !replaceExisting) {
@@ -138,7 +140,8 @@ public class DayTemplateService {
     @Transactional
     public DayTemplate update(Actor actor, Long id, String name, String description) {
         DayTemplate template = templates.getOrThrow(id);
-        String cleanName = cleanName(name);
+        String cleanName = Text.requireName(name, MAX_NAME,
+                "A day template needs a name of up to " + MAX_NAME + " characters");
         requireNameFree(cleanName, id);
         template.setName(cleanName);
         template.setDescription(cleanDescription(description));
@@ -303,14 +306,6 @@ public class DayTemplateService {
         templates.findByNameIgnoreCase(name).filter(t -> !t.getId().equals(exceptId)).ifPresent(t -> {
             throw new StateConflictException("A day template called " + t.getName() + " already exists");
         });
-    }
-
-    private static String cleanName(String name) {
-        String clean = name == null ? "" : name.strip();
-        if (clean.isEmpty() || clean.length() > MAX_NAME) {
-            throw new IllegalArgumentException("A day template needs a name of up to " + MAX_NAME + " characters");
-        }
-        return clean;
     }
 
     private static String cleanDescription(String description) {

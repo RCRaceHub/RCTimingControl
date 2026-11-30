@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.entry;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorService;
@@ -119,9 +120,9 @@ public class EntryService {
         }
 
         String primary = walkIn.primaryTransponder().trim();
-        String secondary = blankToNull(walkIn.secondaryTransponder());
-        String third = blankToNull(walkIn.thirdTransponder());
-        String fourth = blankToNull(walkIn.fourthTransponder());
+        String secondary = Text.blankToNull(walkIn.secondaryTransponder());
+        String third = Text.blankToNull(walkIn.thirdTransponder());
+        String fourth = Text.blankToNull(walkIn.fourthTransponder());
         if (primary.equals(secondary)) {
             throw new IllegalArgumentException("The secondary transponder must differ from the primary");
         }
@@ -218,9 +219,5 @@ public class EntryService {
         auditLogRepository.save(EntryAuditLog.of(entry.getId(), adminUserId, "ADMIN_WITHDRAW", reason,
                 beforeJson, afterJson, now));
         return entry;
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 }

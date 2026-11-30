@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.scoring;
 
 import dev.monkeypatch.rctiming.domain.Names;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
@@ -79,7 +80,7 @@ public class ScoringSystemService {
         config.validate();
         ScoringSystem system = new ScoringSystem();
         system.setKind(config.kind());
-        system.setName(cleanName(name));
+        system.setName(Text.requireName(name, 255, "The name must be between 1 and 255 characters"));
         requireFreeName(config.kind(), system.getName(), null);
         system.setConfig(config);
         ScoringSystem saved = repository.save(system);
@@ -103,7 +104,7 @@ public class ScoringSystemService {
         }
         config.validate();
         Map<String, Object> before = values(system);
-        system.setName(cleanName(name));
+        system.setName(Text.requireName(name, 255, "The name must be between 1 and 255 characters"));
         requireFreeName(system.getKind(), system.getName(), id);
         system.setConfig(config);
         ScoringSystem saved = repository.save(system);
@@ -130,15 +131,6 @@ public class ScoringSystemService {
         audit.entry(actor, "SCORING_SYSTEM_DELETED").entity("scoring_system", id)
                 .summary("Removed the scoring system " + system.getName())
                 .before(before).record();
-    }
-
-    /** The name without outer spaces. @throws IllegalArgumentException (400) if it is blank or over 255 characters */
-    private static String cleanName(String name) {
-        String clean = name == null ? "" : name.strip();
-        if (clean.isEmpty() || clean.length() > 255) {
-            throw new IllegalArgumentException("The name must be between 1 and 255 characters");
-        }
-        return clean;
     }
 
     /** Names are unique per kind without regard to case or spacing, as {@link Names#matchKey} compares them. */

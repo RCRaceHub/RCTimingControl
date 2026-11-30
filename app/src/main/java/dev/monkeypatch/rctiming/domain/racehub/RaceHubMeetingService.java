@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
 import dev.monkeypatch.rctiming.domain.ExternalSources;
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
@@ -51,7 +52,7 @@ public class RaceHubMeetingService {
                     "This is not a supported Entry Export file (schema_version 1 with an event)");
         }
         boolean fromRaceHub = ExternalSources.RACEHUB.equals(RaceHubImportService.sourceOf(export));
-        String racehubEventId = fromRaceHub ? blankToNull(export.event().id()) : null;
+        String racehubEventId = fromRaceHub ? Text.blankToNull(export.event().id()) : null;
         if (racehubEventId != null) {
             Optional<Event> existing = eventRepository.findByRacehubEventId(racehubEventId);
             if (existing.isPresent()) {
@@ -64,7 +65,7 @@ public class RaceHubMeetingService {
         } catch (DateTimeParseException | NullPointerException e) {
             throw new IllegalArgumentException("The file gives no usable event date");
         }
-        String name = blankToNull(export.event().name());
+        String name = Text.blankToNull(export.event().name());
         Event created = eventService.create(actor, name == null ? "Imported event" : name, date, null);
         if (racehubEventId != null) {
             // Remember which RaceHub event this is, so the import and the picker both find this one again
@@ -72,9 +73,5 @@ public class RaceHubMeetingService {
             created = eventRepository.save(created);
         }
         return new Meeting(created, true);
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

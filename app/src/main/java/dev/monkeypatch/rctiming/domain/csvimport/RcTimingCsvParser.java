@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static dev.monkeypatch.rctiming.domain.Text.blankToNull;
+
 /**
  * Reads an RC-Timing 2025 style driver CSV (#39). The header row names the columns, which may come
  * in any order and any subset. RC-Timing's format has no quoting, so a name or car make can't
@@ -243,9 +245,5 @@ public final class RcTimingCsvParser {
 
     private static Long nonZero(Long value) {
         return value == null || value == 0 ? null : value;
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
     }
 }

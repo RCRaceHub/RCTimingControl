@@ -107,7 +107,7 @@ public class ChampionshipService {
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if there is no such championship (HTTP 404)
      */
     public Championship update(Actor actor, Long id, Settings settings) {
-        Championship c = getChampionshipOrThrow(id);
+        Championship c = championshipRepository.getOrThrow(id);
         Map<String, Object> before = settingsOf(c);
         apply(c, settings);
         Championship saved = championshipRepository.save(c);
@@ -127,7 +127,7 @@ public class ChampionshipService {
      */
     public Championship setSplitCategories(Actor actor, Long id, List<String> typed) {
         List<String> tags = dev.monkeypatch.rctiming.domain.competitor.CategoryTags.normalise(typed);
-        Championship c = getChampionshipOrThrow(id);
+        Championship c = championshipRepository.getOrThrow(id);
         String before = c.getSplitCategories();
         String after = dev.monkeypatch.rctiming.domain.competitor.CategoryTags.format(tags);
         if (java.util.Objects.equals(before, after)) {
@@ -154,7 +154,7 @@ public class ChampionshipService {
      */
     @ReadTransaction
     public Detail getDetail(Long id) {
-        Championship c = getChampionshipOrThrow(id);
+        Championship c = championshipRepository.getOrThrow(id);
         return new Detail(c,
                 classRepository.findByChampionshipId(id),
                 eventLinkRepository.findByChampionshipIdOrderByRoundNumberAsc(id),
@@ -253,7 +253,7 @@ public class ChampionshipService {
      * @throws IllegalArgumentException (400) if the system is not a championship scoring system
      */
     public Championship applyScoringSystem(Actor actor, Long championshipId, Long scoringSystemId) {
-        Championship c = getChampionshipOrThrow(championshipId);
+        Championship c = championshipRepository.getOrThrow(championshipId);
         ScoringSystem system = scoringSystemRepository.getOrThrow(scoringSystemId);
         if (system.getKind() != ScoringKind.CHAMPIONSHIP) {
             throw new IllegalArgumentException(system.getName() + " is not a championship scoring system");
@@ -436,9 +436,5 @@ public class ChampionshipService {
 
     private String competitorName(Long competitorId) {
         return competitorRepository.findById(competitorId).map(c -> c.getDisplayName()).orElse("competitor #" + competitorId);
-    }
-
-    private Championship getChampionshipOrThrow(Long id) {
-        return championshipRepository.getOrThrow(id);
     }
 }

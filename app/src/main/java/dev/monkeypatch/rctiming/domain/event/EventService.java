@@ -61,7 +61,7 @@ public class EventService {
      *                                         the event is COMPLETED (HTTP 409)
      */
     public Event update(Actor actor, Long id, String name, LocalDate eventDate, Long trackId) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         if (event.getStatus() == EventStatus.COMPLETED) {
             throw new IllegalStateTransitionException("A completed event can no longer be changed");
         }
@@ -88,7 +88,7 @@ public class EventService {
      * @throws IllegalStateTransitionException if the state machine does not allow the move (HTTP 409)
      */
     public Event transition(Actor actor, Long id, EventStatus targetStatus) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         EventStatus from = event.getStatus();
         stateMachineService.transition(event, targetStatus);
         Event saved = eventRepository.save(event);
@@ -110,7 +110,7 @@ public class EventService {
      * @return whether the feed is now on
      */
     public boolean setLiveFeedEnabled(Actor actor, Long id, boolean enabled) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         boolean before = event.isLiveFeedEnabled();
         if (before == enabled) {
             return enabled;
@@ -130,7 +130,7 @@ public class EventService {
      * @return the ranking now in force
      */
     public PracticeRanking setPracticeRanking(Actor actor, Long id, PracticeRanking ranking) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         PracticeRanking before = event.getPracticeRanking();
         if (before == ranking) {
             return ranking;
@@ -151,7 +151,7 @@ public class EventService {
      * @return the scope now in force
      */
     public FinalLegsScope setFinalLegsScope(Actor actor, Long id, FinalLegsScope scope) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         FinalLegsScope before = event.getFinalLegsScope();
         if (before == scope) {
             return scope;
@@ -167,7 +167,7 @@ public class EventService {
     /** Sets how auto run (#338) paces the event, recording the change only when something differs. */
     public Event setAutoRunSettings(Actor actor, Long id, int gapSeconds,
                                  boolean holdBeforeFinals, boolean autoStart) {
-        Event event = getEventOrThrow(id);
+        Event event = eventRepository.getOrThrow(id);
         if (event.getAutoRunGapSeconds() == gapSeconds && event.isAutoRunHoldBeforeFinals() == holdBeforeFinals
                 && event.isAutoRunAutoStart() == autoStart) {
             return event;
@@ -198,10 +198,6 @@ public class EventService {
     /** The event, read in a read-only transaction. Throws a 404 if there is none. */
     @ReadTransaction
     public Event findByIdOrThrow(Long id) {
-        return getEventOrThrow(id);
-    }
-
-    private Event getEventOrThrow(Long id) {
         return eventRepository.getOrThrow(id);
     }
 

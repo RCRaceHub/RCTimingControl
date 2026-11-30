@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.screens;
 
+import dev.monkeypatch.rctiming.domain.Text;
 import dev.monkeypatch.rctiming.screens.viewer.ViewerBanner;
 import dev.monkeypatch.rctiming.screens.viewer.ViewerMessage;
 
@@ -27,11 +28,7 @@ final class ScreenRules {
 
     /** A playlist name, trimmed. */
     static String cleanName(String name) {
-        String clean = name == null ? "" : name.strip();
-        if (clean.isEmpty() || clean.length() > 255) {
-            throw new IllegalArgumentException("A playlist needs a name of up to 255 characters");
-        }
-        return clean;
+        return Text.requireName(name, 255, "A playlist needs a name of up to 255 characters");
     }
 
     /** The playlist's default dwell, in whole seconds. */

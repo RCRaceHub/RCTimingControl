@@ -11,12 +11,7 @@ import { adminApi } from '@/lib/adminApi';
 import type { ScoringConfig, ScoringSystemDto } from '@/lib/adminApi';
 import { NEW_CHAMPIONSHIP_CONFIG, NEW_RACE_CONFIG, ScoringSystemDialog } from './ScoringSystemDialog';
 import { QueryError } from '@/components/QueryError';
-
-/** The server's explanation of a refused request (its problem detail), else the fallback. */
-function reason(error: unknown, fallback: string): string {
-  const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-  return detail ?? fallback;
-}
+import { getApiErrorMessage } from '@/lib/errors';
 
 function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -69,7 +64,7 @@ export default function ScoringSystemsPage() {
       }
       setDialog(null);
     } catch (e) {
-      toast.error(reason(e, 'Could not save the scoring system. Try again.'));
+      toast.error(getApiErrorMessage(e, 'Could not save the scoring system. Try again.'));
     }
   }
 
@@ -78,7 +73,7 @@ export default function ScoringSystemsPage() {
       await m.clone.mutateAsync({ id: system.id, name: `${system.name} copy` });
       toast.success(`Cloned as "${system.name} copy". Edit it to make your changes.`);
     } catch (e) {
-      toast.error(reason(e, 'Could not clone the scoring system.'));
+      toast.error(getApiErrorMessage(e, 'Could not clone the scoring system.'));
     }
   }
 
@@ -94,7 +89,7 @@ export default function ScoringSystemsPage() {
       await m.remove.mutateAsync(system.id);
       toast.success('Scoring system deleted');
     } catch (e) {
-      toast.error(reason(e, 'Could not delete the scoring system.'));
+      toast.error(getApiErrorMessage(e, 'Could not delete the scoring system.'));
     }
   }
 
@@ -102,7 +97,7 @@ export default function ScoringSystemsPage() {
     try {
       download(fileName(system.name), await adminApi.scoringSystems.exportText(system.id));
     } catch (e) {
-      toast.error(reason(e, 'Could not export the scoring system.'));
+      toast.error(getApiErrorMessage(e, 'Could not export the scoring system.'));
     }
   }
 
@@ -116,7 +111,7 @@ export default function ScoringSystemsPage() {
       await m.importFile.mutateAsync({ name, text: await file.text(), yaml: /\.ya?ml$/i.test(file.name) });
       toast.success(`Imported "${name}"`);
     } catch (e) {
-      toast.error(reason(e, 'Could not import that file.'));
+      toast.error(getApiErrorMessage(e, 'Could not import that file.'));
     }
   }
 
