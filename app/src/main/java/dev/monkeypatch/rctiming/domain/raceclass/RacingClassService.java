@@ -57,7 +57,7 @@ public class RacingClassService {
         RacingClass racingClass = new RacingClass();
         racingClass.setName(name);
         racingClass.setDescription(description);
-        racingClass.setColour(blankToNull(colour));
+        racingClass.setColour(lowerOrNull(colour));
         RacingClass saved = racingClassRepository.save(racingClass);
         audit.entry(actor, "CLASS_CREATED").entity("racing_class", saved.getId())
                 .summary("Added the class " + saved.getName())
@@ -71,7 +71,7 @@ public class RacingClassService {
         Map<String, Object> before = values(racingClass);
         racingClass.setName(name);
         racingClass.setDescription(description);
-        racingClass.setColour(blankToNull(colour));
+        racingClass.setColour(lowerOrNull(colour));
         RacingClass saved = racingClassRepository.save(racingClass);
         audit.entry(actor, "CLASS_UPDATED").entity("racing_class", id)
                 .summary("Changed the class " + saved.getName())
@@ -96,7 +96,7 @@ public class RacingClassService {
         return m;
     }
 
-    private static String blankToNull(String text) {
+    private static String lowerOrNull(String text) {
         return text == null || text.isBlank() ? null : text.trim().toLowerCase(Locale.ROOT);
     }
 }

@@ -1,6 +1,5 @@
 package dev.monkeypatch.rctiming.domain.csvimport;
 
-import dev.monkeypatch.rctiming.domain.Text;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import dev.monkeypatch.rctiming.domain.ExternalSources;
@@ -40,6 +39,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+
+import static dev.monkeypatch.rctiming.domain.Text.blankToNull;
 
 /**
  * Imports an RC-Timing style driver CSV into an event (#39), as a lossy adapter beside the RaceHub
@@ -304,10 +305,10 @@ public class CsvImportService {
                 && !competitor.getDisplayName().equals(row.name())) {
             changes.add(new Change("Name", competitor.getDisplayName(), row.name()));
         }
-        if (!Objects.equals(Text.blankToNull(existing.getTransponderNumberSnapshot()), Text.blankToNull(primaryOf(row)))) {
+        if (!Objects.equals(blankToNull(existing.getTransponderNumberSnapshot()), blankToNull(primaryOf(row)))) {
             changes.add(new Change("Transponder", existing.getTransponderNumberSnapshot(), primaryOf(row)));
         }
-        if (!Objects.equals(Text.blankToNull(existing.getSecondaryTransponderNumber()), secondaryOf(row))) {
+        if (!Objects.equals(blankToNull(existing.getSecondaryTransponderNumber()), secondaryOf(row))) {
             changes.add(new Change("Second transponder", existing.getSecondaryTransponderNumber(), secondaryOf(row)));
         }
         return changes;

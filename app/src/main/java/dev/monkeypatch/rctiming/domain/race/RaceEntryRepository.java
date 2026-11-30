@@ -30,7 +30,11 @@ public class RaceEntryRepository extends JooqRepository<RaceEntry, RaceEntriesRe
         return findWhere(RACE_ENTRIES.RACE_ID.eq(raceId).and(RACE_ENTRIES.ENTRY_ID.eq(entryId))).stream().findFirst();
     }
 
-    /** The entry's slot in this race. @throws EntityNotFoundException (404) when the entry is not in the race */
+    /**
+     * The entry's slot in this race.
+     *
+     * @throws EntityNotFoundException (404) when the entry is not in the race
+     */
     public RaceEntry getByRaceIdAndEntryId(Long raceId, Long entryId) {
         return findByRaceIdAndEntryId(raceId, entryId).orElseThrow(
                 () -> new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId));

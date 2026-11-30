@@ -17,6 +17,7 @@ class TextTest {
     @Test
     void requireNameStripsAndKeepsAnAllowedName() {
         assertThat(Text.requireName("  Club night ", 20, "bad")).isEqualTo("Club night");
+        assertThat(Text.requireName("12345", 5, "bad")).isEqualTo("12345");
     }
 
     @Test

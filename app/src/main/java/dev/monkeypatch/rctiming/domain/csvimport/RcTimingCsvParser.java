@@ -1,6 +1,5 @@
 package dev.monkeypatch.rctiming.domain.csvimport;
 
-import dev.monkeypatch.rctiming.domain.Text;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -12,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import static dev.monkeypatch.rctiming.domain.Text.blankToNull;
 
 /**
  * Reads an RC-Timing 2025 style driver CSV (#39). The header row names the columns, which may come
@@ -193,7 +194,7 @@ public final class RcTimingCsvParser {
         if (name == null || name.isEmpty()) {
             errors.add("Line " + line + " has no name");
         }
-        String className = Text.blankToNull(cell(cells, columnIndex, CLASS));
+        String className = blankToNull(cell(cells, columnIndex, CLASS));
         Long classNumber = nonZero(numbers.get(CLASS_NUMBER));
         if (className == null && classNumber == null && errors.size() == errorsBefore) {
             errors.add("Line " + line + " (" + name + ") has no class");
@@ -203,7 +204,7 @@ public final class RcTimingCsvParser {
         }
 
         Kind kind = Kind.ENTRY;
-        String entryDesc = Text.blankToNull(cell(cells, columnIndex, ENTRY_DESC));
+        String entryDesc = blankToNull(cell(cells, columnIndex, ENTRY_DESC));
         if (entryDesc != null) {
             switch (entryDesc.toLowerCase(Locale.ROOT)) {
                 case "entry" -> kind = Kind.ENTRY;
@@ -218,7 +219,7 @@ public final class RcTimingCsvParser {
         Map<String, String> info = new LinkedHashMap<>();
         for (String column : INFO_COLUMNS) {
             String value = CAR_MAKE.equals(column)
-                    ? Text.blankToNull(cell(cells, columnIndex, column))
+                    ? blankToNull(cell(cells, columnIndex, column))
                     : numbers.containsKey(column) && numbers.get(column) != 0 ? String.valueOf(numbers.get(column)) : null;
             if (value != null) {
                 info.put(column, value);
@@ -227,13 +228,13 @@ public final class RcTimingCsvParser {
         return new Row(line, name.replaceAll("\\s+", " "), nonZero(numbers.get(BRCA_NUMBER)),
                 classNumber == null ? null : classNumber.intValue(), className,
                 nonZero(numbers.get(PT_NO)), nonZero(numbers.get(PT_NO_2)), kind, info,
-                Text.blankToNull(cell(cells, columnIndex, HEADSHOT_URL)), Text.blankToNull(cell(cells, columnIndex, CAR_PHOTO_URL)),
+                blankToNull(cell(cells, columnIndex, HEADSHOT_URL)), blankToNull(cell(cells, columnIndex, CAR_PHOTO_URL)),
                 colours(cell(cells, columnIndex, CAR_COLOURS)));
     }
 
     /** Colours in a cell: {@code #rrggbb} values separated by spaces, semicolons or bars (a comma would split the cell). */
     private static List<String> colours(String cell) {
-        String value = Text.blankToNull(cell);
+        String value = blankToNull(cell);
         return value == null ? null : List.of(value.split("[\\s;|]+"));
     }
 
