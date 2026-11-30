@@ -13,8 +13,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * saved before heats had a size, reads {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}.
  * {@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the next
  * starting in qualifying (and practice) and in the finals, 0 to {@link RaceFormatConfig#MAX_GAP_SECONDS}; null (a
- * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a span's
- * own gap, which auto run and the length estimates use. Built on whichever thread reads or saves a config; immutable.
+ * config saved without one) reads as {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a
+ * span's own gap, which auto run and the length estimates use. Built on whichever thread reads or saves a config;
+ * immutable.
  *
  * @param maxCarsPerHeat       the most cars in one qualifying or practice heat, at least 1 once built
  * @param qualifyingGapSeconds the pause between races in qualifying and practice, in seconds, never null once built
