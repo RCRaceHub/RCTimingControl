@@ -1,27 +1,20 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.TestHttp;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,9 +23,8 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
 
     private static final String URL = "/api/v1/admin/experimental";
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
 
     @Test
     void anAdminSavesAndAnyOfficialSeesAnEmptyListWhileNothingIsInTest() {
@@ -71,25 +63,10 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
     }
 
     private HttpHeaders headers(String token) {
-        HttpHeaders h = new HttpHeaders();
-        h.setBearerAuth(token);
-        h.setContentType(MediaType.APPLICATION_JSON);
-        return h;
+        return TestAuth.bearer(token);
     }
 
     private String loginAs(Set<Role> roles) {
-        String email = "experimental-" + UUID.randomUUID() + "@test.com";
-        User user = new User();
-        user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode("pass12345"));
-        user.setFirstName("Staff");
-        user.setLastName("User");
-        user.setRoles(roles);
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        var login = restTemplate.postForEntity("/api/v1/auth/login", new LoginRequest(email, "pass12345"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        return auth.tokenFor(roles);
     }
 }

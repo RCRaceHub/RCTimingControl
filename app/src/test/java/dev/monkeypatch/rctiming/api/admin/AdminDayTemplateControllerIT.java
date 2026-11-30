@@ -1,17 +1,14 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.TestHttp;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanSpec;
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -20,7 +17,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
@@ -37,9 +33,8 @@ class AdminDayTemplateControllerIT extends AbstractIntegrationTest {
 
     private static final String URL = "/api/v1/admin/day-templates";
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired EventRepository eventRepository;
     @Autowired DayPlanService plans;
 
@@ -123,18 +118,6 @@ class AdminDayTemplateControllerIT extends AbstractIntegrationTest {
     }
 
     private String loginAs(Set<Role> roles) {
-        String email = "daytemplate-" + UUID.randomUUID() + "@test.com";
-        User user = new User();
-        user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode("pass12345"));
-        user.setFirstName("Staff");
-        user.setLastName("User");
-        user.setRoles(roles);
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        var login = restTemplate.postForEntity("/api/v1/auth/login", new LoginRequest(email, "pass12345"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        return auth.tokenFor(roles);
     }
 }

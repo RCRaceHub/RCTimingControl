@@ -1,14 +1,12 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileRepository;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,16 +20,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import tools.jackson.databind.JsonNode;
 
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,9 +41,9 @@ class AudioSettingsIT extends AbstractIntegrationTest {
     private static final String ADMIN_SETTINGS = "/api/v1/race-control/settings/audio";
     private static final String RACE_CONTROL_SETTINGS = "/api/v1/race-control/settings/audio";
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
     @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired ClubProfileRepository clubProfileRepository;
     @Autowired ClubProfileService clubProfileService;
 
@@ -396,19 +391,8 @@ class AudioSettingsIT extends AbstractIntegrationTest {
     }
 
     private String loginAsAdmin() {
-        User user = new User();
-        user.setEmail("audio-" + UUID.randomUUID() + "@example.com");
-        user.setPasswordHash(passwordEncoder.encode("password123"));
-        user.setFirstName("Audio");
-        user.setLastName("Admin");
-        user.setRoles(Set.of(Role.ADMIN));
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        userId = user.getId();
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(user.getEmail(), "password123"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        TestAuth.SignedIn signedIn = auth.signIn(Set.of(Role.ADMIN));
+        userId = signedIn.userId();
+        return signedIn.token();
     }
 }

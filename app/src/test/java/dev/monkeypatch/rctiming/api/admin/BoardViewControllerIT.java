@@ -1,11 +1,8 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,12 +12,9 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,9 +29,8 @@ class BoardViewControllerIT extends AbstractIntegrationTest {
     private static final String ADMIN_URL = "/api/v1/admin/board-views";
     private static final String PUBLIC_URL = "/api/v1/boards/views/";
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
 
     private String directorToken;
@@ -116,10 +109,7 @@ class BoardViewControllerIT extends AbstractIntegrationTest {
     }
 
     private HttpHeaders headers(String token) {
-        HttpHeaders h = new HttpHeaders();
-        h.setBearerAuth(token);
-        h.setContentType(MediaType.APPLICATION_JSON);
-        return h;
+        return TestAuth.bearer(token);
     }
 
     private ResponseEntity<Map> send(HttpMethod method, String url, Object body, String token) {
@@ -127,20 +117,6 @@ class BoardViewControllerIT extends AbstractIntegrationTest {
     }
 
     private String login(Role role) {
-        String email = role.name().toLowerCase() + "-boardview-" + UUID.randomUUID() + "@test.com";
-        User user = new User();
-        user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode("pass12345"));
-        user.setFirstName(role.name());
-        user.setLastName("BoardView");
-        user.setRoles(Set.of(role));
-        Instant now = Instant.now();
-        user.setCreatedAt(now);
-        user.setUpdatedAt(now);
-        userRepository.save(user);
-        ResponseEntity<AuthResponse> r = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(email, "pass12345"), AuthResponse.class);
-        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return r.getBody().accessToken();
+        return auth.tokenFor(Set.of(role));
     }
 }

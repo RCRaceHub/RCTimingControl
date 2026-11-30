@@ -1,15 +1,12 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
-import dev.monkeypatch.rctiming.api.auth.AuthResponse;
-import dev.monkeypatch.rctiming.api.auth.LoginRequest;
+import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileRepository;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.user.Role;
-import dev.monkeypatch.rctiming.domain.user.User;
-import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,13 +18,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,9 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Club details, governing bodies, announcer settings, the decoder address and the live-feed switch name who changed them (#139). */
 class ClubConfigAuditIT extends AbstractIntegrationTest {
 
+    @Autowired TestAuth auth;
     @Autowired TestHttp restTemplate;
-    @Autowired UserRepository userRepository;
-    @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
     @Autowired ClubProfileRepository clubProfileRepository;
     @Autowired ClubProfileService clubProfileService;
@@ -172,19 +165,8 @@ class ClubConfigAuditIT extends AbstractIntegrationTest {
     }
 
     private String loginAsAdmin() {
-        User user = new User();
-        user.setEmail("config-audit-" + UUID.randomUUID() + "@example.com");
-        user.setPasswordHash(passwordEncoder.encode("password123"));
-        user.setFirstName("Config");
-        user.setLastName("Admin");
-        user.setRoles(Set.of(Role.ADMIN));
-        user.setCreatedAt(Instant.now());
-        user.setUpdatedAt(Instant.now());
-        userRepository.save(user);
-        adminId = user.getId();
-        ResponseEntity<AuthResponse> login = restTemplate.postForEntity("/api/v1/auth/login",
-                new LoginRequest(user.getEmail(), "password123"), AuthResponse.class);
-        assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return login.getBody().accessToken();
+        TestAuth.SignedIn signedIn = auth.signIn(Set.of(Role.ADMIN));
+        adminId = signedIn.userId();
+        return signedIn.token();
     }
 }

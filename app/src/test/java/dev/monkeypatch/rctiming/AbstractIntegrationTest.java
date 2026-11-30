@@ -19,7 +19,7 @@ import java.nio.file.Path;
  * The property source is identical for all subclasses, so Spring Boot's test context cache reuses
  * one ApplicationContext across them, as it did with the shared PostgreSQL container before #26.
  */
-@Import(TestHttp.Config.class)
+@Import({TestHttp.Config.class, TestAuth.Config.class})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
 

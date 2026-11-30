@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.resultsexport;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.TestJson;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -19,11 +20,8 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -169,32 +167,5 @@ class LiveResultsPublisherTest {
         return new LiveFeedRaceLookup.RaceInfo(7, raceStatus, false, racehubEventId,
                 new LiveFeedV1.Event(1, "Club day", "2026-11-26"), "2WD", "QUALIFIER", 1, 1, null, 300000L,
                 List.of(new LiveFeedRaceLookup.GridCar(100, "Alex", 5)), null);
-    }
-
-    private static final class MutableClock extends Clock {
-        private Instant now;
-
-        MutableClock(Instant start) {
-            this.now = start;
-        }
-
-        void advance(Duration by) {
-            now = now.plus(by);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
     }
 }
