@@ -40,5 +40,4 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
         r.setDetail(a.getDetail());
         r.setCreatedAt(a.getCreatedAt());
     }
-
 }

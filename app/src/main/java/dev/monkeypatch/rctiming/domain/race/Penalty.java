@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.race;
 
 
 import dev.monkeypatch.rctiming.persistence.Identified;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 

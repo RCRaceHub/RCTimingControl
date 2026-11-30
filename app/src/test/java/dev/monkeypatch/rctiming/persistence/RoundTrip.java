@@ -1,6 +1,5 @@
 package dev.monkeypatch.rctiming.persistence;
 
-import dev.monkeypatch.rctiming.persistence.Identified;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,9 +20,9 @@ public final class RoundTrip {
      * @param id         the entity's id
      * @param ignoring   fields that aren't saved, such as ones filled in on load
      */
-    public static <E extends Identified> E assertSavedAndReloaded(JooqRepository<E, ?> repository, E entity,
-                                               Function<E, E> change, Function<E, Long> id,
-                                               String... ignoring) {
+    public static <E extends Identified> E assertSavedAndReloaded(
+            JooqRepository<E, ?> repository, E entity, Function<E, E> change, Function<E, Long> id,
+            String... ignoring) {
         E inserted = repository.save(entity);
         Long entityId = id.apply(inserted);
         assertThat(entityId).as("id set on insert").isNotNull();

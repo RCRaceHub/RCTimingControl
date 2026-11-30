@@ -7,9 +7,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * An event's sponsors under {@code /api/v1/admin/events/{eventId}/sponsors} (#518). The routes, access rules and
- * errors are those of {@link AbstractSponsorController}; {@code ownerId} in the path is the id of the
- * event.
+ * An event's sponsors under {@code /api/v1/admin/events/{id}/sponsors} (#518).
+ * Routes, access rules and errors are those of {@link AbstractSponsorController}; {@code ownerId} in the
+ * mapping is the event id.
  */
 @RestController
 @RequestMapping("/api/v1/admin/events/{ownerId}/sponsors")

@@ -34,7 +34,8 @@ import java.util.Optional;
  * would need real row locks here.
  *
  * <p>{@link #save} stamps the creation time of a {@link CreatedAt} entity that has none, and the update time of
- * an {@link UpdatedAt} entity every time, so callers don't.
+ * an {@link UpdatedAt} entity every time, so callers don't. An {@link InsertOnlyCreatedAt} entity also keeps its
+ * creation time through updates.
  *
  * <p>{@link #getOrThrow} and {@link #requireExists} raise the domain's {@link EntityNotFoundException},
  * which the API answers with 404, so callers need not repeat the lookup.
@@ -53,19 +54,27 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
         this.dsl = dsl;
         this.table = table;
         this.id = id;
-        this.insertOnlyColumns = createdAtColumn(table);
+        this.insertOnlyColumns = createdAtColumn(getClass(), table);
     }
 
     /**
      * The table's {@code created_at} column when the entity is an {@link InsertOnlyCreatedAt}, so an update never
      * rewrites it. The entity class is read from the subclass's type arguments.
+     *
+     * @throws IllegalStateException if the entity type cannot be read or its table has no such column
      */
-    private List<Field<?>> createdAtColumn(Table<R> table) {
-        Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(getClass(), JooqRepository.class);
-        Field<?> createdAt = table.fieldStream().filter(field -> field.getName().equals("created_at")).findFirst().orElse(null);
-        if (arguments == null || !InsertOnlyCreatedAt.class.isAssignableFrom(arguments[0]) || createdAt == null) {
+    private static List<Field<?>> createdAtColumn(Class<?> repositoryClass, Table<?> table) {
+        Class<?>[] arguments = GenericTypeResolver.resolveTypeArguments(repositoryClass, JooqRepository.class);
+        if (arguments == null) {
+            throw new IllegalStateException("Cannot tell the entity type of " + repositoryClass.getName());
+        }
+        if (!InsertOnlyCreatedAt.class.isAssignableFrom(arguments[0])) {
             return List.of();
         }
+        Field<?> createdAt = table.fieldStream()
+                .filter(field -> field.getName().equals("created_at"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(table.getName() + " has no created_at column"));
         return List.of(createdAt);
     }
 
@@ -81,8 +90,8 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
     }
 
     /**
-     * Columns written on insert and never changed by an update. By default the creation time of an {@link InsertOnlyCreatedAt}
-     * entity; a subclass overrides this only for some other column.
+     * Columns written on insert and never changed by an update. By default the creation time of an
+     * {@link InsertOnlyCreatedAt} entity; a subclass overrides this only for some other column.
      */
     protected List<Field<?>> insertOnly() {
         return insertOnlyColumns;

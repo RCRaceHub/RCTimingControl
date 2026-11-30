@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.audit;
 
 import dev.monkeypatch.rctiming.persistence.Identified;
+
 import java.time.Instant;
 
 /**
