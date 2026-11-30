@@ -20,6 +20,11 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * when it finishes. With {@code zombieRound} (and at least two mains) a zombie round runs after the lower mains and
  * before the A main: every driver not already in the A main races once more, and the winner takes a place in it.
  * Unknown JSON properties are ignored, so older saved configs still load (and have no mains).
+ *
+ * <p>{@code qualifyingGapSeconds} and {@code finalsGapSeconds} are the pause between one race finishing and the
+ * next starting in qualifying (and practice) and in the finals, 0 to 3600; null (a config saved without one) reads as
+ * {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. The day planner copies them onto a span's own gap, which auto run and
+ * the length estimates use.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ShikabaneConfig(
@@ -34,12 +39,26 @@ public record ShikabaneConfig(
     int promotionSpots,
     boolean zombieRound,
     StartType finalsStartType,
-    int maxCarsPerHeat
+    int maxCarsPerHeat,
+    Integer qualifyingGapSeconds,
+    Integer finalsGapSeconds
 ) implements RaceFormatConfig {
 
-    /** A config saved before heats had a size: it takes {@link RaceFormatConfig#DEFAULT_MAX_CARS_PER_HEAT}. */
+    /** A config saved before heats had a size or a gap reads the defaults for them. */
     public ShikabaneConfig {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : DEFAULT_MAX_CARS_PER_HEAT;
+        qualifyingGapSeconds = RaceFormatConfig.clampGap(qualifyingGapSeconds);
+        finalsGapSeconds = RaceFormatConfig.clampGap(finalsGapSeconds);
+    }
+
+    /** A config without a gap between races: it takes {@link RaceFormatConfig#DEFAULT_GAP_SECONDS}. */
+    public ShikabaneConfig(int heatDurationMinutes, StartType startType, int staggerIntervalSeconds, int
+                        falseStartPenaltyPoints, int zombieBonusPoints, int heatLaps, int mains, int
+                        mainGridSize, int promotionSpots, boolean zombieRound, StartType finalsStartType, int
+                        maxCarsPerHeat) {
+        this(heatDurationMinutes, startType, staggerIntervalSeconds, falseStartPenaltyPoints, zombieBonusPoints,
+                heatLaps, mains, mainGridSize, promotionSpots, zombieRound, finalsStartType, maxCarsPerHeat,
+                null, null);
     }
 
     /** A config without a heat size. */

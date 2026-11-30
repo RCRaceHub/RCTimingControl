@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import type { DayPlanGroupDto, DayPlanSpanDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
+import { formatGap, longestFormatGap } from './dayPlanClasses';
 import { ClassFormatSlices } from './ClassFormatSlices';
 import { PRACTICE_KINDS, practiceKind, type PracticeKind } from './dayPlanTimes';
 
@@ -70,6 +71,16 @@ interface Props {
 export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly, classFormats, onChangeClassFormat, estimate, estimating, onEstimate, onChange, onMove, onRemove }: Props) {
   const changeGroup = (groupIndex: number, patch: Partial<DayPlanGroupDto>) =>
     onChange({ groups: span.groups.map((g, i) => (i === groupIndex ? { ...g, ...patch } : g)) });
+
+  // A format whose gap changed (or whose type was switched) sets the span's gap from the span's classes
+  const changeClassFormat = (eventClassId: number, format: RaceFormatConfig) => {
+    onChangeClassFormat(eventClassId, format);
+    const before = classFormats[eventClassId];
+    if (before && before.type === format.type && formatGap(before, span.type) === formatGap(format, span.type)) return;
+    const gap = longestFormatGap(span.groups.flatMap(g => g.eventClassIds), { ...classFormats, [eventClassId]: format },
+      span.type);
+    if (gap != null) onChange({ gapSeconds: gap });
+  };
 
   const kind = practiceKind(span);
 
@@ -238,10 +249,11 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                           ? [...group.eventClassIds, ec.id]
                           : group.eventClassIds.filter(id => id !== ec.id);
                         // Mixing needs two or more classes, so a group down to one stops being mixed
-                        changeGroup(groupIndex, {
-                          eventClassIds,
-                          mixClasses: eventClassIds.length > 1 && group.mixClasses,
-                        });
+                        const groups = span.groups.map((g, i) => (i === groupIndex
+                          ? { ...g, eventClassIds, mixClasses: eventClassIds.length > 1 && g.mixClasses } : g));
+                        // A class joining the span brings its format's gap between races
+                        const gap = checked ? longestFormatGap(groups.flatMap(g => g.eventClassIds), classFormats, span.type) : null;
+                        onChange(gap == null ? { groups } : { groups, gapSeconds: gap });
                       }}
                     />
                     {ec.name}
@@ -254,7 +266,7 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                   classes={group.eventClassIds.map(id => ({ id, name: eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}` }))}
                   formats={classFormats}
                   readOnly={readOnly}
-                  onChange={onChangeClassFormat}
+                  onChange={changeClassFormat}
                 />
               )}
               {group.eventClassIds.length > 1 && (

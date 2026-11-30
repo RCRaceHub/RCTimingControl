@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DayPlanSpanDto } from '@/lib/adminApi';
-import { assignClass, classesNeedingAGroup, groupOfClass } from './dayPlanClasses';
+import type { DayPlanSpanDto, RaceFormatConfig } from '@/lib/adminApi';
+import { assignClass, classesNeedingAGroup, groupOfClass, longestFormatGap } from './dayPlanClasses';
 
 const span = (type: DayPlanSpanDto['type'], groups: number[][], mix = false): DayPlanSpanDto => ({
   type, name: null, windowMinutes: 60, gapSeconds: 120, interlaced: true, autoAdvance: true, countEarlierDays: false,
@@ -39,5 +39,22 @@ describe('dayPlanClasses', () => {
     const dayTwo = span('FINALS', [[2]]);
     expect(classesNeedingAGroup(dayOne, [1, 2], [dayOne, dayTwo])).toEqual([]);
     expect(classesNeedingAGroup(dayOne, [1, 2, 3], [dayOne, dayTwo])).toEqual([3]);
+  });
+});
+
+describe('longestFormatGap', () => {
+  const timed = { type: 'TIMED' } as RaceFormatConfig;
+  const shikabane = { type: 'SHIKABANE', qualifyingGapSeconds: 300, finalsGapSeconds: 60 } as RaceFormatConfig;
+  const bumpUp = { type: 'BUMP_UP' } as RaceFormatConfig;
+
+  it('takes the longest gap of the classes for the span type, reading an older format as 120 seconds', () => {
+    expect(longestFormatGap([1, 2], { 1: bumpUp, 2: shikabane }, 'QUALIFYING')).toBe(300);
+    expect(longestFormatGap([1, 2], { 1: bumpUp, 2: shikabane }, 'FINALS')).toBe(120);
+    expect(longestFormatGap([2], { 2: shikabane }, 'FINALS')).toBe(60);
+    expect(longestFormatGap([1], { 1: bumpUp }, 'QUALIFYING')).toBe(120);
+  });
+
+  it('is null when no class has a format that sets one', () => {
+    expect(longestFormatGap([1, 3], { 1: timed }, 'QUALIFYING')).toBeNull();
   });
 });

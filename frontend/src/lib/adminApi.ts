@@ -56,12 +56,20 @@ export interface BumpUpConfig {
   finalsRoundsCounted?: number;
   /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
   maxCarsPerHeat?: number;
+  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
+  qualifyingGapSeconds?: number;
+  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
+  finalsGapSeconds?: number;
 }
 
 export interface PointsFinalsConfig {
   type: 'POINTS_FINALS';
   /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
   maxCarsPerHeat?: number;
+  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
+  qualifyingGapSeconds?: number;
+  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
+  finalsGapSeconds?: number;
   qualifyingHeats: number;
   finalsCount: number;
   finalDurationMinutes: number;
@@ -129,6 +137,10 @@ export interface ShikabaneConfig {
   type: 'SHIKABANE';
   /** The most cars in a qualifying or practice heat; absent (older saved formats) reads as 6. */
   maxCarsPerHeat?: number;
+  /** The pause between races in qualifying (and practice), in seconds; absent (older saved formats) reads as 120. */
+  qualifyingGapSeconds?: number;
+  /** The pause between races in the finals, in seconds; absent (older saved formats) reads as 120. */
+  finalsGapSeconds?: number;
   heatDurationMinutes: number;
   startType: StartType;
   /** Start of a main; absent in older saved formats, which then use startType. */
