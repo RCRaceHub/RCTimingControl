@@ -45,7 +45,7 @@ If you change a scoring option by hand afterwards, the format stops following th
 
 ## 4. Give the format to the classes
 
-Put the format on each class of the event: when you import from RaceHub, link the club's race format to this one (**Admin → RaceHub → Classes → Race formats**), and on the event's own page or in the day plan choose it for each class. A class takes a copy of the format when it is added, so editing the format or the system later does not change a class already set up.
+Put the format on each class of the event. On the event's **Classes** tab, **Add Class** asks for the format, and **Change Format** swaps it later (before races are generated for the class). If the entries come from RaceHub, you can link the club's race format to this one under **Admin → RaceHub → Classes and formats → Race formats**, so imported classes start on it ([walkthrough 11](11-racehub.md)). A class takes a copy of the format when it is added, so editing the format or the system later does not change a class already set up.
 
 ## 5. Set the event's finals in legs
 
