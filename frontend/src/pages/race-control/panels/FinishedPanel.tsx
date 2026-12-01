@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Printer } from 'lucide-react';
+import { ListChecks, Printer } from 'lucide-react';
 import { fmtMs, resultGapLabel } from '@/lib/format';
 import { formatTime } from '@/lib/dates';
 import { FinishedFlag } from '@/components/FinishedFlag';
@@ -77,6 +77,14 @@ export function FinishedPanel({ raceId, eventId, onRestart, isRestarting }: Prop
           {onRestart && (
             <Button variant="outline" size="sm" onClick={onRestart} disabled={isRestarting}>
               {isRestarting ? 'Restarting…' : 'Restart Race'}
+            </Button>
+          )}
+          {canRunEvent && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/race-control/event/${eventId}/lap-review/${raceId}`}>
+                <ListChecks className="h-4 w-4 mr-1.5" />
+                Review laps
+              </Link>
             </Button>
           )}
           <Button variant="outline" size="sm" asChild>

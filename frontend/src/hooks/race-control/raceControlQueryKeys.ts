@@ -10,6 +10,7 @@ export const raceControlQueryKeys = {
   finalsReview: (eventId: number) => ['race-control', 'finals-review', eventId] as const,
   raceHistory: (raceId: number) => ['race-control', 'race-history', raceId] as const,
   resultSnapshot: (raceId: number) => ['race-control', 'result-snapshot', raceId] as const,
+  lapReview: (raceId: number) => ['race-control', 'lap-review', raceId] as const,
   eventResults: (eventId: number) => ['race-control', 'event-results', eventId] as const,
   raceResult: (raceId: number) => ['race-control', 'race-result', raceId] as const,
   eliminations: (raceId: number | null) => ['race-control', 'eliminations', raceId] as const,
