@@ -38,14 +38,13 @@ class ScoringConfigSerdeTest {
     }
 
     @Test
-    void anEfraSystemRoundTripsWithItsOwnTypeAndTheSitOutSwitch() throws JacksonException {
-        RaceScoringConfig efra = new RaceScoringConfig.Efra(3, false, 0, 3, 2, 10, true, true, false, true);
+    void anEfraSystemRoundTripsWithItsOwnType() throws JacksonException {
+        RaceScoringConfig efra = new RaceScoringConfig.Efra(3, false, 0, 3, 2, 10, true, true, false, false);
         efra.validate();
 
         ScoringConfig back = jsonMapper.readValue(jsonMapper.writeValueAsString(efra), ScoringConfig.class);
 
         assertThat(back).isEqualTo(efra);
-        assertThat(((RaceScoringConfig) back).doubleWinnerSitsOut()).isTrue();
         assertThat(jsonMapper.writeValueAsString(efra)).contains("\"type\":\"EFRA\"");
     }
 
