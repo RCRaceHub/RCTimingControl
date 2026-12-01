@@ -37,6 +37,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSplits;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties;
@@ -257,6 +258,11 @@ public class DefaultSchema extends SchemaImpl {
     public final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
 
     /**
+     * The table <code>lap_splits</code>.
+     */
+    public final LapSplits LAP_SPLITS = LapSplits.LAP_SPLITS;
+
+    /**
      * The table <code>marshal_absences</code>.
      */
     public final MarshalAbsences MARSHAL_ABSENCES = MarshalAbsences.MARSHAL_ABSENCES;
@@ -460,6 +466,7 @@ public class DefaultSchema extends SchemaImpl {
             GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS,
             IncidentReports.INCIDENT_REPORTS,
             LapSectors.LAP_SECTORS,
+            LapSplits.LAP_SPLITS,
             MarshalAbsences.MARSHAL_ABSENCES,
             MarshalAdjustments.MARSHAL_ADJUSTMENTS,
             MarshalPenalties.MARSHAL_PENALTIES,

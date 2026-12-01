@@ -81,6 +81,13 @@ classDiagram
         lapHistoryJson
     }
     class MarshalAdjustment
+    class LapSplit {
+        raceId
+        entryId
+        lapNumber
+        firstPartMs
+        originalLapMs
+    }
     class RacePointPenalty {
         raceId
         entryId
@@ -115,11 +122,13 @@ classDiagram
     Entry "1" --> "*" RaceEntry
     Race "1" --> "0..1" ResultSnapshot
     Race "1" --> "*" MarshalAdjustment
+    Race "1" --> "*" LapSplit
     Race "1" --> "*" RaceElimination
     Race "1" --> "*" RacePointPenalty
     Race "1" --> "*" Penalty
     Race "1" --> "*" IncidentReport
     Entry "1" --> "*" MarshalAdjustment
+    Entry "1" --> "*" LapSplit
 ```
 
 Transponders belong to an `Entry`, not to a `Competitor`: a primary and an optional secondary number per entry, not unique across the system.
@@ -274,6 +283,7 @@ erDiagram
     entries ||--o{ race_entries : ""
     races ||--o| result_snapshots : ""
     races ||--o{ marshal_adjustments : ""
+    races ||--o{ lap_splits : "split laps"
     races ||--o{ race_eliminations : "Shikabane"
     races ||--o{ race_point_penalties : "Shikabane"
     races ||--o{ penalties : ""

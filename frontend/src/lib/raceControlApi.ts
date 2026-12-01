@@ -231,6 +231,55 @@ export async function marshalAdjustment(
   await api.post(`/api/v1/race-control/race/${raceId}/marshal-adjustment`, req);
 }
 
+/** One lap on the lap review (#956). `part` is 0 for an ordinary lap and 1 or 2 for the two parts of a split lap. */
+export type LapReviewLapDto = {
+  displayNumber: number;
+  lapNumber: number;
+  timeMs: number;
+  estimated: boolean;
+  part: 0 | 1 | 2;
+  flagged: boolean;
+  suggestedFirstPartMs: number | null;
+  medianMs: number | null;
+  canSplit: boolean;
+};
+
+export type LapReviewCarDto = {
+  entryId: number;
+  driverName: string;
+  carNumber: string | null;
+  lapCount: number;
+  bestLapMs: number | null;
+  /** Net laps a marshal added or took off after the finish; the result already counts them. */
+  marshalLapsAfterFinish: number;
+  laps: LapReviewLapDto[];
+};
+
+export type LapReviewDto = {
+  raceId: number;
+  raceLabel: string;
+  roundLocked: boolean;
+  candidateCount: number;
+  cars: LapReviewCarDto[];
+};
+
+export type LapSplitRequest = {
+  entryId: number;
+  lapNumber: number;
+  firstPartMs: number;
+  reason?: string;
+  unlockEarlierRound?: boolean;
+};
+
+export async function getLapReview(raceId: number): Promise<LapReviewDto> {
+  const { data } = await api.get<LapReviewDto>(`/api/v1/race-control/race/${raceId}/lap-review`);
+  return data;
+}
+
+export async function splitLap(raceId: number, req: LapSplitRequest): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/lap-split`, req);
+}
+
 export async function raiseIncident(raceId: number, req: IncidentReportRequest): Promise<void> {
   await api.post(`/api/v1/race-control/referee/race/${raceId}/incident-report`, req);
 }

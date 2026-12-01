@@ -47,6 +47,7 @@ const TransponderPage = lazy(() => import('@/pages/race-control/transponders/Tra
 const RaceControlLayout = lazy(() => import('@/pages/race-control/RaceControlLayout'));
 const CockpitPage = lazy(() => import('@/pages/race-control/CockpitPage'));
 const RefereePage = lazy(() => import('@/pages/race-control/RefereePage'));
+const LapReviewPage = lazy(() => import('@/pages/race-control/LapReviewPage'));
 const PrintResultsPage = lazy(() => import('@/pages/race-control/PrintResultsPage'));
 const PrintCentrePage = lazy(() => import('@/pages/race-control/print/PrintCentrePage'));
 const PrintEventResultsPage = lazy(() => import('@/pages/race-control/print/PrintEventResultsPage'));
@@ -158,6 +159,7 @@ const router = createBrowserRouter([
           { path: 'transponders', element: <TransponderPage /> },
           { path: 'referee', element: <RefereePage /> },
           { path: 'results/:raceId', element: <PrintResultsPage /> },
+          { path: 'lap-review/:raceId', element: <ProtectedRoute roles={['RACE_DIRECTOR', 'ADMIN']}><LapReviewPage /></ProtectedRoute> },
           { path: 'print', element: <PrintCentrePage /> },
         ],
       },
