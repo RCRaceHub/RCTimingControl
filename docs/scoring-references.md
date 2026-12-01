@@ -75,8 +75,8 @@ spec)* championship system are migration V88.
 | Series scale | 150, 147, 145, 144, 143, then one less per place to 1 at 147th | Spec only |
 
 The spec's sit-out (the winner of legs 1 and 2 skips leg 3) and its "lower finals run once" are **not** in 10.3 to 10.9
-(10.3 puts every final in three legs), so the system has the sit-out off. To run every final in legs, choose the
-event's "legs on every final" option; the A final alone is the default.
+(10.3 puts every final in three legs), so the system has the sit-out off. To run every final in legs, set the
+event's **Finals in legs** to **every final**; the A final alone is the default.
 
 Where RCTC differs: a driver with no laps scores entrants plus one in qualifying, and one more than the drivers in a
 leg, where the spec and BRCA 18.3 say 10 for a no-result leg; the final tie-break adds laps and time over the counting

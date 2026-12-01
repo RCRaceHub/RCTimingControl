@@ -15,6 +15,7 @@ export const DOC_SOURCES = import.meta.glob(
     '../../../docs/walkthroughs/9-screens.md',
     '../../../docs/walkthroughs/10-config-file.md',
     '../../../docs/walkthroughs/11-racehub.md',
+    '../../../docs/walkthroughs/12-rule-sets.md',
     '../../../docs/racehub-integration.md',
     '../../../docs/trial-quickstart.md',
     '../../../docs/installing.md',
