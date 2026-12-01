@@ -33,6 +33,8 @@ export default function LapReviewPage() {
     return <p className="p-4 text-sm text-muted-foreground">Loading laps…</p>;
   }
   const data = review.data;
+  // Cars with a lap to look at come first, so the official does not scroll for them
+  const cars = [...data.cars].sort((a, b) => Number(b.laps.some((l) => l.flagged)) - Number(a.laps.some((l) => l.flagged)));
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
@@ -64,7 +66,7 @@ export default function LapReviewPage() {
         </div>
       )}
 
-      {data.cars.map((car) => (
+      {cars.map((car) => (
         <Card key={car.entryId} className="p-4">
           <h2 className="mb-2 text-base font-semibold">
             {car.carNumber ? `#${car.carNumber} · ` : ''}{car.driverName}

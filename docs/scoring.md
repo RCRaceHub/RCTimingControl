@@ -16,6 +16,7 @@ Within a heat or final, drivers are ordered by:
 Ties on laps and total time keep the timed order. Corrections are applied before the result is stored:
 
 - A **lap penalty** (referee) or a marshal lap adjustment takes laps off (or adds them).
+- A **split lap** adds one lap (see "Splitting a missed lap" below).
 - A **time penalty** adds its seconds to the driver's total time, so it only changes the order between drivers on
   the same number of laps. Live timing adds it as soon as the referee gives it (to the order, the gaps and the
   total), so the order on screen is already the order the result will have.
@@ -104,6 +105,28 @@ formats score as above. They follow the BRCA 1/10 off-road rules.
 
 Example, best 2 of 4 counting: Ann scores 1, 3, 5, 6 and Bob 2, 2, 4, 7. Both total 4 from their best two. Ann's best
 round (1) beats Bob's (2), so Ann is ahead, whatever their laps.
+
+### Splitting a missed lap
+
+When the decoder misses a car at the line, the car's next lap is about twice as long as usual and the heat is one
+lap short. On a finished heat a race director or admin can **split** that long lap in two from **Review laps** (see
+the [walkthrough](walkthroughs/13-split-a-lap.md)).
+
+- The timed result is never edited. A split is saved as a correction (who, when, which lap, where, and a reason), and
+  the stored result is worked out again from the timed result and every correction, as it is for a marshal lap or a
+  penalty.
+- The car gets **one more lap**. Its **total time does not change**, so the order between cars changes only because of
+  the extra lap, exactly as with a marshal "add a lap".
+- The two new laps are **estimates**: they are marked as such and do not count for **best lap**, because the
+  crossing time was not recorded. The car's average follows from its total time and its new lap count.
+- Championship points, the round's points and the results sent to RaceHub are worked out again from the corrected
+  result.
+- **Suggestions.** A lap is flagged when it is between 1.75 and 2.35 times the car's own median lap, unless at least
+  half of the other cars were also slow on that lap (a crash or caution slows everyone). The suggested split is the
+  middle of the lap; the official can move it. A car with fewer than three timed laps is never flagged.
+- **Which heats.** Only a finished heat of the round being run. Once a later round of the event has started, earlier
+  rounds are locked because the later grids were seeded from them; an admin can unlock one on purpose, and later
+  grids are not changed. A lap can be split once, and restarting a heat removes its splits.
 
 ### Did not start (DNS)
 
