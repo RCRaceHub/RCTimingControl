@@ -1,0 +1,91 @@
+package dev.monkeypatch.rctiming.query.racecontrol;
+
+import dev.monkeypatch.rctiming.domain.race.LapSplit;
+import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
+import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
+import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitService;
+import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester;
+import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester.Suggestion;
+import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester.TimedLap;
+import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Builds the lap review of a finished heat (#956): each car's laps from the stored lap history, with the laps the
+ * decoder probably missed flagged ({@link LapSplitSuggester}) and the splits already made applied. Read on a request
+ * thread from the read pool, so it sees only committed splits.
+ */
+@Service
+@ReadTransaction
+public class LapReviewQuery {
+
+    private final ResultSnapshotQuery resultSnapshotQuery;
+    private final LapSplitRepository lapSplitRepository;
+    private final LapSplitService lapSplitService;
+
+    public LapReviewQuery(ResultSnapshotQuery resultSnapshotQuery, LapSplitRepository lapSplitRepository,
+                          LapSplitService lapSplitService) {
+        this.resultSnapshotQuery = resultSnapshotQuery;
+        this.lapSplitRepository = lapSplitRepository;
+        this.lapSplitService = lapSplitService;
+    }
+
+    /**
+     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException 404 if the heat has no stored result
+     */
+    public LapReview load(long raceId) {
+        ResultSnapshotDto result = resultSnapshotQuery.load(raceId);
+        boolean locked = lapSplitService.isRoundLocked(raceId);
+
+        Map<Long, List<TimedLap>> timed = new LinkedHashMap<>();
+        result.lapHistory().stream()
+                .filter(l -> l.lapTimeMs() != null && l.lapNumber() >= 1)
+                .sorted(Comparator.comparingInt(ResultSnapshotDto.PositionAtLap::lapNumber))
+                .forEach(l -> timed.computeIfAbsent(l.entryId(), k -> new ArrayList<>())
+                        .add(new TimedLap(l.lapNumber(), l.lapTimeMs())));
+        Map<Long, Map<Integer, Suggestion>> suggestions = LapSplitSuggester.suggest(timed);
+
+        Map<Long, Map<Integer, LapSplit>> splits = new HashMap<>();
+        for (LapSplit split : lapSplitRepository.findByRaceIdOrderBySplitAt(raceId)) {
+            splits.computeIfAbsent(split.getEntryId(), k -> new HashMap<>()).put(split.getLapNumber(), split);
+        }
+
+        int candidates = 0;
+        List<LapReview.Car> cars = new ArrayList<>();
+        for (ResultSnapshotDto.ResultRow row : result.positions()) {
+            List<TimedLap> laps = timed.getOrDefault(row.entryId(), List.of());
+            if (laps.isEmpty()) {
+                continue;
+            }
+            List<LapReview.Lap> lines = new ArrayList<>();
+            int number = 0;
+            for (TimedLap lap : laps) {
+                LapSplit split = splits.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
+                if (split != null) {
+                    lines.add(new LapReview.Lap(++number, lap.lapNumber(), split.getFirstPartMs(), true, 1,
+                            false, null, null, false));
+                    lines.add(new LapReview.Lap(++number, lap.lapNumber(), lap.timeMs() - split.getFirstPartMs(),
+                            true, 2, false, null, null, false));
+                    continue;
+                }
+                Suggestion suggestion = suggestions.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
+                if (suggestion != null) {
+                    candidates++;
+                }
+                lines.add(new LapReview.Lap(++number, lap.lapNumber(), lap.timeMs(), false, 0, suggestion != null,
+                        suggestion == null ? null : suggestion.firstPartMs(),
+                        suggestion == null ? null : suggestion.medianMs(), lap.timeMs() > 1));
+            }
+            cars.add(new LapReview.Car(row.entryId(), row.driverName(), row.carNumber(), number, row.bestLapMs(),
+                    lines));
+        }
+        return new LapReview(raceId, result.raceLabel(), locked, candidates, cars);
+    }
+}

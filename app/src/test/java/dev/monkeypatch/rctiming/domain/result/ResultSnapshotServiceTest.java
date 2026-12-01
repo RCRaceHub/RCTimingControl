@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
+import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.PenaltyRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -61,7 +62,8 @@ class ResultSnapshotServiceTest {
         service = new ResultSnapshotService(raceRepository, roundRepository, lapTimingService,
                 snapshots, snapshotJson, raceEntryRepository, entryRepository, mock(CompetitorRepository.class),
                 mock(PenaltyRepository.class), mock(MarshalAdjustmentRepository.class),
-                mock(FinalsMarshalPenalties.class), mock(RaceEliminationRepository.class));
+                mock(FinalsMarshalPenalties.class), mock(RaceEliminationRepository.class),
+                mock(LapSplitRepository.class));
         Race race = new Race();
         race.setId(7L);
         race.setRoundId(3L);

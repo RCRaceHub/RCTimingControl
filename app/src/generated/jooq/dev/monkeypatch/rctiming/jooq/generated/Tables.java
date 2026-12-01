@@ -37,6 +37,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSplits;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties;
@@ -240,6 +241,11 @@ public class Tables {
      * The table <code>lap_sectors</code>.
      */
     public static final LapSectors LAP_SECTORS = LapSectors.LAP_SECTORS;
+
+    /**
+     * The table <code>lap_splits</code>.
+     */
+    public static final LapSplits LAP_SPLITS = LapSplits.LAP_SPLITS;
 
     /**
      * The table <code>marshal_absences</code>.
