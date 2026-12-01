@@ -12,14 +12,13 @@ import dev.monkeypatch.rctiming.domain.race.ResultSnapshot;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotJson;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotRepository;
-import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
-import dev.monkeypatch.rctiming.domain.race.RoundStatus;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
 import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +32,7 @@ import java.time.Clock;
  *
  * <p>Corrections are open only for a heat of the round being run: once a later round of the event has started, the
  * earlier rounds are locked, because that round's grids were seeded from them. An admin can unlock one on purpose
- * (see {@link #split}); later grids are not changed by it.
+ * (see {@link #split}).
  */
 @Service
 @Transactional
@@ -73,36 +72,29 @@ public class LapSplitService {
     }
 
     /**
-     * Whether the heat's round is locked: a later round of its event has already started. Read by the lap review
-     * screen to say why a split is refused. A write-side read, so it sees a round started a moment ago.
-     */
-    @Transactional(readOnly = true)
-    public boolean isRoundLocked(long raceId) {
-        Race race = raceRepository.getOrThrow(raceId);
-        Round round = roundRepository.getOrThrow(race.getRoundId());
-        return roundRepository.findByEventIdOrderBySequenceInEvent(round.getEventId()).stream()
-                .anyMatch(later -> later.getSequenceInEvent() > round.getSequenceInEvent()
-                        && later.getStatus() != RoundStatus.PENDING);
-    }
-
-    /**
      * Splits lap {@code lapNumber} of a car in a finished heat. Runs on a request thread in one transaction.
      *
      * @param firstPartMs         how long the first of the two new laps is; must be inside the lap
-     * @param unlockEarlierRound  the admin's acknowledgement that the heat's round is locked and later grids will not
-     *                            change; ignored when the round is open. The caller has already checked the role.
+     * @param unlockEarlierRound  the admin's acknowledgement that the heat's round is locked; ignored when the round
+     *                            is open. Heats of the later round that have not started are re-gridded from the
+     *                            corrected result, as after any correction; started ones are left alone.
+     * @param isAdmin             whether the acting official is an admin, which unlocking needs
+     * @throws AccessDeniedException    403 if {@code unlockEarlierRound} is set by someone who is not an admin
      * @throws StateConflictException   409 if the heat has not finished, the round is locked and not unlocked, or the
      *                                  lap was split already
      * @throws EntityNotFoundException  404 if the heat has no stored result, or the car has no such lap
      * @throws IllegalArgumentException 400 if {@code firstPartMs} is not inside the lap
      */
     public LapSplit split(long raceId, long entryId, int lapNumber, long firstPartMs, String reason,
-                          boolean unlockEarlierRound, long actingUserId) {
+                          boolean unlockEarlierRound, boolean isAdmin, long actingUserId) {
+        if (unlockEarlierRound && !isAdmin) {
+            throw new AccessDeniedException("Only an admin can unlock an earlier round");
+        }
         Race race = raceRepository.getOrThrow(raceId);
         if (race.getStatus() != RaceStatus.FINISHED) {
             throw new StateConflictException("A lap can only be split once the heat has finished");
         }
-        if (isRoundLocked(raceId) && !unlockEarlierRound) {
+        if (roundRepository.isLockedByLaterRound(race.getRoundId()) && !unlockEarlierRound) {
             throw new StateConflictException(
                     "A later round has started, so this round is locked. An admin can unlock it");
         }

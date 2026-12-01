@@ -250,6 +250,8 @@ export type LapReviewCarDto = {
   carNumber: string | null;
   lapCount: number;
   bestLapMs: number | null;
+  /** Net laps a marshal added or took off after the finish; the result already counts them. */
+  marshalLapsAfterFinish: number;
   laps: LapReviewLapDto[];
 };
 

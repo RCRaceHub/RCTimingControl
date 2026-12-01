@@ -14,7 +14,7 @@ const review = (roundLocked: boolean): LapReviewDto => ({
   roundLocked,
   candidateCount: 1,
   cars: [{
-    entryId: 4, driverName: 'M. Hall', carNumber: '4', lapCount: 3, bestLapMs: 20_700,
+    entryId: 4, driverName: 'M. Hall', carNumber: '4', lapCount: 3, bestLapMs: 20_700, marshalLapsAfterFinish: 0,
     laps: [
       { displayNumber: 1, lapNumber: 1, timeMs: 20_900, estimated: false, part: 0, flagged: false, suggestedFirstPartMs: null, medianMs: null, canSplit: true },
       { displayNumber: 2, lapNumber: 2, timeMs: 41_900, estimated: false, part: 0, flagged: true, suggestedFirstPartMs: 20_950, medianMs: 20_900, canSplit: true },

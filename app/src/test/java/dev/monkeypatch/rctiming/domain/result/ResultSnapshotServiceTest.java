@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
+import dev.monkeypatch.rctiming.domain.race.LapSplit;
 import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.PenaltyRepository;
@@ -55,6 +56,7 @@ class ResultSnapshotServiceTest {
     private final ResultSnapshotJson snapshotJson = mock(ResultSnapshotJson.class);
     private final RaceEntryRepository raceEntryRepository = mock(RaceEntryRepository.class);
     private final EntryRepository entryRepository = mock(EntryRepository.class);
+    private final LapSplitRepository lapSplitRepository = mock(LapSplitRepository.class);
     private ResultSnapshotService service;
 
     @BeforeEach
@@ -63,7 +65,7 @@ class ResultSnapshotServiceTest {
                 snapshots, snapshotJson, raceEntryRepository, entryRepository, mock(CompetitorRepository.class),
                 mock(PenaltyRepository.class), mock(MarshalAdjustmentRepository.class),
                 mock(FinalsMarshalPenalties.class), mock(RaceEliminationRepository.class),
-                mock(LapSplitRepository.class));
+                lapSplitRepository);
         Race race = new Race();
         race.setId(7L);
         race.setRoundId(3L);
@@ -126,6 +128,23 @@ class ResultSnapshotServiceTest {
 
     private static ResultRow ran(long entryId) {
         return new ResultRow(1, entryId, null, "Driver " + entryId, null, 5, 100_000L, 20_000L, null);
+    }
+
+    @Test
+    void aSplitLapAddsALapAndLeavesTheTotalTimeAndBestLapAsTimed() {
+        gridOf(1L, 2L);
+        LapSplit split = new LapSplit();
+        split.setEntryId(1L);
+        split.setLapNumber(3);
+        when(lapSplitRepository.findByRaceIdOrderBySplitAt(7L)).thenReturn(List.of(split));
+
+        List<ResultRow> rows = correctedRowsFor(RoundType.QUALIFIER, List.of(ran(1L), ran(2L)));
+
+        ResultRow split1 = rows.stream().filter(r -> r.entryId() == 1L).findFirst().orElseThrow();
+        assertThat(split1.lapsCompleted()).isEqualTo(6);
+        assertThat(split1.totalTimeMs()).isEqualTo(100_000L);
+        assertThat(split1.bestLapMs()).isEqualTo(20_000L);
+        assertThat(rows.get(0).entryId()).isEqualTo(1L);
     }
 
     @Test

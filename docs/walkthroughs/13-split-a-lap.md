@@ -39,7 +39,7 @@ Two things to know:
 
 ## 5. If a later round has started
 
-Press **Review laps** and a notice says the round is locked. A race director cannot split here. An admin can, after ticking the box that confirms they know the later grids will **not** change. The change is still audit-logged and the heat's result and points are still corrected.
+Press **Review laps** and a notice says the round is locked. A race director cannot split here. An admin can, after ticking the box that confirms they know the later round has started. Heats of that later round that have not started are set up again from the corrected result; heats already started are left alone. The change is still audit-logged and the heat's result and points are still corrected.
 
 ## Works without RaceHub
 

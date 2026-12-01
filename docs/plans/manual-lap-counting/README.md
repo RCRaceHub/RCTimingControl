@@ -25,8 +25,8 @@ same pattern, so nothing the decoder recorded is ever overwritten.
   lap) and replaces one lap in the car's lap list with two. The two halves are estimates, so they do not count for
   best lap; the average follows from total time and laps.
 - Rules: only a finished heat; only a heat of the round being run, so once a later round of the event has started
-  earlier rounds are locked, and an admin can unlock one with an explicit acknowledgement that later grids will not
-  change; the split time must fall inside the lap; race director and admin only; audit-logged.
+  earlier rounds are locked, and an admin can unlock one with an explicit acknowledgement (heats of the later round that have not started are
+  re-gridded from the corrected result, as after any correction); the split time must fall inside the lap; race director and admin only; audit-logged.
 - `LapSplitSuggester` (pure) flags a lap close to double the car's own median lap, unless most other cars were also
   slow on that lap (a crash or caution), and suggests the halfway point.
 - `GET /api/v1/race-control/race/{raceId}/lap-review` returns each car's laps with flags and splits applied;

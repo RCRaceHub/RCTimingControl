@@ -125,8 +125,10 @@ the [walkthrough](walkthroughs/13-split-a-lap.md)).
   half of the other cars were also slow on that lap (a crash or caution slows everyone). The suggested split is the
   middle of the lap; the official can move it. A car with fewer than three timed laps is never flagged.
 - **Which heats.** Only a finished heat of the round being run. Once a later round of the event has started, earlier
-  rounds are locked because the later grids were seeded from them; an admin can unlock one on purpose, and later
-  grids are not changed. A lap can be split once, and restarting a heat removes its splits.
+  rounds are locked because the later grids were seeded from them; an admin can unlock one on purpose. As after any
+  correction, heats of the later round that have not started are set up again from the corrected result, and started
+  ones are left alone. If a marshal already added a lap to the car after the finish, the split screen warns that
+  splitting the same missed crossing would count it twice. A lap can be split once, and restarting a heat removes its splits.
 
 ### Did not start (DNS)
 

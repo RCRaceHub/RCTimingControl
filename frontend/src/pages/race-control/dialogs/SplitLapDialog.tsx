@@ -131,6 +131,12 @@ export function SplitLapDialog({ open, onOpenChange, car, lap, roundLocked, canU
             <p className="text-sm">
               Laps {car.lapCount} → {car.lapCount + 1}. The result, positions, championship points and anything sent to RaceHub are worked out again.
             </p>
+            {car.marshalLapsAfterFinish !== 0 && (
+              <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm">
+                A marshal has already added {car.marshalLapsAfterFinish} lap{Math.abs(car.marshalLapsAfterFinish) === 1 ? '' : 's'} to this car
+                since the heat finished. If that was for the same missed crossing, splitting this lap would count it twice.
+              </p>
+            )}
             {roundLocked && (
               <FormField
                 control={form.control}
@@ -141,7 +147,7 @@ export function SplitLapDialog({ open, onOpenChange, car, lap, roundLocked, canU
                       <input type="checkbox" className="mt-1" checked={field.value} onChange={(e) => field.onChange(e.target.checked)} disabled={!canUnlock} />
                       <span>
                         A later round has already started, so this round is locked. {canUnlock
-                          ? 'Later grids will not change.'
+                          ? 'Heats of that round that have not started are set up again from the corrected result; started ones are left alone.'
                           : 'Only an admin can change it.'}
                       </span>
                     </label>

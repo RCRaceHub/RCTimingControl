@@ -11,7 +11,6 @@ import dev.monkeypatch.rctiming.domain.race.ResultSnapshot;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto.PositionAtLap;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotJson;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotRepository;
-import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundStatus;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
@@ -23,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -33,6 +33,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,23 +64,11 @@ class LapSplitServiceTest {
         race.setId(RACE);
         race.setRoundId(3L);
         race.setStatus(RaceStatus.FINISHED);
-        when(raceRepository.getOrThrow(RACE)).thenReturn(race);
+        lenient().when(raceRepository.getOrThrow(RACE)).thenReturn(race);
     }
 
     private void roundsInEvent(RoundStatus laterStatus) {
-        Round current = round(3L, 1, RoundStatus.RUNNING);
-        Round later = round(4L, 2, laterStatus);
-        when(roundRepository.getOrThrow(3L)).thenReturn(current);
-        when(roundRepository.findByEventIdOrderBySequenceInEvent(5L)).thenReturn(List.of(current, later));
-    }
-
-    private static Round round(long id, int sequence, RoundStatus status) {
-        Round round = new Round();
-        round.setId(id);
-        round.setEventId(5L);
-        round.setSequenceInEvent(sequence);
-        round.setStatus(status);
-        return round;
+        when(roundRepository.isLockedByLaterRound(3L)).thenReturn(laterStatus != RoundStatus.PENDING);
     }
 
     private void storedLap(long lapMs) {
@@ -94,7 +83,7 @@ class LapSplitServiceTest {
         roundsInEvent(RoundStatus.PENDING);
         storedLap(41_900L);
 
-        LapSplit saved = service.split(RACE, ENTRY, 6, 20_900L, " Decoder missed it ", false, 9L);
+        LapSplit saved = service.split(RACE, ENTRY, 6, 20_900L, " Decoder missed it ", false, false, 9L);
 
         assertThat(saved.getOriginalLapMs()).isEqualTo(41_900L);
         assertThat(saved.getFirstPartMs()).isEqualTo(20_900L);
@@ -110,7 +99,7 @@ class LapSplitServiceTest {
     void splitOfAHeatThatHasNotFinishedIsRefused() {
         race.setStatus(RaceStatus.RUNNING);
 
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, false, 9L))
                 .isInstanceOf(StateConflictException.class);
         verify(lapSplitRepository, never()).save(any());
     }
@@ -119,7 +108,7 @@ class LapSplitServiceTest {
     void splitOfAnEarlierRoundIsRefusedOnceALaterRoundHasStarted() {
         roundsInEvent(RoundStatus.RUNNING);
 
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, false, 9L))
                 .isInstanceOf(StateConflictException.class)
                 .hasMessageContaining("locked");
         verify(lapSplitRepository, never()).save(any());
@@ -130,9 +119,16 @@ class LapSplitServiceTest {
         roundsInEvent(RoundStatus.COMPLETED);
         storedLap(41_900L);
 
-        service.split(RACE, ENTRY, 6, 20_900L, null, true, 9L);
+        service.split(RACE, ENTRY, 6, 20_900L, null, true, true, 9L);
 
         verify(lapSplitRepository).save(any(LapSplit.class));
+    }
+
+    @Test
+    void aNonAdminCannotUnlockAnEarlierRound() {
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, true, false, 9L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(lapSplitRepository, never()).save(any());
     }
 
     @Test
@@ -140,9 +136,9 @@ class LapSplitServiceTest {
         roundsInEvent(RoundStatus.PENDING);
         storedLap(41_900L);
 
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 41_900L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 41_900L, null, false, false, 9L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 0L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 0L, null, false, false, 9L))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(lapSplitRepository, never()).save(any());
     }
@@ -153,7 +149,7 @@ class LapSplitServiceTest {
         storedLap(41_900L);
         when(lapSplitRepository.existsByRaceIdAndEntryIdAndLapNumber(RACE, ENTRY, 6)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 6, 20_900L, null, false, false, 9L))
                 .isInstanceOf(StateConflictException.class);
     }
 
@@ -162,7 +158,7 @@ class LapSplitServiceTest {
         roundsInEvent(RoundStatus.PENDING);
         storedLap(41_900L);
 
-        assertThatThrownBy(() -> service.split(RACE, ENTRY, 99, 20_900L, null, false, 9L))
+        assertThatThrownBy(() -> service.split(RACE, ENTRY, 99, 20_900L, null, false, false, 9L))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 }

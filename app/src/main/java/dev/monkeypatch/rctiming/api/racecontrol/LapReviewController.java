@@ -9,7 +9,6 @@ import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +35,10 @@ public class LapReviewController {
         this.lapSplitService = lapSplitService;
     }
 
+    private static boolean isAdmin(Authentication auth) {
+        return auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).anyMatch("ROLE_ADMIN"::equals);
+    }
+
     /**
      * Each car's laps with the possible missed laps flagged. {@code GET /lap-review}; 404 if the heat has no stored
      * result (it has not finished).
@@ -55,12 +58,8 @@ public class LapReviewController {
     @PostMapping("/lap-split")
     public ResponseEntity<Void> lapSplit(@PathVariable long raceId, @Valid @RequestBody LapSplitRequest req,
                                          Authentication auth) {
-        if (req.unlockEarlierRound() && auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority).noneMatch("ROLE_ADMIN"::equals)) {
-            throw new AccessDeniedException("Only an admin can unlock an earlier round");
-        }
         lapSplitService.split(raceId, req.entryId(), req.lapNumber(), req.firstPartMs(), req.reason(),
-                req.unlockEarlierRound(), CurrentOfficial.id(auth));
+                req.unlockEarlierRound(), isAdmin(auth), CurrentOfficial.id(auth));
         return ResponseEntity.ok().build();
     }
 }

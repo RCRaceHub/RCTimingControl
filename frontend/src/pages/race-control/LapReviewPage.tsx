@@ -51,7 +51,7 @@ export default function LapReviewPage() {
       {data.roundLocked ? (
         <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           A later round has started, so this round is locked.
-          {isAdmin ? ' You can still split a lap as an admin, but later grids will not change.' : ' Only an admin can split a lap here.'}
+          {isAdmin ? ' You can still split a lap as an admin; heats of the later round that have not started are set up again from the corrected result.' : ' Only an admin can split a lap here.'}
         </div>
       ) : data.candidateCount > 0 ? (
         <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">

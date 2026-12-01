@@ -15,9 +15,13 @@ public record LapReview(
         List<Car> cars
 ) {
 
-    /** One car's laps with any splits applied; {@code lapCount} counts the laps after splitting. */
+    /**
+     * One car's laps with any splits applied; {@code lapCount} counts the laps after splitting.
+     * {@code marshalLapsAfterFinish} is the net laps a marshal added or took off after the finish, which the result
+     * already includes, so the screen can warn before a split counts the same missed crossing twice.
+     */
     public record Car(long entryId, String driverName, String carNumber, int lapCount, Long bestLapMs,
-                      List<Lap> laps) {}
+                      int marshalLapsAfterFinish, List<Lap> laps) {}
 
     /**
      * One lap. {@code lapNumber} is its number in the timed result, which is what a split names;

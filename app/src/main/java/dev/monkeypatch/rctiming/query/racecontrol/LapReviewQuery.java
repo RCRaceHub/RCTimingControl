@@ -2,8 +2,12 @@ package dev.monkeypatch.rctiming.query.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.race.LapSplit;
 import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
+import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
+import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
-import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitService;
 import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester;
 import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester.Suggestion;
 import dev.monkeypatch.rctiming.domain.racecontrol.LapSplitSuggester.TimedLap;
@@ -28,13 +32,18 @@ public class LapReviewQuery {
 
     private final ResultSnapshotQuery resultSnapshotQuery;
     private final LapSplitRepository lapSplitRepository;
-    private final LapSplitService lapSplitService;
+    private final MarshalAdjustmentRepository marshalAdjustmentRepository;
+    private final RaceRepository raceRepository;
+    private final RoundRepository roundRepository;
 
     public LapReviewQuery(ResultSnapshotQuery resultSnapshotQuery, LapSplitRepository lapSplitRepository,
-                          LapSplitService lapSplitService) {
+                          MarshalAdjustmentRepository marshalAdjustmentRepository, RaceRepository raceRepository,
+                          RoundRepository roundRepository) {
         this.resultSnapshotQuery = resultSnapshotQuery;
         this.lapSplitRepository = lapSplitRepository;
-        this.lapSplitService = lapSplitService;
+        this.marshalAdjustmentRepository = marshalAdjustmentRepository;
+        this.raceRepository = raceRepository;
+        this.roundRepository = roundRepository;
     }
 
     /**
@@ -42,7 +51,14 @@ public class LapReviewQuery {
      */
     public LapReview load(long raceId) {
         ResultSnapshotDto result = resultSnapshotQuery.load(raceId);
-        boolean locked = lapSplitService.isRoundLocked(raceId);
+        boolean locked = roundRepository.isLockedByLaterRound(raceRepository.getOrThrow(raceId).getRoundId());
+        // Laps a marshal added or took off after the finish: a split for the same missed crossing would count twice
+        Map<Long, Integer> marshalLaps = new HashMap<>();
+        for (MarshalAdjustment adjustment : marshalAdjustmentRepository.findByRaceIdOrderByAdjustedAt(raceId)) {
+            if (RaceStatus.FINISHED.name().equals(adjustment.getRaceStateAtTime())) {
+                marshalLaps.merge(adjustment.getEntryId(), adjustment.getLapDelta(), Integer::sum);
+            }
+        }
 
         Map<Long, List<TimedLap>> timed = new LinkedHashMap<>();
         result.lapHistory().stream()
@@ -84,7 +100,7 @@ public class LapReviewQuery {
                         suggestion == null ? null : suggestion.medianMs(), lap.timeMs() > 1));
             }
             cars.add(new LapReview.Car(row.entryId(), row.driverName(), row.carNumber(), number, row.bestLapMs(),
-                    lines));
+                    marshalLaps.getOrDefault(row.entryId(), 0), lines));
         }
         return new LapReview(raceId, result.raceLabel(), locked, candidates, cars);
     }
