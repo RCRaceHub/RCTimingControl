@@ -3,8 +3,8 @@ package dev.monkeypatch.rctiming.domain.format;
 /**
  * The ranges a race format's own numbers must keep when it is saved, so the API refuses a nonsense format (a
  * heat of 0 minutes, a negative stagger) the same way for every client and not only where a form happens to check it.
- * {@link RaceFormatService#requireValid} calls {@link #check} on every path that saves a format: templates, class
- * overrides and the day plan's class formats. Reading a saved config never goes through here, so formats saved before
+ * {@link RaceFormatService#requireValid} calls {@link #check} on every path that takes a format from a client: templates,
+ * class overrides and the day plan's class formats. Reading a saved config never goes through here, so formats saved before
  * a limit existed still load. Pure and stateless, so it runs on any thread and in no transaction.
  */
 final class RaceFormatLimits {

@@ -35,6 +35,16 @@ class RaceFormatLimitsTest {
     }
 
     @Test
+    void acceptsTheEdgesOfEachRange() {
+        assertThatCode(() -> RaceFormatLimits.check(timed(1, 0))).doesNotThrowAnyException();
+        assertThatCode(() -> RaceFormatLimits.check(timed(1440, 600))).doesNotThrowAnyException();
+        assertThatCode(() -> RaceFormatLimits.check(bumpUp(5, 64, 64))).doesNotThrowAnyException();
+        assertThatCode(() -> RaceFormatLimits.check(shikabane(5, 1000, 26, 64, 64))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> RaceFormatLimits.check(timed(5, 601)))
+                .hasMessage("The stagger interval in seconds must be from 0 to 600");
+    }
+
+    @Test
     void refusesZeroOrNegativeLengthsAndStagger() {
         assertThatThrownBy(() -> RaceFormatLimits.check(timed(0, 5))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RaceFormatLimits.check(timed(5, -1))).isInstanceOf(IllegalArgumentException.class);

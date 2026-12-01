@@ -255,7 +255,7 @@ PUT    /admin/formats/{id}
 DELETE /admin/formats/{id}     # 204
 ```
 
-The server checks a format's numbers on every save (create, update, an event class's overrides and the day plan's class formats) and answers **400** with the setting and its range when one is out of range: race, heat and final lengths 1 to 1440 minutes (a Shikabane heat may have 0 minutes when it ends after laps), stagger interval 0 to 600 seconds, Bump Up grid size 1 to 64 and bump places 0 to the grid size, Shikabane mains 0 to 26 with a main grid size of 1 to 64, plus the finals and legs limits. Formats already saved still load.
+The server checks a format's numbers on every save from a client (create, update, an event class's overrides and the day plan's class formats) and answers **400** with the setting and its range when one is out of range: race, heat and final lengths 1 to 1440 minutes (a Shikabane heat may have 0 minutes when it ends after laps), stagger interval 0 to 600 seconds, Bump Up grid size 1 to 64 and bump places 0 to the grid size, Shikabane mains 0 to 26 with a main grid size of 1 to 64, plus the finals and legs limits. Formats already saved still load.
 
 The `config` field is type-discriminated by `type`. Three format types are supported:
 
