@@ -27,7 +27,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       # The backend tests run on temporary SQLite files, so none of them needs Docker.
       # -x generateJooq uses the committed jOOQ sources; it only applies to :app's task graph.
@@ -70,7 +70,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       - uses: actions/setup-node@v7
         with:
