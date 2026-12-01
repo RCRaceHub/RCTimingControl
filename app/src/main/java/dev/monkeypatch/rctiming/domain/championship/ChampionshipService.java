@@ -91,6 +91,7 @@ public class ChampionshipService {
      * Creates a championship from {@code settings} and records {@code CHAMPIONSHIP_CREATED} in the same transaction.
      */
     public Championship create(Actor actor, Settings settings) {
+        requireBestXFromY(settings.bestXFromYX(), settings.bestXFromYY());
         Championship c = new Championship();
         apply(c, settings);
         Championship saved = championshipRepository.save(c);
@@ -107,6 +108,7 @@ public class ChampionshipService {
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if there is no such championship (HTTP 404)
      */
     public Championship update(Actor actor, Long id, Settings settings) {
+        requireBestXFromY(settings.bestXFromYX(), settings.bestXFromYY());
         Championship c = championshipRepository.getOrThrow(id);
         Map<String, Object> before = settingsOf(c);
         apply(c, settings);
@@ -164,6 +166,7 @@ public class ChampionshipService {
     /** Adds a class; a null best-X-from-Y inherits the championship's. */
     public ChampionshipClass addClass(Actor actor, Long championshipId, Long racingClassId,
                                       Integer bestXFromYX, Integer bestXFromYY) {
+        requireBestXFromY(bestXFromYX, bestXFromYY);
         championshipRepository.requireExists(championshipId);
         racingClassRepository.requireExists(racingClassId);
         if (classRepository.existsByChampionshipIdAndRacingClassId(championshipId, racingClassId)) {
@@ -369,6 +372,22 @@ public class ChampionshipService {
 
     private static String fullName(User user) {
         return (user.getFirstName() + " " + user.getLastName()).trim();
+    }
+
+    /**
+     * Refuses a best-X-from-Y rule that cannot work: only one of the two numbers given, or more rounds counted than
+     * there are. Both null is allowed (every round counts, or the championship's own rule is inherited). The same
+     * rule the admin form applies, so the API holds it for every client.
+     *
+     * @throws IllegalArgumentException (HTTP 400) when the pair is incomplete or X is above Y
+     */
+    static void requireBestXFromY(Integer bestX, Integer bestY) {
+        if ((bestX == null) != (bestY == null)) {
+            throw new IllegalArgumentException("Best X from Y needs both numbers, or neither");
+        }
+        if (bestX != null && bestX > bestY) {
+            throw new IllegalArgumentException("Rounds to count (" + bestX + ") cannot exceed total rounds (" + bestY + ")");
+        }
     }
 
     private static void apply(Championship c, Settings settings) {

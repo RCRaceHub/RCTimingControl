@@ -402,10 +402,12 @@ public class RaceFormatService {
     /**
      * Refuses a format whose rounds of finals are out of range, so what is saved is what runs.
      *
-     * @throws IllegalArgumentException (400) when a Bump Up format asks for fewer than 0 or more than
+     * @throws IllegalArgumentException (400) when a number is out of range (see {@link RaceFormatLimits}), or when a
+     *                                  Bump Up format asks for fewer than 0 or more than
      *                                  {@value #MAX_FINALS_ROUNDS} rounds of finals, or counts more rounds than it runs
      */
     void requireValid(RaceFormatConfig config) {
+        RaceFormatLimits.check(config);
         if (config instanceof PointsFinalsConfig p && (p.finalsCount() < 1 || p.finalsCount() > MAX_FINALS)) {
             throw new IllegalArgumentException("The number of finals must be from 1 to " + MAX_FINALS);
         }

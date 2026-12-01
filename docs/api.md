@@ -65,7 +65,7 @@ DELETE /auth/refresh
 
 All admin endpoints require a staff role: `ADMIN`, `RACE_DIRECTOR`, or `REFEREE`.
 
-Reading is open to every official. **Changing** club config, tracks, racing classes, race formats, event classes, events and championships (every `POST`, `PUT`, `PATCH` and `DELETE` on those) needs `ADMIN`, and answers **403** to a race director or referee. Championship **exclusions** are the exception: any official may add or remove one, because a referee records a disqualification. That flow is to be revisited after user testing. The one exception is `POST /admin/events/{id}/transition` (publish, open, close entries, start, complete; an event linked to RaceHub may also go from `DRAFT` straight to `IN_PROGRESS`, and `GET /admin/events/{id}` lists the moves allowed as `allowedTransitions`), which a `RACE_DIRECTOR` may also call, as may generating rounds and seeding finals.
+Reading is open to every official. **Changing** club config, tracks, racing classes, race formats, event classes, events and championships (every `POST`, `PUT`, `PATCH` and `DELETE` on those) needs `ADMIN`, and answers **403** to a race director or referee. A championship's (or one of its classes') best-X-from-Y rule must give both numbers or neither, and X may not exceed Y, or the call answers **400**. Championship **exclusions** are the exception: any official may add or remove one, because a referee records a disqualification. That flow is to be revisited after user testing. The one exception is `POST /admin/events/{id}/transition` (publish, open, close entries, start, complete; an event linked to RaceHub may also go from `DRAFT` straight to `IN_PROGRESS`, and `GET /admin/events/{id}` lists the moves allowed as `allowedTransitions`), which a `RACE_DIRECTOR` may also call, as may generating rounds and seeding finals.
 
 ### Get club profile
 
@@ -254,6 +254,8 @@ POST   /admin/formats          # 201
 PUT    /admin/formats/{id}
 DELETE /admin/formats/{id}     # 204
 ```
+
+The server checks a format's numbers on every save (create, update, an event class's overrides and the day plan's class formats) and answers **400** with the setting and its range when one is out of range: race, heat and final lengths 1 to 1440 minutes (a Shikabane heat may have 0 minutes when it ends after laps), stagger interval 0 to 600 seconds, Bump Up grid size 1 to 64 and bump places 0 to the grid size, Shikabane mains 0 to 26 with a main grid size of 1 to 64, plus the finals and legs limits. Formats already saved still load.
 
 The `config` field is type-discriminated by `type`. Three format types are supported:
 
