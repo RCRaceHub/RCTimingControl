@@ -295,6 +295,8 @@ They are made by `frontend/scripts/manual-screenshots.mjs`, which drives the rea
 
 The day planner pictures (`day-planner*.png`, `format-timeline.png`, `run-order-spans.png`) come from `frontend/scripts/day-planner-screenshots.mjs`. Start the demo app on an empty data folder as above, make the run order of *Wyvern Spring Nationals* with `POST /api/v1/admin/events/10/day-plan/generate` (body `{"maxCarsPerHeat":6}`), then run `node scripts/day-planner-screenshots.mjs` from `frontend/`.
 
+The rule set walkthrough's pictures (`rules-*.png`) come from `frontend/scripts/rules-screenshots.mjs` the same way: run `npm run dev -- --port 5199`, then `BASE_URL=http://localhost:5199 node scripts/rules-screenshots.mjs` from `frontend/`; it answers the API itself with made-up data.
+
 The RaceHub walkthrough's pictures (`racehub-*.png`) come from `frontend/scripts/racehub-screenshots.mjs` instead. It needs no backend: run `npm run dev -- --port 5199` and then `BASE_URL=http://localhost:5199 node scripts/racehub-screenshots.mjs`, and it answers the API calls itself with made-up Wyvern RC Club data. The import part of that walkthrough (`racehub-entries-waiting`, `racehub-import-held`, `racehub-event-classes`, `racehub-change-format`) comes from `scripts/racehub-import-screenshots.mjs` the same way.
 5. Look at the pictures that changed, and commit them with the doc change. A step that fails is listed at the end; set `FAIL_DIR` to a folder to get a screenshot of where it stopped.
 

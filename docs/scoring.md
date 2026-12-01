@@ -383,6 +383,8 @@ does not change a championship it was applied to.
 
 ### Running BRCA, ROAR or EFRA rules
 
+A step-by-step guide with pictures and a checklist is [walkthrough 12](walkthroughs/12-rule-sets.md).
+
 Pick one of the built-in race systems (section 6) on the race format, then the matching championship system on the
 championship. What each one sets, and where its numbers come from, is in `docs/scoring-references.md`.
 
