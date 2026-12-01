@@ -142,7 +142,9 @@ last lap timeout, carries no mark. 0 means no window; the track's max last lap w
 
 ### A final in legs
 
-A Points Finals format can run a final as several legs (BRCA: 3). The event's **Finals in legs** setting (race control's
+A Points Finals or Bump Up format can run a final as several legs (BRCA: 3, ROAR: 3, EFRA: 3, Reedy open: 2). A Bump Up
+format fills the bump-ups into the final's first leg, and the later legs copy that grid (see
+[Race types](race-types.md#a-final-in-legs)). The event's **Finals in legs** setting (race control's
 status bar; `GET/PUT /api/v1/race-control/events/{eventId}/final-legs-scope`) says which finals: **the A final only**
 (the default, as at nationals) or **every final**. It is read when the rounds are generated, so choose it first; finals
 that already exist keep their legs. A final that is not in legs is a single race. The round generator makes one race for
@@ -378,6 +380,21 @@ copies the rounds scoring (best X from Y), the TQ and A final bonuses, the overa
 onto the championship, in one step that is recorded in the audit log with the values before and after. Nothing is linked:
 the name, classes, rounds and exclusions stay as they are, every field can still be edited, and editing the system later
 does not change a championship it was applied to.
+
+### Running BRCA, ROAR or EFRA rules
+
+Pick one of the built-in race systems (section 6) on the race format, then the matching championship system on the
+championship. What each one sets, and where its numbers come from, is in `docs/scoring-references.md`.
+
+| System | Qualifying | A final legs | Sit-out | Source |
+|---|---|---|---|---|
+| BRCA 1/10 off-road | 0, 2, 3 ..., best 2 count | 3 legs of 1, 2, 3 ..., best 2 count | No | BRCA 2026 rules 15.25 and 18.3 |
+| ROAR electric | 0, 2, 3 ..., best 2 count | 3 legs of 0, 2, 3 ..., best 2 count | Winner of legs 1 and 2 skips leg 3 | ROAR Rule Book 2026, 14.3.6 and 14.3.7 |
+| EFRA electric (from spec) | 0, 2, 3 ..., best 3 of 5 count (club spec) | 3 legs of 1, 2, 3 ..., best 2 count | No | EFRA Handbook 2026 App. 3, 10.3 to 10.6 |
+
+Only the A final runs in legs by default. EFRA puts every final in legs, so set the event's **Finals in legs** to
+**every final** for an EFRA event. The two series scales in the championship systems (ROAR 100, 98, 96, 95 ...; EFRA 150,
+147, 145, 144 ...) are from the club's own specs, not published rules, and their names say so.
 
 ## Time precision
 
