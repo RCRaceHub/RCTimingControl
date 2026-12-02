@@ -54,6 +54,10 @@ export type RunOrderItemDto = {
   startedAt: string | null;
   /** The colour the club picked for the class as #rrggbb, or null for none. */
   classColour?: string | null;
+  /** The race is on the grid or the track; set by the server (#967). */
+  current?: boolean;
+  /** The race to run next: the first pending one while none is current; set by the server (#967). */
+  next?: boolean;
 };
 
 export type ResultRow = {

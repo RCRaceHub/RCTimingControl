@@ -64,7 +64,7 @@ describe('RunOrderPanel grouping (#770)', () => {
       <RunOrderPanel
         items={[
           item({ raceId: 1, roundType: 'QUALIFIER', roundNumber: 1, finalLetter: null, status: 'FINISHED' }),
-          item({ raceId: 2, roundType: 'QUALIFIER', roundNumber: 1, finalLetter: null, heatNumber: 2 }),
+          item({ raceId: 2, roundType: 'QUALIFIER', roundNumber: 1, finalLetter: null, heatNumber: 2, next: true }),
           item({ raceId: 3, roundType: 'FINAL', finalLetter: 'A' }),
         ]}
         selectedRaceId={null}
@@ -79,7 +79,7 @@ describe('RunOrderPanel grouping (#770)', () => {
   it('marks no race next while one is on track', () => {
     render(
       <RunOrderPanel
-        items={[item({ raceId: 1, status: 'RUNNING' }), item({ raceId: 2, heatNumber: 2 })]}
+        items={[item({ raceId: 1, status: 'RUNNING', current: true }), item({ raceId: 2, heatNumber: 2 })]}
         selectedRaceId={null}
         onSelect={() => {}}
       />,

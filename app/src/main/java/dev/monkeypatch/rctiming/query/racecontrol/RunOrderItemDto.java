@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * One race in an event's run order, as the race control left panel lists it ({@link RunOrderQuery}).
@@ -10,6 +11,9 @@ import java.time.Instant;
  * @param startedAt       when the race started, or null until it has
  * @param finalsRound     which round of finals a final is, null when its class has one (#865)
  * @param classColour     the colour the club picked for the class as {@code #rrggbb}, or null for none (#482)
+ * @param current         the race is on the grid or the track (called to the grid, running or stopped) (#967)
+ * @param next            the race to run next: the first pending race in the run order while no race is current, so
+ *                        at most one item has it and none does while a race is current (#967)
  */
 public record RunOrderItemDto(
         long raceId,
@@ -24,6 +28,33 @@ public record RunOrderItemDto(
         int sequenceInRound,
         Instant startedAt,  // null until race starts
         String classColour,
-        Integer finalsRound
+        Integer finalsRound,
+        boolean current,
+        boolean next
 ) {
+
+    /** An item not yet marked current or next; {@link #marked} sets the marks for a whole run order. */
+    public RunOrderItemDto(long raceId, long eventClassId, int sequenceInEvent, int roundNumber, String roundType,
+                           String className, int heatNumber, String finalLetter, String status, int sequenceInRound,
+                           Instant startedAt, String classColour, Integer finalsRound) {
+        this(raceId, eventClassId, sequenceInEvent, roundNumber, roundType, className, heatNumber, finalLetter, status,
+                sequenceInRound, startedAt, classColour, finalsRound, false, false);
+    }
+
+    /**
+     * The run order with {@code current} and {@code next} set, from the list's order and the races' statuses, so no
+     * client has to work out which race is next. Order and everything else are kept.
+     */
+    public static List<RunOrderItemDto> marked(List<RunOrderItemDto> items) {
+        boolean busy = items.stream().anyMatch(RunOrderItemDto::onGridOrTrack);
+        Long nextId = busy ? null : items.stream().filter(i -> "PENDING".equals(i.status()))
+                .map(RunOrderItemDto::raceId).findFirst().orElse(null);
+        return items.stream().map(i -> new RunOrderItemDto(i.raceId, i.eventClassId, i.sequenceInEvent, i.roundNumber,
+                i.roundType, i.className, i.heatNumber, i.finalLetter, i.status, i.sequenceInRound, i.startedAt,
+                i.classColour, i.finalsRound, i.onGridOrTrack(), nextId != null && nextId == i.raceId)).toList();
+    }
+
+    private boolean onGridOrTrack() {
+        return "GRID".equals(status) || "RUNNING".equals(status) || "STOPPED".equals(status);
+    }
 }
