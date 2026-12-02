@@ -198,7 +198,7 @@ class TransponderHintServiceTest {
         when(clubProfileService.liveTimingSettings()).thenReturn(new LiveTimingSettings(
                 defaults.battleGapMs(), defaults.battleTrendMsPerLap(), defaults.battleFastMsPerLap(),
                 defaults.battleHoldLaps(), defaults.closeGapMs(), defaults.lateMarginMs(),
-                defaults.truncateToHundredths(), false, defaults.hiddenRowIcons()));
+                defaults.truncateToHundredths(), false, defaults.manualDuplicateWindowMs(), defaults.hiddenRowIcons()));
 
         assertThat(service.hintsFor(7L, NUMBER)).isEmpty();
         verifyNoInteractions(query, lapTimingService);

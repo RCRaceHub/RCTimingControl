@@ -37,9 +37,11 @@ same pattern, so nothing the decoder recorded is ever overwritten.
 
 ## Phase 2: hand counting
 
-- A manual passing source beside the decoder: `POST .../manual-passing` creates the same `LapPassingEvent` path as a
-  decoder passing, stamped with the server clock and marked manual.
-- A tap page for phones and tablets and keyboard entry of the car number, race director and admin only.
+- A manual passing source beside the decoder: `POST .../manual-passing` goes to the same single timing thread as a
+  decoder passing, so it is handled in order with them, and is stamped with the server clock. It does not publish a
+  `LapPassingEvent`, because the warm-up and sector listeners read those by transponder number; it calls
+  `LapTimingService.countManualLap` directly.
+- A tap page for phones and tablets (a button for each car; keyboard entry of a car number was dropped), race director and admin only.
 - A tap within a configurable few seconds of the car's decoder passing is dropped as a duplicate and the counter is
   told.
 - Hand-timed laps count for laps and position only, not best lap or average.

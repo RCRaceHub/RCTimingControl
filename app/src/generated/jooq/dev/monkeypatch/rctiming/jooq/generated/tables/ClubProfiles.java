@@ -206,6 +206,11 @@ public class ClubProfiles extends TableImpl<ClubProfilesRecord> {
      */
     public final TableField<ClubProfilesRecord, Boolean> TRANSPONDER_HINTS = createField(DSL.name("transponder_hints"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("1"), SQLDataType.BOOLEAN)), this, "");
 
+    /**
+     * The column <code>club_profiles.manual_duplicate_window_ms</code>.
+     */
+    public final TableField<ClubProfilesRecord, Integer> MANUAL_DUPLICATE_WINDOW_MS = createField(DSL.name("manual_duplicate_window_ms"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("3000"), SQLDataType.INTEGER)), this, "");
+
     private ClubProfiles(Name alias, Table<ClubProfilesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -255,7 +260,8 @@ public class ClubProfiles extends TableImpl<ClubProfilesRecord> {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name(""), "(results_publish_target is null or results_publish_target in ('NONE', 'RACEHUB', 'SITE', 'BOTH'))", true),
             Internal.createCheck(this, DSL.name(""), "truncate_to_hundredths in (0, 1)", true),
-            Internal.createCheck(this, DSL.name(""), "transponder_hints in (0, 1)", true)
+            Internal.createCheck(this, DSL.name(""), "transponder_hints in (0, 1)", true),
+            Internal.createCheck(this, DSL.name(""), "manual_duplicate_window_ms between 0 and 30000", true)
         );
     }
 

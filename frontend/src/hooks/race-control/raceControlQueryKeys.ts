@@ -11,6 +11,7 @@ export const raceControlQueryKeys = {
   raceHistory: (raceId: number) => ['race-control', 'race-history', raceId] as const,
   resultSnapshot: (raceId: number) => ['race-control', 'result-snapshot', raceId] as const,
   lapReview: (raceId: number) => ['race-control', 'lap-review', raceId] as const,
+  manualTaps: (raceId: number) => ['race-control', 'manual-taps', raceId] as const,
   eventResults: (eventId: number) => ['race-control', 'event-results', eventId] as const,
   raceResult: (raceId: number) => ['race-control', 'race-result', raceId] as const,
   eliminations: (raceId: number | null) => ['race-control', 'eliminations', raceId] as const,

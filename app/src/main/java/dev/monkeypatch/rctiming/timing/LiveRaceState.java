@@ -112,6 +112,11 @@ public class LiveRaceState {
     /** Seconds the referee added to an entry's time, in milliseconds, summed; an entry with none has no key. */
     final Map<Long, Long> timePenaltyMs = new HashMap<>();
 
+    /** Milliseconds within which a hand tap that repeats a decoder passing, or another tap, is dropped as a duplicate. */
+    private long manualDuplicateWindowMs = 3_000L;
+    /** Hand taps in the order made, with what is needed to take each back; kept for the race's life. */
+    private final List<ManualTapRecord> manualTaps = new ArrayList<>();
+
     public LiveRaceState() {
         this(BattleTracker.Settings.defaults());
     }
@@ -404,6 +409,10 @@ public class LiveRaceState {
         if (flagged.contains(entryId)) {
             return false;
         }
+        if (absorbIntoManualLap(pos, passingTimeMs)) {
+            return false;
+        }
+        pos.lastDecoderPassingMs = passingTimeMs;
         if (creditLap(pos, passingTimeMs)) {
             lastLapCreditedAtMs = nowMs;
             lastCountedAtMs.put(entryId, nowMs);
@@ -416,6 +425,219 @@ public class LiveRaceState {
         }
 
         return false;
+    }
+
+    /** The entry's display name for this race, or null if it is not one of the race's entries. */
+    public synchronized String entryName(long entryId) {
+        return entryNames.get(entryId);
+    }
+
+    /** The entry's car number for this race, or null if it has none recorded. */
+    public synchronized String entryCarNumber(long entryId) {
+        return entryCarNumbers.get(entryId);
+    }
+
+    /** Whether the entry is one of the race's entries, so a hand tap can be credited to it. */
+    public synchronized boolean hasEntry(long entryId) {
+        return entryNames.containsKey(entryId);
+    }
+
+    /** Sets the window for {@link #applyManualPassing}; zero or less turns duplicate dropping off. */
+    public synchronized void setManualDuplicateWindowMs(long windowMs) {
+        this.manualDuplicateWindowMs = Math.max(0, windowMs);
+    }
+
+    /**
+     * A decoder passing that arrives just after a hand tap for the same car is the same crossing seen twice: the
+     * tap already counted the lap, so the passing only corrects the car's time to the decoder's and its next lap is
+     * timed from there. Returns whether the passing was absorbed. Caller holds the lock.
+     */
+    private boolean absorbIntoManualLap(LiveRacePosition pos, long passingTimeMs) {
+        long tap = pos.lastManualPassingMs;
+        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= manualDuplicateWindowMs) {
+            return false;
+        }
+        pos.setLastPassingTimeMs(passingTimeMs);
+        pos.lastDecoderPassingMs = passingTimeMs;
+        pos.lastManualPassingMs = 0;
+        pos.afterManual = false;
+        return true;
+    }
+
+    /** What became of a hand tap. */
+    public enum ManualOutcome {
+        /** The lap was counted. */
+        COUNTED,
+        /** Dropped: the decoder, or an earlier tap, counted this car's crossing within the duplicate window. */
+        DUPLICATE,
+        /** Dropped: the car has already taken the flag. */
+        ALREADY_FLAGGED
+    }
+
+    /** One hand tap as the counter sees it in the recent list; {@code lapsAfter} is the car's laps once counted. */
+    public record ManualTap(long id, long entryId, long atMs, ManualOutcome outcome, boolean undone, int lapsAfter) {
+    }
+
+    /** A tap with what taking it back needs. Mutable; the lock guards it. */
+    private static final class ManualTapRecord {
+        final long id;
+        final long entryId;
+        final long atMs;
+        final ManualOutcome outcome;
+        final int lapsAfter;
+        boolean undone;
+        long prevLastPassingMs;
+        long prevFirstPassingMs;
+        long prevLastManualMs;
+        boolean prevAfterManual;
+        boolean addedLapTime;
+        boolean setFlag;
+        long creditedAtMs;
+        Long prevFirstFlaggedAtMs;
+        Long prevLastLapCreditedAtMs;
+
+        ManualTapRecord(long id, long entryId, long atMs, ManualOutcome outcome, int lapsAfter) {
+            this.id = id;
+            this.entryId = entryId;
+            this.atMs = atMs;
+            this.outcome = outcome;
+            this.lapsAfter = lapsAfter;
+        }
+
+        ManualTap view() {
+            return new ManualTap(id, entryId, atMs, outcome, undone, lapsAfter);
+        }
+    }
+
+    /**
+     * Counts a lap for a car by hand (#956), beside whatever the decoder does. It credits one lap and moves the
+     * car's last passing to the tap, so laps and position follow it; its lap time is kept in the lap list but is
+     * left out of best, last and average lap, and so is the car's next lap, which starts at the tap. A first tap
+     * counts a lap, timed from the race start when it is known.
+     *
+     * <p>A tap is dropped as a duplicate when it comes less than the duplicate window after the car's last decoder
+     * passing or after its last tap, and when the car has already taken the flag. Synchronized, and called on the
+     * timing thread so taps and decoder passings are handled one at a time.
+     *
+     * @param passingTimeMs the tap's UTC time in milliseconds
+     * @param nowMs         the server clock, kept for the last lap timeout
+     * @param windowEnded   whether the car's time on the track has run out, so this lap is its last
+     */
+    public synchronized ManualTap applyManualPassing(long entryId, long passingTimeMs, long nowMs, boolean windowEnded) {
+        lastPassingNowMs = nowMs;
+        LiveRacePosition pos = positions.computeIfAbsent(entryId, id -> {
+            LiveRacePosition p = new LiveRacePosition();
+            p.setEntryId(id);
+            return p;
+        });
+        // A tap is never earlier than the car's last passing, so its lap time cannot come out negative
+        passingTimeMs = Math.max(passingTimeMs, pos.getLastPassingTimeMs());
+        long id = manualTaps.size() + 1L;
+        if (flagged.contains(entryId)) {
+            return addTap(new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.ALREADY_FLAGGED,
+                    pos.getLapsCompleted()));
+        }
+        if (manualDuplicateWindowMs > 0
+                && (isWithin(passingTimeMs, pos.lastDecoderPassingMs) || isWithin(passingTimeMs, pos.lastManualPassingMs))) {
+            return addTap(new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.DUPLICATE,
+                    pos.getLapsCompleted()));
+        }
+        long prev = pos.getLastPassingTimeMs();
+        ManualTapRecord rec = new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.COUNTED,
+                pos.getLapsCompleted() + 1);
+        rec.prevLastPassingMs = prev;
+        rec.prevFirstPassingMs = pos.getFirstPassingTimeMs();
+        rec.prevLastManualMs = pos.lastManualPassingMs;
+        rec.prevAfterManual = pos.afterManual;
+        rec.prevFirstFlaggedAtMs = firstFlaggedAtMs;
+        rec.prevLastLapCreditedAtMs = lastLapCreditedAtMs;
+
+        if (firstCrossingMs == 0) {
+            firstCrossingMs = passingTimeMs;
+        }
+        long reference = prev > 0 ? prev : startedAtMs;
+        long lapMs = reference > 0 ? passingTimeMs - reference : 0;
+        if (lapMs > 0) {
+            pos.getLapTimes().add(lapMs);
+            pos.getManualLapIndexes().add(pos.getLapTimes().size() - 1);
+            rec.addedLapTime = true;
+        }
+        if (prev <= 0) {
+            pos.setFirstPassingTimeMs(reference > 0 ? reference : passingTimeMs);
+        }
+        pos.setLapsCompleted(pos.getLapsCompleted() + 1);
+        pos.setLastPassingTimeMs(passingTimeMs);
+        pos.lastManualPassingMs = passingTimeMs;
+        pos.afterManual = true;
+        lastLapCreditedAtMs = nowMs;
+        rec.creditedAtMs = nowMs;
+        lastCountedAtMs.put(entryId, nowMs);
+        if (windowEnded && pos.getLapsCompleted() > 0) {
+            flagged.add(entryId);
+            rec.setFlag = true;
+            if (firstFlaggedAtMs == null) {
+                firstFlaggedAtMs = nowMs;
+            }
+        }
+        return addTap(rec);
+    }
+
+    private boolean isWithin(long tapMs, long earlierMs) {
+        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < manualDuplicateWindowMs;
+    }
+
+    private ManualTap addTap(ManualTapRecord rec) {
+        manualTaps.add(rec);
+        return rec.view();
+    }
+
+    /** The hand taps made so far, newest last, including dropped and undone ones. */
+    public synchronized List<ManualTap> manualTaps() {
+        return manualTaps.stream().map(ManualTapRecord::view).toList();
+    }
+
+    /**
+     * Takes back the latest counted hand tap, so a mis-tapped car loses the lap. Refused (empty) when there is
+     * none, when {@code expectedTapId} is given and is not that tap (so a repeated request cannot take back a second lap), when a later passing or tap has moved the car on from it, or when the finish has already been asked for.
+     */
+    public synchronized Optional<ManualTap> undoLastManual(Long expectedTapId) {
+        if (finishRequested) {
+            return Optional.empty();
+        }
+        for (int i = manualTaps.size() - 1; i >= 0; i--) {
+            ManualTapRecord rec = manualTaps.get(i);
+            if (rec.outcome != ManualOutcome.COUNTED || rec.undone) {
+                continue;
+            }
+            if (expectedTapId != null && expectedTapId != rec.id) {
+                return Optional.empty();
+            }
+            LiveRacePosition pos = positions.get(rec.entryId);
+            if (pos == null || pos.getLastPassingTimeMs() != rec.atMs) {
+                return Optional.empty();
+            }
+            pos.setLapsCompleted(Math.max(0, pos.getLapsCompleted() - 1));
+            pos.setLastPassingTimeMs(rec.prevLastPassingMs);
+            pos.setFirstPassingTimeMs(rec.prevFirstPassingMs);
+            pos.lastManualPassingMs = rec.prevLastManualMs;
+            pos.afterManual = rec.prevAfterManual;
+            if (rec.addedLapTime && !pos.getLapTimes().isEmpty()) {
+                int last = pos.getLapTimes().size() - 1;
+                pos.getLapTimes().remove(last);
+                pos.getManualLapIndexes().remove(last);
+            }
+            if (rec.setFlag) {
+                flagged.remove(rec.entryId);
+                firstFlaggedAtMs = rec.prevFirstFlaggedAtMs;
+            }
+            // Only roll the race-wide stamp back if no later lap has been credited since
+            if (java.util.Objects.equals(lastLapCreditedAtMs, rec.creditedAtMs)) {
+                lastLapCreditedAtMs = rec.prevLastLapCreditedAtMs;
+            }
+            rec.undone = true;
+            return Optional.of(rec.view());
+        }
+        return Optional.empty();
     }
 
     /**
@@ -841,7 +1063,11 @@ public class LiveRaceState {
         } else {
             pos.setLapsCompleted(pos.getLapsCompleted() + 1);
             long lapMs = passingTimeMs - prevPassingTime;
-            if (lapMs > 0) {
+            if (lapMs > 0 && pos.afterManual) {
+                // This lap starts at a hand tap, so it is not timed well enough for best or average lap
+                pos.getLapTimes().add(lapMs);
+                pos.getManualLapIndexes().add(pos.getLapTimes().size() - 1);
+            } else if (lapMs > 0) {
                 pos.setLastLapMs(lapMs);
                 pos.accumulateLap(lapMs);
                 pos.getLapTimes().add(lapMs);
@@ -853,6 +1079,8 @@ public class LiveRaceState {
                     overallBestLapMs = lapMs;
                 }
             }
+            pos.afterManual = false;
+            pos.lastManualPassingMs = 0;
         }
         return true;
     }

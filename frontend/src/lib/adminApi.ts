@@ -964,6 +964,8 @@ export interface LiveTimingSettingsDto {
   truncateToHundredths: boolean;
   /** Suggest who owns an unknown transponder in race control (#836); on unless the club switches it off. */
   transponderHints: boolean;
+  /** Milliseconds within which a hand tap repeating a decoder passing or an earlier tap is dropped (#956); 0 never drops one. */
+  manualDuplicateWindowMs: number;
   /** Row icons switched off on race control and the boards (#696): pace, flying, lap, close, lapped, penalty, signal. */
   hiddenRowIcons: string[];
 }

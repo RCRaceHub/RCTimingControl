@@ -111,6 +111,7 @@ public class ClubProfileService {
         values.put("lateMarginMs", s.lateMarginMs());
         values.put("truncateToHundredths", s.truncateToHundredths());
         values.put("transponderHints", s.transponderHints());
+        values.put("manualDuplicateWindowMs", s.manualDuplicateWindowMs());
         values.put("hiddenRowIcons", String.join(",", s.hiddenRowIcons()));
         return values;
     }
