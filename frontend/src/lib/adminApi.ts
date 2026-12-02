@@ -1025,6 +1025,21 @@ export interface DayPlanGroupDto {
   rules: RaceFormatConfig | null;
 }
 
+/** What a new day-planner span starts with (`GET /admin/day-plan-defaults`): the pause between races in seconds, and each type's window in minutes. */
+export interface DayPlanDefaultsDto {
+  gapSeconds: number;
+  spans: { type: DaySpanType; windowMinutes: number }[];
+}
+
+/** The numbers the round generator starts from (`GET /admin/events/{id}/round-defaults`); the generate call checks what it is finally given. */
+export interface RoundDefaultsDto {
+  practiceRoundsCount: number;
+  qualifyingRoundsCount: number;
+  maxCarsPerHeat: number;
+  minCarsPerHeat: number;
+  classes: { eventClassId: number; finalsCount: number; staggerIntervalSeconds: number }[];
+}
+
 export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';
 
 export interface DayPlanSpanDto {
@@ -1305,6 +1320,10 @@ export const adminApi = {
   getEvent: (id: number) =>
     api.get<EventDetailDto>(`/api/v1/admin/events/${id}`).then(r => r.data),
 
+  /** The numbers the round generator starts from for this event, worked out by the server from its classes' formats. */
+  getRoundDefaults: (id: number) =>
+    api.get<RoundDefaultsDto>(`/api/v1/admin/events/${id}/round-defaults`).then(r => r.data),
+
   createEvent: (body: CreateEventRequest) =>
     api.post<EventDetailDto>('/api/v1/admin/events', body).then(r => r.data),
 
@@ -1510,6 +1529,9 @@ export const adminApi = {
 
   // Format templates (full CRUD)
   formats: {
+    /** One default config for each format type: what a new format of that type starts with. */
+    defaults: () =>
+      api.get<RaceFormatConfig[]>('/api/v1/admin/formats/defaults').then(r => r.data),
     list: () =>
       api.get<RaceFormatTemplateDto[]>('/api/v1/admin/formats').then(r => r.data),
     get: (id: number) =>
@@ -1613,6 +1635,9 @@ export const adminApi = {
 
   // Experimental feature switches (#886)
   dayPlan: {
+    /** What a new span of each type starts with. */
+    defaults: () =>
+      api.get<DayPlanDefaultsDto>('/api/v1/admin/day-plan-defaults').then(r => r.data),
     get: (eventId: number) =>
       api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
     save: (eventId: number, days: DayPlanDayDto[], classFormats: Record<number, RaceFormatConfig>) =>

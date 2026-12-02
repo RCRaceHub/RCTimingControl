@@ -4,6 +4,8 @@ import dev.monkeypatch.rctiming.api.admin.dto.CreateRaceFormatTemplateRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.RaceFormatTemplateDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatCodec;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatDefaults;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatCodec.FileType;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
@@ -52,6 +54,15 @@ public class RaceFormatController {
         return raceFormatService.findAll().stream()
                 .map(RaceFormatTemplateDto::from)
                 .toList();
+    }
+
+    /**
+     * The settings a new format of each type starts with. {@code GET /defaults}; read only. Lets a client build its
+     * "new format" form from the server's numbers.
+     */
+    @GetMapping("/defaults")
+    public List<RaceFormatConfig> formatDefaults() {
+        return RaceFormatDefaults.all();
     }
 
     /** One template. {@code GET /{id}}; 404 if it does not exist. */

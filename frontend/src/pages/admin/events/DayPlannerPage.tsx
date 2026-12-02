@@ -17,6 +17,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
+import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
@@ -27,7 +28,7 @@ import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
-import { SPAN_DEFAULTS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
+import { SPAN_LABELS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
 
 const EMPTY_DAY: DayPlanDayDto = { planDate: null, startMinute: 540, spans: [] };
 
@@ -50,6 +51,8 @@ export default function DayPlannerPage() {
   const generate = useGenerateFromPlan(eventId);
   const seedFromPractice = useSeedFromPractice(eventId);
   const estimateMutation = useEstimateDayPlan(eventId);
+  // What a new span starts with comes from the server, so adding one waits until it has loaded
+  const planDefaults = useDayPlanDefaults();
   // The last estimate of the whole plan, one entry per span in plan order across the days
   const [estimates, setEstimates] = useState<SpanEstimateDto[] | null>(null);
   const autoRan = useRef(false);
@@ -133,13 +136,17 @@ export default function DayPlannerPage() {
       !('groups' in patch) && !('type' in patch));
   const moveSpan = (spanIndex: number, by: number) =>
     changeDay({ spans: moveSpanTo(day.spans, spanIndex, spanIndex + by) });
-  const addSpan = (type: DaySpanType) =>
+  const addSpan = (type: DaySpanType) => {
+    const spanDefaults = planDefaults.data;
+    if (!spanDefaults) return;
     changeDay({
       spans: [...day.spans, {
-        type, name: null, windowMinutes: SPAN_DEFAULTS[type].windowMinutes, gapSeconds: 120, interlaced: false, seedsQualifying: true,
+        type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
+        gapSeconds: spanDefaults.gapSeconds, interlaced: false, seedsQualifying: true,
         autoAdvance: true, countEarlierDays: false, groups: [],
       }],
     });
+  };
   const openSpan = openIndex !== null && openIndex < day.spans.length ? openIndex : null;
   const summaries = day.spans.map(span => spanSummary(
     span, id => eventClasses.find(ec => ec.id === id)?.name ?? `Class ${id}`, id => classFormats[id]));
@@ -302,9 +309,9 @@ export default function DayPlannerPage() {
 
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(SPAN_DEFAULTS) as DaySpanType[]).filter(type => type !== 'FREE_PRACTICE').map(type => (
-            <Button key={type} size="sm" variant="outline" onClick={() => addSpan(type)}>
-              <Plus className="h-4 w-4 mr-1" />{SPAN_DEFAULTS[type].label}
+          {(Object.keys(SPAN_LABELS) as DaySpanType[]).filter(type => type !== 'FREE_PRACTICE').map(type => (
+            <Button key={type} size="sm" variant="outline" disabled={!planDefaults.data} onClick={() => addSpan(type)}>
+              <Plus className="h-4 w-4 mr-1" />{SPAN_LABELS[type]}
             </Button>
           ))}
         </div>

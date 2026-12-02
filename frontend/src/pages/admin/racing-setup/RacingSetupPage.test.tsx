@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 
 import RacingSetupPage from './RacingSetupPage';
 
+vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
+
 vi.mock('@/pages/admin/classes/ClassesPage', () => ({ default: () => <p>classes page</p> }));
 vi.mock('@/pages/admin/formats/FormatsPage', () => ({ default: () => <p>formats page</p> }));
 vi.mock('@/pages/admin/tracks/TracksPage', () => ({ default: () => <p>tracks page</p> }));

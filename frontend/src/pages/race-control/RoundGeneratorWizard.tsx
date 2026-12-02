@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { get, useFieldArray, useForm } from 'react-hook-form';
 import type { FieldError, FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { getApiErrorMessage } from '@/lib/errors';
 import { adminApi } from '@/lib/adminApi';
 import { useRoles } from '@/hooks/useRoles';
+import { useRoundDefaults } from '@/hooks/admin/useAdminDefaults';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from '@/hooks/admin/adminQueryKeys';
 import {
@@ -18,6 +19,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { QueryError } from '@/components/QueryError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,29 +56,14 @@ const schema = z.object({
 type FormInput = z.input<typeof schema>;
 type FormValues = z.output<typeof schema>;
 
-const GLOBAL_DEFAULTS = { practiceRounds: 2, qualifyingRounds: 3, maxCarsPerHeat: 10, minCarsPerHeat: 2 };
-
-const DEFAULT_STAGGER_SECONDS = 1;
-const DEFAULT_FINALS = 2;
-
-/** A class's format as the server reads it: the class's own override over its format. */
-function effectiveFormat(cls: { configSnapshot: unknown; configOverride?: Record<string, unknown> | null }) {
-  return { ...(cls.configSnapshot as Record<string, unknown> | null), ...(cls.configOverride ?? {}) } as
-    { type?: string; qualifyingHeats?: number; finalsCount?: number; mains?: number; staggerIntervalSeconds?: number };
-}
-
-/** A whole number from a format field, within what this form accepts, or undefined when the format sets none. */
-function fromFormat(value: number | undefined, min: number, max: number) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min ? Math.min(value, max) : undefined;
-}
-
 export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate = false }: Props) {
   const queryClient = useQueryClient();
   // The gap is a format override, which only an admin may change
   const { isAdmin } = useRoles();
   const form = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { ...GLOBAL_DEFAULTS, classes: [] },
+    // Filled from the server's suggestion once it arrives, below
+    defaultValues: { classes: [] } as unknown as FormInput,
   });
   const { fields: classRows } = useFieldArray({ control: form.control, name: 'classes' });
   const [initialised, setInitialised] = useState(false);
@@ -95,28 +82,31 @@ export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate =
     enabled: open,
   });
 
-  // Start from the event's classes each time the wizard opens (adjusting state while rendering, not in an effect;
+  // The server works out what to start from (rounds from the classes' formats, finals, stagger gaps)
+  const { data: suggestion, isSuccess: suggestionLoaded, isError: suggestionFailed, refetch: retrySuggestion } =
+    useRoundDefaults(eventId, open);
+  // A suggestion left from an earlier opening is dropped, so the form never starts from stale numbers
+  useEffect(() => {
+    if (!open) queryClient.removeQueries({ queryKey: adminQueryKeys.events.roundDefaults(eventId) });
+  }, [open, eventId, queryClient]);
+
+  // Start from the server's suggestion each time the wizard opens (adjusting state while rendering, not in an effect;
   // the reset only touches this form, and doing it twice changes nothing)
-  if (open && eventLoaded && classesLoaded && !initialised) {
+  if (open && eventLoaded && classesLoaded && suggestionLoaded && !initialised) {
     setInitialised(true);
-    // The formats' qualifying heats (the rounds of qualifying) and a points finals format's finals count start the
-    // form; the official can still change them. The most qualifying rounds any class asks for covers them all.
-    const formatRounds = eventClasses
-      .map((cls) => fromFormat(effectiveFormat(cls).qualifyingHeats, 1, 10))
-      .filter((n): n is number => n !== undefined);
     form.reset({
-      ...GLOBAL_DEFAULTS,
-      qualifyingRounds: formatRounds.length ? Math.max(...formatRounds) : GLOBAL_DEFAULTS.qualifyingRounds,
+      practiceRounds: suggestion.practiceRoundsCount,
+      qualifyingRounds: suggestion.qualifyingRoundsCount,
+      maxCarsPerHeat: suggestion.maxCarsPerHeat,
+      minCarsPerHeat: suggestion.minCarsPerHeat,
       classes: eventClasses.map((cls) => {
-        const format = effectiveFormat(cls);
-        const configured = format.staggerIntervalSeconds;
-        const stagger = configured && configured > 0 ? configured : DEFAULT_STAGGER_SECONDS;
+        const own = suggestion.classes.find((c) => c.eventClassId === cls.id);
+        // The form offers up to 3 finals and 1 to 120 seconds between calls
+        const stagger = Math.min(120, Math.max(1, own?.staggerIntervalSeconds ?? 1));
         return {
           eventClassId: cls.id,
           label: racingClasses.find((rc) => rc.id === cls.racingClassId)?.name ?? `Class ${cls.id}`,
-          finalsCount: (format.type === 'POINTS_FINALS' ? fromFormat(format.finalsCount, 1, 3)
-            : format.type === 'SHIKABANE' ? fromFormat(format.mains, 1, 3) : undefined)
-            ?? DEFAULT_FINALS,
+          finalsCount: Math.min(3, Math.max(1, own?.finalsCount ?? 2)),
           staggerSeconds: stagger,
           initialStaggerSeconds: stagger,
         };
@@ -195,6 +185,10 @@ export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate =
               : 'Configure practice, qualifying and finals structure for this event. Each class can have independent finals settings.'}
           </DialogDescription>
         </DialogHeader>
+
+        {suggestionFailed && (
+          <QueryError message="The suggested settings could not be loaded." onRetry={retrySuggestion} />
+        )}
 
         <form
           id="round-generator"

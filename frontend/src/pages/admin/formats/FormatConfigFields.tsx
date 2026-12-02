@@ -5,66 +5,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
-import { DEFAULT_GAP_SECONDS, DEFAULT_MAX_CARS_PER_HEAT } from '@/lib/adminApi';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
-import { TIMED_DEFAULTS } from './formatDefaults';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 
 const NO_SYSTEM = 'none';
 
 const START_TYPES: StartType[] = ['STAGGER', 'GRID', 'ROLLING'];
 const QUALIFYING_TYPES: QualifyingType[] = ['FTQ', 'ROUND_BY_ROUND', 'FASTEST_LAP', 'CONSECUTIVE_LAPS'];
-
-const BUMP_UP_DEFAULTS: Omit<import('@/lib/adminApi').BumpUpConfig, 'type'> = {
-  qualifyingHeats: 3,
-  heatDurationMinutes: 5,
-  bestHeatsCount: 2,
-  gridSize: 10,
-  bumpSpots: 3,
-  qualifyingStartType: 'STAGGER',
-  finalsStartType: 'GRID',
-  qualifyingType: 'ROUND_BY_ROUND',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-  finalsRounds: 1,
-  finalsRoundsCounted: 0,
-  finalLegs: 1,
-  legsCounted: 0,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
-
-const POINTS_FINALS_DEFAULTS: Omit<import('@/lib/adminApi').PointsFinalsConfig, 'type'> = {
-  qualifyingHeats: 3,
-  finalsCount: 3,
-  finalDurationMinutes: 5,
-  heatDurationMinutes: 5,
-  qualifyingStartType: 'STAGGER',
-  finalsStartType: 'GRID',
-  qualifyingType: 'ROUND_BY_ROUND',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
-
-const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'> = {
-  heatDurationMinutes: 5,
-  startType: 'GRID',
-  finalsStartType: 'GRID',
-  staggerIntervalSeconds: 5,
-  falseStartPenaltyPoints: 3,
-  zombieBonusPoints: 1,
-  heatLaps: 0,
-  mains: 0,
-  mainGridSize: 8,
-  promotionSpots: 1,
-  zombieRound: false,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
 
 /** Which part of a format a screen shows: how qualifying runs, or how the finals do. Left out shows all of it. */
 export type FormatSlice = 'qualifying' | 'finals';
@@ -118,13 +65,6 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
   },
 };
 
-/** A new config of the given type with the settings a format of that type starts with. */
-export function defaultConfigFor(type: RaceFormatConfig['type']): RaceFormatConfig {
-  if (type === 'TIMED') return { type: 'TIMED', ...TIMED_DEFAULTS };
-  if (type === 'BUMP_UP') return { type: 'BUMP_UP', ...BUMP_UP_DEFAULTS };
-  if (type === 'SHIKABANE') return { type: 'SHIKABANE', ...SHIKABANE_DEFAULTS };
-  return { type: 'POINTS_FINALS', ...POINTS_FINALS_DEFAULTS };
-}
 
 interface Props {
   value: RaceFormatConfig;
@@ -248,11 +188,10 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
     return SLICE_FIELDS[value.type][slice].includes(field);
   };
 
+  const { defaultConfigFor } = useFormatDefaults();
   function handleTypeChange(newType: string) {
-    if (newType === 'TIMED') onChange({ type: 'TIMED', ...TIMED_DEFAULTS });
-    else if (newType === 'BUMP_UP') onChange({ type: 'BUMP_UP', ...BUMP_UP_DEFAULTS });
-    else if (newType === 'SHIKABANE') onChange({ type: 'SHIKABANE', ...SHIKABANE_DEFAULTS });
-    else onChange({ type: 'POINTS_FINALS', ...POINTS_FINALS_DEFAULTS });
+    const fresh = defaultConfigFor(newType as RaceFormatConfig['type']);
+    if (fresh) onChange(fresh);
   }
 
   const { data: raceSystems } = useScoringSystems('RACE');

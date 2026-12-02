@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DayPlannerPage from './DayPlannerPage';
 
+vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
+
 const mocks = vi.hoisted(() => ({
   event: vi.fn(),
   plan: vi.fn(),
