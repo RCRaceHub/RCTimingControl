@@ -37,8 +37,7 @@ export function useRoundDefaults(eventId: number, enabled: boolean) {
     queryKey: adminQueryKeys.events.roundDefaults(eventId),
     queryFn: () => adminApi.getRoundDefaults(eventId),
     enabled: enabled && eventId > 0,
-    // The suggestion depends on the event's classes, so it is read afresh each time the wizard opens
+    // The suggestion depends on the event's classes; the wizard drops it when it closes, so each opening reads afresh
     staleTime: 0,
-    gcTime: 0,
   });
 }

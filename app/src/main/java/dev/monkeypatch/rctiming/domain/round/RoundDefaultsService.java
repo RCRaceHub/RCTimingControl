@@ -37,11 +37,25 @@ public class RoundDefaultsService {
     /** The most finals the generator accepts. */
     private static final int MAX_FINALS = 26;
 
-    /** What one class starts with: its finals and the pause between driver calls in a stagger start. */
+    /**
+     * What one class starts with.
+     *
+     * @param eventClassId  the event class
+     * @param finalsCount   its number of finals
+     * @param staggerSeconds the pause between driver calls in a stagger start
+     */
     public record ClassDefaults(Long eventClassId, int finalsCount, int staggerSeconds) {
     }
 
-    /** The suggested settings for the whole event. */
+    /**
+     * The suggested settings for the whole event.
+     *
+     * @param practiceRounds   practice rounds to start with
+     * @param qualifyingRounds qualifying rounds to start with
+     * @param maxCarsPerHeat   the most cars in a heat
+     * @param minCarsPerHeat   the fewest cars worth a heat of their own
+     * @param classes          each class's starting numbers, in event order
+     */
     public record RoundDefaults(int practiceRounds, int qualifyingRounds, int maxCarsPerHeat, int minCarsPerHeat,
                                 List<ClassDefaults> classes) {
     }
@@ -69,23 +83,35 @@ public class RoundDefaultsService {
         events.requireExists(eventId);
         List<EventClass> classes = eventClasses.findByEventId(eventId);
         int rounds = classes.stream()
-                .map(c -> qualifyingHeats(raceFormats.getEffectiveConfig(c)))
+                .map(c -> qualifyingHeats(formatOf(c)))
                 .flatMap(Optional::stream)
                 .max(Integer::compare)
                 .orElse(DEFAULT_QUALIFYING_ROUNDS);
         List<ClassDefaults> perClass = classes.stream()
-                .map(c -> new ClassDefaults(c.getId(), finals(c.getConfigSnapshot() == null ? null
-                        : raceFormats.getEffectiveConfig(c)), raceFormats.staggerIntervalSeconds(c)))
+                .map(c -> new ClassDefaults(c.getId(), finals(formatOf(c)), raceFormats.staggerIntervalSeconds(c)))
                 .toList();
         return new RoundDefaults(DEFAULT_PRACTICE_ROUNDS, rounds, DEFAULT_MAX_CARS_PER_HEAT,
                 RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT, perClass);
+    }
+
+    /** The class's format with its override laid over it, or null when it has none or the override does not fit. */
+    private RaceFormatConfig formatOf(EventClass eventClass) {
+        if (eventClass.getConfigSnapshot() == null) {
+            return null;
+        }
+        try {
+            return raceFormats.getEffectiveConfig(eventClass);
+        } catch (IllegalStateException e) {
+            // A bad override surfaces where the format is read for its own sake; here the class just has no format
+            return null;
+        }
     }
 
     private static Optional<Integer> qualifyingHeats(RaceFormatConfig config) {
         int heats = switch (config) {
             case BumpUpConfig b -> b.qualifyingHeats();
             case PointsFinalsConfig p -> p.qualifyingHeats();
-            default -> 0;
+            case null, default -> 0;
         };
         return heats >= 1 ? Optional.of(Math.min(heats, MAX_QUALIFYING_ROUNDS)) : Optional.empty();
     }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { get, useFieldArray, useForm } from 'react-hook-form';
 import type { FieldError, FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -19,6 +19,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { QueryError } from '@/components/QueryError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -82,7 +83,12 @@ export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate =
   });
 
   // The server works out what to start from (rounds from the classes' formats, finals, stagger gaps)
-  const { data: suggestion, isSuccess: suggestionLoaded } = useRoundDefaults(eventId, open);
+  const { data: suggestion, isSuccess: suggestionLoaded, isError: suggestionFailed, refetch: retrySuggestion } =
+    useRoundDefaults(eventId, open);
+  // A suggestion left from an earlier opening is dropped, so the form never starts from stale numbers
+  useEffect(() => {
+    if (!open) queryClient.removeQueries({ queryKey: adminQueryKeys.events.roundDefaults(eventId) });
+  }, [open, eventId, queryClient]);
 
   // Start from the server's suggestion each time the wizard opens (adjusting state while rendering, not in an effect;
   // the reset only touches this form, and doing it twice changes nothing)
@@ -179,6 +185,10 @@ export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate =
               : 'Configure practice, qualifying and finals structure for this event. Each class can have independent finals settings.'}
           </DialogDescription>
         </DialogHeader>
+
+        {suggestionFailed && (
+          <QueryError message="The suggested settings could not be loaded." onRetry={retrySuggestion} />
+        )}
 
         <form
           id="round-generator"

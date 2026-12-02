@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.api.admin.dto;
 
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanDefaults;
-import dev.monkeypatch.rctiming.domain.dayplan.DayPlanDefaults.SpanDefault;
+import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 
 import java.util.List;
 
@@ -11,10 +11,16 @@ import java.util.List;
  * @param gapSeconds the pause between races a new span starts with, in seconds
  * @param spans      the target window, in minutes, of a new span of each type
  */
-public record DayPlanDefaultsDto(int gapSeconds, List<SpanDefault> spans) {
+public record DayPlanDefaultsDto(int gapSeconds, List<SpanDto> spans) {
+
+    /** A span type and the window a new span of it starts with, in minutes. */
+    public record SpanDto(SpanType type, int windowMinutes) {
+    }
+
 
     /** The planner's current defaults. */
     public static DayPlanDefaultsDto current() {
-        return new DayPlanDefaultsDto(DayPlanDefaults.GAP_SECONDS, DayPlanDefaults.spans());
+        return new DayPlanDefaultsDto(DayPlanDefaults.GAP_SECONDS,
+                DayPlanDefaults.spans().stream().map(d -> new SpanDto(d.type(), d.windowMinutes())).toList());
     }
 }

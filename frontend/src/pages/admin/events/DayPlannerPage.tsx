@@ -141,7 +141,7 @@ export default function DayPlannerPage() {
     if (!spanDefaults) return;
     changeDay({
       spans: [...day.spans, {
-        type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)?.windowMinutes ?? 30,
+        type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
         gapSeconds: spanDefaults.gapSeconds, interlaced: false, seedsQualifying: true,
         autoAdvance: true, countEarlierDays: false, groups: [],
       }],
