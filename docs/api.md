@@ -306,6 +306,23 @@ The `config` field is type-discriminated by `type`. Three format types are suppo
 
 ---
 
+### Defaults for a new format
+
+```http
+GET /admin/formats/defaults
+```
+
+Any official. Returns one config for each format type (`TIMED`, `POINTS_FINALS`, `BUMP_UP`, `SHIKABANE`) with the settings a new format of that type starts with. Each can be saved as it stands; the admin forms and the setup wizard start from these.
+
+Two more reads give a client the numbers other forms start from (any official):
+
+```http
+GET /admin/day-plan-defaults
+GET /admin/events/{id}/round-defaults
+```
+
+`day-plan-defaults` answers `{ gapSeconds, spans: [{ type, windowMinutes }] }`, what a new day-planner span starts with. `round-defaults` answers the numbers to start the round generator from, in the shape of the `generate-rounds` body: `practiceRoundsCount`, `qualifyingRoundsCount` (the most qualifying heats any class's format asks for, else 3), `maxCarsPerHeat`, `minCarsPerHeat` and, for each class, `finalsCount` and `staggerIntervalSeconds` from its format. 404 for an unknown event. They are suggestions: generating checks what it is given.
+
 ### Export format config
 
 ```http

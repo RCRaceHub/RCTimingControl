@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FormatTimeline } from './FormatTimeline';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import {
   useFormatsList,
   useCreateFormat,
@@ -34,15 +35,6 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { TextField } from '@/components/TextField';
 import { QueryError } from '@/components/QueryError';
 import { getApiErrorMessage } from '@/lib/errors';
-
-const DEFAULT_CONFIG: RaceFormatConfig = {
-  type: 'TIMED',
-  durationMinutes: 5,
-  startType: 'STAGGER',
-  qualifyingType: 'FTQ',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-};
 
 const formatSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(255, 'Use at most 255 characters'),
@@ -66,7 +58,7 @@ function FormatDialog({
   onSubmit: (name: string, config: RaceFormatConfig) => Promise<void>;
   title: string;
 }) {
-  const initialValues = { name: initialName ?? '', config: initialConfig ?? DEFAULT_CONFIG };
+  const initialValues = { name: initialName ?? '', config: initialConfig as RaceFormatConfig };
   const form = useForm<FormatFormValues>({ resolver: zodResolver(formatSchema), defaultValues: initialValues });
 
   function handleOpen(v: boolean) {
@@ -109,6 +101,8 @@ export default function FormatsPage() {
   const updateMutation = useUpdateFormat();
   const deleteMutation = useDeleteFormat();
   const { confirm, dialog: confirmDialog } = useConfirm();
+  // A new template starts from the server's timed-race defaults, so creating waits until they have loaded
+  const { defaultConfigFor, ready: defaultsReady } = useFormatDefaults();
 
   const [createOpen, setCreateOpen] = useState(false);
   // A new key after each save, so the next new template starts from an empty form
@@ -158,7 +152,7 @@ export default function FormatsPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">Race Format Templates</h1>
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button disabled={!defaultsReady} onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4 mr-1" />
           Create Template
         </Button>
@@ -178,7 +172,7 @@ export default function FormatsPage() {
           <p className="text-muted-foreground text-sm mb-6">
             Create a template to define race format defaults for event classes.
           </p>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button disabled={!defaultsReady} onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-1" />
             Create Template
           </Button>
@@ -227,8 +221,9 @@ export default function FormatsPage() {
       )}
 
       <FormatDialog
-        key={createKey}
+        key={`${createKey}-${defaultsReady}`}
         open={createOpen}
+        initialConfig={defaultConfigFor('TIMED')}
         onOpenChange={setCreateOpen}
         onSubmit={handleCreate}
         title="Create Format Template"

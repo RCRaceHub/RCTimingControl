@@ -23,8 +23,10 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { adminApi } from '@/lib/adminApi';
+import type { RaceFormatConfig } from '@/lib/adminApi';
 import { adminQueryKeys } from '@/hooks/admin/adminQueryKeys';
 import { useFormatsList } from '@/hooks/admin/useAdminFormats';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import { setupQueryKeys } from '@/hooks/setup/setupQueryKeys';
 import { TextField } from '@/components/TextField';
 
@@ -53,6 +55,7 @@ export default function FormatStep({ onNext, onBack }: Props) {
   // Going back to this step must not invite a second copy of what is already set up
   const { data, isPending, isError, refetch } = useFormatsList();
   const existing = data ?? [];
+  const { defaultConfigFor, ready: defaultsReady } = useFormatDefaults();
   const [adding, setAdding] = useState(false);
 
   const form = useForm<FormInput, unknown, FormValues>({
@@ -67,47 +70,19 @@ export default function FormatStep({ onNext, onBack }: Props) {
 
   async function onSave(values: FormValues) {
     try {
-      // Build a minimal valid config based on the chosen type
+      // The server's defaults for the chosen type, with the length the official typed. The wizard has always
+      // ranked qualifying by fastest lap, so that stays as it was
       const type = values.type;
       const duration = values.durationMinutes;
-
-      const config =
-        type === 'TIMED'
-          ? {
-              type: 'TIMED' as const,
-              durationMinutes: duration,
-              startType: 'STAGGER' as const,
-              finalsStartType: 'GRID' as const,
-              qualifyingType: 'FTQ' as const,
-              racePaddingMinutes: 2,
-              staggerIntervalSeconds: 5,
-            }
-          : type === 'BUMP_UP'
-            ? {
-                type: 'BUMP_UP' as const,
-                qualifyingHeats: 3,
-                heatDurationMinutes: duration,
-                bestHeatsCount: 2,
-                gridSize: 10,
-                bumpSpots: 3,
-                qualifyingStartType: 'STAGGER' as const,
-                finalsStartType: 'GRID' as const,
-                qualifyingType: 'FTQ' as const,
-                racePaddingMinutes: 2,
-                staggerIntervalSeconds: 5,
-              }
-            : {
-                type: 'POINTS_FINALS' as const,
-                qualifyingHeats: 3,
-                finalsCount: 3,
-                finalDurationMinutes: duration,
-                heatDurationMinutes: duration,
-                qualifyingStartType: 'STAGGER' as const,
-                finalsStartType: 'GRID' as const,
-                qualifyingType: 'FTQ' as const,
-                racePaddingMinutes: 2,
-                staggerIntervalSeconds: 5,
-              };
+      const fresh = defaultConfigFor(type);
+      if (!fresh) return;
+      const config: RaceFormatConfig = fresh.type === 'TIMED'
+        ? { ...fresh, durationMinutes: duration, qualifyingType: 'FTQ' }
+        : fresh.type === 'BUMP_UP'
+          ? { ...fresh, heatDurationMinutes: duration, qualifyingType: 'FTQ' }
+          : fresh.type === 'POINTS_FINALS'
+            ? { ...fresh, finalDurationMinutes: duration, heatDurationMinutes: duration, qualifyingType: 'FTQ' }
+            : fresh;
 
       await adminApi.formats.create({ name: values.name, config });
       queryClient.invalidateQueries({ queryKey: adminQueryKeys.formats.all() });
@@ -266,7 +241,7 @@ export default function FormatStep({ onNext, onBack }: Props) {
                   Skip for now
                 </Button>
               )}
-              <Button type="submit" disabled={form.formState.isSubmitting}>
+              <Button type="submit" disabled={form.formState.isSubmitting || !defaultsReady}>
                 Save and Continue
               </Button>
             </div>

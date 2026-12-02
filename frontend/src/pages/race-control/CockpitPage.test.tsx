@@ -38,6 +38,10 @@ vi.mock('@/lib/adminApi', () => ({
     }),
     listRacingClasses: vi.fn().mockResolvedValue([{ id: 3, name: '13.5 Touring' }]),
     generateRounds: vi.fn().mockResolvedValue(undefined),
+    getRoundDefaults: vi.fn().mockResolvedValue({
+      practiceRoundsCount: 2, qualifyingRoundsCount: 3, maxCarsPerHeat: 10, minCarsPerHeat: 2,
+      classes: [{ eventClassId: 11, finalsCount: 2, staggerIntervalSeconds: 1 }],
+    }),
   },
 }));
 

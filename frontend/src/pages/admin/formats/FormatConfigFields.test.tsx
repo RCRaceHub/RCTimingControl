@@ -3,6 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { FormatConfigFields } from './FormatConfigFields';
 import type { BumpUpConfig, PointsFinalsConfig } from '@/lib/adminApi';
 
+vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
+
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({
   useScoringSystems: () => ({
     data: [

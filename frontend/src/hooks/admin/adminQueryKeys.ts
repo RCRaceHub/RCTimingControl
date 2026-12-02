@@ -3,6 +3,7 @@ export const adminQueryKeys = {
   events: {
     all: () => ['admin', 'events'] as const,
     detail: (id: number) => ['admin', 'events', id] as const,
+    roundDefaults: (id: number) => ['admin', 'events', id, 'round-defaults'] as const,
     entriesForClass: (eventId: number, classId: number) =>
       ['admin', 'events', eventId, 'classes', classId, 'entries'] as const,
     racehubClassMappings: (eventId: number) =>
@@ -50,6 +51,7 @@ export const adminQueryKeys = {
   },
   formats: {
     all: () => ['admin', 'formats'] as const,
+    defaults: () => ['admin', 'formats', 'defaults'] as const,
   },
   scoringSystems: {
     all: () => ['admin', 'scoring-systems'] as const,
@@ -77,6 +79,7 @@ export const adminQueryKeys = {
     all: () => ['admin', 'day-templates'] as const,
   },
   dayPlan: {
+    defaults: () => ['admin', 'day-plan-defaults'] as const,
     forEvent: (eventId: number) => ['admin', 'events', eventId, 'day-plan'] as const,
   },
   experimental: {
