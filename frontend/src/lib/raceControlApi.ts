@@ -250,9 +250,11 @@ export async function countManualLap(raceId: number, entryId: number): Promise<M
   return data;
 }
 
-/** Takes back the latest counted hand tap; 409 if there is none. */
-export async function undoManualLap(raceId: number): Promise<ManualTapDto> {
-  const { data } = await api.post<ManualTapDto>(`/api/v1/race-control/race/${raceId}/manual-passing/undo`);
+/** Takes back the latest counted hand tap (the one numbered `tapId`, if given); 409 if it cannot be taken back. */
+export async function undoManualLap(raceId: number, tapId?: number): Promise<ManualTapDto> {
+  const { data } = await api.post<ManualTapDto>(`/api/v1/race-control/race/${raceId}/manual-passing/undo`, null, {
+    params: tapId === undefined ? undefined : { tapId },
+  });
   return data;
 }
 

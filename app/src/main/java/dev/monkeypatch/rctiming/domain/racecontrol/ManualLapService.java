@@ -17,9 +17,11 @@ import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
  * Hand lap counting (#956): the race director taps a car as it crosses the line and the lap is counted beside the
@@ -71,14 +73,15 @@ public class ManualLapService {
         if (!lapTimingService.hasEntry(raceId, entryId)) {
             throw new EntityNotFoundException("Entry " + entryId + " is not in race " + raceId);
         }
-        long nowMicros = TimeUnit.MILLISECONDS.toMicros(clock.millis());
-        LiveRaceState.ManualTap tap = onTimingThread(() -> lapTimingService.countManualLap(raceId, entryId, nowMicros))
+        // The tap is stamped when the timing thread reaches it, not when the request arrived, so a tap that waited
+        // behind decoder passings is never dated before one already applied
+        LiveRaceState.ManualTap tap = onTimingThread(() -> lapTimingService.countManualLap(raceId, entryId,
+                        TimeUnit.MILLISECONDS.toMicros(clock.millis())))
                 .orElseThrow(() -> new IllegalStateTransitionException("The race has finished"));
         if (tap.outcome() == LiveRaceState.ManualOutcome.COUNTED) {
-            LiveRaceState state = lapTimingService.stateFor(raceId);
             audit.entry(Actor.official(actingUserId), "MANUAL_LAP_COUNTED").entity("race_entry", entryId)
                     .race(raceId)
-                    .summary("Counted lap " + tap.lapsAfter() + " by hand for " + state.entryName(entryId))
+                    .summary("Counted lap " + tap.lapsAfter() + " by hand for " + view(raceId, tap).driver())
                     .recordStandalone();
         }
         return view(raceId, tap);
@@ -89,15 +92,18 @@ public class ManualLapService {
      *
      * @throws IllegalStateTransitionException (409) if there is none to take back, or the car has moved on from it
      */
-    public Tap undo(long raceId, long actingUserId) {
+    public Tap undo(long raceId, Long expectedTapId, long actingUserId) {
         raceRepository.getOrThrow(raceId);
-        LiveRaceState.ManualTap tap = onTimingThread(() -> lapTimingService.undoManualLap(raceId))
-                .orElseThrow(() -> new IllegalStateTransitionException("There is no hand-counted lap to take back"));
+        LiveRaceState.ManualTap tap = onTimingThread(() -> lapTimingService.undoManualLap(raceId, expectedTapId))
+                .orElseThrow(() -> new IllegalStateTransitionException(
+                        "That hand-counted lap cannot be taken back: it is no longer the latest, the car has moved on, "
+                                + "or the race has finished"));
+        Tap view = view(raceId, tap);
         audit.entry(Actor.official(actingUserId), "MANUAL_LAP_UNDONE").entity("race_entry", tap.entryId())
                 .race(raceId)
-                .summary("Took back a hand-counted lap for " + lapTimingService.stateFor(raceId).entryName(tap.entryId()))
+                .summary("Took back a hand-counted lap for " + view.driver())
                 .recordStandalone();
-        return view(raceId, tap);
+        return view;
     }
 
     /** The hand taps of the race so far, newest last. Empty for a race with no live timing. */
@@ -110,14 +116,19 @@ public class ManualLapService {
     public record Tap(LiveRaceState.ManualTap tap, String carNumber, String driver) {
     }
 
+    /** Uses the live state only if there still is one: a tap that flagged the last car may have released it. */
     private Tap view(long raceId, LiveRaceState.ManualTap tap) {
-        LiveRaceState state = lapTimingService.stateFor(raceId);
-        return new Tap(tap, state.entryCarNumber(tap.entryId()), state.entryName(tap.entryId()));
+        return lapTimingService.peek(raceId)
+                .map(state -> new Tap(tap, state.entryCarNumber(tap.entryId()), state.entryName(tap.entryId())))
+                .orElseGet(() -> new Tap(tap, null, null));
     }
 
-    private <T> T onTimingThread(java.util.function.Supplier<T> work) {
+    private <T> T onTimingThread(Supplier<T> work) {
         CompletableFuture<T> result = new CompletableFuture<>();
         timingExecutor.execute(() -> {
+            if (result.isCancelled()) {
+                return; // The request gave up waiting: a late tap must not count behind the counter's back
+            }
             try {
                 result.complete(work.get());
             } catch (RuntimeException e) {
@@ -130,8 +141,9 @@ public class ManualLapService {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while counting a lap", e);
         } catch (TimeoutException e) {
+            result.cancel(false);
             throw new IllegalStateException("Timing did not answer in " + WAIT_SECONDS + " seconds", e);
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             if (e.getCause() instanceof RuntimeException re) {
                 throw re;
             }

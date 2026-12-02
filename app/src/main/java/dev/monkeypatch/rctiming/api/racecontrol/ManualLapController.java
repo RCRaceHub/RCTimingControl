@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -42,11 +43,15 @@ public class ManualLapController {
         return ManualTapDto.from(manualLapService.count(raceId, req.entryId(), CurrentOfficial.id()));
     }
 
-    /** Takes back the latest counted tap. {@code POST /manual-passing/undo}; 409 if there is none to take back. */
+    /**
+     * Takes back the latest counted tap. {@code POST /manual-passing/undo?tapId=N}; with {@code tapId} it takes back
+     * only that tap, so a repeated request cannot take back a second lap. 409 if there is none to take back, the car
+     * has moved on from it, or the race has finished.
+     */
     @Audited("audit_log")
     @PostMapping("/manual-passing/undo")
-    public ManualTapDto undo(@PathVariable long raceId) {
-        return ManualTapDto.from(manualLapService.undo(raceId, CurrentOfficial.id()));
+    public ManualTapDto undo(@PathVariable long raceId, @RequestParam(required = false) Long tapId) {
+        return ManualTapDto.from(manualLapService.undo(raceId, tapId, CurrentOfficial.id()));
     }
 
     /** The taps made in the race so far, newest last. {@code GET /manual-passings}. */

@@ -95,6 +95,33 @@ class LiveRaceStateManualPassingTest {
     }
 
     @Test
+    void aTapStampedJustBeforeTheDecoderPassingIsStillADuplicate() {
+        decoder(1L, 100);
+        decoder(1L, 130);
+
+        assertThat(state.applyManualPassing(1L, 129_850L, 129_850L, false).outcome()).isEqualTo(ManualOutcome.DUPLICATE);
+    }
+
+    @Test
+    void aDecoderPassingStampedJustBeforeTheTapIsTheSameCrossing() {
+        decoder(1L, 100);
+        tap(1L, 130);
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 129_900_000L), 1L);
+
+        assertThat(state.positions.get(1L).getLapsCompleted()).isEqualTo(1);
+    }
+
+    @Test
+    void undoOfATapThatIsNoLongerTheLatestIsRefused() {
+        tap(1L, 130);
+        long first = state.manualTaps().get(0).id();
+        tap(2L, 140);
+
+        assertThat(state.undoLastManual(first)).isEmpty();
+        assertThat(state.undoLastManual(state.manualTaps().get(1).id())).isPresent();
+    }
+
+    @Test
     void aWindowOfZeroNeverDropsATap() {
         state.setManualDuplicateWindowMs(0);
 
@@ -115,7 +142,7 @@ class LiveRaceStateManualPassingTest {
         tap(1L, 130);
         tap(1L, 160);
 
-        assertThat(state.undoLastManual()).isPresent();
+        assertThat(state.undoLastManual(null)).isPresent();
 
         LiveRacePosition pos = state.positions.get(1L);
         assertThat(pos.getLapsCompleted()).isEqualTo(1);
@@ -129,14 +156,14 @@ class LiveRaceStateManualPassingTest {
         tap(1L, 130);
         decoder(1L, 160);
 
-        assertThat(state.undoLastManual()).isEmpty();
+        assertThat(state.undoLastManual(null)).isEmpty();
     }
 
     @Test
     void undoUnflagsACarWhoseLastLapWasTheTap() {
         state.applyManualPassing(1L, 130_000L, 130_000L, true);
 
-        assertThat(state.undoLastManual()).isPresent();
+        assertThat(state.undoLastManual(null)).isPresent();
         assertThat(state.flagged).isEmpty();
         assertThat(state.firstFlaggedAtMs()).isEmpty();
     }

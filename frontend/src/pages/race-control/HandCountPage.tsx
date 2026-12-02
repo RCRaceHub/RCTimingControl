@@ -48,15 +48,18 @@ export default function HandCountPage() {
     }
   }
 
+  // Taps run in parallel, so cars crossing together are not missed while one request is out
   function onTap(entryId: number) {
-    count.mutate(entryId, {
-      onSuccess: (tap) => showFeedback(tap, entryId),
-      onError: (err) => toast.error(getApiErrorMessage(err, 'Could not count that lap.')),
-    });
+    count.mutateAsync(entryId).then(
+      (tap) => showFeedback(tap, entryId),
+      (err) => toast.error(getApiErrorMessage(err, 'Could not count that lap.')),
+    );
   }
 
   function onUndo() {
-    undo.mutate(undefined, {
+    // Names the tap shown as the latest, so a repeated press cannot take back a second lap
+    const latest = [...(taps.data ?? [])].reverse().find((t) => t.outcome === 'COUNTED' && !t.undone);
+    undo.mutate(latest?.tapId, {
       onSuccess: (tap) => {
         showFeedback(null, tap.entryId);
         toast.success(`Took back the lap for ${tap.carNumber ? `#${tap.carNumber}` : tap.driver}`);
@@ -99,7 +102,7 @@ export default function HandCountPage() {
             <button
               key={car.entryId}
               type="button"
-              disabled={!running || count.isPending}
+              disabled={!running}
               onClick={() => onTap(car.entryId)}
               className={cn(
                 'flex min-h-[76px] flex-col items-start justify-center rounded-lg border bg-card px-3 py-2 text-left disabled:opacity-50',

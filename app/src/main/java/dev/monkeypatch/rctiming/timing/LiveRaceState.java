@@ -454,8 +454,7 @@ public class LiveRaceState {
      */
     private boolean absorbIntoManualLap(LiveRacePosition pos, long passingTimeMs) {
         long tap = pos.lastManualPassingMs;
-        if (tap <= 0 || manualDuplicateWindowMs <= 0 || passingTimeMs < tap
-                || passingTimeMs - tap >= manualDuplicateWindowMs) {
+        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= manualDuplicateWindowMs) {
             return false;
         }
         pos.setLastPassingTimeMs(passingTimeMs);
@@ -493,6 +492,7 @@ public class LiveRaceState {
         boolean prevAfterManual;
         boolean addedLapTime;
         boolean setFlag;
+        long creditedAtMs;
         Long prevFirstFlaggedAtMs;
         Long prevLastLapCreditedAtMs;
 
@@ -530,6 +530,8 @@ public class LiveRaceState {
             p.setEntryId(id);
             return p;
         });
+        // A tap is never earlier than the car's last passing, so its lap time cannot come out negative
+        passingTimeMs = Math.max(passingTimeMs, pos.getLastPassingTimeMs());
         long id = manualTaps.size() + 1L;
         if (flagged.contains(entryId)) {
             return addTap(new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.ALREADY_FLAGGED,
@@ -568,6 +570,7 @@ public class LiveRaceState {
         pos.lastManualPassingMs = passingTimeMs;
         pos.afterManual = true;
         lastLapCreditedAtMs = nowMs;
+        rec.creditedAtMs = nowMs;
         lastCountedAtMs.put(entryId, nowMs);
         if (windowEnded && pos.getLapsCompleted() > 0) {
             flagged.add(entryId);
@@ -580,7 +583,7 @@ public class LiveRaceState {
     }
 
     private boolean isWithin(long tapMs, long earlierMs) {
-        return earlierMs > 0 && tapMs >= earlierMs && tapMs - earlierMs < manualDuplicateWindowMs;
+        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < manualDuplicateWindowMs;
     }
 
     private ManualTap addTap(ManualTapRecord rec) {
@@ -595,9 +598,9 @@ public class LiveRaceState {
 
     /**
      * Takes back the latest counted hand tap, so a mis-tapped car loses the lap. Refused (empty) when there is
-     * none, when a later passing or tap has moved the car on from it, or when the finish has already been asked for.
+     * none, when {@code expectedTapId} is given and is not that tap (so a repeated request cannot take back a second lap), when a later passing or tap has moved the car on from it, or when the finish has already been asked for.
      */
-    public synchronized Optional<ManualTap> undoLastManual() {
+    public synchronized Optional<ManualTap> undoLastManual(Long expectedTapId) {
         if (finishRequested) {
             return Optional.empty();
         }
@@ -605,6 +608,9 @@ public class LiveRaceState {
             ManualTapRecord rec = manualTaps.get(i);
             if (rec.outcome != ManualOutcome.COUNTED || rec.undone) {
                 continue;
+            }
+            if (expectedTapId != null && expectedTapId != rec.id) {
+                return Optional.empty();
             }
             LiveRacePosition pos = positions.get(rec.entryId);
             if (pos == null || pos.getLastPassingTimeMs() != rec.atMs) {
@@ -624,7 +630,10 @@ public class LiveRaceState {
                 flagged.remove(rec.entryId);
                 firstFlaggedAtMs = rec.prevFirstFlaggedAtMs;
             }
-            lastLapCreditedAtMs = rec.prevLastLapCreditedAtMs;
+            // Only roll the race-wide stamp back if no later lap has been credited since
+            if (java.util.Objects.equals(lastLapCreditedAtMs, rec.creditedAtMs)) {
+                lastLapCreditedAtMs = rec.prevLastLapCreditedAtMs;
+            }
             rec.undone = true;
             return Optional.of(rec.view());
         }

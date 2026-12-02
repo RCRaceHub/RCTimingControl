@@ -483,6 +483,8 @@ public class LapTimingService {
             raceClockService.startOf(raceId).ifPresent(start -> state.putRaceStart(start.startedAtMs(), start.rolling()));
         }
         raceClockService.onFirstPassing(raceId);
+        // A rolling start's clock may have just started: take its start for the first tap's lap time
+        raceClockService.startOf(raceId).ifPresent(start -> state.putRaceStart(start.startedAtMs(), start.rolling()));
         LiveRaceState.ManualTap tap = state.applyManualPassing(entryId, nowMicros / 1000L,
                 nowMicros / 1000L, windowEnded(raceId, state, entryId));
         broadcastTiming(raceId, state);
@@ -497,10 +499,10 @@ public class LapTimingService {
         return stateFor(raceId).hasEntry(entryId);
     }
 
-    /** Takes back the latest counted hand tap of a race and rebroadcasts positions; empty when it cannot be taken back. */
-    public Optional<LiveRaceState.ManualTap> undoManualLap(long raceId) {
+    /** Takes back the latest counted hand tap of a race (the one numbered {@code expectedTapId}, if given) and rebroadcasts positions; empty when it cannot be taken back. */
+    public Optional<LiveRaceState.ManualTap> undoManualLap(long raceId, Long expectedTapId) {
         return peek(raceId).flatMap(state -> {
-            Optional<LiveRaceState.ManualTap> undone = state.undoLastManual();
+            Optional<LiveRaceState.ManualTap> undone = state.undoLastManual(expectedTapId);
             undone.ifPresent(t -> broadcastTiming(raceId, state));
             return undone;
         });

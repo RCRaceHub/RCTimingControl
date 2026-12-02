@@ -40,7 +40,7 @@ class ManualLapServiceTest {
         when(raceRepository.getOrThrow(7L)).thenReturn(race);
         when(race.getStatus()).thenReturn(RaceStatus.RUNNING);
         when(lapTimingService.hasEntry(7L, 1L)).thenReturn(true);
-        when(lapTimingService.stateFor(7L)).thenReturn(new LiveRaceState());
+        when(lapTimingService.peek(7L)).thenReturn(Optional.of(new LiveRaceState()));
     }
 
     private static LiveRaceState.ManualTap tap(LiveRaceState.ManualOutcome outcome) {
@@ -82,8 +82,8 @@ class ManualLapServiceTest {
 
     @Test
     void undoWithNothingToTakeBackIsRefused() {
-        when(lapTimingService.undoManualLap(7L)).thenReturn(Optional.empty());
+        when(lapTimingService.undoManualLap(7L, null)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.undo(7L, 5L)).isInstanceOf(IllegalStateTransitionException.class);
+        assertThatThrownBy(() -> service.undo(7L, null, 5L)).isInstanceOf(IllegalStateTransitionException.class);
     }
 }

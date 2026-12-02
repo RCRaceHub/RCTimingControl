@@ -82,7 +82,7 @@ describe('HandCountPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Undo last tap' }));
 
-    await waitFor(() => expect(api.undoManualLap).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(api.undoManualLap).toHaveBeenCalledWith(7, undefined));
   });
 
   it('disablesTheCarButtonsWhenTheHeatIsNotRunning', async () => {

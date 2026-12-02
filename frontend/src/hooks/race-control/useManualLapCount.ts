@@ -27,7 +27,7 @@ export function useManualLapCount(raceId: number) {
     onSuccess: refreshTaps,
   });
   const undo = useMutation({
-    mutationFn: () => undoManualLap(raceId),
+    mutationFn: (tapId?: number) => undoManualLap(raceId, tapId),
     onSuccess: refreshTaps,
   });
 
