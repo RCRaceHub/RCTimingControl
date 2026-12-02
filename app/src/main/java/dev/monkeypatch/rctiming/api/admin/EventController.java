@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.api.admin.dto.EventClassDto;
 import dev.monkeypatch.rctiming.api.admin.dto.EventDetailDto;
 import dev.monkeypatch.rctiming.api.admin.dto.EventDto;
 import dev.monkeypatch.rctiming.api.admin.dto.GenerateRoundsRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.RoundDefaultsDto;
 import dev.monkeypatch.rctiming.api.admin.dto.SeedFinalsRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.TransitionEventRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.UpdateEventRequest;
@@ -19,6 +20,7 @@ import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import dev.monkeypatch.rctiming.security.RaceControlStaff;
 import dev.monkeypatch.rctiming.domain.round.EventRunOrderService;
+import dev.monkeypatch.rctiming.domain.round.RoundDefaultsService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,11 +50,14 @@ public class EventController {
     private final EventClassService eventClassService;
     private final AdminEventQueryService adminEventQueryService;
     private final EventRunOrderService runOrderService;
+    private final RoundDefaultsService roundDefaults;
 
     public EventController(EventService eventService,
                            EventClassService eventClassService,
                            AdminEventQueryService adminEventQueryService,
-                           EventRunOrderService runOrderService) {
+                           EventRunOrderService runOrderService,
+                           RoundDefaultsService roundDefaults) {
+        this.roundDefaults = roundDefaults;
         this.eventService = eventService;
         this.eventClassService = eventClassService;
         this.adminEventQueryService = adminEventQueryService;
@@ -111,6 +116,16 @@ public class EventController {
     public EventDto transitionEvent(@PathVariable Long id,
                                      @RequestBody @Valid TransitionEventRequest request) {
         return EventDto.from(eventService.transition(CurrentOfficial.actor(), id, request.targetStatus()));
+    }
+
+    /**
+     * The numbers to start the round generator's form from: practice and qualifying rounds, heat sizes, and for each
+     * class its finals and stagger gap, worked out from the classes' formats. {@code GET /{id}/round-defaults}; any
+     * official; 404 when there is no such event. A suggestion only; the generate call checks what it is given.
+     */
+    @GetMapping("/{id}/round-defaults")
+    public RoundDefaultsDto roundDefaults(@PathVariable Long id) {
+        return RoundDefaultsDto.from(roundDefaults.forEvent(id));
     }
 
     /**
