@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useHelpContent } from '@/context/HelpContext';
@@ -643,6 +643,13 @@ function CockpitView() {
                 <Button className="pointer-coarse:min-h-11" variant="outline" onClick={onStop} disabled={mutations.stop.isPending}>
                   {mutations.stop.isPending ? 'Stopping…' : 'Stop'}
                 </Button>
+                {canControlRace && (
+                  <Button className="pointer-coarse:min-h-11" variant="outline" asChild>
+                    <Link to={`/race-control/event/${eventId}/hand-count/${selectedRace.raceId}`} target="_blank">
+                      Hand count
+                    </Link>
+                  </Button>
+                )}
                 {moreMenu}
               </div>
             </div>

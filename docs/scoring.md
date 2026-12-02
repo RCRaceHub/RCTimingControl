@@ -106,6 +106,21 @@ formats score as above. They follow the BRCA 1/10 off-road rules.
 Example, best 2 of 4 counting: Ann scores 1, 3, 5, 6 and Bob 2, 2, 4, 7. Both total 4 from their best two. Ann's best
 round (1) beats Bob's (2), so Ann is ahead, whatever their laps.
 
+### Counting laps by hand
+
+When a decoder fails, or one car has no working transponder, a race director or admin can count laps by hand from the
+heat's **Hand count** button in race control, which opens a page with a big button for each car. Tap a car as it
+crosses the line. It works for a whole heat with no decoder, and for a few cars in a timed heat; there is no per-car
+switch.
+
+- A hand lap counts for **laps and position**, with the time of the tap. It does **not** count for best lap, last lap
+  or average lap, because a tap is not accurate enough, and neither does the lap after it, which starts at the tap.
+- A tap within the **hand tap duplicate window** (3 seconds by default, set with the live timing settings; 0 turns it
+  off) of that car's decoder passing, or of an earlier tap on it, is ignored and the button says so. A decoder passing
+  that arrives just after a tap is the same crossing and is not counted again.
+- **Undo last tap** takes back the latest counted tap, until the car has another passing. Every tap and undo is
+  recorded in the audit log.
+
 ### Splitting a missed lap
 
 When the decoder misses a car at the line, the car's next lap is about twice as long as usual and the heat is one

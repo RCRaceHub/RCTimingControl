@@ -468,7 +468,7 @@ public class LapTimingService {
     /**
      * Counts a lap for a car by hand (#956) and rebroadcasts positions, as a decoder passing would: it starts a
      * rolling start's clock, can be the lap that takes the flag, and can end the race when every car has flagged.
-     * The tap is stamped with the server clock. Must run on the timing thread ({@link ManualLapCounter} sees to it),
+     * The tap is stamped with the server clock. Must run on the timing thread ({@code ManualLapService} sees to it),
      * so it is handled in order with the decoder's passings.
      *
      * @param nowMicros the tap's time in UTC microseconds
