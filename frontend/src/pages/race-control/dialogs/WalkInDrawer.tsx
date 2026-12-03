@@ -18,7 +18,7 @@ export function WalkInDrawer({ eventId, open, onOpenChange }: Props) {
           <SheetDescription>For a driver who did not book through RaceHub.</SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-4">
-          <WalkInPanel eventId={eventId} />
+          <WalkInPanel eventId={eventId} showHeading={false} />
         </div>
       </SheetContent>
     </Sheet>

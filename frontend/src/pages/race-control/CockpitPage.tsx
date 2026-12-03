@@ -181,7 +181,7 @@ function CockpitView() {
   }, [holdingResultsOf, holdSeconds, moveOnNow]);
 
   // Generating rounds and finishing races are race director commands; referees also see the cockpit
-  const { canRunEvent: canControlRace } = useRoles();
+  const { canRunEvent: canControlRace, isOfficial } = useRoles();
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -899,14 +899,14 @@ function CockpitView() {
           </div>
         )}
 
-        {canControlRace && (walkInDrawer || swapPopover) && (
+        {((canControlRace && walkInDrawer) || (isOfficial && swapPopover)) && (
           <div className="flex gap-2 px-3 pb-3">
-            {walkInDrawer && (
+            {canControlRace && walkInDrawer && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setWalkInOpen(true)}>
                 Add walk-in
               </Button>
             )}
-            {swapPopover && (
+            {isOfficial && swapPopover && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setSwapOpen(true)}>
                 Swap transponder
               </Button>
@@ -1001,7 +1001,7 @@ function CockpitView() {
       {walkInDrawer && canControlRace && (
         <WalkInDrawer eventId={eventId} open={walkInOpen} onOpenChange={setWalkInOpen} />
       )}
-      {swapPopover && canControlRace && (
+      {swapPopover && isOfficial && (
         <SwapTransponderDialog eventId={eventId} open={swapOpen} onOpenChange={setSwapOpen} />
       )}
       {confirmDialog}

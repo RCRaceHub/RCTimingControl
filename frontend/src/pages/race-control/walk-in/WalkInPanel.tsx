@@ -11,9 +11,9 @@ import AddWalkInEntryDialog from '@/pages/admin/events/AddWalkInEntryDialog';
 import { AddToHeatCard } from './AddToHeatCard';
 
 /** Class buttons, the walk-in dialog and the put-in-a-heat card for one event, hosted by a page or a drawer. */
-export function WalkInPanel({ eventId: id }: { eventId: number }) {
+export function WalkInPanel({ eventId, showHeading = true }: { eventId: number; showHeading?: boolean }) {
   const { canRunEvent } = useRoles();
-  const { data: event, isLoading } = useAdminEventDetail(id);
+  const { data: event, isLoading } = useAdminEventDetail(eventId);
   const { data: racingClasses = [] } = useRacingClasses();
   const [classId, setClassId] = useState<number | null>(null);
   // Walk-ins just saved and waiting to be put in a heat, one per class, placed one at a time
@@ -27,13 +27,16 @@ export function WalkInPanel({ eventId: id }: { eventId: number }) {
 
   return (
     <div>
-      <div>
         <Card className="p-6">
-          <h1 className="mb-2 text-lg font-semibold">Add a walk-in</h1>
-          <p className="mb-4 text-sm text-muted-foreground">
-            For a driver who did not book through RaceHub. Choose the class they are racing, then pick the driver
-            or type a new name and enter their transponder.
-          </p>
+          {showHeading && (
+            <>
+              <h1 className="mb-2 text-lg font-semibold">Add a walk-in</h1>
+              <p className="mb-4 text-sm text-muted-foreground">
+                For a driver who did not book through RaceHub. Choose the class they are racing, then pick the driver
+                or type a new name and enter their transponder.
+              </p>
+            </>
+          )}
           {!canRunEvent ? (
             <p className="text-sm text-muted-foreground">Only an admin or race director can add a walk-in.</p>
           ) : isLoading ? (
@@ -54,7 +57,7 @@ export function WalkInPanel({ eventId: id }: { eventId: number }) {
           <div className="mt-4">
             <AddToHeatCard
               key={added[0].entryId}
-              eventId={id}
+              eventId={eventId}
               eventClassId={added[0].classId}
               entryId={added[0].entryId}
               classLabel={racingClassName(added[0].classId)}
@@ -62,10 +65,9 @@ export function WalkInPanel({ eventId: id }: { eventId: number }) {
             />
           </div>
         )}
-      </div>
       {classId !== null && (
         <AddWalkInEntryDialog
-          eventId={id}
+          eventId={eventId}
           classId={classId}
           open
           otherClasses={classes
