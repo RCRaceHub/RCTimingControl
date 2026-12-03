@@ -247,6 +247,11 @@ public class LapTimingService {
         if (snapshot.battlesChanged()) {
             liveTimingHub.broadcastBattles(raceId, snapshot.battles());
         }
+        if (publisher != null) {
+            publisher.publishEvent(new BattlesAdvancedEvent(raceId, snapshot.battles(),
+                    snapshot.rows().stream().anyMatch(row -> row.lapsCompleted() >= 1),
+                    raceClockService.runningSinceMs(raceId).isPresent()));
+        }
     }
 
     /**

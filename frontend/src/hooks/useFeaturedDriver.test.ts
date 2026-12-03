@@ -1,14 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { BattleGroup } from '@/lib/battles';
-import { LOWER_THIRD_HOLD_MS } from '@/pages/boards/lowerThird';
 import { useFeaturedDriver } from './useFeaturedDriver';
 
-let frame: { raceId: number; entryId: number } | null = null;
+type Frame = { raceId: number; entryId: number; source: 'director' | 'battle'; holdMs: number };
+let frame: Frame | null = null;
 vi.mock('@/hooks/race-control/useStomp', () => ({ useStomp: (topic: string | null) => ({ data: topic ? frame : null }) }));
 
-const car = (entryId: number, position: number) => ({ entryId, position, driverName: 'D', carNumber: null });
-const battle: BattleGroup[] = [{ cars: [car(8, 1), car(9, 2)], links: [], gainingFast: false }];
+const pick = (entryId: number, source: Frame['source']): Frame => ({ raceId: 3, entryId, source, holdMs: 8000 });
 
 describe('useFeaturedDriver', () => {
   beforeEach(() => {
@@ -17,40 +15,32 @@ describe('useFeaturedDriver', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('shows the car the race director sends, then hides it', () => {
-    const { result, rerender } = renderHook(() => useFeaturedDriver(3, 'both', [], true));
+  it('shows the car the server sends, then hides it after the time the frame names', () => {
+    const { result, rerender } = renderHook(() => useFeaturedDriver(3, 'both'));
     expect(result.current).toBeNull();
 
-    frame = { raceId: 3, entryId: 5 };
+    frame = pick(5, 'director');
     rerender();
     expect(result.current).toBe(5);
 
-    act(() => void vi.advanceTimersByTime(LOWER_THIRD_HOLD_MS + 1));
+    act(() => void vi.advanceTimersByTime(8001));
     expect(result.current).toBeNull();
   });
 
-  it('shows the leader of a battle for the top places when battles may trigger it', () => {
-    const { result } = renderHook(() => useFeaturedDriver(3, 'battle', battle, true));
-    expect(result.current).toBe(8);
+  it('shows a battle car when battles may trigger it', () => {
+    frame = pick(8, 'battle');
+    expect(renderHook(() => useFeaturedDriver(3, 'battle')).result.current).toBe(8);
   });
 
-  it('shows a battle that carries on once the director\'s pick has hidden', () => {
-    frame = { raceId: 3, entryId: 5 };
-    const { result } = renderHook(() => useFeaturedDriver(3, 'both', battle, true));
-    expect(result.current).toBe(5);
-
-    act(() => void vi.advanceTimersByTime(LOWER_THIRD_HOLD_MS + 1));
-    expect(result.current).toBe(8);
-  });
-
-  it('ignores battles in director-only mode and the director in battle-only mode', () => {
-    expect(renderHook(() => useFeaturedDriver(3, 'director', battle, true)).result.current).toBeNull();
-    frame = { raceId: 3, entryId: 5 };
-    expect(renderHook(() => useFeaturedDriver(3, 'battle', [], true)).result.current).toBeNull();
+  it('ignores battle picks in director-only mode and director picks in battle-only mode', () => {
+    frame = pick(8, 'battle');
+    expect(renderHook(() => useFeaturedDriver(3, 'director')).result.current).toBeNull();
+    frame = pick(5, 'director');
+    expect(renderHook(() => useFeaturedDriver(3, 'battle')).result.current).toBeNull();
   });
 
   it('shows nothing when switched off', () => {
-    frame = { raceId: 3, entryId: 5 };
-    expect(renderHook(() => useFeaturedDriver(3, 'off', battle, true)).result.current).toBeNull();
+    frame = pick(5, 'director');
+    expect(renderHook(() => useFeaturedDriver(3, 'off')).result.current).toBeNull();
   });
 });

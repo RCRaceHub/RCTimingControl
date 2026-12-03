@@ -72,12 +72,14 @@ public class LiveTimingHub {
 
     /**
      * Tells the streaming overlay to show a lower third for one car (#533): {@code /topic/race/{raceId}/featured} carries
-     * the entry id only, and the overlay already holds the name, car number, headshot and sponsors from the public
-     * board endpoints (which leave out a hidden name). Anonymous clients may subscribe, like the timing topic. A
-     * one-off message, not state: a client that misses it shows nothing. Sent at once, from a request thread.
+     * the entry id, where the pick came from and how long to show it, and the overlay already holds the name, car
+     * number, headshot and sponsors from the public board endpoints (which leave out a hidden name). Anonymous clients
+     * may subscribe, like the timing topic. A one-off message, not state: a client that misses it shows nothing. Sent
+     * at once, by {@link FeaturedDriverService}.
      */
-    public void broadcastFeaturedDriver(long raceId, long entryId) {
-        messagingTemplate.convertAndSend("/topic/race/" + raceId + "/featured", new FeaturedDriverDto(raceId, entryId));
+    public void broadcastFeaturedDriver(long raceId, long entryId, String source, long holdMs) {
+        messagingTemplate.convertAndSend("/topic/race/" + raceId + "/featured",
+                new FeaturedDriverDto(raceId, entryId, source, holdMs));
     }
 
     /**

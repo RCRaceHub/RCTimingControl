@@ -281,7 +281,7 @@ export default function OverlayBoard() {
   const battleShowing = showBattles && lapCounted && race?.status === 'RUNNING';
   // The chasing car's row, when battles are to show on the rows (#681)
   const battleRows = battleShowing && battleStyle !== 'panel' ? battleChasers(battleGroups) : undefined;
-  const featuredEntryId = useFeaturedDriver(raceId, lowerThird, battleGroups, lapCounted && race?.status === 'RUNNING');
+  const featuredEntryId = useFeaturedDriver(raceId, lowerThird);
   // Only the tower draws sectors, and only when asked, so no request is made otherwise
   const sectors = useSectors(showSectors && layout === 'tower' ? raceId : null);
   const media = useRaceMedia(lowerThird === 'off' && !showHeadshots && !showCarColours ? null : raceId);
