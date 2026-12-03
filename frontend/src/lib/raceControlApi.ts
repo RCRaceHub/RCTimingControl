@@ -524,6 +524,12 @@ export async function getEventSchedule(): Promise<EventScheduleDto[]> {
   return data;
 }
 
+/** The experimental switches that are on; open to anyone, for the spectator pages. */
+export async function getPublicExperiments(): Promise<{ on: string[] }> {
+  const { data } = await api.get<{ on: string[] }>('/api/v1/public/experimental');
+  return data;
+}
+
 // ── Decoder status ─────────────────────────────────────────────────────────
 
 export type ConnectionState = 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED';

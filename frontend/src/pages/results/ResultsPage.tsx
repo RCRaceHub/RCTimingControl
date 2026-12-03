@@ -7,6 +7,7 @@ import { Printer } from 'lucide-react';
 import { getEventSchedule } from '@/lib/raceControlApi';
 import { getFinalsBoard, getQualifyingBoard } from '@/lib/boardsApi';
 import { BOARD_POLL_MS, parseEventParam } from '@/pages/boards/boardFormat';
+import { FindMyName } from '@/components/FindMyName';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
 import { QrLink } from '@/components/QrLink';
 import PrivacyLink from '@/components/layout/PrivacyLink';
@@ -93,6 +94,7 @@ export default function ResultsPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Results</h1>
         {eventName && <p className="text-muted-foreground">{eventName}</p>}
+        <div className="print:hidden"><FindMyName /></div>
         <p className="text-xs text-muted-foreground print:hidden">Updates by itself as heats and finals finish.</p>
         <p className="hidden text-xs text-muted-foreground print:block">
           Printed {printedAt}. For the live results, scan the code.

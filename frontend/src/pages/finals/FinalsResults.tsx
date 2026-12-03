@@ -1,4 +1,6 @@
 // Each class's A, B and C finals, best first, shown on the Results page's Finals tab.
+import { useMyName } from '@/hooks/useMyName';
+import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { getFinalsBoard, type FinalLegs, type FinalsBoardClass, type FinalsBoardFinal } from '@/lib/boardsApi';
 import { fmtMs } from '@/lib/format';
@@ -13,6 +15,7 @@ const TH = 'px-3 py-2';
 
 /** The A final run in legs: points in each leg (a dropped leg struck through) and the total, lowest first. */
 function LegsTable({ legs }: { legs: FinalLegs }) {
+  const { matches } = useMyName();
   const legNumbers = Array.from({ length: legs.rows[0]?.legPoints.length ?? 0 }, (_, i) => i + 1);
   return (
     <>
@@ -28,7 +31,7 @@ function LegsTable({ legs }: { legs: FinalLegs }) {
         </thead>
         <tbody>
           {legs.rows.map((row) => (
-            <tr key={row.entryId} className="border-b last:border-0">
+            <tr key={row.entryId} className={cn('border-b last:border-0', matches(row.driverName) && 'bg-primary/15 font-semibold')}>
               <td className="px-3 py-2 font-semibold tabular-nums">{row.position}</td>
               <td className="px-3 py-2 tabular-nums">{row.carNumber ?? '—'}</td>
               <td className="px-3 py-2">{row.driverName}</td>
@@ -55,6 +58,7 @@ function LegsTable({ legs }: { legs: FinalLegs }) {
 }
 
 function ResultsTable({ final }: { final: FinalsBoardFinal }) {
+  const { matches } = useMyName();
   const hasPoints = final.results.some((r) => r.championshipPoints != null);
   return (
     <table className="w-full text-sm" aria-label={`Final ${final.letter}${final.finalsRound ? ` round ${final.finalsRound}` : ''}`}>
@@ -71,7 +75,7 @@ function ResultsTable({ final }: { final: FinalsBoardFinal }) {
       </thead>
       <tbody>
         {final.results.map((row) => (
-          <tr key={row.entryId} className="border-b last:border-0">
+          <tr key={row.entryId} className={cn('border-b last:border-0', matches(row.driverName) && 'bg-primary/15 font-semibold')}>
             <td className="px-3 py-2 font-semibold tabular-nums">{row.position}</td>
             <td className="px-3 py-2 tabular-nums">{row.carNumber ?? '—'}</td>
             <td className="px-3 py-2">{row.driverName}</td>

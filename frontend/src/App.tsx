@@ -77,6 +77,8 @@ const LiveRaceBoard = lazy(() => import('@/pages/boards/LiveRaceBoard'));
 const LiveTopBoard = lazy(() => import('@/pages/boards/LiveTopBoard'));
 const BoardViewPage = lazy(() => import('@/pages/boards/BoardViewPage'));
 
+import { PublicTabBar } from '@/components/PublicTabBar';
+
 function RootLayout() {
   // Times are shown to hundredths or thousandths of a second as the club chooses. The page waits for the answer
   // (a failed read counts as thousandths) so no screen draws its times twice. The choice read first keys the page; a
@@ -94,6 +96,7 @@ function RootLayout() {
           <Suspense key={String(firstChoice)} fallback={<PageLoading />}>
             <Outlet />
           </Suspense>
+          <PublicTabBar />
         </SetupGuard>
       </HelpProvider>
       <Toaster />

@@ -76,7 +76,16 @@ public class ExperimentalFeatures {
                             + "in one click. Who downloaded it is recorded in the audit log."),
             new ExperimentalFeature("menuGroups", "Admin menu in four groups",
                     "The admin menu is regrouped into Meeting, People, Setup and System, so every entry fits on a "
-                            + "laptop screen and race jobs are not mixed with system jobs."));
+                            + "laptop screen and race jobs are not mixed with system jobs."),
+            new ExperimentalFeature("phoneNav", "Phone tab bar on the public pages",
+                    "The schedule, results and standings pages get a tab bar along the bottom of a phone screen "
+                            + "to move between Schedule, Results and the live race."),
+            new ExperimentalFeature("findMyName", "Find my name on the public pages",
+                    "A spectator can type their name once on the schedule or results pages; it is kept on their "
+                            + "phone only and their rows are highlighted in every results list."),
+            new ExperimentalFeature("scheduleToday", "Schedule: today and upcoming first",
+                    "The public schedule lists today's and upcoming meetings first, soonest at the top, then past "
+                            + "meetings newest first, instead of one list by date."));
 
     private final List<ExperimentalFeature> features;
 

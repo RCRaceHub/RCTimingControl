@@ -1,4 +1,6 @@
 // The overall qualifying tables, shown on the Results page's Qualifying tab.
+import { useMyName } from '@/hooks/useMyName';
+import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { getQualifyingBoard, type QualifyingBoardTable } from '@/lib/boardsApi';
 import { fmtMs } from '@/lib/format';
@@ -7,6 +9,7 @@ import { publicQueryKeys } from '@/hooks/publicQueryKeys';
 import { RoundHeaderCells, RoundPlaceCells, roundCount } from '@/components/QualifyingRounds';
 
 function ClassTable({ table }: { table: QualifyingBoardTable }) {
+  const { matches } = useMyName();
   const byPoints = table.rows.some((r) => r.points !== null);
   const hasChampPoints = table.rows.some((r) => r.championshipPoints != null);
   const hasHeats = table.rows.some((r) => r.heat != null);
@@ -39,7 +42,7 @@ function ClassTable({ table }: { table: QualifyingBoardTable }) {
             </thead>
             <tbody>
               {table.rows.map((row) => (
-                <tr key={row.entryId} className="border-b last:border-0">
+                <tr key={row.entryId} className={cn('border-b last:border-0', matches(row.driverName) && 'bg-primary/15 font-semibold')}>
                   {hasHeats && <td className="px-3 py-2 tabular-nums">{row.heat}</td>}
                   <td className="px-3 py-2 font-semibold tabular-nums">{row.position}</td>
                   <td className="px-3 py-2 tabular-nums">{row.carNumber ?? '—'}</td>
