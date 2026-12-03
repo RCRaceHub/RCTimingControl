@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutations';
 import { getApiErrorMessage } from '@/lib/errors';
-import { cn } from '@/lib/utils';
 import type { PenaltyRequest } from '@/lib/raceControlApi';
 
 /** The reasons a referee can tap, each with the incident type it records. */
@@ -55,6 +54,10 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
   const [outcomeId, setOutcomeId] = useState('none');
   const [customSeconds, setCustomSeconds] = useState('');
   const [saving, setSaving] = useState(false);
+  // A press that lands before the next render must not send the report twice; a report whose incident went through
+  // but whose penalty failed is not raised a second time on retry
+  const busy = useRef(false);
+  const incidentRecorded = useRef(false);
 
   const driver = drivers.find((d) => d.entryId === entryId);
   const customValue = Number(customSeconds);
@@ -66,31 +69,36 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
   const canRecord = entryId > 0 && reason !== null && !needsNote && !customInvalid && !saving;
 
   async function record() {
-    if (!reason || entryId <= 0) return;
+    if (!reason || entryId <= 0 || busy.current) return;
+    busy.current = true;
     const text = reason.label === 'Other' ? note.trim() : note.trim() ? `${reason.label}: ${note.trim()}` : reason.label;
     setSaving(true);
     try {
-      await mutations.incident.mutateAsync({ entryId, incidentType: reason.incidentType, description: text });
-    } catch (e) {
-      toast.error(getApiErrorMessage(e, 'The incident report could not be raised. Try again.'));
-      setSaving(false);
-      return;
-    }
-    if (penalty) {
-      try {
-        await mutations.penalty.mutateAsync({ entryId, ...penalty, reason: text });
-      } catch (e) {
-        toast.error(`The report was recorded but the penalty was not: ${getApiErrorMessage(e, 'try again from the penalty button.')}`);
-        setSaving(false);
-        onOpenChange(false);
-        return;
+      if (!incidentRecorded.current) {
+        try {
+          await mutations.incident.mutateAsync({ entryId, incidentType: reason.incidentType, description: text });
+          incidentRecorded.current = true;
+        } catch (e) {
+          toast.error(getApiErrorMessage(e, 'The incident report could not be raised. Try again.'));
+          return;
+        }
       }
+      if (penalty) {
+        try {
+          await mutations.penalty.mutateAsync({ entryId, ...penalty, reason: text });
+        } catch (e) {
+          toast.error(`The report is recorded but the penalty was not: ${getApiErrorMessage(e, 'press Record again to retry the penalty.')}`);
+          return;
+        }
+      }
+      toast.success(penalty
+        ? `Recorded and penalty applied${raceFinished ? '; the result will be recalculated' : ''}`
+        : 'Incident report raised');
+      onOpenChange(false);
+    } finally {
+      busy.current = false;
+      setSaving(false);
     }
-    toast.success(penalty
-      ? `Recorded and penalty applied${raceFinished ? '; the result will be recalculated' : ''}`
-      : 'Incident report raised');
-    setSaving(false);
-    onOpenChange(false);
   }
 
   return (
@@ -101,7 +109,7 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          {!defaultEntryId && (
+          {defaultEntryId === undefined && (
             <div className="space-y-2">
               <Label>Driver</Label>
               <div className="flex flex-wrap gap-2">
@@ -166,7 +174,7 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
               </Button>
             </div>
             {outcomeId === 'custom' && (
-              <div className={cn('flex items-center gap-2')}>
+              <div className="flex items-center gap-2">
                 <Input
                   type="number"
                   min={1}
@@ -182,7 +190,7 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button type="button" disabled={!canRecord} variant={penalty ? 'destructive' : 'default'} onClick={() => void record()}>

@@ -968,6 +968,7 @@ function CockpitView() {
       />
       {reportDialog && canControlRace && selectedRace && (
         <ReportDialog
+          key={selectedRace.raceId}
           open={reportEntryId !== null}
           onOpenChange={(open) => { if (!open) setReportEntryId(null); }}
           raceId={selectedRace.raceId}
