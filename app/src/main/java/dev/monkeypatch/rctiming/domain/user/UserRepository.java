@@ -3,13 +3,11 @@ package dev.monkeypatch.rctiming.domain.user;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.UsersRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -64,11 +62,6 @@ public class UserRepository extends JooqRepository<User, UsersRecord> {
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(USERS.CREATED_AT);
-    }
-
-    @Override
     protected User toEntity(UsersRecord r) {
         User u = MAPPER.toEntity(r);
         u.setRoles(rolesOf(r.getId()));
@@ -85,15 +78,5 @@ public class UserRepository extends JooqRepository<User, UsersRecord> {
     @Override
     protected void toRecord(User u, UsersRecord r) {
         MAPPER.toRecord(u, r);
-    }
-
-    @Override
-    protected Long idOf(User u) {
-        return u.getId();
-    }
-
-    @Override
-    protected void setId(User u, Long id) {
-        u.setId(id);
     }
 }

@@ -65,7 +65,7 @@ DELETE /auth/refresh
 
 All admin endpoints require a staff role: `ADMIN`, `RACE_DIRECTOR`, or `REFEREE`.
 
-Reading is open to every official. **Changing** club config, tracks, racing classes, race formats, event classes, events and championships (every `POST`, `PUT`, `PATCH` and `DELETE` on those) needs `ADMIN`, and answers **403** to a race director or referee. Championship **exclusions** are the exception: any official may add or remove one, because a referee records a disqualification. That flow is to be revisited after user testing. The one exception is `POST /admin/events/{id}/transition` (publish, open, close entries, start, complete; an event linked to RaceHub may also go from `DRAFT` straight to `IN_PROGRESS`, and `GET /admin/events/{id}` lists the moves allowed as `allowedTransitions`), which a `RACE_DIRECTOR` may also call, as may generating rounds and seeding finals.
+Reading is open to every official. **Changing** club config, tracks, racing classes, race formats, event classes, events and championships (every `POST`, `PUT`, `PATCH` and `DELETE` on those) needs `ADMIN`, and answers **403** to a race director or referee. A championship's (or one of its classes') best-X-from-Y rule must give both numbers or neither, and X may not exceed Y, or the call answers **400**. Championship **exclusions** are the exception: any official may add or remove one, because a referee records a disqualification. That flow is to be revisited after user testing. The one exception is `POST /admin/events/{id}/transition` (publish, open, close entries, start, complete; an event linked to RaceHub may also go from `DRAFT` straight to `IN_PROGRESS`, and `GET /admin/events/{id}` lists the moves allowed as `allowedTransitions`), which a `RACE_DIRECTOR` may also call, as may generating rounds and seeding finals.
 
 ### Get club profile
 
@@ -255,6 +255,8 @@ PUT    /admin/formats/{id}
 DELETE /admin/formats/{id}     # 204
 ```
 
+The server checks a format's numbers on every save from a client (create, update, an event class's overrides and the day plan's class formats) and answers **400** with the setting and its range when one is out of range: race, heat and final lengths 1 to 1440 minutes (a Shikabane heat may have 0 minutes when it ends after laps), stagger interval 0 to 600 seconds, Bump Up grid size 1 to 64 and bump places 0 to the grid size, Shikabane mains 0 to 26 with a main grid size of 1 to 64, plus the finals and legs limits. Formats already saved still load.
+
 The `config` field is type-discriminated by `type`. Three format types are supported:
 
 **Timed race** (`TIMED`):
@@ -303,6 +305,23 @@ The `config` field is type-discriminated by `type`. Three format types are suppo
 ```
 
 ---
+
+### Defaults for a new format
+
+```http
+GET /admin/formats/defaults
+```
+
+Any official. Returns one config for each format type (`TIMED`, `POINTS_FINALS`, `BUMP_UP`, `SHIKABANE`) with the settings a new format of that type starts with. Each can be saved as it stands; the admin forms and the setup wizard start from these.
+
+Two more reads give a client the numbers other forms start from (any official):
+
+```http
+GET /admin/day-plan-defaults
+GET /admin/events/{id}/round-defaults
+```
+
+`day-plan-defaults` answers `{ gapSeconds, spans: [{ type, windowMinutes }] }`, what a new day-planner span starts with. `round-defaults` answers the numbers to start the round generator from, in the shape of the `generate-rounds` body: `practiceRoundsCount`, `qualifyingRoundsCount` (the most qualifying heats any class's format asks for, else 3), `maxCarsPerHeat`, `minCarsPerHeat` and, for each class, `finalsCount` and `staggerIntervalSeconds` from its format. 404 for an unknown event. They are suggestions: generating checks what it is given.
 
 ### Export format config
 
@@ -809,6 +828,8 @@ GET  /race-control/event/{eventId}/results            (any signed-in official)
 GET  /race-control/race/{raceId}/result               (any signed-in official)
 ```
 
+`POST /race-control/race/{raceId}/move-later` with `{ "afterRaceId": 12, "restartFirst": false }` (race director or admin) runs a pending race straight after a later pending race of the event (**204**). With `restartFirst` true a race on the grid, running or stopped is restarted from scratch in the same step, after every check has passed, so a refused move discards nothing. With `restartFirst` true a race on the grid, running or stopped is restarted from scratch in the same step, after every check has passed, so a refused move discards nothing. **404** for an unknown race; **409** if either race has been called or started, the target is not later in the run order, the race is a bump-up final, the move would pass a race of the same class that must stay after it (a later round, or another final), or it would leave its day plan span. It sets each race's run rank, like `move-final`, and is audit-logged as `HEAT_MOVED_LATER`.
+
 `run-order` lists the event's races in running order with their status, which is how race control and the Referee View pick a race. `qualifying` is each class's overall qualifying table, the order its finals are seeded from. `final-legs` is the combined result of each class's A final that is run in legs (best legs added, lowest wins), empty when no class has legs. `final-rounds` is the combined result of each class that runs its finals in rounds (`eventClassId`, `className`, `rounds`, `roundsCounted`, `scoredRounds`, `complete` and `rows` shaped as for `final-legs`), empty when none does. `results` and `race/{raceId}/result` return finished races with the real driver names and each driver's starting grid position, for the heat result, round summary, final results and meeting pack printouts; **404** for an unknown event, or a race with no stored result.
 
 `finals-lineup` has one item per class: `{ "eventClassId", "className", "qualifyingComplete", "calculated", "started", "defaultCarsPerFinal", "finals": [ { "raceId", "letter", "status", "bumpSlots", "editable", "drivers": [ { "entryId", "driverName", "gridPosition", "carNumber", "qualifyingPosition" } ] } ] }`. `qualifyingComplete` says every qualifying heat is finished (not all abandoned), `started` says a final has left PENDING and the line-ups are locked, and `defaultCarsPerFinal` is the largest qualifying heat.
@@ -820,6 +841,9 @@ POST /race-control/race/{raceId}/finals/swap
 POST /race-control/race/{raceId}/move-entry
 POST /race-control/race/{raceId}/add-entry
 POST /race-control/race/{raceId}/marshal-adjustment
+POST /race-control/race/{raceId}/manual-passing
+POST /race-control/race/{raceId}/manual-passing/undo
+GET  /race-control/race/{raceId}/manual-passings
 POST /race-control/race/{raceId}/skip-to
 POST /race-control/race/{raceId}/featured-driver
 ```
@@ -831,6 +855,7 @@ POST /race-control/race/{raceId}/featured-driver
 - `move-entry` takes `{ "entryId", "targetRaceId", "allRounds": false }` and moves a driver out of the pending heat in the path into another pending heat of the same class, in the same round or, with `allRounds`, in every practice and qualifying round where both heats are still pending. The driver keeps their car number. **400** if the heats are the same, in different classes or events, are finals, or (without `allRounds`) are in different rounds; **409** if either heat has been called or started.
 - `add-entry` takes `{ "entryId", "allRounds": false }` and puts an entry that is in no heat yet, such as a walk-in added after the run order was generated, at the back of the pending heat in the path. With `allRounds` it is also added to the same heat in every other practice and qualifying round where that heat is still pending (rounds already run are skipped). The entry takes the next free car number in the heat, the same number in every round where it is free, and nobody else is renumbered. **400** if the heat is a final, or the entry is withdrawn or not of the heat's class; **404** for an unknown heat or entry; **409** if the heat has been called or started, or the entry is already in a heat of the round. Admin or race director. Audited as `ENTRY_ADDED_TO_HEAT`.
 - `marshal-adjustment` takes `{ "entryId", "transponderNumber", "lapDelta": 1 }` (`1` or `-1`) and adds or takes off a lap by hand; positions are recalculated, or a finished race's result is rebuilt. **400** for any other delta. It answers **200** with no body, and is recorded as a marshal adjustment (who, and the race's state at the time) rather than in the audit log.
+- `manual-passing` takes `{ "entryId" }` and counts a lap for that car by hand (#956), stamped with the server clock; race director or admin. It answers **200** `{ "tapId", "entryId", "carNumber", "driver", "outcome", "undone", "atMs", "lapsAfter" }`. `outcome` is `COUNTED`, `DUPLICATE` (the car's decoder passing, or an earlier tap, was less than the club's duplicate window ago: nothing changes) or `ALREADY_FLAGGED`. **404** if the race or car is not found, **409** if the race is not running. Audited as `MANUAL_LAP_COUNTED`. `manual-passing/undo` (no body) takes back the latest counted tap and answers it with `undone` true; **409** if there is none, the car has since had another passing, or the finish has been asked for; audited as `MANUAL_LAP_UNDONE`. `GET manual-passings` lists the race's taps, newest last. A hand lap counts for laps and position, not for best, last or average lap.
 - `skip-to` takes `{ "targetRaceId" }`, checks the target is in the same event and answers `{ "eventId", "activeRaceId" }`. It changes nothing on the server and writes no audit row; the client keeps the active-race pointer. **404** if either race is missing, **400** if the target is in another event.
 - `featured-driver` takes `{ "entryId" }` and sends it on `/topic/race/{raceId}/featured` as `{ "raceId", "entryId" }`, so the streaming overlay shows that driver's lower third (#533). Race director or admin. **204**; it changes no data and writes no audit row. **404** if the race is missing or the entry is not in it. Anonymous clients may subscribe to the topic; it carries the entry id only.
 

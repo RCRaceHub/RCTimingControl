@@ -128,7 +128,8 @@ public class FinalLegsService {
             runs.add(legRuns);
         }
         int legsCounted = raceFormatService.legsCounted(eventClass);
-        List<FinalLegScoring.Standing> standings = FinalLegScoring.rank(runs, drivers, legsCounted);
+        List<FinalLegScoring.Standing> standings = FinalLegScoring.rank(runs, drivers, legsCounted,
+                raceFormatService.winnerScoresZeroInLegs(eventClass));
         List<FinalLegsDto.Row> rows = new ArrayList<>();
         for (int i = 0; i < standings.size(); i++) {
             FinalLegScoring.Standing s = standings.get(i);

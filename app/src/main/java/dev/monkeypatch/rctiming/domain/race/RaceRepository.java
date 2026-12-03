@@ -152,14 +152,4 @@ public class RaceRepository extends JooqRepository<Race, RacesRecord> {
     protected void toRecord(Race race, RacesRecord r) {
         MAPPER.toRecord(race, r);
     }
-
-    @Override
-    protected Long idOf(Race race) {
-        return race.getId();
-    }
-
-    @Override
-    protected void setId(Race race, Long id) {
-        race.setId(id);
-    }
 }

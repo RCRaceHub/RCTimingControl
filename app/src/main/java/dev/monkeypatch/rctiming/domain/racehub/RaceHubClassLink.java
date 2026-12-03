@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.racehub;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -10,7 +11,7 @@ import java.time.Instant;
  * {@code <source>:<id>} for another system. An import places a row in the event's class for that racing class, so
  * a club maps RaceHub's "2WD Buggy" once instead of at every meeting.
  */
-public class RaceHubClassLink implements CreatedAt, UpdatedAt {
+public class RaceHubClassLink implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String classKey;

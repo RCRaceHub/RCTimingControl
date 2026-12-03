@@ -61,14 +61,4 @@ public class DayClassGroupRepository extends JooqRepository<DayClassGroup, DayCl
     protected void toRecord(DayClassGroup group, DayClassGroupsRecord r) {
         MAPPER.toRecord(group, r);
     }
-
-    @Override
-    protected Long idOf(DayClassGroup group) {
-        return group.getId();
-    }
-
-    @Override
-    protected void setId(DayClassGroup group, Long id) {
-        group.setId(id);
-    }
 }

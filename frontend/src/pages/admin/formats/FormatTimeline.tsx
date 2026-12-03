@@ -5,7 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { RaceFormatConfig } from '@/lib/adminApi';
-import { FormatConfigFields, defaultConfigFor, hasClassSettings } from './FormatConfigFields';
+import { FormatConfigFields, hasClassSettings } from './FormatConfigFields';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import type { FormatPart } from './FormatConfigFields';
 import { partSummary } from './partSummary';
 
@@ -38,6 +39,7 @@ interface Props {
  * the parent form, which saves everything with one button.
  */
 export function FormatTimeline({ value, onChange }: Props) {
+  const { defaultConfigFor, ready } = useFormatDefaults();
   const [selected, setSelected] = useState<FormatPart>('qualifying');
   const parts: FormatPart[] = hasClassSettings(value.type) ? ['qualifying', 'finals', 'class'] : ['qualifying', 'finals'];
   // A type with no class block can leave the class block selected
@@ -60,7 +62,8 @@ export function FormatTimeline({ value, onChange }: Props) {
     <div className="space-y-3">
       <div className="space-y-1.5">
         <Label htmlFor={typeId}>Format Type</Label>
-        <Select value={value.type} onValueChange={t => onChange(defaultConfigFor(t as RaceFormatConfig['type']))}>
+        <Select value={value.type} disabled={!ready}
+                onValueChange={t => { const fresh = defaultConfigFor(t as RaceFormatConfig['type']); if (fresh) onChange(fresh); }}>
           <SelectTrigger id={typeId}><SelectValue /></SelectTrigger>
           <SelectContent>
             {(Object.keys(TYPE_NAMES) as RaceFormatConfig['type'][]).map(t => (

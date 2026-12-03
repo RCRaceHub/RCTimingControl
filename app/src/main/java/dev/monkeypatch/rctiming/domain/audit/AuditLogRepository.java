@@ -48,14 +48,4 @@ public class AuditLogRepository extends JooqRepository<AuditEntry, AuditLogRecor
     protected void toRecord(AuditEntry e, AuditLogRecord r) {
         MAPPER.toRecord(e, r);
     }
-
-    @Override
-    protected Long idOf(AuditEntry e) {
-        return e.getId();
-    }
-
-    @Override
-    protected void setId(AuditEntry e, Long id) {
-        e.setId(id);
-    }
 }

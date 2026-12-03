@@ -154,6 +154,7 @@ public class LapTimingService {
             LiveRaceState state = new LiveRaceState(battleSettings());
             state.setSharedPlacesOnTies(sharedPlacesOnTies());
             state.setStalledAfterLaps(stalledAfterLaps);
+            state.setManualDuplicateWindowMs(manualDuplicateWindowMs());
             loadEntryNames(id, state);
             state.putMinLaps(lapThresholdQuery.minimumLapsForRace(id));
             state.putStartOffsets(startOffsets(id));
@@ -180,6 +181,12 @@ public class LapTimingService {
         return clubProfileService != null && clubProfileService.liveTimingSettings().truncateToHundredths();
     }
 
+    /** The club's duplicate window for hand taps (#956), read once as a race's state is made. */
+    private long manualDuplicateWindowMs() {
+        return clubProfileService == null ? LiveTimingSettings.defaults().manualDuplicateWindowMs()
+                : clubProfileService.liveTimingSettings().manualDuplicateWindowMs();
+    }
+
     /** The club's battle thresholds, read once as a race's state is made so a passing never queries for them. */
     private BattleTracker.Settings battleSettings() {
         return clubProfileService == null ? BattleTracker.Settings.defaults()
@@ -198,6 +205,7 @@ public class LapTimingService {
         states.values().forEach(state -> {
             state.setBattleSettings(settings);
             state.setSharedPlacesOnTies(event.settings().truncateToHundredths());
+            state.setManualDuplicateWindowMs(event.settings().manualDuplicateWindowMs());
         });
     }
 
@@ -517,6 +525,54 @@ public class LapTimingService {
             }
         }
         return offsets;
+    }
+
+    /**
+     * Counts a lap for a car by hand (#956) and rebroadcasts positions, as a decoder passing would: it starts a
+     * rolling start's clock, can be the lap that takes the flag, and can end the race when every car has flagged.
+     * The tap is stamped with the server clock. Must run on the timing thread ({@code ManualLapService} sees to it),
+     * so it is handled in order with the decoder's passings.
+     *
+     * @param nowMicros the tap's time in UTC microseconds
+     * @return what became of the tap; empty if the race has been released
+     */
+    public Optional<LiveRaceState.ManualTap> countManualLap(long raceId, long entryId, long nowMicros) {
+        if (released.contains(raceId)) {
+            return Optional.empty();
+        }
+        LiveRaceState state = stateFor(raceId);
+        if (!state.hasRaceStart()) {
+            raceClockService.startOf(raceId).ifPresent(start -> state.putRaceStart(start.startedAtMs(), start.rolling()));
+        }
+        raceClockService.onFirstPassing(raceId);
+        // A rolling start's clock may have just started: take its start for the first tap's lap time
+        raceClockService.startOf(raceId).ifPresent(start -> state.putRaceStart(start.startedAtMs(), start.rolling()));
+        LiveRaceState.ManualTap tap = state.applyManualPassing(entryId, nowMicros / 1000L,
+                nowMicros / 1000L, windowEnded(raceId, state, entryId));
+        broadcastTiming(raceId, state);
+        if (allWindowsEnded(raceId, state) && state.takeFinishRequest()) {
+            publisher.publishEvent(new AllCarsFlaggedEvent(raceId));
+        }
+        return Optional.of(tap);
+    }
+
+    /** Whether the entry is in the race, for a hand tap: the state loads the race's entries. */
+    public boolean hasEntry(long raceId, long entryId) {
+        return stateFor(raceId).hasEntry(entryId);
+    }
+
+    /** Takes back the latest counted hand tap of a race (the one numbered {@code expectedTapId}, if given) and rebroadcasts positions; empty when it cannot be taken back. */
+    public Optional<LiveRaceState.ManualTap> undoManualLap(long raceId, Long expectedTapId) {
+        return peek(raceId).flatMap(state -> {
+            Optional<LiveRaceState.ManualTap> undone = state.undoLastManual(expectedTapId);
+            undone.ifPresent(t -> broadcastTiming(raceId, state));
+            return undone;
+        });
+    }
+
+    /** The hand taps made in a race so far; empty for a race with no live timing. */
+    public List<LiveRaceState.ManualTap> manualTapsOf(long raceId) {
+        return peek(raceId).map(LiveRaceState::manualTaps).orElse(List.of());
     }
 
     /**

@@ -16,6 +16,7 @@ Within a heat or final, drivers are ordered by:
 Ties on laps and total time keep the timed order. Corrections are applied before the result is stored:
 
 - A **lap penalty** (referee) or a marshal lap adjustment takes laps off (or adds them).
+- A **split lap** adds one lap (see "Splitting a missed lap" below).
 - A **time penalty** adds its seconds to the driver's total time, so it only changes the order between drivers on
   the same number of laps. Live timing adds it as soon as the referee gives it (to the order, the gaps and the
   total), so the order on screen is already the order the result will have.
@@ -105,11 +106,69 @@ formats score as above. They follow the BRCA 1/10 off-road rules.
 Example, best 2 of 4 counting: Ann scores 1, 3, 5, 6 and Bob 2, 2, 4, 7. Both total 4 from their best two. Ann's best
 round (1) beats Bob's (2), so Ann is ahead, whatever their laps.
 
+### Counting laps by hand
+
+When a decoder fails, or one car has no working transponder, a race director or admin can count laps by hand from the
+heat's **Hand count** button in race control, which opens a page with a big button for each car. Tap a car as it
+crosses the line. It works for a whole heat with no decoder, and for a few cars in a timed heat; there is no per-car
+switch.
+
+- A hand lap counts for **laps and position**, with the time of the tap. It does **not** count for best lap, last lap
+  or average lap, because a tap is not accurate enough, and neither does the lap after it, which starts at the tap.
+- A tap within the **hand tap duplicate window** (3 seconds by default, set with the live timing settings; 0 turns it
+  off) of that car's decoder passing, or of an earlier tap on it, is ignored and the button says so. A decoder passing
+  that arrives just after a tap is the same crossing and is not counted again.
+- **Undo last tap** takes back the latest counted tap, until the car has another passing. It cannot take back the tap that finished the heat; use a marshal lap
+  adjustment for that. Every tap and undo is
+  recorded in the audit log.
+
+### Splitting a missed lap
+
+When the decoder misses a car at the line, the car's next lap is about twice as long as usual and the heat is one
+lap short. On a finished heat a race director or admin can **split** that long lap in two from **Review laps** (see
+the [walkthrough](walkthroughs/13-split-a-lap.md)).
+
+- The timed result is never edited. A split is saved as a correction (who, when, which lap, where, and a reason), and
+  the stored result is worked out again from the timed result and every correction, as it is for a marshal lap or a
+  penalty.
+- The car gets **one more lap**. Its **total time does not change**, so the order between cars changes only because of
+  the extra lap, exactly as with a marshal "add a lap".
+- The two new laps are **estimates**: they are marked as such and do not count for **best lap**, because the
+  crossing time was not recorded. The car's average follows from its total time and its new lap count.
+- Championship points, the round's points and the results sent to RaceHub are worked out again from the corrected
+  result.
+- **Suggestions.** A lap is flagged when it is between 1.75 and 2.35 times the car's own median lap, unless at least
+  half of the other cars were also slow on that lap (a crash or caution slows everyone). The suggested split is the
+  middle of the lap; the official can move it. A car with fewer than three timed laps is never flagged.
+- **Which heats.** Only a finished heat of the round being run. Once a later round of the event has started, earlier
+  rounds are locked because the later grids were seeded from them; an admin can unlock one on purpose. As after any
+  correction, heats of the later round that have not started are set up again from the corrected result, and started
+  ones are left alone. If a marshal already added a lap to the car after the finish, the split screen warns that
+  splitting the same missed crossing would count it twice. A lap can be split once, and restarting a heat removes its splits.
+
 ### Did not start (DNS)
 
 A race director or admin can mark a car **DNS** in a heat from race control: the Grid Called panel's **Did not start** column, live timing for a car with no laps, or the finished result. The car is listed last in the heat with no laps, no time and a **DNS** label (race control, the public results page, the boards, the finals page and the heat printout), and a driver can only be marked while they have completed no lap, so a car that ran and then went missing is a DNF and keeps its laps instead. Marking works on a finished heat as well: the result is worked out again and sent to RaceHub again. **Undo DNS** takes the mark back.
 
 In a low-points qualifying class the DNS car scores as a driver who did not run: under the BRCA rules every registered entry in the class plus one, otherwise last place in the round. In a points-for-place class it takes last place. In a championship a DNS in a round that the driver was on the grid for scores 0 and counts towards Y, as above. **Automatic DNS:** in a qualifying heat, a car on the grid that the decoder never saw cross the line, and that a marshal has credited no lap to, is marked DNS when the heat finishes, with no one pressing anything. A car that crossed the line at all keeps its row, so one that started and broke down is not a DNS. Nothing is marked if the decoder saw no car at all in the heat (it was probably off), and finals never mark a car automatically, since a final's grid holds drivers who bumped up to the final above. A withdrawn entry is left out. If a car that did race was marked automatically (for example its transponder was not read), **Undo DNS** on the finished result records that it started and takes the DNS label off; its row then reads 0 laps like any car the decoder missed, and a marshal adjustment can credit its laps. A heat that was abandoned, or where no timed car completed a lap, never marks a car automatically. The mark stays on a car when the heat is restarted. Results sent to RaceHub carry a DNS car as a row with no laps and no time (the export has no separate DNS marker), and live timing shows the car's laps until the result is stored. Each mark and each undo is written to the audit log.
+
+### Winner scores 0 (ROAR, EFRA and BRCA Qual-Points)
+
+A Points Finals format has two switches, both off by default so existing formats score as above. **Qualifying winner
+scores 0** gives the top place in a round 0 points and the second place 2, then 3, 4 and so on, as ROAR 14.3.6 and BRCA
+15.25 say (a driver who did not run still scores every entry plus one under the BRCA qualifying switch). **A final leg
+winner scores 0** does the same in each leg of an A final run in legs, which is the ROAR triple A main; BRCA legs stay 1,
+2, 3 (rule 18.3). Counting rounds, tie-breaks and drops work as before; only the winner's points change. A system sets
+both switches.
+
+**Winner of the first two legs sits out the third** (ROAR 14.3.7 and 8.8.6) is a third switch on the same formats and
+systems, off unless a system turns it on (the built-in ROAR electric system does). When the second A final leg finishes,
+a driver who won both leg 1 and leg 2 is taken off leg 3's grid, and scores the did-not-run points for it (one more than
+the number of drivers, as for any leg a driver did not run). It only acts while leg 3 has not been called, and a leg
+with no stored result (abandoned) never triggers it. The change is written to the audit log as `A_FINAL_LEG_SIT_OUT`.
+
+Example (ROAR, best 2 of 3 rounds): Ann 1st, 3rd, 2nd scores 0, 3, 2, so her best two are 0 + 2 = 2; Bob 2nd, 1st, 5th
+scores 2, 0, 5 and also 2. The tie goes to the best single round, which is Ann's and Bob's 0, then to laps and time.
 
 ### Maximum race window
 
@@ -124,7 +183,9 @@ last lap timeout, carries no mark. 0 means no window; the track's max last lap w
 
 ### A final in legs
 
-A Points Finals format can run a final as several legs (BRCA: 3). The event's **Finals in legs** setting (race control's
+A Points Finals or Bump Up format can run a final as several legs (BRCA: 3, ROAR: 3, EFRA: 3, Reedy open: 2). A Bump Up
+format fills the bump-ups into the final's first leg, and the later legs copy that grid (see
+[Race types](race-types.md#a-final-in-legs)). The event's **Finals in legs** setting (race control's
 status bar; `GET/PUT /api/v1/race-control/events/{eventId}/final-legs-scope`) says which finals: **the A final only**
 (the default, as at nationals) or **every final**. It is read when the rounds are generated, so choose it first; finals
 that already exist keep their legs. A final that is not in legs is a single race. The round generator makes one race for
@@ -143,6 +204,9 @@ Championship points use the combined order (see section 5): each final in legs i
 finished, and the A final's winner earns the A-final bonus. The public results board shows the combined order while the A final's last finished leg is the race on show, and the finals printouts always show it, with each leg's points and the legs that count.
 
 ### Finals in rounds
+
+A Bump Up class can run its A final in legs (see [Race types](race-types.md#a-final-in-legs)): the lower finals run
+once, the bump-ups settle into the A grid, then the A runs its legs, scored as the legs of a Points Finals A final are.
 
 A Bump Up class can run its finals in several rounds (see [Race types](race-types.md#rounds-of-finals)). Each round
 gives one order for the whole class: the A final's order, then the B final's without the drivers who bumped up, and so
@@ -238,7 +302,7 @@ A championship links events (each event is a round) and scores each driver per c
 | Category splits | Category tags such as Junior, Vet or F-Grade (set per driver on the Competitors page) that the championship gives their own tables, in addition to the class and overall tables. Each split repeats every table for the drivers who hold the tag, with the points they earned, ranked again among themselves, so a junior who is 3rd overall is 3rd in the combined table and 1st in the Junior table. Splits use the same points, best X from Y, exclusions and countback as the main tables; a driver who holds several tags appears in each. Chosen per championship on its Config tab. They are left out of the results sent to RaceHub and do not affect seeding. |
 | Overall table | When switched on, the standings also have an **Overall** table that ranks every driver of every scoring class together on championship points, so a win in either class scores the same. A driver's round is their best result in any class at that event, their best X rounds count by the championship's own rule (a class override does not apply), and the bonuses they won in any class are added. It is left out of the results sent to RaceHub. |
 | Classes | Only the classes added to the championship score. A championship with no classes added yet scores every class that has results. |
-| Best X from Y | A driver's best X rounds count and the rest are dropped; a driver with X rounds or fewer keeps them all, so a round not raced costs nothing beyond the points it would have scored. Can be set per class; an empty X falls back to the championship's. With no X every round counts. Y is kept for display and does not change the result. A DNS or excluded round is an ordinary round here, worth 0, so it is dropped first. |
+| Best X from Y | A driver's best X rounds count and the rest are dropped; a driver with X rounds or fewer keeps them all, so a round not raced costs nothing beyond the points it would have scored. Can be set per class; an empty X falls back to the championship's. With no X every round counts. X and Y are set together and X can't be above Y (the server refuses it). Y is kept for display and does not change the result. A DNS or excluded round is an ordinary round here, worth 0, so it is dropped first. |
 | TQ bonus points | Extra points to the driver who topped qualifying in the class at a round |
 | A-final winner bonus points | Extra points to whoever won the A final in the class at a round |
 | Exclusions | An official can exclude a driver from a round: that round is worth nothing, bonuses included |
@@ -287,13 +351,13 @@ a race or championship system, edit or delete a custom one, clone any system, ex
 new system. The same operations are available under `/api/v1/admin/scoring-systems`. Race directors and referees can read
 and export them through the API.
 
-Four are built in and locked, a *Club default* and *BRCA 1/10 off-road* of each kind; clone one to change it. The BRCA
+Eight are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship), and *EFRA electric (from spec)* (race) and *EFRA GP (series scale from spec)* (championship); clone one to change it. The EFRA final legs follow EFRA Handbook 2026 Appendix 3 (10.3 to 10.5); the EFRA qualifying and series scale come from the club's own spec, and the names say so. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
 championship system holds the published BRCA points: 130 for 1st, 129 for 2nd and so on down to 1 (130th place and
 beyond score 1), one extra point for the TQ, and the best 4 of 6 rounds counting (2026 BRCA 1/10th Electric Off-Road
 Rules, rules 5.2 and 18.2). Those are the National Championship values, so applying it to a regional championship needs
 the best X changed (regional series count the best 3 of their rounds), and the TQ point applies only at National and
 Regional events. Where each built-in value comes from is in `docs/scoring-references.md` in the repository. Each system
-is JSON with a `type`: `CLASSIC` or `BRCA` for races, `PLACE_POINTS` for championships. A file carries only numbers and
+is JSON with a `type`: `CLASSIC`, `BRCA`, `ROAR` or `EFRA` for races, `PLACE_POINTS` for championships. A file carries only numbers and
 switches, never logic, so a genuinely new kind of rule is a new `type` in the app. Values are range-checked on save and
 import, and every change is audited.
 
@@ -309,7 +373,9 @@ imported (the Scoring Systems page uses the file's name). A race system:
   "finalLegs": 3,
   "legsCounted": 2,
   "carsPerFinal": 10,
-  "fillTopFirst": true
+  "fillTopFirst": true,
+  "winnerScoresZeroInQualifying": true,
+  "winnerScoresZeroInLegs": false
 }
 ```
 
@@ -342,7 +408,9 @@ formats that name it; the numbers on the formats page are those of the last save
 system's current values. Exporting a format leaves the system out of the file (the scoring options in it are already the
 system's values), so a file imports the same on any club's machine. A system a format uses cannot be deleted. The
 scoring itself is unchanged: the same settings are read as before, so formats saved earlier score exactly as they did.
-Bump Up and Timed formats do not use systems yet.
+A Bump Up format has the same picker. It takes best heats count, tied places, BRCA qualifying, the two winner-scores-0
+switches, A final legs and legs counted; its grid size and bump spots stay its own, and the race window, cars per final
+and fill A first do not apply to it. Timed formats do not use systems yet.
 
 **On printouts.** The officials' results printouts (round summary, final results, meeting pack) say "Scored under
 <system name>" at the top of each class whose format was set from a scoring system. A class whose format was set by hand,
@@ -353,6 +421,23 @@ copies the rounds scoring (best X from Y), the TQ and A final bonuses, the overa
 onto the championship, in one step that is recorded in the audit log with the values before and after. Nothing is linked:
 the name, classes, rounds and exclusions stay as they are, every field can still be edited, and editing the system later
 does not change a championship it was applied to.
+
+### Running BRCA, ROAR or EFRA rules
+
+A step-by-step guide with pictures and a checklist is [walkthrough 12](walkthroughs/12-rule-sets.md).
+
+Pick one of the built-in race systems (section 6) on the race format, then the matching championship system on the
+championship. What each one sets, and where its numbers come from, is in `docs/scoring-references.md`.
+
+| System | Qualifying | A final legs | Sit-out | Source |
+|---|---|---|---|---|
+| BRCA 1/10 off-road | 0, 2, 3 ..., best 2 count | 3 legs of 1, 2, 3 ..., best 2 count | No | BRCA 2026 rules 15.25 and 18.3 |
+| ROAR electric | 0, 2, 3 ..., best 2 count | 3 legs of 0, 2, 3 ..., best 2 count | Winner of legs 1 and 2 skips leg 3 | ROAR Rule Book 2026, 14.3.6 and 14.3.7 |
+| EFRA electric (from spec) | 0, 2, 3 ..., best 3 of 5 count (club spec) | 3 legs of 1, 2, 3 ..., best 2 count | No | EFRA Handbook 2026 App. 3, 10.3 to 10.6 |
+
+Only the A final runs in legs by default. EFRA puts every final in legs, so set the event's **Finals in legs** to
+**every final** for an EFRA event. The two series scales in the championship systems (ROAR 100, 98, 96, 95 ...; EFRA 150,
+147, 145, 144 ...) are from the club's own specs, not published rules, and their names say so.
 
 ## Time precision
 

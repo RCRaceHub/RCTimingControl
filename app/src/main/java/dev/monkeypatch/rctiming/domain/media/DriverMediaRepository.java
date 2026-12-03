@@ -43,16 +43,6 @@ public class DriverMediaRepository extends JooqRepository<DriverMedia, Competito
     }
 
     @Override
-    protected Long idOf(DriverMedia m) {
-        return m.getId();
-    }
-
-    @Override
-    protected void setId(DriverMedia m, Long id) {
-        m.setId(id);
-    }
-
-    @Override
     protected String entityName() {
         return "Driver media";
     }

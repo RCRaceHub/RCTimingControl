@@ -1,13 +1,14 @@
 package dev.monkeypatch.rctiming.resultsexport;
 
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.Identified;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import java.time.Instant;
 
 /**
  * A results export waiting to go to RaceHub, or already sent (#27). Maps to the {@code results_outbox} table; the
  * rules for how its status moves are in {@link ResultsOutboxRepository}.
  */
-public class ResultsOutboxItem implements CreatedAt {
+public class ResultsOutboxItem implements InsertOnlyCreatedAt, Identified {
 
     private Long id;
 
@@ -43,7 +44,7 @@ public class ResultsOutboxItem implements CreatedAt {
     private boolean forced;
 
     public Long getId() { return id; }
-    void setId(Long id) { this.id = id; }
+    public void setId(Long id) { this.id = id; }
 
     public Long getEventId() { return eventId; }
     public void setEventId(Long eventId) { this.eventId = eventId; }

@@ -23,6 +23,8 @@ export const DOC_MANIFEST: DocEntry[] = [
   { slug: 'walkthrough-9-screens', title: '9. Put it on screens', file: 'walkthroughs/9-screens.md', section: 'Walkthroughs' },
   { slug: 'walkthrough-10-config-file', title: '10. Set up from a config file', file: 'walkthroughs/10-config-file.md', section: 'Walkthroughs' },
   { slug: 'walkthrough-11-racehub', title: '11. Connect to RaceHub', file: 'walkthroughs/11-racehub.md', section: 'Walkthroughs' },
+  { slug: 'walkthrough-12-rule-sets', title: '12. Set up a meeting under BRCA, ROAR or EFRA rules', file: 'walkthroughs/12-rule-sets.md', section: 'Walkthroughs' },
+  { slug: 'walkthrough-13-split-a-lap', title: '13. Fix a missed lap: split a lap', file: 'walkthroughs/13-split-a-lap.md', section: 'Walkthroughs' },
   { slug: 'installing', title: 'Installing', file: 'installing.md', section: 'Setting up' },
   { slug: 'docker', title: 'Running with Docker', file: 'docker.md', section: 'Setting up' },
   { slug: 'provisioning', title: 'Skipping the setup wizard', file: 'provisioning.md', section: 'Setting up' },

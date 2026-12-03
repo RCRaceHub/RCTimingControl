@@ -37,14 +37,4 @@ public class MarshalPenaltyRepository extends JooqRepository<MarshalPenalty, Mar
     public List<MarshalPenalty> findByEventIdAndKind(Long eventId, MarshalPenaltyKind kind) {
         return findWhere(MARSHAL_PENALTIES.EVENT_ID.eq(eventId).and(MARSHAL_PENALTIES.KIND.eq(kind.name())));
     }
-
-    @Override
-    protected Long idOf(MarshalPenalty m) {
-        return m.getId();
-    }
-
-    @Override
-    protected void setId(MarshalPenalty m, Long id) {
-        m.setId(id);
-    }
 }

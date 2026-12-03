@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.screens;
 
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.Identified;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 
 import java.time.Instant;
@@ -14,7 +15,7 @@ import java.time.Instant;
  * never sent to a browser. {@link #pushedRevision} and {@link #pushedSource} are what the manager last set on the
  * screen, so a screen changed by someone else can be flagged.
  */
-public class Screen implements CreatedAt, UpdatedAt {
+public class Screen implements InsertOnlyCreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String screenId;

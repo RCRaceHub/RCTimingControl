@@ -24,6 +24,18 @@ public class RoundRepository extends JooqRepository<Round, RoundsRecord> {
         return findWhere(ROUNDS.EVENT_ID.eq(eventId), ROUNDS.SEQUENCE_IN_EVENT.asc(), ROUNDS.ID.asc());
     }
 
+    /**
+     * Whether a later round of the same event has started (it is running or completed). The grids of that round were
+     * seeded from this one, so a correction to this round's heats is locked (#956). A plain read: it takes the
+     * connection of the transaction it is called in, so a read-pool query or a write both work.
+     */
+    public boolean isLockedByLaterRound(Long roundId) {
+        Round round = getOrThrow(roundId);
+        return findByEventIdOrderBySequenceInEvent(round.getEventId()).stream()
+                .anyMatch(later -> later.getSequenceInEvent() > round.getSequenceInEvent()
+                        && later.getStatus() != RoundStatus.PENDING);
+    }
+
     public boolean existsByEventId(Long eventId) {
         return dsl.fetchExists(ROUNDS, ROUNDS.EVENT_ID.eq(eventId));
     }
@@ -36,15 +48,5 @@ public class RoundRepository extends JooqRepository<Round, RoundsRecord> {
     @Override
     protected void toRecord(Round round, RoundsRecord r) {
         MAPPER.toRecord(round, r);
-    }
-
-    @Override
-    protected Long idOf(Round round) {
-        return round.getId();
-    }
-
-    @Override
-    protected void setId(Round round, Long id) {
-        round.setId(id);
     }
 }

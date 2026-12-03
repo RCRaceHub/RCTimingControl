@@ -439,7 +439,8 @@ public class BumpUpSeedingService {
                     nextFinalLetter, finishedRace.getEventClassId(), finishedFinalRaceId);
             return List.of();
         }
-        Race nextFinal = nextFinals.get(0);
+        // The bump-ups settle into leg 1, whose grid the later legs of a final run in legs copy
+        Race nextFinal = nextFinals.stream().min(Comparator.comparingInt(Race::getHeatNumber)).orElseThrow();
 
         List<RaceEntry> grid = raceEntryRepository.findByRaceIdOrderByGridPosition(nextFinal.getId());
         long alreadyBumped = grid.stream().filter(RaceEntry::isBumped).count();
@@ -492,6 +493,8 @@ public class BumpUpSeedingService {
                 fillZombieRound(zombieRaces.get(0), finishedRace.getEventClassId());
             }
         }
+        // The later legs of an A final run in legs take the grid the bump-ups have just filled
+        FinalLegs.copyToLaterLegs(raceRepository, raceEntryRepository, finishedRace.getEventClassId());
         if (!promoted.isEmpty()) {
             // Nobody asked for this: it follows a final finishing, so the system is the actor
             Long eventId = roundRepository.findById(nextFinal.getRoundId()).map(Round::getEventId).orElse(null);

@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.practice;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.PracticeDriversRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,29 +45,14 @@ public class PracticeDriverRepository extends JooqRepository<PracticeDriver, Pra
     }
 
     @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(PRACTICE_DRIVERS.CREATED_AT);
-    }
-
-    @Override
     protected PracticeDriver toEntity(PracticeDriversRecord r) {
         PracticeDriver e = MAPPER.toEntity(r);
-        setId(e, r.getId());
+        e.setId(r.getId());
         return e;
     }
 
     @Override
     protected void toRecord(PracticeDriver d, PracticeDriversRecord r) {
         MAPPER.toRecord(d, r);
-    }
-
-    @Override
-    protected Long idOf(PracticeDriver d) {
-        return d.getId();
-    }
-
-    @Override
-    protected void setId(PracticeDriver d, Long id) {
-        d.setId(id);
     }
 }

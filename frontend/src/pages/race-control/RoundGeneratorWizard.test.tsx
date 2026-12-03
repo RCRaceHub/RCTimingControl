@@ -9,7 +9,7 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { roles: roles.curre
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/adminApi', () => ({
   adminApi: { getEvent: vi.fn(), listRacingClasses: vi.fn(), generateRounds: vi.fn(),
-    regenerateRounds: vi.fn(), updateOverrides: vi.fn() },
+    regenerateRounds: vi.fn(), updateOverrides: vi.fn(), getRoundDefaults: vi.fn() },
 }));
 
 let client: QueryClient;
@@ -32,6 +32,10 @@ beforeEach(() => {
     classes: [{ id: 11, racingClassId: 3, configSnapshot: { type: 'TIMED', durationMinutes: 5, staggerIntervalSeconds: 5 } }],
   } as unknown as EventDetailDto);
   vi.mocked(adminApi.listRacingClasses).mockResolvedValue([{ id: 3, name: 'Mod Buggy' }] as RacingClassDto[]);
+  vi.mocked(adminApi.getRoundDefaults).mockResolvedValue({
+    practiceRoundsCount: 2, qualifyingRoundsCount: 3, maxCarsPerHeat: 10, minCarsPerHeat: 2,
+    classes: [{ eventClassId: 11, finalsCount: 2, staggerIntervalSeconds: 5 }],
+  });
 });
 
 describe('RoundGeneratorWizard', () => {
@@ -52,14 +56,21 @@ describe('RoundGeneratorWizard', () => {
     expect(finals().value).toBe(before);
   });
 
-  it('starts from the qualifying heats and finals count of the classes\' formats', async () => {
+  it('starts from the rounds and finals the server suggests for the classes', async () => {
     vi.mocked(adminApi.getEvent).mockResolvedValue({
       id: 5,
       classes: [
-        { id: 11, racingClassId: 3, configSnapshot: { type: 'POINTS_FINALS', qualifyingHeats: 4, finalsCount: 3 } },
-        { id: 12, racingClassId: 3, configSnapshot: { type: 'BUMP_UP', qualifyingHeats: 3 }, configOverride: { qualifyingHeats: 5 } },
+        { id: 11, racingClassId: 3, configSnapshot: { type: 'POINTS_FINALS' } },
+        { id: 12, racingClassId: 3, configSnapshot: { type: 'BUMP_UP' } },
       ],
     } as unknown as EventDetailDto);
+    vi.mocked(adminApi.getRoundDefaults).mockResolvedValue({
+      practiceRoundsCount: 2, qualifyingRoundsCount: 5, maxCarsPerHeat: 10, minCarsPerHeat: 2,
+      classes: [
+        { eventClassId: 11, finalsCount: 3, staggerIntervalSeconds: 5 },
+        { eventClassId: 12, finalsCount: 2, staggerIntervalSeconds: 1 },
+      ],
+    });
     render(wizard(true));
     await screen.findAllByText('Mod Buggy');
 

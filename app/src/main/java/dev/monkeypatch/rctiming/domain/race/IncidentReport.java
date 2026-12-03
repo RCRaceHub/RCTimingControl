@@ -1,13 +1,15 @@
 package dev.monkeypatch.rctiming.domain.race;
 
 
+import dev.monkeypatch.rctiming.persistence.Identified;
+
 import java.time.Instant;
 
 /**
  * A referee's report of an incident in a race (table {@code incident_reports}), raised against an entry. {@code
  * incidentType} and {@code description} are free text the referee typed.
  */
-public class IncidentReport {
+public class IncidentReport implements Identified {
 
     private Long id;
 

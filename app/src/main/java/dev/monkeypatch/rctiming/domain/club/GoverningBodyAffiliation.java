@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.club;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import java.time.Instant;
 
@@ -7,7 +8,7 @@ import java.time.Instant;
  * A governing body the club's racers belong to, such as BRCA (table {@code governing_body_affiliations}). When {@code
  * membershipRequired} is the club's flag for whether membership of that body is required.
  */
-public class GoverningBodyAffiliation implements CreatedAt {
+public class GoverningBodyAffiliation implements CreatedAt, Identified {
 
     private Long id;
     private String code;

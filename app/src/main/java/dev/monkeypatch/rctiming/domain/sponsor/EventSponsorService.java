@@ -21,7 +21,7 @@ import java.util.List;
  */
 @Service
 @Transactional
-public class EventSponsorService {
+public class EventSponsorService implements SponsorAdminService<EventSponsor> {
 
     private final EventSponsorRepository repository;
     private final EventRepository eventRepository;
@@ -42,6 +42,7 @@ public class EventSponsorService {
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if there is no such event
      */
     @ReadTransaction
+    @Override
     public List<EventSponsor> list(long eventId) {
         eventRepository.requireExists(eventId);
         return repository.findByEventId(eventId);
@@ -53,6 +54,7 @@ public class EventSponsorService {
      * @throws IllegalArgumentException (400) if the name is blank or too long
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if there is no such event
      */
+    @Override
     public EventSponsor create(Actor actor, long eventId, String name) {
         eventRepository.requireExists(eventId);
         EventSponsor sponsor = new EventSponsor();
@@ -67,6 +69,7 @@ public class EventSponsorService {
     }
 
     /** Renames a sponsor. @throws IllegalArgumentException (400) for a bad name; EntityNotFoundException (404) */
+    @Override
     public EventSponsor rename(Actor actor, long eventId, long sponsorId, String name) {
         EventSponsor sponsor = ofEvent(eventId, sponsorId);
         String before = sponsor.getName();
@@ -84,6 +87,7 @@ public class EventSponsorService {
      * @throws IllegalArgumentException (400) if an id is missing or repeated
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if the event, or an id's sponsor, is not found
      */
+    @Override
     public List<EventSponsor> reorder(Actor actor, long eventId, List<Long> orderedIds) {
         eventRepository.requireExists(eventId);
         List<EventSponsor> all = repository.findByEventId(eventId);
@@ -113,6 +117,7 @@ public class EventSponsorService {
     }
 
     /** Removes a sponsor. @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) */
+    @Override
     public void delete(Actor actor, long eventId, long sponsorId) {
         EventSponsor sponsor = ofEvent(eventId, sponsorId);
         repository.deleteById(sponsorId);
@@ -127,6 +132,7 @@ public class EventSponsorService {
      *         unreadable, too large to decode or too small
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if the sponsor is not on this event
      */
+    @Override
     public EventSponsor uploadLogo(Actor actor, long eventId, long sponsorId, MultipartFile file) {
         // Decoding and scaling can take seconds: do it before the sponsor is loaded
         byte[] normalised = SponsorLogos.normalise(file);

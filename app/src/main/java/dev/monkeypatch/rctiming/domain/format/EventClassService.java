@@ -158,8 +158,11 @@ public class EventClassService {
         Map<String, Object> before = ec.getConfigOverride();
         Map<String, Object> override = requested == null || requested.isEmpty() ? null : new HashMap<>(requested);
         ec.setConfigOverride(override);
-        // Refuse an override that does not fit the format, before races are generated from it
-        raceFormatService.requireValid(effectiveConfig(ec));
+        // Refuse an override that does not fit the format, before races are generated from it. Clearing one needs no
+        // check, so an older saved format that is now out of range can still be reset
+        if (override != null) {
+            raceFormatService.requireValid(effectiveConfig(ec));
+        }
         EventClass saved = eventClassRepository.save(ec);
         audit.entry(actor, "EVENT_CLASS_OVERRIDES_CHANGED").entity("event_class", classId).event(ec.getEventId())
                 .summary((override == null ? "Cleared the format overrides of " : "Changed the format overrides of ")

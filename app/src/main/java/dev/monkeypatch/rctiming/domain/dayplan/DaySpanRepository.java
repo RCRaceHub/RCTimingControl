@@ -34,14 +34,4 @@ public class DaySpanRepository extends JooqRepository<DaySpan, DaySpansRecord> {
     protected void toRecord(DaySpan span, DaySpansRecord r) {
         MAPPER.toRecord(span, r);
     }
-
-    @Override
-    protected Long idOf(DaySpan span) {
-        return span.getId();
-    }
-
-    @Override
-    protected void setId(DaySpan span, Long id) {
-        span.setId(id);
-    }
 }

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.dayplan;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 
 /**
@@ -12,7 +13,7 @@ import dev.monkeypatch.rctiming.domain.format.StartType;
  * null keeps the class's own. {@code seedsQualifying} is read only for a seeded practice span: true means its results
  * seed the qualifying heats, false makes it a timed practice whose results are kept but not used.
  */
-public class DaySpan {
+public class DaySpan implements Identified {
 
     private Long id;
     private Long dayPlanId;

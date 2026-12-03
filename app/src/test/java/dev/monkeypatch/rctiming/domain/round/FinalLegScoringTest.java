@@ -80,4 +80,28 @@ class FinalLegScoringTest {
 
         assertThat(ranked).extracting(Standing::points).containsExactly(1, 2);
     }
+
+    @Test
+    void theWinnerScoresZeroWhenTheRulesSayAndAnAbsentDriverStillScoresOneMoreThanTheField() {
+        // ROAR triple A main: 0, 2, 3 ...; driver 3 sits out leg 3 and scores 4 (three drivers plus one)
+        List<Map<Long, Run>> legs = List.of(
+                Map.of(1L, run(13, 300_000), 2L, run(12, 300_000), 3L, run(10, 300_000)),
+                Map.of(1L, run(13, 301_000), 2L, run(12, 300_000), 3L, run(11, 300_000)),
+                Map.of(1L, run(13, 300_000), 2L, run(12, 300_000)));
+
+        List<Standing> ranked = FinalLegScoring.rank(legs, List.of(1L, 2L, 3L), 2, true);
+
+        assertThat(ranked.get(0).entryId()).isEqualTo(1L);
+        assertThat(ranked.get(0).legPoints()).containsExactly(0, 0, 0);
+        assertThat(ranked.get(1).legPoints()).containsExactly(2, 2, 2);
+        assertThat(ranked.get(2).legPoints()).containsExactly(3, 3, 4);
+        assertThat(ranked.get(2).points()).isEqualTo(6);
+    }
+
+    @Test
+    void theWinnerScoresOneByDefault() {
+        List<Map<Long, Run>> legs = List.of(Map.of(1L, run(13, 300_000), 2L, run(12, 300_000)));
+
+        assertThat(FinalLegScoring.rank(legs, List.of(1L, 2L), 0).get(0).legPoints()).containsExactly(1);
+    }
 }

@@ -68,6 +68,22 @@ export interface BumpUpConfig extends Pacing {
   finalsRounds?: number;
   /** How many rounds of finals count towards the class result; 0 or absent means all. */
   finalsRoundsCounted?: number;
+  /** Races the A final is run in (3 for ROAR, 2 for Reedy open); 0 or 1 for a single race. The lower finals run once. */
+  finalLegs?: number;
+  /** How many of a driver's A final legs count; 0 or missing for all of them. */
+  legsCounted?: number;
+  /** Each car gets its own place in a qualifying round, even on identical laps and time. */
+  splitTiedPlaces?: boolean;
+  /** Round by round rules of BRCA and ROAR: flat points for a driver with no laps, and the countback tie-break. */
+  brcaQualifying?: boolean;
+  /** The winner of a qualifying round scores 0 and second place 2. */
+  winnerScoresZeroInQualifying?: boolean;
+  /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
+  winnerScoresZeroInLegs?: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR). */
+  doubleWinnerSitsOut?: boolean;
+  /** The race scoring system the options above were set from; the server copies its values over them on save. */
+  scoringSystemId?: number | null;
 }
 
 export interface PointsFinalsConfig extends Pacing {
@@ -97,13 +113,19 @@ export interface PointsFinalsConfig extends Pacing {
   finalLegs?: number;
   /** How many of a driver's A final legs count; 0 or missing for all of them. BRCA uses 2. */
   legsCounted?: number;
+  /** The winner of a qualifying round scores 0 and second place 2 (ROAR, EFRA, BRCA Qual-Points). */
+  winnerScoresZeroInQualifying?: boolean;
+  /** The winner of an A final leg scores 0 and second place 2 (ROAR triple A main). */
+  winnerScoresZeroInLegs?: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR). */
+  doubleWinnerSitsOut?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
 
-/** The rules of a race scoring system (type CLASSIC or BRCA). */
+/** The rules of a race scoring system (type CLASSIC, BRCA, ROAR or EFRA). */
 export interface RaceScoringConfig {
-  type: 'CLASSIC' | 'BRCA';
+  type: 'CLASSIC' | 'BRCA' | 'ROAR' | 'EFRA';
   bestHeatsCount: number;
   splitTiedPlaces: boolean;
   maxRaceWindowSeconds: number;
@@ -111,6 +133,10 @@ export interface RaceScoringConfig {
   legsCounted: number;
   carsPerFinal: number;
   fillTopFirst: boolean;
+  winnerScoresZeroInQualifying: boolean;
+  winnerScoresZeroInLegs: boolean;
+  /** A driver who wins the first two A final legs sits out the third (ROAR 14.3.7); missing counts as false. */
+  doubleWinnerSitsOut?: boolean;
 }
 
 /** The rules of a championship scoring system (type PLACE_POINTS). */
@@ -938,6 +964,8 @@ export interface LiveTimingSettingsDto {
   truncateToHundredths: boolean;
   /** Suggest who owns an unknown transponder in race control (#836); on unless the club switches it off. */
   transponderHints: boolean;
+  /** Milliseconds within which a hand tap repeating a decoder passing or an earlier tap is dropped (#956); 0 never drops one. */
+  manualDuplicateWindowMs: number;
   /** Row icons switched off on race control and the boards (#696): pace, flying, lap, close, lapped, penalty, signal. */
   hiddenRowIcons: string[];
 }
@@ -999,6 +1027,21 @@ export interface DayPlanGroupDto {
   rules: RaceFormatConfig | null;
 }
 
+/** What a new day-planner span starts with (`GET /admin/day-plan-defaults`): the pause between races in seconds, and each type's window in minutes. */
+export interface DayPlanDefaultsDto {
+  gapSeconds: number;
+  spans: { type: DaySpanType; windowMinutes: number }[];
+}
+
+/** The numbers the round generator starts from (`GET /admin/events/{id}/round-defaults`); the generate call checks what it is finally given. */
+export interface RoundDefaultsDto {
+  practiceRoundsCount: number;
+  qualifyingRoundsCount: number;
+  maxCarsPerHeat: number;
+  minCarsPerHeat: number;
+  classes: { eventClassId: number; finalsCount: number; staggerIntervalSeconds: number }[];
+}
+
 export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';
 
 export interface DayPlanSpanDto {
@@ -1051,6 +1094,13 @@ export interface DayPlanDayDto {
   spans: DayPlanSpanDto[];
 }
 
+/** One group's heats as arranged on the review screen: entry ids per heat in car order, for the group of a span. */
+export interface HeatLineupDto {
+  spanId: number;
+  eventClassId: number;
+  heats: number[][];
+}
+
 /** What generating would make (#885): each span's groups with the cars in each heat, and things worth a look. */
 export interface GeneratePreviewDto {
   runOrderExists: boolean;
@@ -1063,6 +1113,8 @@ export interface GeneratePreviewDto {
       startType: StartType | null;
       /** Cars in each heat, in heat order; empty for a finals span. */
       heatSizes: number[];
+      /** Who is in each heat, in car order; empty for a finals span. */
+      heats: { entryId: number; name: string }[][];
     }[];
   }[];
   checks: { kind: 'EMPTY_GROUP' | 'NO_ENTRIES' | 'SMALL_HEAT' | 'NOTHING_TO_GENERATE'; spanId: number | null; eventClassIds: number[] }[];
@@ -1270,6 +1322,10 @@ export const adminApi = {
   getEvent: (id: number) =>
     api.get<EventDetailDto>(`/api/v1/admin/events/${id}`).then(r => r.data),
 
+  /** The numbers the round generator starts from for this event, worked out by the server from its classes' formats. */
+  getRoundDefaults: (id: number) =>
+    api.get<RoundDefaultsDto>(`/api/v1/admin/events/${id}/round-defaults`).then(r => r.data),
+
   createEvent: (body: CreateEventRequest) =>
     api.post<EventDetailDto>('/api/v1/admin/events', body).then(r => r.data),
 
@@ -1475,6 +1531,9 @@ export const adminApi = {
 
   // Format templates (full CRUD)
   formats: {
+    /** One default config for each format type: what a new format of that type starts with. */
+    defaults: () =>
+      api.get<RaceFormatConfig[]>('/api/v1/admin/formats/defaults').then(r => r.data),
     list: () =>
       api.get<RaceFormatTemplateDto[]>('/api/v1/admin/formats').then(r => r.data),
     get: (id: number) =>
@@ -1578,6 +1637,9 @@ export const adminApi = {
 
   // Experimental feature switches (#886)
   dayPlan: {
+    /** What a new span of each type starts with. */
+    defaults: () =>
+      api.get<DayPlanDefaultsDto>('/api/v1/admin/day-plan-defaults').then(r => r.data),
     get: (eventId: number) =>
       api.get<DayPlanDto>(`/api/v1/admin/events/${eventId}/day-plan`).then(r => r.data),
     save: (eventId: number, days: DayPlanDayDto[], classFormats: Record<number, RaceFormatConfig>) =>
@@ -1589,9 +1651,9 @@ export const adminApi = {
      * Makes the heats and empty finals from the saved plan; `replace` throws away a run order that has not started.
      * Without `maxCarsPerHeat` each class uses the most cars per heat set on its format.
      */
-    generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean) =>
+    generate: (eventId: number, maxCarsPerHeat: number | null, replace: boolean, heatLineups: HeatLineupDto[] = []) =>
       api.post<{ races: number }>(
-        `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat },
+        `/api/v1/admin/events/${eventId}/day-plan/${replace ? 'regenerate' : 'generate'}`, { maxCarsPerHeat, heatLineups },
       ).then(r => r.data),
     /** Shows what generating would make for the saved plan, without making it; nothing is stored. */
     generatePreview: (eventId: number, maxCarsPerHeat: number | null) =>

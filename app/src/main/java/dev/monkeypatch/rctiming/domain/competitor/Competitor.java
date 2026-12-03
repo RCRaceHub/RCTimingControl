@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.competitor;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -14,7 +15,7 @@ import java.util.List;
  * for a walk-in. Competitors hold no contact, date of birth or payment data. The transponder numbers belong to the
  * entry, not here.
  */
-public class Competitor implements CreatedAt, UpdatedAt {
+public class Competitor implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String displayName;

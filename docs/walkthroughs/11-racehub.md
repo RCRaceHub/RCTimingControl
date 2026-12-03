@@ -134,4 +134,4 @@ When you do want the new results to replace the old ones, press **Re-upload** on
 
 ---
 
-[← 10. Set up from a config file](10-config-file.md) · [All walkthroughs](../walkthroughs.md)
+[← 10. Set up from a config file](10-config-file.md) · [All walkthroughs](../walkthroughs.md) · [12. Set up a meeting under BRCA, ROAR or EFRA rules →](12-rule-sets.md)

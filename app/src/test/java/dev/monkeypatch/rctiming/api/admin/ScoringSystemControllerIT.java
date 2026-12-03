@@ -62,14 +62,27 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
     @Test
     void theBuiltInsAreListedByKindAndLocked() {
         List<Map<String, Object>> race = list("?kind=RACE");
-        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road");
+        assertThat(race).extracting(m -> m.get("name")).contains("Club default", "BRCA 1/10 off-road", "ROAR electric",
+                "EFRA electric (from spec)");
         assertThat(race).allSatisfy(m -> assertThat(m.get("kind")).isEqualTo("RACE"));
         Map<String, Object> brca = race.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat(brca.get("builtIn")).isEqualTo(true);
         assertThat(((Map<?, ?>) brca.get("config")).get("type")).isEqualTo("BRCA");
         assertThat(((Map<?, ?>) brca.get("config")).get("finalLegs")).isEqualTo(3);
+        assertThat(((Map<?, ?>) brca.get("config")).get("winnerScoresZeroInQualifying")).isEqualTo(true);
+        assertThat(((Map<?, ?>) brca.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(false);
+        Map<String, Object> roar = race.stream().filter(m -> "ROAR electric".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat(((Map<?, ?>) roar.get("config")).get("type")).isEqualTo("ROAR");
+        assertThat(((Map<?, ?>) roar.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(true);
+
+        Map<String, Object> efra = race.stream().filter(m -> "EFRA electric (from spec)".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat(((Map<?, ?>) efra.get("config")).get("type")).isEqualTo("EFRA");
+        assertThat(((Map<?, ?>) efra.get("config")).get("bestHeatsCount")).isEqualTo(3);
+        assertThat(((Map<?, ?>) efra.get("config")).get("doubleWinnerSitsOut")).isEqualTo(false);
 
         List<Map<String, Object>> champ = list("?kind=CHAMPIONSHIP");
+        Map<String, Object> champEfra = champ.stream().filter(m -> "EFRA GP (series scale from spec)".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat((List<?>) ((Map<?, ?>) champEfra.get("config")).get("pointsScale")).hasSize(147);
         Map<String, Object> champBrca = champ.stream().filter(m -> "BRCA 1/10 off-road".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat((List<?>) ((Map<?, ?>) champBrca.get("config")).get("pointsScale")).hasSize(200);
 

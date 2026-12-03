@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.api.racecontrol.dto.FeaturedDriverRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MarshalAdjustmentRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveEntryRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveFinalRequest;
+import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveHeatLaterRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.SkipToRaceRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.query.racecontrol.EventResultsDto;
@@ -30,6 +31,7 @@ import dev.monkeypatch.rctiming.domain.round.FinalsLineupService;
 import dev.monkeypatch.rctiming.domain.round.FinalsRoundsService;
 import dev.monkeypatch.rctiming.domain.round.FinalsRunOrderService;
 import dev.monkeypatch.rctiming.domain.round.HeatMoveService;
+import dev.monkeypatch.rctiming.domain.round.HeatRunOrderService;
 import dev.monkeypatch.rctiming.domain.racecontrol.MarshalService;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.domain.result.QualifyingTableService;
@@ -74,6 +76,7 @@ public class RaceControlController {
     private final AutoFinalsSeedingService finalsSeedingService;
     private final HeatMoveService heatMoveService;
     private final FinalsRunOrderService finalsRunOrderService;
+    private final HeatRunOrderService heatRunOrderService;
     private final FinalsLineupService finalsLineupService;
 
     public RaceControlController(RunOrderQuery runOrderQuery,
@@ -86,6 +89,7 @@ public class RaceControlController {
                                   AutoFinalsSeedingService finalsSeedingService,
                                   HeatMoveService heatMoveService,
                                   FinalsRunOrderService finalsRunOrderService,
+                                  HeatRunOrderService heatRunOrderService,
                                   FinalsLineupService finalsLineupService) {
         this.runOrderQuery = runOrderQuery;
         this.eventResultsQuery = eventResultsQuery;
@@ -97,6 +101,7 @@ public class RaceControlController {
         this.finalsSeedingService = finalsSeedingService;
         this.heatMoveService = heatMoveService;
         this.finalsRunOrderService = finalsRunOrderService;
+        this.heatRunOrderService = heatRunOrderService;
         this.finalsLineupService = finalsLineupService;
     }
 
@@ -286,6 +291,22 @@ public class RaceControlController {
     @PostMapping("/race/{raceId}/add-entry")
     public ResponseEntity<Void> addEntry(@PathVariable long raceId, @Valid @RequestBody AddEntryToHeatRequest request) {
         heatMoveService.addEntry(CurrentOfficial.actor(), raceId, request.entryId(), request.allRounds());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Runs a pending heat or final later (#838): puts it straight after another pending race that is later in the
+     * run order, such as after a decoder restart so drivers can recharge. {@code POST /race/{raceId}/move-later};
+     * 204 on success; with {@code restartFirst} a called or started race is restarted in the same step. 404 for an
+     * unknown race; 409 if either race has been called or started (the moving race too, unless restarting), the target is not
+     * later, the race is a bump-up final, would pass a same-class race that must stay after it, or would leave its
+     * day plan span. Recorded in the audit log.
+     */
+    @DirectorOrAdmin
+    @Audited("audit_log")
+    @PostMapping("/race/{raceId}/move-later")
+    public ResponseEntity<Void> moveLater(@PathVariable long raceId, @Valid @RequestBody MoveHeatLaterRequest request) {
+        heatRunOrderService.moveLater(CurrentOfficial.actor(), raceId, request.afterRaceId(), request.restartFirst());
         return ResponseEntity.noContent().build();
     }
 

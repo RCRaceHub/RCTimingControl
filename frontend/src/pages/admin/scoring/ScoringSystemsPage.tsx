@@ -132,7 +132,7 @@ export default function ScoringSystemsPage() {
         </div>
       </div>
       <p className="text-sm text-muted-foreground mb-6 max-w-2xl">
-        A scoring system is a saved set of rules. Race systems are picked on a Points Finals format; championship systems
+        A scoring system is a saved set of rules. Race systems are picked on a Points Finals or Bump Up format; championship systems
         are applied to a championship. Built-in systems are locked: clone one to make your own version.
       </p>
       <input

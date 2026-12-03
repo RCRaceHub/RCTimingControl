@@ -33,14 +33,4 @@ public class MarshalAbsenceRepository extends JooqRepository<MarshalAbsence, Mar
     protected void toRecord(MarshalAbsence m, MarshalAbsencesRecord r) {
         MAPPER.toRecord(m, r);
     }
-
-    @Override
-    protected Long idOf(MarshalAbsence m) {
-        return m.getId();
-    }
-
-    @Override
-    protected void setId(MarshalAbsence m, Long id) {
-        m.setId(id);
-    }
 }

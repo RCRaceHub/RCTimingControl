@@ -223,11 +223,98 @@ export async function moveFinal(raceId: number, direction: 'UP' | 'DOWN'): Promi
   await api.post(`/api/v1/race-control/race/${raceId}/move-final`, { direction });
 }
 
+/** Runs a pending race later (#838): puts it straight after a later pending race of the event. */
+export async function moveRaceLater(raceId: number, afterRaceId: number, restartFirst = false): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/move-later`, { afterRaceId, restartFirst });
+}
+
 export async function marshalAdjustment(
   raceId: number,
   req: MarshalAdjustmentRequest,
 ): Promise<void> {
   await api.post(`/api/v1/race-control/race/${raceId}/marshal-adjustment`, req);
+}
+
+/** One hand tap (#956): what became of it, so the tap page can tell the counter. */
+export type ManualTapDto = {
+  tapId: number;
+  entryId: number;
+  carNumber: string | null;
+  driver: string;
+  /** COUNTED, DUPLICATE (the decoder or an earlier tap just counted the car) or ALREADY_FLAGGED. */
+  outcome: 'COUNTED' | 'DUPLICATE' | 'ALREADY_FLAGGED';
+  undone: boolean;
+  atMs: number;
+  lapsAfter: number;
+};
+
+/** Counts a lap for a car by hand; 409 if the race is not running. */
+export async function countManualLap(raceId: number, entryId: number): Promise<ManualTapDto> {
+  const { data } = await api.post<ManualTapDto>(`/api/v1/race-control/race/${raceId}/manual-passing`, { entryId });
+  return data;
+}
+
+/** Takes back the latest counted hand tap (the one numbered `tapId`, if given); 409 if it cannot be taken back. */
+export async function undoManualLap(raceId: number, tapId?: number): Promise<ManualTapDto> {
+  const { data } = await api.post<ManualTapDto>(`/api/v1/race-control/race/${raceId}/manual-passing/undo`, null, {
+    params: tapId === undefined ? undefined : { tapId },
+  });
+  return data;
+}
+
+/** The hand taps of a race so far, newest last. */
+export async function getManualTaps(raceId: number): Promise<ManualTapDto[]> {
+  const { data } = await api.get<ManualTapDto[]>(`/api/v1/race-control/race/${raceId}/manual-passings`);
+  return data;
+}
+
+/** One lap on the lap review (#956). `part` is 0 for an ordinary lap and 1 or 2 for the two parts of a split lap. */
+export type LapReviewLapDto = {
+  displayNumber: number;
+  lapNumber: number;
+  timeMs: number;
+  estimated: boolean;
+  part: 0 | 1 | 2;
+  flagged: boolean;
+  suggestedFirstPartMs: number | null;
+  medianMs: number | null;
+  canSplit: boolean;
+};
+
+export type LapReviewCarDto = {
+  entryId: number;
+  driverName: string;
+  carNumber: string | null;
+  lapCount: number;
+  bestLapMs: number | null;
+  /** Net laps a marshal added or took off after the finish; the result already counts them. */
+  marshalLapsAfterFinish: number;
+  laps: LapReviewLapDto[];
+};
+
+export type LapReviewDto = {
+  raceId: number;
+  raceLabel: string;
+  roundLocked: boolean;
+  candidateCount: number;
+  cars: LapReviewCarDto[];
+};
+
+export type LapSplitRequest = {
+  entryId: number;
+  lapNumber: number;
+  firstPartMs: number;
+  reason?: string;
+  unlockEarlierRound?: boolean;
+};
+
+export async function getLapReview(raceId: number): Promise<LapReviewDto> {
+  const { data } = await api.get<LapReviewDto>(`/api/v1/race-control/race/${raceId}/lap-review`);
+  return data;
+}
+
+export async function splitLap(raceId: number, req: LapSplitRequest): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/lap-split`, req);
 }
 
 export async function raiseIncident(raceId: number, req: IncidentReportRequest): Promise<void> {

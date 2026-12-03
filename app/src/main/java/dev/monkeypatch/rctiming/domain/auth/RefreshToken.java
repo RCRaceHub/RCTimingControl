@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.domain.auth;
 
-import dev.monkeypatch.rctiming.persistence.CreatedAt;
+import dev.monkeypatch.rctiming.persistence.Identified;
+import dev.monkeypatch.rctiming.persistence.InsertOnlyCreatedAt;
 import java.time.Instant;
 
 /**
@@ -8,7 +9,7 @@ import java.time.Instant;
  * stored, never the token itself. A token is single-use: refreshing revokes it and issues a replacement in the same
  * family, and signing out revokes the whole family (see {@link RefreshTokenRepository}).
  */
-public class RefreshToken implements CreatedAt {
+public class RefreshToken implements InsertOnlyCreatedAt, Identified {
 
     private Long id;
 

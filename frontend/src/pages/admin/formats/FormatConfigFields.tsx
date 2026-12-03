@@ -5,64 +5,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
-import { DEFAULT_GAP_SECONDS, DEFAULT_MAX_CARS_PER_HEAT } from '@/lib/adminApi';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
-import { TIMED_DEFAULTS } from './formatDefaults';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 
 const NO_SYSTEM = 'none';
 
 const START_TYPES: StartType[] = ['STAGGER', 'GRID', 'ROLLING'];
 const QUALIFYING_TYPES: QualifyingType[] = ['FTQ', 'ROUND_BY_ROUND', 'FASTEST_LAP', 'CONSECUTIVE_LAPS'];
-
-const BUMP_UP_DEFAULTS: Omit<import('@/lib/adminApi').BumpUpConfig, 'type'> = {
-  qualifyingHeats: 3,
-  heatDurationMinutes: 5,
-  bestHeatsCount: 2,
-  gridSize: 10,
-  bumpSpots: 3,
-  qualifyingStartType: 'STAGGER',
-  finalsStartType: 'GRID',
-  qualifyingType: 'ROUND_BY_ROUND',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-  finalsRounds: 1,
-  finalsRoundsCounted: 0,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
-
-const POINTS_FINALS_DEFAULTS: Omit<import('@/lib/adminApi').PointsFinalsConfig, 'type'> = {
-  qualifyingHeats: 3,
-  finalsCount: 3,
-  finalDurationMinutes: 5,
-  heatDurationMinutes: 5,
-  qualifyingStartType: 'STAGGER',
-  finalsStartType: 'GRID',
-  qualifyingType: 'ROUND_BY_ROUND',
-  racePaddingMinutes: 2,
-  staggerIntervalSeconds: 5,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
-
-const SHIKABANE_DEFAULTS: Omit<import('@/lib/adminApi').ShikabaneConfig, 'type'> = {
-  heatDurationMinutes: 5,
-  startType: 'GRID',
-  finalsStartType: 'GRID',
-  staggerIntervalSeconds: 5,
-  falseStartPenaltyPoints: 3,
-  zombieBonusPoints: 1,
-  heatLaps: 0,
-  mains: 0,
-  mainGridSize: 8,
-  promotionSpots: 1,
-  zombieRound: false,
-  maxCarsPerHeat: DEFAULT_MAX_CARS_PER_HEAT,
-  qualifyingGapSeconds: DEFAULT_GAP_SECONDS,
-  finalsGapSeconds: DEFAULT_GAP_SECONDS,
-};
 
 /** Which part of a format a screen shows: how qualifying runs, or how the finals do. Left out shows all of it. */
 export type FormatSlice = 'qualifying' | 'finals';
@@ -77,8 +26,8 @@ export type FormatPart = FormatSlice | 'class';
  */
 const CLASS_FIELDS: Record<RaceFormatConfig['type'], string[]> = {
   TIMED: [],
-  BUMP_UP: [],
-  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying'],
+  BUMP_UP: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
+  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
   SHIKABANE: [],
 };
 
@@ -99,14 +48,15 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
   },
   BUMP_UP: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'bestHeatsCount', 'staggerIntervalSeconds',
-      'qualifyingStartType', 'qualifyingType'],
-    finals: ['finalsGapSeconds', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalsStartType'],
+      'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
+    finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
+      'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'finalsStartType'],
   },
   POINTS_FINALS: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
-      'brcaQualifying'],
+      'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
-      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces'],
+      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
   },
   SHIKABANE: {
     qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
@@ -115,13 +65,6 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
   },
 };
 
-/** A new config of the given type with the settings a format of that type starts with. */
-export function defaultConfigFor(type: RaceFormatConfig['type']): RaceFormatConfig {
-  if (type === 'TIMED') return { type: 'TIMED', ...TIMED_DEFAULTS };
-  if (type === 'BUMP_UP') return { type: 'BUMP_UP', ...BUMP_UP_DEFAULTS };
-  if (type === 'SHIKABANE') return { type: 'SHIKABANE', ...SHIKABANE_DEFAULTS };
-  return { type: 'POINTS_FINALS', ...POINTS_FINALS_DEFAULTS };
-}
 
 interface Props {
   value: RaceFormatConfig;
@@ -245,11 +188,10 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
     return SLICE_FIELDS[value.type][slice].includes(field);
   };
 
+  const { defaultConfigFor } = useFormatDefaults();
   function handleTypeChange(newType: string) {
-    if (newType === 'TIMED') onChange({ type: 'TIMED', ...TIMED_DEFAULTS });
-    else if (newType === 'BUMP_UP') onChange({ type: 'BUMP_UP', ...BUMP_UP_DEFAULTS });
-    else if (newType === 'SHIKABANE') onChange({ type: 'SHIKABANE', ...SHIKABANE_DEFAULTS });
-    else onChange({ type: 'POINTS_FINALS', ...POINTS_FINALS_DEFAULTS });
+    const fresh = defaultConfigFor(newType as RaceFormatConfig['type']);
+    if (fresh) onChange(fresh);
   }
 
   const { data: raceSystems } = useScoringSystems('RACE');
@@ -265,7 +207,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
 
   /** Picks a scoring system and shows its values; the server copies them again on save. */
   function pickSystem(idText: string) {
-    if (value.type !== 'POINTS_FINALS') return;
+    if (value.type !== 'POINTS_FINALS' && value.type !== 'BUMP_UP') return;
     if (idText === NO_SYSTEM) {
       onChange({ ...value, scoringSystemId: null });
       return;
@@ -273,19 +215,120 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
     const system = raceSystems?.find(s => String(s.id) === idText);
     if (!system) return;
     const c = system.config as RaceScoringConfig;
+    if (value.type === 'BUMP_UP') {
+      // A Bump Up format takes the qualifying and A final leg rules; its grid layout is its own
+      onChange({
+        ...value,
+        scoringSystemId: system.id,
+        bestHeatsCount: c.bestHeatsCount,
+        splitTiedPlaces: c.splitTiedPlaces,
+        brcaQualifying: c.type !== 'CLASSIC',
+        finalLegs: c.finalLegs,
+        legsCounted: c.legsCounted,
+        winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
+        winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
+        doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
+        // Legs and rounds of finals cannot both be set
+        finalsRounds: c.finalLegs > 1 ? 1 : value.finalsRounds,
+        finalsRoundsCounted: c.finalLegs > 1 ? 0 : value.finalsRoundsCounted,
+      });
+      return;
+    }
     onChange({
       ...value,
       scoringSystemId: system.id,
       bestHeatsCount: c.bestHeatsCount,
       splitTiedPlaces: c.splitTiedPlaces,
-      brcaQualifying: c.type === 'BRCA',
+      brcaQualifying: c.type !== 'CLASSIC',
       maxRaceWindowSeconds: c.maxRaceWindowSeconds,
       finalLegs: c.finalLegs,
       legsCounted: c.legsCounted,
       carsPerFinal: c.carsPerFinal,
       fillTopFirst: c.fillTopFirst,
+      winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
+      winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
+      doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
     });
   }
+
+  // The Points Finals and Bump Up formats share the scoring system picker and the scoring switches
+  const scored = value.type === 'POINTS_FINALS' || value.type === 'BUMP_UP' ? value : null;
+  const systemPicker = scored && (show('scoringSystemId') && <div className="col-span-2 space-y-1.5">
+            <Label htmlFor="points-scoring-system">Scoring system</Label>
+            <Select value={scored.scoringSystemId == null ? NO_SYSTEM : String(scored.scoringSystemId)} onValueChange={pickSystem}>
+              <SelectTrigger id="points-scoring-system">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_SYSTEM}>Set by hand</SelectItem>
+                {(raceSystems ?? []).map(s => (
+                  <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                ))}
+                {scored.scoringSystemId != null && !(raceSystems ?? []).some(s => s.id === scored.scoringSystemId) && (
+                  <SelectItem value={String(scored.scoringSystemId)}>System #{scored.scoringSystemId}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {separateClass
+                ? 'Choosing a system fills the scoring options in Qualifying and Finals. Changing one of them by hand stops the format following the system.'
+                : 'Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.'}
+            </p>
+          </div>);
+  const scoringChecks = scored && (
+    <>
+          {show('splitTiedPlaces') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-split-ties"
+              checked={scored.splitTiedPlaces === true}
+              onCheckedChange={checked => patchScoring('splitTiedPlaces', checked === true)}
+            />
+            <Label htmlFor="points-split-ties" className="text-xs">Tied cars do not share a place</Label>
+          </div>
+          )}
+          {show('brcaQualifying') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-brca-qualifying"
+              checked={scored.brcaQualifying === true}
+              onCheckedChange={checked => patchScoring('brcaQualifying', checked === true)}
+            />
+            <Label htmlFor="points-brca-qualifying" className="text-xs">BRCA qualifying (flat DNS points and tie-break)</Label>
+          </div>
+          )}
+          {show('winnerScoresZeroInQualifying') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-zero-qualifying"
+              checked={scored.winnerScoresZeroInQualifying === true}
+              onCheckedChange={checked => patchScoring('winnerScoresZeroInQualifying', checked === true)}
+            />
+            <Label htmlFor="points-zero-qualifying" className="text-xs">Qualifying winner scores 0 (then 2, 3, ...)</Label>
+          </div>
+          )}
+          {show('winnerScoresZeroInLegs') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-zero-legs"
+              checked={scored.winnerScoresZeroInLegs === true}
+              onCheckedChange={checked => patchScoring('winnerScoresZeroInLegs', checked === true)}
+            />
+            <Label htmlFor="points-zero-legs" className="text-xs">A final leg winner scores 0 (then 2, 3, ...)</Label>
+          </div>
+          )}
+          {show('doubleWinnerSitsOut') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-sit-out"
+              checked={scored.doubleWinnerSitsOut === true}
+              onCheckedChange={checked => patchScoring('doubleWinnerSitsOut', checked === true)}
+            />
+            <Label htmlFor="points-sit-out" className="text-xs">Winner of the first two A final legs sits out the third</Label>
+          </div>
+          )}
+    </>
+  );
 
   return (
     <div className="space-y-4">
@@ -322,7 +365,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
           {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
-          {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patch('bestHeatsCount', v)} />}
+          {systemPicker}
+          {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patchScoring('bestHeatsCount', v)} />}
           {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
@@ -333,6 +377,19 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
             onChange({ ...value, finalsRounds: rounds, finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, Math.max(1, rounds)) });
           }} />}
           {show('finalsRoundsCounted') && <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', Math.min(v, Math.max(1, value.finalsRounds ?? 1)))} />}
+          {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => {
+            const legs = Math.min(10, v);
+            // Legs and rounds of finals cannot both be set, which the server refuses
+            onChange({ ...value, finalLegs: legs, scoringSystemId: null,
+              legsCounted: Math.min(value.legsCounted ?? 0, Math.max(1, legs)),
+              ...(legs > 1 ? { finalsRounds: 1, finalsRoundsCounted: 0 } : {}) });
+          }} />}
+          {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', Math.min(v, Math.max(1, value.finalLegs ?? 1)))} />}
+          {show('finalLegs') && <p className="col-span-2 text-xs text-muted-foreground">
+            Legs run only the A final more than once: D, C and B run once, the bump-ups settle into the A grid, then the A runs its legs.
+            Rounds of Finals reruns every final instead, and the two cannot be used together.
+          </p>}
+          {scoringChecks}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
@@ -341,28 +398,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
 
       {value.type === 'POINTS_FINALS' && (
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
-          {show('scoringSystemId') && <div className="col-span-2 space-y-1.5">
-            <Label htmlFor="points-scoring-system">Scoring system</Label>
-            <Select value={value.scoringSystemId == null ? NO_SYSTEM : String(value.scoringSystemId)} onValueChange={pickSystem}>
-              <SelectTrigger id="points-scoring-system">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_SYSTEM}>Set by hand</SelectItem>
-                {(raceSystems ?? []).map(s => (
-                  <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                ))}
-                {value.scoringSystemId != null && !(raceSystems ?? []).some(s => s.id === value.scoringSystemId) && (
-                  <SelectItem value={String(value.scoringSystemId)}>System #{value.scoringSystemId}</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {separateClass
-                ? 'Choosing a system fills the scoring options in Qualifying and Finals. Changing one of them by hand stops the format following the system.'
-                : 'Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.'}
-            </p>
-          </div>}
+          {systemPicker}
           {show('qualifyingHeats') && <NumField label="Qualifying Heats" value={value.qualifyingHeats} onChange={v => patch('qualifyingHeats', v)} />}
           {show('finalsCount') && <NumField label="Finals Count" value={value.finalsCount} onChange={v => patch('finalsCount', v)} />}
           {show('finalDurationMinutes') && <NumField label="Final Duration (min)" value={value.finalDurationMinutes} onChange={v => patch('finalDurationMinutes', v)} />}
@@ -388,26 +424,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
             <Label htmlFor="points-fill-top-first" className="text-xs">Fill A first, short lowest final</Label>
           </div>
           )}
-          {show('splitTiedPlaces') && (
-          <div className="flex items-center gap-2 pt-5">
-            <Checkbox
-              id="points-split-ties"
-              checked={value.splitTiedPlaces === true}
-              onCheckedChange={checked => patchScoring('splitTiedPlaces', checked === true)}
-            />
-            <Label htmlFor="points-split-ties" className="text-xs">Tied cars do not share a place</Label>
-          </div>
-          )}
-          {show('brcaQualifying') && (
-          <div className="flex items-center gap-2 pt-5">
-            <Checkbox
-              id="points-brca-qualifying"
-              checked={value.brcaQualifying === true}
-              onCheckedChange={checked => patchScoring('brcaQualifying', checked === true)}
-            />
-            <Label htmlFor="points-brca-qualifying" className="text-xs">BRCA qualifying (flat DNS points and tie-break)</Label>
-          </div>
-          )}
+          {scoringChecks}
         </div>
       )}
 

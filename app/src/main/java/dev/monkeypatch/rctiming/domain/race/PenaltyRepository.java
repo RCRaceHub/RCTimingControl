@@ -38,14 +38,4 @@ public class PenaltyRepository extends JooqRepository<Penalty, PenaltiesRecord> 
     protected void toRecord(Penalty p, PenaltiesRecord r) {
         MAPPER.toRecord(p, r);
     }
-
-    @Override
-    protected Long idOf(Penalty p) {
-        return p.getId();
-    }
-
-    @Override
-    protected void setId(Penalty p, Long id) {
-        p.setId(id);
-    }
 }

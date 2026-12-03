@@ -27,14 +27,4 @@ public class IncidentReportRepository extends JooqRepository<IncidentReport, Inc
     protected void toRecord(IncidentReport i, IncidentReportsRecord r) {
         MAPPER.toRecord(i, r);
     }
-
-    @Override
-    protected Long idOf(IncidentReport i) {
-        return i.getId();
-    }
-
-    @Override
-    protected void setId(IncidentReport i, Long id) {
-        i.setId(id);
-    }
 }

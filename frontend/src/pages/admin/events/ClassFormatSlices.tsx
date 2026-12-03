@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FormatConfigFields, defaultConfigFor } from '@/pages/admin/formats/FormatConfigFields';
+import { FormatConfigFields } from '@/pages/admin/formats/FormatConfigFields';
+import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import type { FormatSlice } from '@/pages/admin/formats/FormatConfigFields';
 import type { RaceFormatConfig } from '@/lib/adminApi';
 
@@ -71,8 +72,10 @@ function ClusterSlice({ slice, cluster, format, showNames, readOnly, onChange }:
   // A type picked but not yet confirmed
   const [pending, setPending] = useState<RaceFormatConfig['type'] | null>(null);
 
+  const { defaultConfigFor } = useFormatDefaults();
   const switchTo = (type: RaceFormatConfig['type'], keepShared: boolean) => {
     const fresh = defaultConfigFor(type);
+    if (!fresh) return;
     if (!keepShared) {
       onChange(fresh);
     } else {

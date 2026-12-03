@@ -26,6 +26,7 @@ const saved = {
   lateMarginMs: 1000,
   truncateToHundredths: false,
   transponderHints: true,
+  manualDuplicateWindowMs: 3000,
   hiddenRowIcons: [],
 };
 

@@ -120,6 +120,7 @@ public final class SpanLengthEstimator {
                 int fresh = Math.max(1, grid - Math.max(0, Math.min(bump.bumpSpots(), grid - 1)));
                 finals = entries <= grid ? 1 : 1 + (int) Math.ceil((double) (entries - grid) / fresh);
                 rounds = Math.max(1, bump.finalsRounds());
+                extraLegs = Math.max(0, bump.finalLegs() - 1);
                 minutes = bump.heatDurationMinutes();
             }
             case PointsFinalsConfig points -> {

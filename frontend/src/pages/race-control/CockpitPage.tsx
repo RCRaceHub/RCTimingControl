@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useHelpContent } from '@/context/HelpContext';
@@ -43,6 +43,7 @@ import { useAudioVolume } from '@/hooks/race-control/useAudioVolume';
 import { WrongHeatAlert } from './panels/WrongHeatAlert';
 import { useWrongHeat } from '@/hooks/race-control/useWrongHeat';
 import { UnknownTransponderLinkDialog } from './dialogs/UnknownTransponderLinkDialog';
+import { RunLaterDialog } from './dialogs/RunLaterDialog';
 import { UnknownTransponderHintText } from './panels/TransponderHints';
 import { RoundGeneratorWizard } from './RoundGeneratorWizard';
 import { FinalsLineupScreen } from './FinalsLineupScreen';
@@ -448,6 +449,20 @@ function CockpitView() {
     });
   }
 
+  // Running the selected race later, from the pending panel or from the More menu after a restart is needed (#838)
+  const [runLaterOpen, setRunLaterOpen] = useState(false);
+
+  function onRunLater(afterRaceId: number) {
+    const restartFirst = selectedRace?.status !== 'PENDING';
+    mutations.runLater.mutate({ afterRaceId, restartFirst }, {
+      onSuccess: () => {
+        setRunLaterOpen(false);
+        toast.success(restartFirst ? 'Race restarted and moved later in the run order.' : 'Race moved later in the run order.');
+      },
+      onError: commandFailed('Moving the race later'),
+    });
+  }
+
   /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
   const moreMenu = (
     <MoreMenu>
@@ -460,6 +475,16 @@ function CockpitView() {
           >
             Restart
           </Button>
+          {canControlRace && selectedRace?.status !== 'PENDING' && (
+            <Button
+              variant="outline"
+              onClick={() => { close(); setRunLaterOpen(true); }}
+              disabled={mutations.runLater.isPending}
+              title="Restart the race from scratch and run it after a later race, such as after the decoder restarted"
+            >
+              Restart and run later
+            </Button>
+          )}
           <Button
             variant="destructive"
             onClick={() => { close(); void onAbandon(); }}
@@ -523,6 +548,16 @@ function CockpitView() {
             >
               {mutations.callGrid.isPending ? 'Calling grid…' : 'Call Grid'}
             </Button>
+            {canControlRace && (
+              <Button
+                variant="outline"
+                onClick={() => setRunLaterOpen(true)}
+                className="w-fit"
+                title="Give the drivers time to recharge by running this heat after a later race"
+              >
+                Run later…
+              </Button>
+            )}
             {canControlRace && (
               <Button
                 variant="outline"
@@ -608,6 +643,13 @@ function CockpitView() {
                 <Button className="pointer-coarse:min-h-11" variant="outline" onClick={onStop} disabled={mutations.stop.isPending}>
                   {mutations.stop.isPending ? 'Stopping…' : 'Stop'}
                 </Button>
+                {canControlRace && (
+                  <Button className="pointer-coarse:min-h-11" variant="outline" asChild>
+                    <Link to={`/race-control/event/${eventId}/hand-count/${selectedRace.raceId}`} target="_blank">
+                      Hand count
+                    </Link>
+                  </Button>
+                )}
                 {moreMenu}
               </div>
             </div>
@@ -825,6 +867,17 @@ function CockpitView() {
         onLinked={handleLinked}
       />
       {confirmDialog}
+      {selectedRace && (
+        <RunLaterDialog
+          race={selectedRace}
+          runOrder={runOrder}
+          restartFirst={selectedRace.status !== 'PENDING'}
+          open={runLaterOpen}
+          busy={mutations.runLater.isPending}
+          onOpenChange={setRunLaterOpen}
+          onConfirm={onRunLater}
+        />
+      )}
     </div>
   );
 }

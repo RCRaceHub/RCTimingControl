@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfigConverter;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
@@ -135,9 +136,11 @@ public class EventResultsQuery {
                 .where(EVENT_CLASSES.ID.in(eventClassIds.stream().distinct().toList()))
                 .forEach(r -> {
                     try {
-                        if (CONFIG.convertToEntityAttribute(r.get(EVENT_CLASSES.CONFIG_SNAPSHOT)) instanceof PointsFinalsConfig p
-                                && p.scoringSystemId() != null) {
-                            systemOfClass.put(r.get(EVENT_CLASSES.ID), p.scoringSystemId());
+                        Object config = CONFIG.convertToEntityAttribute(r.get(EVENT_CLASSES.CONFIG_SNAPSHOT));
+                        Long systemId = config instanceof PointsFinalsConfig p ? p.scoringSystemId()
+                                : config instanceof BumpUpConfig b ? b.scoringSystemId() : null;
+                        if (systemId != null) {
+                            systemOfClass.put(r.get(EVENT_CLASSES.ID), systemId);
                         }
                     } catch (IllegalArgumentException unreadable) {
                         // The label is a courtesy: a snapshot this version cannot read must not block the printout.

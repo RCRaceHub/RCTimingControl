@@ -60,6 +60,12 @@ const FIELDS: Field[] = [
     help: 'How far past its average lap a car is before its lap bar turns red.',
     unit: 1000, max: 10, step: 0.1,
   },
+  {
+    key: 'manualDuplicateWindowMs',
+    label: 'Hand tap duplicate window (seconds)',
+    help: 'A hand tap this soon after the same car\'s decoder passing, or after an earlier tap on it, is ignored as a duplicate. 0 never ignores one.',
+    unit: 1000, max: 30, step: 0.5,
+  },
 ];
 
 /** The value a field shows for a saved setting. */

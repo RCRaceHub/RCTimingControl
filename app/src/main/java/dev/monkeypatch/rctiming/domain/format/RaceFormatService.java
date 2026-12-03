@@ -183,16 +183,42 @@ public class RaceFormatService {
     /** The most legs an A final can have, so a mistyped setting cannot generate a pile of races. */
     private static final int MAX_FINAL_LEGS = 10;
 
-    /** How many races the class's A final is run in: 1 unless its Points Finals format sets more, up to 10. */
+    /**
+     * How many races the class's A final is run in: 1 unless its Points Finals or Bump Up format sets more, up to 10.
+     * On a Bump Up format the lower finals run once and the later legs copy the A grid once the bump-ups are in.
+     */
     @Transactional(propagation = Propagation.SUPPORTS)
     public int finalLegs(EventClass eventClass) {
-        return pointsFinals(eventClass).map(PointsFinalsConfig::finalLegs).map(legs -> Math.min(MAX_FINAL_LEGS, Math.max(1, legs))).orElse(1);
+        return legSetting(eventClass, PointsFinalsConfig::finalLegs, BumpUpConfig::finalLegs)
+                .map(legs -> Math.min(MAX_FINAL_LEGS, Math.max(1, legs))).orElse(1);
+    }
+
+    /** A setting the Points Finals and Bump Up formats both carry, read from whichever the class has. */
+    private <T> Optional<T> legSetting(EventClass eventClass, java.util.function.Function<PointsFinalsConfig, T> points,
+                                       java.util.function.Function<BumpUpConfig, T> bump) {
+        Optional<T> fromPoints = pointsFinals(eventClass).map(points);
+        return fromPoints.isPresent() ? fromPoints : bumpUp(eventClass).map(bump);
     }
 
     /** How many of a driver's A final legs count, 0 for all of them. */
     @Transactional(propagation = Propagation.SUPPORTS)
     public int legsCounted(EventClass eventClass) {
-        return pointsFinals(eventClass).map(PointsFinalsConfig::legsCounted).map(n -> Math.max(0, n)).orElse(0);
+        return legSetting(eventClass, PointsFinalsConfig::legsCounted, BumpUpConfig::legsCounted)
+                .map(n -> Math.max(0, n)).orElse(0);
+    }
+
+    /** Whether the winner of each A final leg scores 0 rather than 1 (ROAR), for the class's Points Finals format. */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean winnerScoresZeroInLegs(EventClass eventClass) {
+        return legSetting(eventClass, PointsFinalsConfig::winnerScoresZeroInLegs, BumpUpConfig::winnerScoresZeroInLegs)
+                .orElse(false);
+    }
+
+    /** Whether a driver who wins the first two A final legs sits out the third, for the class's format (ROAR). */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean doubleWinnerSitsOut(EventClass eventClass) {
+        return legSetting(eventClass, PointsFinalsConfig::doubleWinnerSitsOut, BumpUpConfig::doubleWinnerSitsOut)
+                .orElse(false);
     }
 
     /** The most finals (A to Z) a class can have, the letters a final can be named by. */
@@ -308,25 +334,39 @@ public class RaceFormatService {
      * @throws IllegalArgumentException (400) in strict mode when the id is not a race scoring system
      */
     RaceFormatConfig resolveScoring(RaceFormatConfig config, boolean strict) {
-        if (!(config instanceof PointsFinalsConfig p) || p.scoringSystemId() == null) {
+        Long systemId = scoringSystemId(config);
+        if (systemId == null) {
             return config;
         }
-        ScoringSystem system = scoringSystemRepository.findById(p.scoringSystemId()).orElse(null);
+        ScoringSystem system = scoringSystemRepository.findById(systemId).orElse(null);
         if (system == null || system.getKind() != ScoringKind.RACE) {
             if (strict) {
-                throw new IllegalArgumentException("Scoring system " + p.scoringSystemId() + " is not a race scoring system");
+                throw new IllegalArgumentException("Scoring system " + systemId + " is not a race scoring system");
             }
             return config;
         }
         RaceScoringConfig r = (RaceScoringConfig) system.getConfig();
-        return p.withScoring(r, p.scoringSystemId());
+        return switch (config) {
+            case PointsFinalsConfig p -> p.withScoring(r, systemId);
+            case BumpUpConfig b -> b.withScoring(r, systemId);
+            default -> config;
+        };
+    }
+
+    /** The scoring system a Points Finals or Bump Up config was set from, or null. */
+    private static Long scoringSystemId(RaceFormatConfig config) {
+        return switch (config) {
+            case PointsFinalsConfig p -> p.scoringSystemId();
+            case BumpUpConfig b -> b.scoringSystemId();
+            default -> null;
+        };
     }
 
     /** Whether any format template is set from this scoring system, so it cannot be deleted. */
     @ReadTransaction
     public boolean isScoringSystemInUse(Long scoringSystemId) {
         return templateRepository.findAll().stream().anyMatch(t ->
-                t.getConfig() instanceof PointsFinalsConfig p && scoringSystemId.equals(p.scoringSystemId()));
+                scoringSystemId.equals(scoringSystemId(t.getConfig())));
     }
 
     /** Every format template. */
@@ -362,10 +402,12 @@ public class RaceFormatService {
     /**
      * Refuses a format whose rounds of finals are out of range, so what is saved is what runs.
      *
-     * @throws IllegalArgumentException (400) when a Bump Up format asks for fewer than 0 or more than
+     * @throws IllegalArgumentException (400) when a number is out of range (see {@link RaceFormatLimits}), or when a
+     *                                  Bump Up format asks for fewer than 0 or more than
      *                                  {@value #MAX_FINALS_ROUNDS} rounds of finals, or counts more rounds than it runs
      */
     void requireValid(RaceFormatConfig config) {
+        RaceFormatLimits.check(config);
         if (config instanceof PointsFinalsConfig p && (p.finalsCount() < 1 || p.finalsCount() > MAX_FINALS)) {
             throw new IllegalArgumentException("The number of finals must be from 1 to " + MAX_FINALS);
         }
@@ -377,6 +419,15 @@ public class RaceFormatService {
         }
         if (c.finalsRoundsCounted() < 0 || c.finalsRoundsCounted() > Math.max(1, c.finalsRounds())) {
             throw new IllegalArgumentException("Rounds counted must be from 0 (all) to the number of rounds of finals");
+        }
+        if (c.finalLegs() < 0 || c.finalLegs() > MAX_FINAL_LEGS) {
+            throw new IllegalArgumentException("A final legs must be from 1 to " + MAX_FINAL_LEGS);
+        }
+        if (c.legsCounted() < 0 || c.legsCounted() > Math.max(1, c.finalLegs())) {
+            throw new IllegalArgumentException("Legs counted must be from 0 (all) to the number of A final legs");
+        }
+        if (c.finalLegs() > 1 && c.finalsRounds() > 1) {
+            throw new IllegalArgumentException("Run the A final in legs or run rounds of finals, not both");
         }
     }
 
@@ -432,10 +483,11 @@ public class RaceFormatService {
      */
     public RaceFormatConfig exportConfig(Long id) {
         RaceFormatConfig config = findById(id).getConfig();
-        if (config instanceof PointsFinalsConfig p && p.scoringSystemId() != null) {
-            return p.withScoring(null, null);
-        }
-        return config;
+        return switch (config) {
+            case PointsFinalsConfig p when p.scoringSystemId() != null -> p.withScoring(null, null);
+            case BumpUpConfig b when b.scoringSystemId() != null -> b.withScoring(null, null);
+            default -> config;
+        };
     }
 
     /** Adds a template from an imported config and records {@code FORMAT_IMPORTED} (FORMAT-14). */

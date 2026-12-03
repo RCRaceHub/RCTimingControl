@@ -197,6 +197,9 @@ has the best qualifiers, and its last places are filled by the best finishers fr
 | Best heats count | How many of a driver's qualifying rounds count (low-points qualifying only; 0 means all) |
 | Rounds of finals | How many times the finals are run, 1 to 10. See [Rounds of finals](#rounds-of-finals) |
 | Rounds counted | How many of a driver's rounds of finals count towards the class result; 0 counts all |
+| A final legs | How many races the A final alone is run in, 1 to 10 (ROAR triple A main: 3, Reedy open: 2). See [A final in legs](#a-final-in-legs) |
+| Legs counted | How many of a driver's A final legs count; 0 counts all |
+| Scoring system | Fills best heats, the winner-scores-0 switches, A final legs and legs counted from a saved [scoring system](scoring.md#6-scoring-systems) |
 | Stagger interval (s), qualifying type | As above |
 
 How the finals run:
@@ -236,6 +239,22 @@ final run once, lowest first, with bump-ups inside that round only.
   "A Final, round 2".
 - Each round places the whole class: the A final's finishers, then the drivers left in the B final, and so on. See
   [Scoring](scoring.md#finals-in-rounds) for how the rounds are added up.
+
+#### A final in legs
+
+With **A final legs** above 1, only the A final is run more than once, the triple A main of ROAR (3 legs) or the
+double A of Reedy open (2 legs). This is not **Rounds of finals**, which reruns every final; a format uses one or the
+other, and the editor refuses both.
+
+- The lower finals (D, C, B) run once, lowest first, and each moves its bump-ups up as usual.
+- Once the bump-ups have settled into the A grid, the A final's later legs copy leg 1's grid. Editing the A line-up
+  before it is called changes every leg.
+- **Legs counted** says how many of a driver's legs count (0 for all); the lowest total of finishing places wins.
+  A scoring system with **A final leg winner scores 0** (ROAR) scores each leg 0, 2, 3 and so on.
+- Choosing a scoring system with several A final legs puts Rounds of finals back to 1.
+- With **winner of the first two legs sits out the third** on (the ROAR system sets it), a driver who wins legs 1 and 2
+  is taken off leg 3's grid when leg 2 finishes and scores the did-not-run points for leg 3. See
+  [Scoring](scoring.md#winner-scores-0-roar-efra-and-brca-qual-points).
 
 The grid size and bump spots shape the seeding. The number of finals comes from the round generator (below), not from
 the format.

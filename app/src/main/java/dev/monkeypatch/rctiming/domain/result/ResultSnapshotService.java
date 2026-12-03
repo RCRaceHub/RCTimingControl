@@ -5,6 +5,8 @@ import dev.monkeypatch.rctiming.domain.round.ShikabaneOrdering;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.race.LapSplit;
+import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.Penalty;
@@ -84,6 +86,7 @@ public class ResultSnapshotService {
     private final MarshalAdjustmentRepository marshalAdjustmentRepository;
     private final FinalsMarshalPenalties finalsMarshalPenalties;
     private final RaceEliminationRepository raceEliminationRepository;
+    private final LapSplitRepository lapSplitRepository;
 
     @Autowired
     public ResultSnapshotService(RaceRepository raceRepository,
@@ -97,8 +100,9 @@ public class ResultSnapshotService {
                                   PenaltyRepository penaltyRepository,
                                   MarshalAdjustmentRepository marshalAdjustmentRepository,
                                   FinalsMarshalPenalties finalsMarshalPenalties,
-                                  RaceEliminationRepository raceEliminationRepository) {
-        this(raceRepository, roundRepository, lapTimingService, resultSnapshotRepository, snapshotJson, raceEntryRepository, entryRepository, competitorRepository, penaltyRepository, marshalAdjustmentRepository, finalsMarshalPenalties, raceEliminationRepository, Clock.systemUTC());
+                                  RaceEliminationRepository raceEliminationRepository,
+                                  LapSplitRepository lapSplitRepository) {
+        this(raceRepository, roundRepository, lapTimingService, resultSnapshotRepository, snapshotJson, raceEntryRepository, entryRepository, competitorRepository, penaltyRepository, marshalAdjustmentRepository, finalsMarshalPenalties, raceEliminationRepository, lapSplitRepository, Clock.systemUTC());
     }
 
     /** For tests: the clock is injected so time can be fixed. */
@@ -114,6 +118,7 @@ public class ResultSnapshotService {
                                   MarshalAdjustmentRepository marshalAdjustmentRepository,
                                   FinalsMarshalPenalties finalsMarshalPenalties,
                                   RaceEliminationRepository raceEliminationRepository,
+                                  LapSplitRepository lapSplitRepository,
                            Clock clock) {
         this.clock = clock;
         this.raceRepository = raceRepository;
@@ -128,6 +133,7 @@ public class ResultSnapshotService {
         this.marshalAdjustmentRepository = marshalAdjustmentRepository;
         this.finalsMarshalPenalties = finalsMarshalPenalties;
         this.raceEliminationRepository = raceEliminationRepository;
+        this.lapSplitRepository = lapSplitRepository;
     }
 
     /**
@@ -267,6 +273,11 @@ public class ResultSnapshotService {
                     && at != null && !at.isBefore(finishedAt)) {
                 lapDeltas.merge(adjustment.getEntryId(), adjustment.getLapDelta(), Integer::sum);
             }
+        }
+
+        // A split lap (#956) adds one lap to the car and leaves its total time as it was
+        for (LapSplit split : lapSplitRepository.findByRaceIdOrderBySplitAt(race.getId())) {
+            lapDeltas.merge(split.getEntryId(), 1, Integer::sum);
         }
 
         // A marshal penalty for a final costs a lap in the driver's first final, whenever it was given

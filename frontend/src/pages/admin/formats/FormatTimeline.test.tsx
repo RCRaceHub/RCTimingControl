@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { FormatTimeline } from './FormatTimeline';
 import { partSummary } from './partSummary';
-import { defaultConfigFor } from './FormatConfigFields';
+import { defaultConfigFor } from '@/test/defaultsMock';
 
 function renderTimeline(type: Parameters<typeof defaultConfigFor>[0]) {
   const onChange = vi.fn();
@@ -10,6 +10,7 @@ function renderTimeline(type: Parameters<typeof defaultConfigFor>[0]) {
   return onChange;
 }
 
+vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 
 describe('FormatTimeline', () => {

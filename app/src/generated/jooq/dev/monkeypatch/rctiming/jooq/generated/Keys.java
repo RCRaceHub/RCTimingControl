@@ -37,6 +37,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSplits;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties;
@@ -101,6 +102,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.ExperimentalSettin
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.GoverningBodyAffiliationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.IncidentReportsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.LapSectorsRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.LapSplitsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.MarshalAbsencesRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.MarshalAdjustmentsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.MarshalPenaltiesRecord;
@@ -191,6 +193,7 @@ public class Keys {
     public static final UniqueKey<GoverningBodyAffiliationsRecord> GOVERNING_BODY_AFFILIATIONS__PK_GOVERNING_BODY_AFFILIATIONS = Internal.createUniqueKey(GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS, DSL.name("pk_governing_body_affiliations"), new TableField[] { GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS.ID }, true);
     public static final UniqueKey<IncidentReportsRecord> INCIDENT_REPORTS__PK_INCIDENT_REPORTS = Internal.createUniqueKey(IncidentReports.INCIDENT_REPORTS, DSL.name("pk_incident_reports"), new TableField[] { IncidentReports.INCIDENT_REPORTS.ID }, true);
     public static final UniqueKey<LapSectorsRecord> LAP_SECTORS__PK_LAP_SECTORS = Internal.createUniqueKey(LapSectors.LAP_SECTORS, DSL.name("pk_lap_sectors"), new TableField[] { LapSectors.LAP_SECTORS.RACE_ID, LapSectors.LAP_SECTORS.ENTRY_ID, LapSectors.LAP_SECTORS.LAP_NUMBER, LapSectors.LAP_SECTORS.SECTOR_NUMBER }, true);
+    public static final UniqueKey<LapSplitsRecord> LAP_SPLITS__PK_LAP_SPLITS = Internal.createUniqueKey(LapSplits.LAP_SPLITS, DSL.name("pk_lap_splits"), new TableField[] { LapSplits.LAP_SPLITS.ID }, true);
     public static final UniqueKey<MarshalAbsencesRecord> MARSHAL_ABSENCES__PK_MARSHAL_ABSENCES = Internal.createUniqueKey(MarshalAbsences.MARSHAL_ABSENCES, DSL.name("pk_marshal_absences"), new TableField[] { MarshalAbsences.MARSHAL_ABSENCES.ID }, true);
     public static final UniqueKey<MarshalAdjustmentsRecord> MARSHAL_ADJUSTMENTS__PK_MARSHAL_ADJUSTMENTS = Internal.createUniqueKey(MarshalAdjustments.MARSHAL_ADJUSTMENTS, DSL.name("pk_marshal_adjustments"), new TableField[] { MarshalAdjustments.MARSHAL_ADJUSTMENTS.ID }, true);
     public static final UniqueKey<MarshalPenaltiesRecord> MARSHAL_PENALTIES__PK_MARSHAL_PENALTIES = Internal.createUniqueKey(MarshalPenalties.MARSHAL_PENALTIES, DSL.name("pk_marshal_penalties"), new TableField[] { MarshalPenalties.MARSHAL_PENALTIES.ID }, true);
@@ -267,6 +270,8 @@ public class Keys {
     public static final ForeignKey<IncidentReportsRecord, EntriesRecord> INCIDENT_REPORTS__INCIDENT_REPORTS_ENTRY_ID_FKEY = Internal.createForeignKey(IncidentReports.INCIDENT_REPORTS, DSL.name("incident_reports_entry_id_fkey"), new TableField[] { IncidentReports.INCIDENT_REPORTS.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<IncidentReportsRecord, RacesRecord> INCIDENT_REPORTS__INCIDENT_REPORTS_RACE_ID_FKEY = Internal.createForeignKey(IncidentReports.INCIDENT_REPORTS, DSL.name("incident_reports_race_id_fkey"), new TableField[] { IncidentReports.INCIDENT_REPORTS.RACE_ID }, Keys.RACES__PK_RACES, new TableField[] { Races.RACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<LapSectorsRecord, RacesRecord> LAP_SECTORS__FK_LAP_SECTORS_PK_RACES = Internal.createForeignKey(LapSectors.LAP_SECTORS, DSL.name("fk_lap_sectors_pk_races"), new TableField[] { LapSectors.LAP_SECTORS.RACE_ID }, Keys.RACES__PK_RACES, new TableField[] { Races.RACES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<LapSplitsRecord, EntriesRecord> LAP_SPLITS__LAP_SPLITS_ENTRY_ID_FKEY = Internal.createForeignKey(LapSplits.LAP_SPLITS, DSL.name("lap_splits_entry_id_fkey"), new TableField[] { LapSplits.LAP_SPLITS.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<LapSplitsRecord, RacesRecord> LAP_SPLITS__LAP_SPLITS_RACE_ID_FKEY = Internal.createForeignKey(LapSplits.LAP_SPLITS, DSL.name("lap_splits_race_id_fkey"), new TableField[] { LapSplits.LAP_SPLITS.RACE_ID }, Keys.RACES__PK_RACES, new TableField[] { Races.RACES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<MarshalAbsencesRecord, EntriesRecord> MARSHAL_ABSENCES__MARSHAL_ABSENCES_ENTRY_ID_FKEY = Internal.createForeignKey(MarshalAbsences.MARSHAL_ABSENCES, DSL.name("marshal_absences_entry_id_fkey"), new TableField[] { MarshalAbsences.MARSHAL_ABSENCES.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<MarshalAbsencesRecord, EventsRecord> MARSHAL_ABSENCES__MARSHAL_ABSENCES_EVENT_ID_FKEY = Internal.createForeignKey(MarshalAbsences.MARSHAL_ABSENCES, DSL.name("marshal_absences_event_id_fkey"), new TableField[] { MarshalAbsences.MARSHAL_ABSENCES.EVENT_ID }, Keys.EVENTS__PK_EVENTS, new TableField[] { Events.EVENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<MarshalAbsencesRecord, RacesRecord> MARSHAL_ABSENCES__MARSHAL_ABSENCES_RACE_ID_FKEY = Internal.createForeignKey(MarshalAbsences.MARSHAL_ABSENCES, DSL.name("marshal_absences_race_id_fkey"), new TableField[] { MarshalAbsences.MARSHAL_ABSENCES.RACE_ID }, Keys.RACES__PK_RACES, new TableField[] { Races.RACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

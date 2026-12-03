@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.dayplan;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DayPlansRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
@@ -34,20 +33,5 @@ public class DayPlanRepository extends JooqRepository<DayPlan, DayPlansRecord> {
     @Override
     protected void toRecord(DayPlan plan, DayPlansRecord r) {
         MAPPER.toRecord(plan, r);
-    }
-
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(DAY_PLANS.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(DayPlan plan) {
-        return plan.getId();
-    }
-
-    @Override
-    protected void setId(DayPlan plan, Long id) {
-        plan.setId(id);
     }
 }

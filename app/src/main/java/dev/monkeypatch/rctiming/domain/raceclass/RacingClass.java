@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.domain.raceclass;
 
+import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.CreatedAt;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
@@ -9,7 +10,7 @@ import java.time.Instant;
  * definition; {@code EventClass} is that class entered in one event with its race format. Imports place rows in a class
  * by its name ({@link dev.monkeypatch.rctiming.domain.Names#matchKey}).
  */
-public class RacingClass implements CreatedAt, UpdatedAt {
+public class RacingClass implements CreatedAt, UpdatedAt, Identified {
 
     private Long id;
     private String name;

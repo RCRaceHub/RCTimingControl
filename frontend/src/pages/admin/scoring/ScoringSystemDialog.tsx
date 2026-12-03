@@ -11,7 +11,7 @@ import type { ChampionshipScoringConfig, RaceScoringConfig, ScoringConfig } from
 
 export const NEW_RACE_CONFIG: RaceScoringConfig = {
   type: 'CLASSIC', bestHeatsCount: 0, splitTiedPlaces: false, maxRaceWindowSeconds: 0, finalLegs: 1, legsCounted: 0,
-  carsPerFinal: 0, fillTopFirst: false,
+  carsPerFinal: 0, fillTopFirst: false, winnerScoresZeroInQualifying: false, winnerScoresZeroInLegs: false,
 };
 
 export const NEW_CHAMPIONSHIP_CONFIG: ChampionshipScoringConfig = {
@@ -39,6 +39,8 @@ function RaceFields({ value, onChange }: { value: RaceScoringConfig; onChange: (
           <SelectContent>
             <SelectItem value="CLASSIC">Classic (each option set below)</SelectItem>
             <SelectItem value="BRCA">BRCA (flat DNS points and tie-break)</SelectItem>
+            <SelectItem value="ROAR">ROAR (flat DNS points and tie-break)</SelectItem>
+            <SelectItem value="EFRA">EFRA (flat DNS points and tie-break)</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -54,6 +56,21 @@ function RaceFields({ value, onChange }: { value: RaceScoringConfig; onChange: (
       <div className="col-span-2 flex items-center gap-2">
         <Checkbox id="ss-split" checked={value.splitTiedPlaces} onCheckedChange={c => set({ splitTiedPlaces: c === true })} />
         <Label htmlFor="ss-split" className="text-xs">Tied cars do not share a place</Label>
+      </div>
+      <div className="col-span-2 flex items-center gap-2">
+        <Checkbox id="ss-zero-qualifying" checked={value.winnerScoresZeroInQualifying}
+          onCheckedChange={c => set({ winnerScoresZeroInQualifying: c === true })} />
+        <Label htmlFor="ss-zero-qualifying" className="text-xs">Qualifying winner scores 0 (then 2, 3, ...)</Label>
+      </div>
+      <div className="col-span-2 flex items-center gap-2">
+        <Checkbox id="ss-zero-legs" checked={value.winnerScoresZeroInLegs}
+          onCheckedChange={c => set({ winnerScoresZeroInLegs: c === true })} />
+        <Label htmlFor="ss-zero-legs" className="text-xs">A final leg winner scores 0 (then 2, 3, ...)</Label>
+      </div>
+      <div className="col-span-2 flex items-center gap-2">
+        <Checkbox id="ss-sit-out" checked={value.doubleWinnerSitsOut === true}
+          onCheckedChange={c => set({ doubleWinnerSitsOut: c === true })} />
+        <Label htmlFor="ss-sit-out" className="text-xs">Winner of the first two A final legs sits out the third (ROAR)</Label>
       </div>
     </div>
   );

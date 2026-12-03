@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.screens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.DisplayScreensRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,21 +59,5 @@ public class ScreenRepository extends JooqRepository<Screen, DisplayScreensRecor
     @Override
     protected void toRecord(Screen s, DisplayScreensRecord r) {
         MAPPER.toRecord(s, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(DISPLAY_SCREENS.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(Screen s) {
-        return s.getId();
-    }
-
-    @Override
-    protected void setId(Screen s, Long id) {
-        s.setId(id);
     }
 }

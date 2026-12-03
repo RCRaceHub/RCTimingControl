@@ -40,14 +40,4 @@ public class OfficialAuditLogRepository extends JooqRepository<OfficialAuditLog,
         r.setDetail(a.getDetail());
         r.setCreatedAt(a.getCreatedAt());
     }
-
-    @Override
-    protected Long idOf(OfficialAuditLog a) {
-        return a.getId();
-    }
-
-    @Override
-    protected void setId(OfficialAuditLog a, Long id) {
-        a.setId(id);
-    }
 }

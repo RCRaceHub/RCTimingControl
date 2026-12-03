@@ -1,7 +1,9 @@
 package dev.monkeypatch.rctiming.timing;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * In-memory per-entry position within a live race.
@@ -22,6 +24,14 @@ public class LiveRacePosition {
     int lapCount;
     long lapSumMs;
     private final List<Long> lapTimes = new ArrayList<>();
+    /** UTC time, in milliseconds, of the car's last decoder passing that counted; 0 before one has. Used to drop a hand tap that repeats it. */
+    long lastDecoderPassingMs;
+    /** UTC time, in milliseconds, of the car's last hand-counted lap that no decoder passing has yet confirmed; 0 if none. */
+    long lastManualPassingMs;
+    /** Whether the car's next timed lap starts from a hand tap, so its time is not accurate enough for best or average lap. */
+    boolean afterManual;
+    /** Indexes into {@link #lapTimes} of the laps that were timed by hand. */
+    private final Set<Integer> manualLapIndexes = new HashSet<>();
 
     public long getEntryId() { return entryId; }
     public void setEntryId(long entryId) { this.entryId = entryId; }
@@ -55,4 +65,7 @@ public class LiveRacePosition {
 
     /** Returns the live list of individual lap durations in chronological order. */
     public List<Long> getLapTimes() { return lapTimes; }
+
+    /** Indexes into {@link #getLapTimes()} of the hand-timed laps; they count for laps and position, not best or average. */
+    public Set<Integer> getManualLapIndexes() { return manualLapIndexes; }
 }

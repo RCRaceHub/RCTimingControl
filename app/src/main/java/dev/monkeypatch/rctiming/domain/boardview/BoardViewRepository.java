@@ -3,7 +3,6 @@ package dev.monkeypatch.rctiming.domain.boardview;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.BoardViewsRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
@@ -40,21 +39,5 @@ public class BoardViewRepository extends JooqRepository<BoardView, BoardViewsRec
     @Override
     protected void toRecord(BoardView v, BoardViewsRecord r) {
         MAPPER.toRecord(v, r);
-    }
-
-    /** The creation time is set once, on insert. */
-    @Override
-    protected List<Field<?>> insertOnly() {
-        return List.of(BOARD_VIEWS.CREATED_AT);
-    }
-
-    @Override
-    protected Long idOf(BoardView v) {
-        return v.getId();
-    }
-
-    @Override
-    protected void setId(BoardView v, Long id) {
-        v.setId(id);
     }
 }
