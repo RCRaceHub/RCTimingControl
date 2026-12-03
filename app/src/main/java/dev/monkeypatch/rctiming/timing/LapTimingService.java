@@ -89,6 +89,8 @@ public class LapTimingService {
     private int stalledAfterLaps = LiveRaceState.DEFAULT_STALLED_AFTER_LAPS;
     /** Each running race's length and stagger, read once so a passing never queries for them. */
     private final Map<Long, RaceClockService.RacePlan> plans = new ConcurrentHashMap<>();
+    /** The entries already seen finished, for each race, so each car is called once. */
+    private final Map<Long, Set<Long>> finishedSeen = new ConcurrentHashMap<>();
     /** One lock for each race's table sends. */
     private final Map<Long, Object> sendLocks = new ConcurrentHashMap<>();
 
@@ -257,6 +259,22 @@ public class LapTimingService {
             List<LiveTimingRowDto> decorated = derive(raceId, rows);
             lastSentDerived.put(raceId, lastSentOf(raceId, decorated));
             liveTimingHub.broadcastTimingUpdate(raceId, decorated);
+            announceFinishers(raceId, decorated);
+        }
+    }
+
+    /**
+     * Publishes a {@link CarFinishedEvent} for each car whose row is finished for the first time (#968). The first
+     * table of a race only records who is already home, so a race picked up part-way after a restart does not call
+     * its finished cars again. Called with the race's send lock held.
+     */
+    private void announceFinishers(long raceId, List<LiveTimingRowDto> rows) {
+        boolean first = !finishedSeen.containsKey(raceId);
+        Set<Long> seen = finishedSeen.computeIfAbsent(raceId, id -> ConcurrentHashMap.newKeySet());
+        for (LiveTimingRowDto row : rows) {
+            if (row.finished() && seen.add(row.entryId()) && !first && publisher != null) {
+                publisher.publishEvent(new CarFinishedEvent(raceId, row.entryId()));
+            }
         }
     }
 
@@ -668,6 +686,7 @@ public class LapTimingService {
             lastSentDerived.remove(raceId);
         }
         sendLocks.remove(raceId);
+        finishedSeen.remove(raceId);
         LiveRaceState removed = states.remove(raceId);
         if (removed != null && !removed.battles().isEmpty()) {
             liveTimingHub.broadcastBattles(raceId, List.of());
@@ -693,6 +712,7 @@ public class LapTimingService {
         }
         if (event.getNewStatus() == RaceStatus.GRID) {
             plans.remove(event.getRaceId());
+            finishedSeen.remove(event.getRaceId());
         }
         if (event.getNewStatus() == RaceStatus.RUNNING) {
             released.remove(event.getRaceId());
