@@ -47,7 +47,11 @@ public class ExperimentalFeatures {
                             + "confirmation for closing entries."),
             new ExperimentalFeature("plannerPrefill", "Planner spans start filled",
                     "A new span in the day planner starts with one class group holding every class of the event, "
-                            + "instead of empty, so a simple day needs no ticking."));
+                            + "instead of empty, so a simple day needs no ticking."),
+            new ExperimentalFeature("copyMeeting", "Create from a previous meeting",
+                    "The Create Event dialog suggests the next Saturday, takes the track, and can start from a "
+                            + "previous meeting: its classes, their formats and its day plan are copied (not "
+                            + "entries or results) and the new event opens."));
 
     private final List<ExperimentalFeature> features;
 

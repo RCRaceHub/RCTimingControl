@@ -8,6 +8,9 @@ import { adminApi } from '@/lib/adminApi';
 import { useAuth } from '@/hooks/useAuth';
 import type { AuthContextValue, AuthUser } from '@/providers/AuthProvider';
 
+const copyFlag = vi.hoisted(() => ({ on: false }));
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: () => copyFlag.on }));
+vi.mock('@/hooks/admin/useAdminTracks', () => ({ useTracksList: () => ({ data: [{ id: 2, name: 'Wyvern' }] }) }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: vi.fn() }));
 vi.mock('@/context/HelpContext', () => ({ useHelpContent: vi.fn() }));
 vi.mock('@/lib/adminApi', () => ({
@@ -62,5 +65,32 @@ describe('EventListPage re-upload', () => {
 
     await screen.findAllByText('Club Round 3');
     expect(screen.queryByRole('button', { name: /re-upload/i })).toBeNull();
+  });
+});
+
+describe('EventListPage create form', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    copyFlag.on = false;
+    signInAs(['ADMIN']);
+    vi.mocked(adminApi.listEvents).mockResolvedValue([event]);
+  });
+
+  it('has only a name and a date without the copy switch', async () => {
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: /create event/i }))[0]);
+
+    expect(screen.queryByLabelText('Start from')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Date')).toHaveValue('');
+  });
+
+  it('offers the track and a previous meeting, and a default date, with the copy switch on', async () => {
+    copyFlag.on = true;
+    renderPage();
+    fireEvent.click((await screen.findAllByRole('button', { name: /create event/i }))[0]);
+
+    expect(screen.getByLabelText('Track')).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Start from')).getByRole('option', { name: /Club Round 3/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Date')).not.toHaveValue('');
   });
 });

@@ -143,7 +143,7 @@ export default function DayPlannerPage() {
     const spanDefaults = planDefaults.data;
     if (!spanDefaults) return;
     // With the plannerPrefill switch a new span starts with one group holding the event's classes. A qualifying or
-    // finals span takes only the classes no span of that type holds yet, since a class runs each on one day only.
+    // finals span takes only the classes no span of that type holds yet, since a class has one continuous set of each; a second span can still carry it over to the next day.
     const base: DayPlanSpanDto = {
       type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
       gapSeconds: spanDefaults.gapSeconds, interlaced: false, seedsQualifying: true,
