@@ -88,4 +88,15 @@ describe('AdminPanelLayout', () => {
     renderLayout();
     expect(screen.getByRole('link', { name: 'Print' })).toHaveAttribute('href', '/admin/print');
   });
+
+  it('regroups the menu into Meeting, People, Setup and System when its switch is on', () => {
+    experimental.features = [{ key: 'menuGroups' }];
+    renderLayout();
+    for (const title of ['Meeting', 'People', 'Setup', 'System']) {
+      expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByText('Operations')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Backups' })).toHaveAttribute('href', '/admin/backups');
+    expect(screen.getAllByRole('link', { name: 'Race control' })[0]).toHaveAttribute('href', '/admin/race-control');
+  });
 });

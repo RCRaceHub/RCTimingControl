@@ -104,6 +104,19 @@ public class BackupService {
     }
 
     /**
+     * The file of one listed backup, for a download. The name is looked up among the backups {@link #list()} returns,
+     * never joined onto the folder, so a name with a path in it finds nothing.
+     *
+     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if no backup has that name (the API answers 404)
+     * @throws BackupFailedException if a configured folder is missing
+     */
+    public Path fileOf(String name) {
+        return list().stream().filter(b -> b.name().equals(name)).findFirst()
+                .map(b -> directory().resolve(b.name()))
+                .orElseThrow(() -> new dev.monkeypatch.rctiming.domain.EntityNotFoundException("No backup named " + name));
+    }
+
+    /**
      * The folder to write to. The default folder is created when needed. A configured one, often a
      * USB stick or network share, must already be there: creating it would put backups on the
      * laptop's own disk when the stick is unplugged, and report success.
