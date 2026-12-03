@@ -9,6 +9,8 @@ type Props = {
   onDisapprove: (transponderNumber: string) => void;
   /** True while a decision is being saved. */
   busy?: boolean;
+  /** Offers one Disapprove all button when more than one driver is waiting (race day shortcuts experiment). */
+  bulk?: boolean;
 };
 
 function who(flag: WrongHeatDto): string {
@@ -24,7 +26,7 @@ function passingsText(count: number): string {
  * passings are not counted until an official approves the driver. A disapproved driver stays listed, quietly, so the
  * decision can be reversed.
  */
-export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false }: Props) {
+export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false, bulk = false }: Props) {
   const open = flags.filter((f) => f.status === 'OPEN');
   const disapproved = flags.filter((f) => f.status === 'DISAPPROVED');
   if (open.length === 0 && disapproved.length === 0) return null;
@@ -32,7 +34,21 @@ export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false }:
     <div className="flex flex-col gap-2">
       {open.length > 0 && (
         <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 flex flex-col gap-2">
-          <p className="text-sm font-semibold text-destructive">Driver in the wrong heat</p>
+          <div className="flex items-center gap-3">
+            <p className="text-sm font-semibold text-destructive">
+              {open.length > 1 && bulk ? `${open.length} drivers in the wrong heat` : 'Driver in the wrong heat'}
+            </p>
+            {bulk && open.length > 1 && (
+              <Button
+                size="sm"
+                className="ml-auto"
+                disabled={busy}
+                onClick={() => open.forEach((f) => onDisapprove(f.transponderNumber))}
+              >
+                Disapprove all
+              </Button>
+            )}
+          </div>
           <ul className="flex flex-col gap-1">
             {open.map((f) => (
               <li key={f.transponderNumber} className="flex flex-wrap items-center gap-3 text-sm">

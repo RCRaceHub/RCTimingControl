@@ -14,7 +14,17 @@ import java.util.List;
 public class ExperimentalFeatures {
 
     /** The features in test now. Empty when nothing is. */
-    static final List<ExperimentalFeature> LIVE = List.of();
+    static final List<ExperimentalFeature> LIVE = List.of(
+            new ExperimentalFeature("nextHeatButton", "Next heat button",
+                    "After a heat finishes, race control offers the next heat as one button that opens it and calls "
+                            + "the grid."),
+            new ExperimentalFeature("raceKeys", "Race control keys",
+                    "Space does what the big race control button says, N opens the next heat and S stops the race."),
+            new ExperimentalFeature("quickFinish", "Finish without asking",
+                    "Finish Race does not ask for confirmation when every car has taken the flag, and names the cars "
+                            + "still out when some have not."),
+            new ExperimentalFeature("wrongHeatBulk", "Wrong-heat clean-up",
+                    "The wrong-heat alert counts the drivers waiting and has one Disapprove all button."));
 
     private final List<ExperimentalFeature> features;
 

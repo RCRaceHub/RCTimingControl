@@ -18,3 +18,12 @@ export function useSaveExperimentalSettings() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: adminQueryKeys.experimental.settings() }),
   });
 }
+
+/**
+ * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be
+ * read, so a screen behind a switch shows its current form until the answer arrives.
+ */
+export function useExperimentFlag(key: string): boolean {
+  const { data } = useExperimentalSettings();
+  return data?.features.find(f => f.key === key)?.enabled === true;
+}

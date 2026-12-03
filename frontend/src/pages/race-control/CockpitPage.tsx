@@ -52,6 +52,8 @@ import { getFinalsReview, moveFinal, type RunOrderItemDto } from '@/lib/raceCont
 import { roundName } from '@/lib/format';
 import { getApiErrorMessage } from '@/lib/errors';
 import { useConfirm } from '@/components/ConfirmDialog';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { NextHeatBanner } from './panels/NextHeatBanner';
 import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
@@ -99,6 +101,11 @@ function commandFailed(command: string) {
 
 function CockpitView() {
   const { confirm, dialog: confirmDialog } = useConfirm();
+  // Experiments, each with its own switch: next-heat button, key shortcuts, finish without a question, wrong-heat clean-up
+  const nextHeatButton = useExperimentFlag('nextHeatButton');
+  const raceKeys = useExperimentFlag('raceKeys');
+  const quickFinish = useExperimentFlag('quickFinish');
+  const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);
 
@@ -408,16 +415,82 @@ function CockpitView() {
   }
 
   async function onFinish() {
-    const confirmed = await confirm({
-      title: 'Finish this race?',
-      description: 'Its result is saved and the next race can be called.',
-      confirmLabel: 'Finish',
-    });
-    if (!confirmed) return;
+    // Experiment: when every car has taken the flag the race is already ending itself, so there is nothing to ask
+    const allHaveFlag = quickFinish && liveRows.length > 0 && liveRows.every((r) => r.finished === true);
+    const behind = quickFinish ? liveRows.filter((r) => r.finished !== true).length : 0;
+    if (!allHaveFlag) {
+      const confirmed = await confirm({
+        title: 'Finish this race?',
+        description: behind > 0
+          ? `${behind} ${behind === 1 ? 'car has' : 'cars have'} not taken the flag. Its result is saved and the next race can be called.`
+          : 'Its result is saved and the next race can be called.',
+        confirmLabel: 'Finish',
+      });
+      if (!confirmed) return;
+    }
     mutations.finish.mutate(undefined, {
       onError: commandFailed('Finish'),
     });
   }
+
+  // Next heat button: "Open and call grid" on the race after a finished one. Selecting it re-binds the race
+  // commands to that race, so the grid is called once the selection has settled.
+  const callGridFor = useRef<number | null>(null);
+  const selectedStatus = selectedRace?.status;
+  useEffect(() => {
+    if (callGridFor.current !== null && selectedRaceId === callGridFor.current && selectedStatus === 'PENDING') {
+      callGridFor.current = null;
+      onCallGrid();
+    }
+    // onCallGrid reads the mutations bound to the selected race, so it is current whenever the selection is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRaceId, selectedStatus]);
+  function openNextAndCallGrid() {
+    if (!nextItem) return;
+    callGridFor.current = nextItem.raceId;
+    setSelectedRaceId(nextItem.raceId);
+  }
+
+  // Space does what the big button says, N opens the next heat, S stops. Ignored while typing, in a dialog, or on a
+  // focused button or link (they have their own Space).
+  const keyActionRef = useRef<(key: string) => boolean>(() => false);
+  const keyAction = (key: string) => {
+    if (!raceKeys || !canControlRace || !selectedRace) return false;
+    const status = selectedRace.status;
+    if (key === ' ') {
+      if (status === 'PENDING' && !finalBlocked && !mutations.callGrid.isPending) onCallGrid();
+      else if (status === 'GRID' && startCountdown.remaining == null && !finalBlocked && !mutations.start.isPending) startCountdown.begin();
+      else if (status === 'RUNNING' && !mutations.finish.isPending) void onFinish();
+      else if (status === 'STOPPED' && !mutations.start.isPending) onStart();
+      else if (status === 'FINISHED' && nextItem && nextHeatButton) openNextAndCallGrid();
+      else return false;
+      return true;
+    }
+    if (key === 'n') {
+      const next = runOrder.find((r) => r.status === 'PENDING');
+      if (!next) return false;
+      setSelectedRaceId(next.raceId);
+      return true;
+    }
+    if (key === 's' && status === 'RUNNING' && !mutations.stop.isPending) {
+      onStop();
+      return true;
+    }
+    return false;
+  };
+  useEffect(() => { keyActionRef.current = keyAction; });
+  useEffect(() => {
+    if (!raceKeys) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="dialog"], [role="alertdialog"]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (keyActionRef.current(e.key.toLowerCase())) e.preventDefault();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [raceKeys]);
 
   async function onAbandon() {
     const confirmed = await confirm({
@@ -662,6 +735,7 @@ function CockpitView() {
               onApprove={(n) => decideWrongHeat('approve', n)}
               onDisapprove={(n) => decideWrongHeat('disapprove', n)}
               busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
+              bulk={wrongHeatBulk}
             />
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
@@ -718,13 +792,24 @@ function CockpitView() {
               onApprove={(n) => decideWrongHeat('approve', n)}
               onDisapprove={(n) => decideWrongHeat('disapprove', n)}
               busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
+              bulk={wrongHeatBulk}
             />
           </div>
         );
 
       case 'FINISHED':
         return (
-          <FinishedPanel raceId={selectedRace.raceId} eventId={eventId} onRestart={onRestart} isRestarting={mutations.restart.isPending} />
+          <div className="flex flex-col gap-4">
+            {nextHeatButton && canControlRace && (
+              <NextHeatBanner
+                next={nextItem ?? null}
+                title={raceTitle(nextItem)}
+                onOpen={openNextAndCallGrid}
+                busy={mutations.callGrid.isPending}
+              />
+            )}
+            <FinishedPanel raceId={selectedRace.raceId} eventId={eventId} onRestart={onRestart} isRestarting={mutations.restart.isPending} />
+          </div>
         );
     }
   }

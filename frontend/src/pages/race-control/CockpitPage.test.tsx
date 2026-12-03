@@ -32,6 +32,7 @@ vi.mock('./panels/AudioSettingsPanel', () => ({ AudioSettingsPanel: () => null }
 
 vi.mock('@/lib/adminApi', () => ({
   adminApi: {
+    experimental: { get: vi.fn().mockResolvedValue({ features: [] }) },
     getEvent: vi.fn().mockResolvedValue({
       id: 7,
       classes: [{ id: 11, racingClassId: 3, configSnapshot: { type: 'TIMED' } }],
