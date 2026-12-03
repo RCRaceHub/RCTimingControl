@@ -22,9 +22,15 @@ describe('parsePastedEntries', () => {
     expect(problems.map(p => p.line)).toEqual(['Sam Speed', ', 123']);
   });
 
-  it('reports a repeated transponder but allows a repeated name', () => {
-    const { entries, problems } = parsePastedEntries('Sam, 1\nSam, 2\nRuth, 1');
-    expect(entries).toHaveLength(2);
-    expect(problems).toHaveLength(1);
+  it('reports a repeated name or transponder', () => {
+    const { entries, problems } = parsePastedEntries('Sam, 1\nsam , 2\nRuth, 1\nTom, 3');
+    expect(entries.map(e => e.name)).toEqual(['Sam', 'Tom']);
+    expect(problems).toHaveLength(2);
+  });
+
+  it('reports a header row and extra columns', () => {
+    const { entries, problems } = parsePastedEntries('Name\tTransponder\nSam\t123\tTouring');
+    expect(entries).toEqual([]);
+    expect(problems).toHaveLength(2);
   });
 });

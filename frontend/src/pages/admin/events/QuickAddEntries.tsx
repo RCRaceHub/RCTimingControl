@@ -39,17 +39,19 @@ export function QuickAddRow({ eventId, classId }: Props) {
       setName('');
       setTransponder('');
       setError(null);
-      nameBox.current?.focus();
+      setTimeout(() => nameBox.current?.focus(), 0);
     } else {
       setError(outcome.reason);
+      // The boxes were disabled while it ran, so focus has to come back
+      setTimeout(() => nameBox.current?.focus(), 0);
     }
   }
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t p-3" aria-label="Quick add a walk-in">
-      <Input ref={nameBox} className="w-56" placeholder="Name" aria-label="Quick add name" value={name}
+      <Input ref={nameBox} className="w-56" placeholder="Name" aria-label="Quick add name" value={name} disabled={busy}
         onChange={e => setName(e.target.value)} />
-      <Input className="w-36" placeholder="Transponder" aria-label="Quick add transponder" inputMode="numeric"
+      <Input className="w-36" placeholder="Transponder" aria-label="Quick add transponder" inputMode="numeric" disabled={busy}
         value={transponder} onChange={e => setTransponder(e.target.value)} />
       <Button type="submit" size="sm" disabled={busy}>{busy ? 'Adding…' : 'Add'}</Button>
       {error && <p role="alert" className="w-full text-xs text-destructive">{error}</p>}
@@ -70,18 +72,20 @@ export function PasteListButton({ eventId, classId }: Props) {
     setBusy(true);
     const failed: string[] = [];
     const left: string[] = [];
+    const warnings = new Set<string>();
     let added = 0;
     for (const entry of parsed.entries) {
       const outcome = await add(entry.name, entry.transponder);
       if (outcome.ok) {
         added++;
-        outcome.warnings.forEach(w => toast.warning(w));
+        outcome.warnings.forEach(w => warnings.add(w));
       } else {
         failed.push(`${entry.name}: ${outcome.reason}`);
         left.push(`${entry.name}, ${entry.transponder}`);
       }
     }
     setBusy(false);
+    warnings.forEach(w => toast.warning(w));
     if (added > 0) toast.success(`${added} ${added === 1 ? 'entry' : 'entries'} added.`);
     if (failed.length === 0) {
       setText('');
@@ -95,6 +99,8 @@ export function PasteListButton({ eventId, classId }: Props) {
   }
 
   function onOpenChange(next: boolean) {
+    // Closing mid-run would hide which lines were added
+    if (busy) return;
     if (!next) setFailures([]);
     setOpen(next);
   }
@@ -121,7 +127,7 @@ export function PasteListButton({ eventId, classId }: Props) {
           />
           {parsed.problems.length > 0 && (
             <ul className="space-y-1 text-xs text-warning">
-              {parsed.problems.map(p => <li key={p.line}>“{p.line}”: {p.reason}</li>)}
+              {parsed.problems.map(p => <li key={`${p.line}|${p.reason}`}>“{p.line}”: {p.reason}</li>)}
             </ul>
           )}
           {failures.length > 0 && (

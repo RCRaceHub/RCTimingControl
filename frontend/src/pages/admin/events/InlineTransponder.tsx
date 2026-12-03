@@ -2,12 +2,10 @@
 // audit-logged swap the Transponders page makes, so no trip to race control is needed before the event is running.
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { swapTransponder } from '@/lib/raceControlApi';
-import { adminQueryKeys } from '@/hooks/admin/adminQueryKeys';
+import { useSwapPrimaryTransponder } from '@/hooks/admin/useAdminEntries';
 import { getApiErrorMessage } from '@/lib/errors';
 
 interface Props {
@@ -20,7 +18,7 @@ interface Props {
 
 /** The number with a pencil beside it; the pencil turns it into a box where Enter saves and Escape cancels. */
 export function InlineTransponder({ eventId, classId, entryId, current, driverName }: Props) {
-  const queryClient = useQueryClient();
+  const swap = useSwapPrimaryTransponder(eventId, classId);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,9 +32,8 @@ export function InlineTransponder({ eventId, classId, entryId, current, driverNa
     }
     setBusy(true);
     try {
-      await swapTransponder(eventId, entryId, 'PRIMARY', next);
+      await swap.mutateAsync({ entryId, transponder: next });
       toast.success(`${driverName}'s transponder is now ${next}.`);
-      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.events.entriesForClass(eventId, classId) });
       setEditing(false);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not change the transponder.'));
@@ -54,7 +51,7 @@ export function InlineTransponder({ eventId, classId, entryId, current, driverNa
     );
   }
   return (
-    <form onSubmit={save} className="mt-1 flex items-center gap-1">
+    <form onSubmit={save} className="flex items-center gap-1">
       <Input autoFocus className="h-7 w-28" aria-label={`New transponder for ${driverName}`} inputMode="numeric"
         value={value} onChange={e => setValue(e.target.value)}
         onKeyDown={e => { if (e.key === 'Escape') setEditing(false); }} />

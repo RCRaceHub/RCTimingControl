@@ -10,16 +10,20 @@ export type QuickAddOutcome = { ok: true; warnings: string[] } | { ok: false; re
 
 /**
  * Adds a walk-in from just a name and a primary transponder (experimental switches entryQuickAdd and entryPaste).
- * A name that matches an existing driver exactly (ignoring case and spacing) enters that driver; any other name makes
+ * A name that matches exactly one existing driver (ignoring case and spacing) enters that driver, and more than one is refused; any other name makes
  * a new one. A name close to an existing driver is never guessed at: the server's possible-duplicate refusal is
  * returned as a reason that points to the Add entry dialog, where the official chooses.
  */
 export function useQuickAddEntry(eventId: number, classId: number) {
-  const { data: competitors = [] } = useAdminCompetitorsList();
+  const { data: competitors } = useAdminCompetitorsList();
   const create = useCreateWalkInEntry(eventId, classId);
 
   async function add(name: string, transponder: string): Promise<QuickAddOutcome> {
-    const existing = competitors.find(c => sameNameKey(c.displayName) === sameNameKey(name));
+    if (!competitors) return { ok: false, reason: 'The driver list is still loading. Try again in a moment.' };
+    const same = competitors.filter(c => sameNameKey(c.displayName) === sameNameKey(name));
+    // Two drivers of one name is the official's call, as it is on the server
+    if (same.length > 1) return { ok: false, reason: `More than one driver is called ${name.trim()}. Use Add entry to choose.` };
+    const existing = same[0];
     try {
       const result = await create.mutateAsync({
         ...(existing ? { competitorId: existing.id } : { competitorName: name.trim() }),

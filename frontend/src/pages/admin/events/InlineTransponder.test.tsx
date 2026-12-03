@@ -6,6 +6,7 @@ import { InlineTransponder } from './InlineTransponder';
 import { swapTransponder } from '@/lib/raceControlApi';
 
 vi.mock('@/lib/raceControlApi', () => ({ swapTransponder: vi.fn() }));
+vi.mock('@/hooks/race-control/raceControlQueryKeys', () => ({ raceControlQueryKeys: { all: ['rc'] } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 function renderIt() {
