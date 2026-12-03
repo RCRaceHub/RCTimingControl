@@ -4,10 +4,19 @@ import dev.monkeypatch.rctiming.api.admin.dto.BackupsDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.backup.BackupFile;
+import dev.monkeypatch.rctiming.backup.BackupDownloadService;
 import dev.monkeypatch.rctiming.backup.BackupService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,10 +36,12 @@ public class BackupController {
 
     private final BackupService backupService;
     private final AuditService audit;
+    private final BackupDownloadService downloads;
 
-    public BackupController(BackupService backupService, AuditService audit) {
+    public BackupController(BackupService backupService, AuditService audit, BackupDownloadService downloads) {
         this.backupService = backupService;
         this.audit = audit;
+        this.downloads = downloads;
     }
 
     /** The backups on disk and where they are kept. {@code GET}; read only. */
@@ -53,5 +64,20 @@ public class BackupController {
                 .summary("Took a backup now: " + file.name())
                 .after(file).recordStandalone();
         return file;
+    }
+
+    /**
+     * Downloads one backup as a file, to keep a copy off the laptop (experimental switch {@code backupDownload}). The
+     * file is a full copy of the database, password hashes and RaceHub key included, so it is admin only, audited and
+     * never cached. {@code GET}; answers 404 while the switch is off or for a name that is not a listed backup.
+     */
+    @GetMapping("/{name}/download")
+    public ResponseEntity<Resource> download(@PathVariable String name) {
+        Resource file = new FileSystemResource(downloads.download(name));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name).build().toString())
+                .body(file);
     }
 }

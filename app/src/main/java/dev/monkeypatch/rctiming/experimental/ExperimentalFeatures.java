@@ -70,7 +70,13 @@ public class ExperimentalFeatures {
                             + "backup, each with a link."),
             new ExperimentalFeature("printPage", "One Print page in the menu",
                     "A Print entry in the admin menu lists every event that has raced, finished ones included, "
-                            + "each with its print centre, and links the championship, practice and printable guides."));
+                            + "each with its print centre, and links the championship, practice and printable guides."),
+            new ExperimentalFeature("backupDownload", "Download a backup",
+                    "Each backup on the Backups page gets a Download button, so a copy can be taken off the laptop "
+                            + "in one click. Who downloaded it is recorded in the audit log."),
+            new ExperimentalFeature("menuGroups", "Admin menu in four groups",
+                    "The admin menu is regrouped into Meeting, People, Setup and System, so every entry fits on a "
+                            + "laptop screen and race jobs are not mixed with system jobs."));
 
     private final List<ExperimentalFeature> features;
 

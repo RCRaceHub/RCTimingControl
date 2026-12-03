@@ -1143,6 +1143,11 @@ POST /api/v1/admin/backups
 ```
 **201 Created** — the new `BackupFile`. Safe while a race is running. **500** with a `detail` message when the backup folder can't be written (missing, read-only or full).
 
+```http
+GET /api/v1/admin/backups/{name}/download
+```
+Experimental (switch `backupDownload`). **200 OK** — the backup file as an attachment. **404** while the switch is off or when `name` is not one of the listed backups. The file is the whole database, so it is admin only and sent with `Cache-Control: no-store`; the request is recorded in the audit log as `BACKUP_DOWNLOADED`.
+
 ---
 
 ## Admin — Officials
