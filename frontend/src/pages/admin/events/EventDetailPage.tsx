@@ -40,6 +40,8 @@ import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { useHelpContent } from '@/context/HelpContext';
 import { EventManagementHelp } from '@/help/EventManagementHelp';
+import { MeetingChecklist } from './MeetingChecklist';
+import { DayWrapUp } from './DayWrapUp';
 import EventClassSection from './EventClassSection';
 import EntryListSection from './EntryListSection';
 import RaceHubImportDialog from './RaceHubImportDialog';
@@ -127,6 +129,9 @@ export default function EventDetailPage() {
   const { data: tracks = [] } = useTracksList();
   const { isAdmin, canRunEvent } = useRoles();
   const startMeetingButton = useExperimentFlag('startMeetingButton');
+  const meetingChecklist = useExperimentFlag('meetingChecklist');
+  const dayWrapUp = useExperimentFlag('dayWrapUp');
+  const [tab, setTab] = useState(startTab);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
 
@@ -303,15 +308,21 @@ export default function EventDetailPage() {
         </div>
       </div>
 
-      <Tabs defaultValue={startTab}>
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="classes">Classes ({data.classes.length})</TabsTrigger>
           <TabsTrigger value="entries">Entries</TabsTrigger>
           <TabsTrigger value="sponsors">Sponsors</TabsTrigger>
+          {dayWrapUp && (data.status === 'IN_PROGRESS' || data.status === 'COMPLETED') && (
+            <TabsTrigger value="results">Results</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
+          {meetingChecklist && data.status !== 'COMPLETED' && (
+            <MeetingChecklist event={data} onOpenTab={setTab} />
+          )}
           <form onSubmit={handleSubmit(onEditSubmit)} className="space-y-4 max-w-md">
             {/* A disabled fieldset greys out every control inside it: only an admin changes event details (#132) */}
             <fieldset disabled={!isAdmin} className="space-y-4 min-w-0 border-0 p-0 m-0">
@@ -389,6 +400,10 @@ export default function EventDetailPage() {
 
         <TabsContent value="classes" className="mt-4">
           <EventClassSection eventId={id} classes={data.classes} />
+        </TabsContent>
+
+        <TabsContent value="results" className="mt-4">
+          <DayWrapUp eventId={id} status={data.status} />
         </TabsContent>
 
         <TabsContent value="sponsors" className="mt-4">

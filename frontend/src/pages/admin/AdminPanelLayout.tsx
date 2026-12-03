@@ -22,6 +22,7 @@ import {
   Timer,
   FlaskConical,
   CalendarClock,
+  Printer,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -34,7 +35,7 @@ import { BoardsMenu } from '@/components/BoardsMenu';
 import { HelpSidebarButton } from '@/components/HelpSidebarButton';
 import PageLoading from '@/components/PageLoading';
 import { useRoles } from '@/hooks/useRoles';
-import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
+import { useExperimentFlag, useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useUnlinkedRaceHubClassCount } from '@/hooks/admin/useRaceHubClasses';
 
 interface NavEntry {
@@ -133,6 +134,7 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const { isAdmin, canRunEvent } = useRoles();
   const eventId = useMatch('/admin/events/:id/*')?.params.id;
   // The Experimental entry shows only while at least one feature is in test (#886)
+  const printPage = useExperimentFlag('printPage');
   const hasExperiments = (useExperimentalSettings().data?.features.length ?? 0) > 0;
 
   return (
@@ -161,6 +163,7 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
         {visibleTo(operationsGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
           <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
         ))}
+        {printPage && <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />}
         {isAdmin &&
           adminOnlyOperations
             // Always listed: a standalone club opens the page to see how to connect
