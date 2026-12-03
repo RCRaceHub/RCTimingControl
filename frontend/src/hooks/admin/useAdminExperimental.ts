@@ -20,7 +20,7 @@ export function useSaveExperimentalSettings() {
 }
 
 /** The experimental switches the frontend gates on; the keys match `ExperimentalFeatures.LIVE`. */
-export type ExperimentKey = 'nextHeatButton' | 'raceKeys' | 'quickFinish' | 'wrongHeatBulk' | 'marshalLaps';
+export type ExperimentKey = 'nextHeatButton' | 'raceKeys' | 'quickFinish' | 'wrongHeatBulk' | 'marshalLaps' | 'reportDialog';
 
 /**
  * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be

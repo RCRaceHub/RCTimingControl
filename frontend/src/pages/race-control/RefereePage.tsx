@@ -10,6 +10,8 @@ import { useJumpStarts } from '@/hooks/race-control/useJumpStarts';
 import { useRaceClock } from '@/hooks/race-control/useRaceClock';
 import { LiveTimingPanel } from './panels/LiveTimingPanel';
 import { IncidentDialog } from './dialogs/IncidentDialog';
+import { ReportDialog } from './dialogs/ReportDialog';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { PenaltyDialog } from './dialogs/PenaltyDialog';
 import { RunOrderPanel } from './panels/RunOrderPanel';
 import { RaceHistoryPanel } from './panels/RaceHistoryPanel';
@@ -43,6 +45,10 @@ export default function RefereePage() {
   const [pinnedRaceId, setPinnedRaceId] = useState<number | null>(null);
   // The race being followed; stays on the last one between races so the screen does not go blank
   const [followedRaceId, setFollowedRaceId] = useState<number | null>(null);
+  // Experiment: one Report dialog in place of the separate Incident and Penalty dialogs
+  const reportDialog = useExperimentFlag('reportDialog');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportEntryId, setReportEntryId] = useState<number | undefined>(undefined);
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [penaltyOpen, setPenaltyOpen] = useState(false);
   // The driver the penalty form opens on, when it was opened from a jump start alert
@@ -171,22 +177,35 @@ export default function RefereePage() {
             </Button>
           )}
           <div className="ml-auto flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setIncidentEntryId(undefined); setIncidentOpen(true); }}
-              disabled={!selectedRaceId}
-            >
-              Raise Incident
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setPenaltyEntryId(undefined); setPenaltyOpen(true); }}
-              disabled={!selectedRaceId}
-            >
-              Apply Penalty
-            </Button>
+            {reportDialog ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setReportEntryId(undefined); setReportOpen(true); }}
+                disabled={!selectedRaceId}
+              >
+                Report a driver
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setIncidentEntryId(undefined); setIncidentOpen(true); }}
+                  disabled={!selectedRaceId}
+                >
+                  Raise Incident
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setPenaltyEntryId(undefined); setPenaltyOpen(true); }}
+                  disabled={!selectedRaceId}
+                >
+                  Apply Penalty
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -196,7 +215,10 @@ export default function RefereePage() {
           <>
             <JumpStartAlert
               jumpStarts={jumpStarts}
-              onPenalty={(entryId) => { setPenaltyEntryId(entryId); setPenaltyOpen(true); }}
+              onPenalty={(entryId) => {
+                if (reportDialog) { setReportEntryId(entryId); setReportOpen(true); return; }
+                setPenaltyEntryId(entryId); setPenaltyOpen(true);
+              }}
               onDismiss={onDismissJumpStart}
             />
             <WrongHeatAlert
@@ -211,7 +233,18 @@ export default function RefereePage() {
               status={selectedRace?.status ?? 'PENDING'}
               highlightEntryIds={highlightEntryIds}
               jumpStartEntryIds={jumpStartEntryIds}
-              rowActions={(row) => (
+              rowActions={(row) => reportDialog ? (
+                <div className="flex justify-end gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Report ${row.driverName}`}
+                    onClick={() => { setReportEntryId(row.entryId); setReportOpen(true); }}
+                  >
+                    Report
+                  </Button>
+                </div>
+              ) : (
                 <div className="flex justify-end gap-1">
                   <Button
                     variant="outline"
@@ -237,6 +270,17 @@ export default function RefereePage() {
         )}
       </main>
 
+      {reportDialog && selectedRaceId != null && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          raceId={selectedRaceId}
+          eventId={eventId}
+          drivers={drivers}
+          defaultEntryId={reportEntryId}
+          raceFinished={selectedRace?.status === 'FINISHED'}
+        />
+      )}
       <IncidentDialog
         open={incidentOpen}
         onOpenChange={setIncidentOpen}
