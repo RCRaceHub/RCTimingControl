@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
  */
 public record MarshalAdjustmentRequest(
         @NotNull Long entryId,
-        String transponderNumber,  // optional: the entry's primary transponder when left out
+        String transponderNumber,
         @NotNull Integer lapDelta  // +1 or -1
 ) {
 }

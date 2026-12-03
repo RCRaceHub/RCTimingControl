@@ -22,9 +22,19 @@ export function MarshalLapStepper({ raceId, entryId, driverName, laps }: Props) 
 
   function press(lapDelta: 1 | -1) {
     adjust.mutate({ entryId, lapDelta }, {
-      onSuccess: () => toast.success(`${lapDelta > 0 ? 'Added a lap to' : 'Took a lap off'} ${driverName}`, {
-        action: { label: 'Undo', onClick: () => adjust.mutate({ entryId, lapDelta: lapDelta > 0 ? -1 : 1 }) },
-      }),
+      onSuccess: () => {
+        const toastId = toast.success(`${lapDelta > 0 ? 'Added a lap to' : 'Took a lap off'} ${driverName}`, {
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              toast.dismiss(toastId);
+              adjust.mutate({ entryId, lapDelta: lapDelta > 0 ? -1 : 1 }, {
+                onError: (e) => toast.error(getApiErrorMessage(e, 'The lap could not be put back. Try again.')),
+              });
+            },
+          },
+        });
+      },
       onError: (e) => toast.error(getApiErrorMessage(e, 'The lap could not be changed. Try again.')),
     });
   }
