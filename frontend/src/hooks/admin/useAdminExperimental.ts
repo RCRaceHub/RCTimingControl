@@ -19,11 +19,14 @@ export function useSaveExperimentalSettings() {
   });
 }
 
+/** The experimental switches the frontend gates on; the keys match `ExperimentalFeatures.LIVE`. */
+export type ExperimentKey = 'nextHeatButton' | 'raceKeys' | 'quickFinish' | 'wrongHeatBulk';
+
 /**
  * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be
  * read, so a screen behind a switch shows its current form until the answer arrives.
  */
-export function useExperimentFlag(key: string): boolean {
+export function useExperimentFlag(key: ExperimentKey): boolean {
   const { data } = useExperimentalSettings();
   return data?.features.find(f => f.key === key)?.enabled === true;
 }

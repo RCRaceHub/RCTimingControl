@@ -25,4 +25,11 @@ describe('NextHeatBanner', () => {
     expect(screen.getByText('No more heats are waiting.')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('leaves the button out and says why when the next final cannot be called yet', () => {
+    render(<NextHeatBanner next={NEXT} title="Final A" onOpen={vi.fn()} blocked />);
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByText(/Qualifying heats for this final are still to finish/)).toBeInTheDocument();
+  });
 });

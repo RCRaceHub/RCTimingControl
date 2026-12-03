@@ -9,8 +9,8 @@ type Props = {
   onDisapprove: (transponderNumber: string) => void;
   /** True while a decision is being saved. */
   busy?: boolean;
-  /** Offers one Disapprove all button when more than one driver is waiting (race day shortcuts experiment). */
-  bulk?: boolean;
+  /** Disapproves every waiting driver at once; the Disapprove all button shows only when this is given. */
+  onDisapproveAll?: (transponderNumbers: string[]) => void;
 };
 
 function who(flag: WrongHeatDto): string {
@@ -26,7 +26,7 @@ function passingsText(count: number): string {
  * passings are not counted until an official approves the driver. A disapproved driver stays listed, quietly, so the
  * decision can be reversed.
  */
-export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false, bulk = false }: Props) {
+export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false, onDisapproveAll }: Props) {
   const open = flags.filter((f) => f.status === 'OPEN');
   const disapproved = flags.filter((f) => f.status === 'DISAPPROVED');
   if (open.length === 0 && disapproved.length === 0) return null;
@@ -36,14 +36,14 @@ export function WrongHeatAlert({ flags, onApprove, onDisapprove, busy = false, b
         <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <p className="text-sm font-semibold text-destructive">
-              {open.length > 1 && bulk ? `${open.length} drivers in the wrong heat` : 'Driver in the wrong heat'}
+              {open.length > 1 && onDisapproveAll ? `${open.length} drivers in the wrong heat` : 'Driver in the wrong heat'}
             </p>
-            {bulk && open.length > 1 && (
+            {onDisapproveAll && open.length > 1 && (
               <Button
                 size="sm"
                 className="ml-auto"
                 disabled={busy}
-                onClick={() => open.forEach((f) => onDisapprove(f.transponderNumber))}
+                onClick={() => onDisapproveAll(open.map((f) => f.transponderNumber))}
               >
                 Disapprove all
               </Button>

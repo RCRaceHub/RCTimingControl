@@ -258,3 +258,63 @@ describe('CockpitPage bump-up alert', () => {
     expect(vi.mocked(toast.success).mock.calls[0][0]).toMatch(/2 driver\(s\) promoted/);
   });
 });
+
+describe('CockpitPage race control keys experiment', () => {
+  const flags = (...on: string[]) => ({
+    features: ['nextHeatButton', 'raceKeys', 'quickFinish', 'wrongHeatBulk'].map((key) => ({
+      key, label: key, description: '', enabled: on.includes(key),
+    })),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadiness.mockReturnValue(undefined);
+    mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
+  });
+
+  it('calls the grid of a waiting race on Space when the keys switch is on', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags('raceKeys'));
+    mockRunOrder.mockReturnValue({
+      data: [{ raceId: 3, status: 'PENDING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
+      isLoading: false, isError: false,
+    });
+    renderCockpit();
+
+    await waitFor(() => {
+      fireEvent.keyDown(document.body, { key: ' ' });
+      expect(mockMutate).toHaveBeenCalled();
+    });
+  });
+
+  it('ignores Space with the keys switch off', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags());
+    mockRunOrder.mockReturnValue({
+      data: [{ raceId: 3, status: 'PENDING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
+      isLoading: false, isError: false,
+    });
+    renderCockpit();
+    await screen.findByRole('button', { name: 'Call Grid' });
+
+    fireEvent.keyDown(document.body, { key: ' ' });
+
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('does not act on a waiting race while another race is running', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags('raceKeys'));
+    mockRunOrder.mockReturnValue({
+      data: [
+        { raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 },
+        { raceId: 4, status: 'PENDING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 2 },
+      ],
+      isLoading: false, isError: false,
+    });
+    renderCockpit();
+    await screen.findByRole('button', { name: 'Finish Race' });
+
+    fireEvent.keyDown(document.body, { key: 'n' });
+    fireEvent.keyDown(document.body, { key: ' ' });
+
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+});

@@ -94,7 +94,7 @@ A feature that is still being tried out sits behind a switch under **Experimenta
 Switches in test now, each on its own so you can compare them under use:
 
 - **Next heat button.** After a heat finishes, race control shows "Next: <heat>" with an **Open and call grid** button above the result.
-- **Race control keys.** Space does whatever the main race control button says (call grid, start, finish, resume, or the next heat when the button above is also on), N opens the next waiting heat, S stops a running race. Keys are ignored while you are typing, in a dialog, or on a focused button.
+- **Race control keys.** Space does whatever the main race control button says (call grid, start, finish, resume, or the next heat when the button above is also on), N opens the next waiting heat, S stops a running race. Keys are ignored while you are typing, in a dialog, or while a button has focus (click an empty part of the page first); Space acts at most once every 1.5 seconds, and neither Space nor N touches a waiting heat while another heat is on the grid or track.
 - **Finish without asking.** Finish Race does not ask for confirmation when every car has taken the flag; when some have not, the question says how many.
 - **Wrong-heat clean-up.** The wrong-heat alert counts the drivers waiting and has one **Disapprove all** button.
 

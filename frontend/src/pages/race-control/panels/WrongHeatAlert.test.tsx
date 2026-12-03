@@ -51,19 +51,17 @@ describe('WrongHeatAlert', () => {
   });
 
   it('disapproves every waiting driver with one button when bulk is on', () => {
-    const onDisapprove = vi.fn();
+    const onDisapproveAll = vi.fn();
     const second = { ...open, transponderNumber: '2003', driverName: 'Ann Lee' };
-    render(<WrongHeatAlert flags={[open, second]} onApprove={vi.fn()} onDisapprove={onDisapprove} bulk />);
+    render(<WrongHeatAlert flags={[open, second]} onApprove={vi.fn()} onDisapprove={vi.fn()} onDisapproveAll={onDisapproveAll} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('2 drivers in the wrong heat');
     fireEvent.click(screen.getByRole('button', { name: 'Disapprove all' }));
 
-    expect(onDisapprove).toHaveBeenCalledTimes(2);
-    expect(onDisapprove).toHaveBeenCalledWith('2002');
-    expect(onDisapprove).toHaveBeenCalledWith('2003');
+    expect(onDisapproveAll).toHaveBeenCalledWith(['2002', '2003']);
   });
 
-  it('has no Disapprove all button without bulk', () => {
+  it('has no Disapprove all button without a bulk handler', () => {
     const second = { ...open, transponderNumber: '2003' };
     render(<WrongHeatAlert flags={[open, second]} onApprove={vi.fn()} onDisapprove={vi.fn()} />);
 

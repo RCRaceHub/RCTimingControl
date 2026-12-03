@@ -6,6 +6,8 @@ type Props = {
   next: RunOrderItemDto | null;
   /** The next race's heading, as the cockpit writes it. */
   title: string;
+  /** True when the next race is a final that cannot be called yet: the button is left out and the strip says why. */
+  blocked?: boolean;
   /** Selects the next race and calls its grid. */
   onOpen: () => void;
   /** True while the grid call is being sent. */
@@ -17,7 +19,7 @@ type Props = {
  * it the director finds the heat in the run order, selects it, then calls the grid. Space does the same when the
  * race keys experiment is also on. The result stays on screen below.
  */
-export function NextHeatBanner({ next, title, onOpen, busy = false }: Props) {
+export function NextHeatBanner({ next, title, onOpen, busy = false, blocked = false }: Props) {
   if (!next) {
     return (
       <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground" data-testid="no-next-heat">
@@ -30,9 +32,13 @@ export function NextHeatBanner({ next, title, onOpen, busy = false }: Props) {
       <p className="text-sm">
         <span className="font-semibold">Next:</span> {title}
       </p>
-      <Button className="ml-auto pointer-coarse:min-h-11" onClick={onOpen} disabled={busy}>
-        {busy ? 'Calling grid…' : 'Open and call grid'}
-      </Button>
+      {blocked ? (
+        <p className="ml-auto text-sm text-destructive">Qualifying heats for this final are still to finish.</p>
+      ) : (
+        <Button className="ml-auto pointer-coarse:min-h-11" onClick={onOpen} disabled={busy}>
+          {busy ? 'Calling grid…' : 'Open and call grid'}
+        </Button>
+      )}
     </div>
   );
 }

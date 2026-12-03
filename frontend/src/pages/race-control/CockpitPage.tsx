@@ -361,6 +361,15 @@ function CockpitView() {
     });
   }
 
+  // Disapprove all: every request is sent, and the outcome is one toast (mutate's per-call callbacks only fire for the
+  // last call, so a failure on an earlier driver would go unseen)
+  async function disapproveAllWrongHeat(transponderNumbers: string[]) {
+    const results = await Promise.allSettled(transponderNumbers.map((n) => mutations.disapproveWrongHeat.mutateAsync(n)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed === 0) toast.success(`${transponderNumbers.length} drivers kept out of this race`);
+    else toast.error(`${failed} of ${transponderNumbers.length} decisions could not be saved. Try again.`);
+  }
+
   function handleLinkTransponder(transponderNumber: string) {
     setLinkTransponderNumber(transponderNumber);
     setLinkDialogOpen(true);
@@ -382,6 +391,9 @@ function CockpitView() {
         ).length
       : 0;
   const finalBlocked = unfinishedQualifiers > 0;
+  // The race after a finished one is a final whose class still has a qualifying heat to run: its grid cannot be called
+  const nextBlocked = nextItem?.roundType === 'FINAL'
+    && runOrder.some((r) => r.roundType === 'QUALIFIER' && r.eventClassId === nextItem.eventClassId && r.status !== 'FINISHED');
 
   function onCallGrid() {
     mutations.callGrid.mutate(undefined, {
@@ -438,36 +450,51 @@ function CockpitView() {
   const callGridFor = useRef<number | null>(null);
   const selectedStatus = selectedRace?.status;
   useEffect(() => {
-    if (callGridFor.current !== null && selectedRaceId === callGridFor.current && selectedStatus === 'PENDING') {
+    const wanted = callGridFor.current;
+    if (wanted === null) return;
+    if (selectedRaceId !== wanted) {
+      // The selection moved elsewhere (auto run, or the director picked another race): forget the request
       callGridFor.current = null;
-      onCallGrid();
+    } else if (selectedStatus === 'PENDING') {
+      callGridFor.current = null;
+      if (!finalBlocked) onCallGrid();
     }
     // onCallGrid reads the mutations bound to the selected race, so it is current whenever the selection is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRaceId, selectedStatus]);
   function openNextAndCallGrid() {
-    if (!nextItem) return;
+    if (!nextItem || nextBlocked) return;
     callGridFor.current = nextItem.raceId;
     setSelectedRaceId(nextItem.raceId);
   }
 
   // Space does what the big button says, N opens the next heat, S stops. Ignored while typing, in a dialog, or on a
   // focused button or link (they have their own Space).
+  const lastSpaceAt = useRef(0);
   const keyActionRef = useRef<(key: string) => boolean>(() => false);
   const keyAction = (key: string) => {
     if (!raceKeys || !canControlRace || !selectedRace) return false;
     const status = selectedRace.status;
+    // Another race is on the grid or track: Space and N never act on a waiting race meanwhile
+    const otherActive = runOrder.some((r) => r.raceId !== selectedRace.raceId && ['GRID', 'RUNNING', 'STOPPED'].includes(r.status));
     if (key === ' ') {
+      // One Space per 1.5 seconds, so a quick double tap cannot chain finish, call grid and start
+      const now = Date.now();
+      if (now - lastSpaceAt.current < 1500) return true;
+      if ((status === 'PENDING' || status === 'FINISHED') && otherActive) return false;
+      lastSpaceAt.current = now;
       if (status === 'PENDING' && !finalBlocked && !mutations.callGrid.isPending) onCallGrid();
       else if (status === 'GRID' && startCountdown.remaining == null && !finalBlocked && !mutations.start.isPending) startCountdown.begin();
       else if (status === 'RUNNING' && !mutations.finish.isPending) void onFinish();
       else if (status === 'STOPPED' && !mutations.start.isPending) onStart();
-      else if (status === 'FINISHED' && nextItem && nextHeatButton) openNextAndCallGrid();
+      else if (status === 'FINISHED' && nextItem && nextHeatButton && !nextBlocked) openNextAndCallGrid();
       else return false;
       return true;
     }
     if (key === 'n') {
-      const next = runOrder.find((r) => r.status === 'PENDING');
+      if (otherActive) return false;
+      const next = runOrder.slice(runOrder.findIndex((r) => r.raceId === selectedRace.raceId) + 1).find((r) => r.status === 'PENDING')
+        ?? runOrder.find((r) => r.status === 'PENDING');
       if (!next) return false;
       setSelectedRaceId(next.raceId);
       return true;
@@ -735,7 +762,7 @@ function CockpitView() {
               onApprove={(n) => decideWrongHeat('approve', n)}
               onDisapprove={(n) => decideWrongHeat('disapprove', n)}
               busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-              bulk={wrongHeatBulk}
+              onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
             />
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
@@ -792,7 +819,7 @@ function CockpitView() {
               onApprove={(n) => decideWrongHeat('approve', n)}
               onDisapprove={(n) => decideWrongHeat('disapprove', n)}
               busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-              bulk={wrongHeatBulk}
+              onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
             />
           </div>
         );
@@ -803,6 +830,7 @@ function CockpitView() {
             {nextHeatButton && canControlRace && (
               <NextHeatBanner
                 next={nextItem ?? null}
+                blocked={nextBlocked}
                 title={raceTitle(nextItem)}
                 onOpen={openNextAndCallGrid}
                 busy={mutations.callGrid.isPending}
