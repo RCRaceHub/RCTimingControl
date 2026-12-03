@@ -541,13 +541,18 @@ public class PlannedRoundGenerator {
         out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
                 SpanRounds.of(type == RoundType.QUALIFIER ? SpanType.QUALIFYING : SpanType.SEEDED_PRACTICE,
-                        group.group().getRounds(), classes.stream().map(this::formatOf).toList()), heats));
+                        group.group().getRounds(),
+                        classes.stream().map(c -> formatOf(c, group.group().getRules())).toList()), heats));
     }
 
-    /** The class's effective format, or null when it has none or its override does not fit. */
-    private RaceFormatConfig formatOf(EventClass eventClass) {
+    /**
+     * The class's effective format, else the group's own rules (a plan saved before class formats were edited in the
+     * planner), else null. A class override that does not fit is treated as no format here, deliberately: the bad
+     * override surfaces where the format is read for its own sake, and the group's Rounds then applies.
+     */
+    private RaceFormatConfig formatOf(EventClass eventClass, RaceFormatConfig groupRules) {
         if (eventClass.getConfigSnapshot() == null) {
-            return null;
+            return groupRules;
         }
         try {
             return raceFormatService.getEffectiveConfig(eventClass);

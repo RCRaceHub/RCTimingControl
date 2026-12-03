@@ -15,8 +15,11 @@ import java.util.Collection;
  */
 public final class SpanRounds {
 
-    /** The most rounds a span runs, as the planner allows a group. */
-    public static final int MAX_ROUNDS = 10;
+    /** The most rounds a group's own Rounds box allows. */
+    public static final int MAX_GROUP_ROUNDS = 10;
+
+    /** A ceiling on a format's qualifying heats, as the estimate has always had, against a hand-made huge number. */
+    private static final int MAX_FORMAT_ROUNDS = 100;
 
     private SpanRounds() {
     }
@@ -27,7 +30,7 @@ public final class SpanRounds {
      * @param type        the span's type
      * @param groupRounds the group's own Rounds number, 1 or more
      * @param formats     the formats of the classes concerned; null entries are ignored
-     * @return 1 to {@value #MAX_ROUNDS}
+     * @return 1 or more: the formats' qualifying heats (at most {@value #MAX_FORMAT_ROUNDS}), else the group's rounds
      */
     public static int of(SpanType type, int groupRounds, Collection<RaceFormatConfig> formats) {
         int own = 0;
@@ -36,7 +39,7 @@ public final class SpanRounds {
                 own = Math.max(own, qualifyingHeats(format));
             }
         }
-        return Math.max(1, Math.min(own > 0 ? own : groupRounds, MAX_ROUNDS));
+        return own > 0 ? Math.min(own, MAX_FORMAT_ROUNDS) : Math.max(1, Math.min(groupRounds, MAX_GROUP_ROUNDS));
     }
 
     /** The qualifying heats a format asks for; 0 when it has none. */

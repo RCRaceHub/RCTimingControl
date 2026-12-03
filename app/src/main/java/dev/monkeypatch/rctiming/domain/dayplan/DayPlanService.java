@@ -416,7 +416,7 @@ public class DayPlanService {
                             || group.name().length() > MAX_NAME) {
                         throw new IllegalArgumentException("A class group needs a name of up to " + MAX_NAME);
                     }
-                    if (group.rounds() < 1 || group.rounds() > 10) {
+                    if (group.rounds() < 1 || group.rounds() > SpanRounds.MAX_GROUP_ROUNDS) {
                         throw new IllegalArgumentException("A class group runs 1 to 10 rounds");
                     }
                     for (Long eventClassId : group.eventClassIds() == null ? List.<Long>of() : group.eventClassIds()) {

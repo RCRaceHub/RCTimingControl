@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.round.RoundGeneratorService;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,8 +18,8 @@ import java.util.Optional;
  * button, the Auto switch and a later review all get the same answer.
  *
  * <p>A heat span (practice, qualifying, a one-off race) needs, for each class (or each group that races its classes
- * together), {@code heats per round} times its rounds (a qualifying span's rounds are each class's own qualifying heats
- * from its format, see {@link SpanRounds}; elsewhere the group's Rounds), where the heats per round are the entries split under the
+ * together), {@code heats per round} times its rounds (a qualifying span's rounds are each class's own qualifying
+ * heats from its format, see {@link SpanRounds}; elsewhere the group's Rounds), where the heats per round are the entries split under the
  * format's most cars per heat the way the round generator splits them. A finals span needs each class's finals as
  * its format lays them out: Bump Up the entries over the grid size less the bump spots, run once or in rounds; Points Finals the finals
  * count or cars per final, with the A final's extra legs; Shikabane its mains and zombie round; Timed its single race.
@@ -72,7 +73,8 @@ public final class SpanLengthEstimator {
             } else {
                 for (ClassLoad c : group.classes()) {
                     heatLine(type, practiceHeatMinutes, minCarsPerHeat,
-                            SpanRounds.of(type, group.rounds(), java.util.Collections.singletonList(c.format())), c.entries(),
+                            // singletonList, not List.of, because a class may have no format yet (null)
+                            SpanRounds.of(type, group.rounds(), Collections.singletonList(c.format())), c.entries(),
                             List.of(c.eventClassId()), c.format()).ifPresent(lines::add);
                 }
             }
