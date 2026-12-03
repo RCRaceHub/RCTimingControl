@@ -6,11 +6,10 @@ import { DayWrapUp } from './DayWrapUp';
 
 let isAdmin = true;
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ isAdmin }) }));
-let connected: boolean | undefined = true;
-let exportsList: { eventId: number; status: string; sentAt: string | null }[] = [];
+let keySource = 'SAVED';
+let exportsList: { id: number; eventId: number; status: string; sentAt: string | null }[] = [];
 vi.mock('@/hooks/admin/useResultsExports', () => ({
-  useRaceHubConnected: () => connected,
-  useResultsExports: () => ({ data: { exports: exportsList } }),
+  useResultsExports: () => ({ data: { keySource, exports: exportsList } }),
 }));
 
 const renderIt = (status: 'IN_PROGRESS' | 'COMPLETED') =>
@@ -26,15 +25,26 @@ describe('DayWrapUp', () => {
 
   it('shows the RaceHub line only for an admin of a connected club, with the send state', () => {
     isAdmin = true;
-    connected = true;
-    exportsList = [{ eventId: 5, status: 'FAILED', sentAt: null }];
+    keySource = 'SAVED';
+    exportsList = [{ id: 1, eventId: 5, status: 'FAILED', sentAt: null }];
     const { unmount } = renderIt('COMPLETED');
     expect(screen.getByText('failed, will retry')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Backups' })).toBeInTheDocument();
     unmount();
-    connected = false;
+    keySource = 'NONE';
     renderIt('COMPLETED');
     expect(screen.queryByText('Results sent to RaceHub')).not.toBeInTheDocument();
+  });
+
+  it('reads a send followed by a newer correction as queued, not sent', () => {
+    isAdmin = true;
+    keySource = 'SAVED';
+    exportsList = [
+      { id: 1, eventId: 5, status: 'SENT', sentAt: '2026-10-10T10:00:00Z' },
+      { id: 2, eventId: 5, status: 'QUEUED', sentAt: null },
+    ];
+    renderIt('COMPLETED');
+    expect(screen.getByText('queued')).toBeInTheDocument();
   });
 
   it('leaves out the admin lines for a race director', () => {

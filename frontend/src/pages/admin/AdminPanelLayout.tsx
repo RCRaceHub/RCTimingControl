@@ -133,8 +133,8 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const { user, logout } = useAuth();
   const { isAdmin, canRunEvent } = useRoles();
   const eventId = useMatch('/admin/events/:id/*')?.params.id;
-  // The Experimental entry shows only while at least one feature is in test (#886)
   const printPage = useExperimentFlag('printPage');
+  // The Experimental entry shows only while at least one feature is in test (#886)
   const hasExperiments = (useExperimentalSettings().data?.features.length ?? 0) > 0;
 
   return (

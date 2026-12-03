@@ -9,8 +9,10 @@ import { QueryError } from '@/components/QueryError';
 import { useAdminEventsList } from '@/hooks/admin/useAdminEvents';
 import { eventStatusLabel } from './events/eventStatus';
 import { formatEventDate } from '@/lib/dates';
+import { useRoles } from '@/hooks/useRoles';
 
 export default function PrintPage() {
+  const { canRunEvent } = useRoles();
   const { data: events, isLoading, isError, refetch } = useAdminEventsList();
   // Newest first, and only events that have begun can have results
   const started = (events ?? [])
@@ -50,7 +52,9 @@ export default function PrintPage() {
         <h2 className="font-semibold">Championships, practice and guides</h2>
         <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline"><Link to="/admin/championships">Championship standings</Link></Button>
-          <Button asChild size="sm" variant="outline"><Link to="/race-control/practice/day">Practice day view</Link></Button>
+          {canRunEvent && (
+            <Button asChild size="sm" variant="outline"><Link to="/race-control/practice/day">Practice day view</Link></Button>
+          )}
           <Button asChild size="sm" variant="outline"><Link to="/print/meeting-guide" target="_blank">Meeting guide</Link></Button>
           <Button asChild size="sm" variant="outline"><Link to="/print/admin-guide" target="_blank">Admin guide</Link></Button>
         </div>

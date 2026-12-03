@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 import PrintPage from './PrintPage';
 
+vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
 vi.mock('@/hooks/admin/useAdminEvents', () => ({
   useAdminEventsList: () => ({
     data: [

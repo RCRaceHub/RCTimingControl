@@ -9,6 +9,7 @@ import type { EventDetailDto } from '@/lib/adminApi';
 vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useDayPlan: () => ({ data: { days: [{ spans: [{}, {}] }] } }),
 }));
+vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ isAdmin: true, canRunEvent: true }) }));
 vi.mock('@/lib/adminApi', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/adminApi')>()),
   adminApi: { listEntriesForClass: vi.fn().mockResolvedValue([{ status: 'CONFIRMED' }, { status: 'WITHDRAWN' }]) },
@@ -24,7 +25,7 @@ describe('MeetingChecklist', () => {
         <MemoryRouter><MeetingChecklist event={event} onOpenTab={onOpenTab} /></MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByText('not chosen')).toBeInTheDocument();
+    expect(screen.getByText('not chosen, set it below')).toBeInTheDocument();
     expect(screen.getByText('2 spans')).toBeInTheDocument();
     expect(await screen.findByText('1')).toBeInTheDocument(); // one entry counted, the withdrawn one is not
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));

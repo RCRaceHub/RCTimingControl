@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/lib/adminApi';
 import type { CreateWalkInEntryRequest } from '@/lib/adminApi';
 import { swapTransponder } from '@/lib/raceControlApi';
@@ -66,4 +66,23 @@ export function useSwapPrimaryTransponder(eventId: number, classId: number) {
       qc.invalidateQueries({ queryKey: raceControlQueryKeys.all });
     },
   });
+}
+
+/**
+ * How many entries (not counting withdrawn ones) the event's classes hold, for the meeting checklist. It shares each
+ * class's cache with the Entries tab. {@code pending} is true until every class has answered, and {@code failed} if
+ * any request did not.
+ */
+export function useEntryCountForEvent(eventId: number, classIds: number[]) {
+  const results = useQueries({
+    queries: classIds.map(classId => ({
+      queryKey: adminQueryKeys.events.entriesForClass(eventId, classId),
+      queryFn: () => adminApi.listEntriesForClass(eventId, classId),
+    })),
+  });
+  return {
+    count: results.reduce((sum, q) => sum + (q.data?.filter(e => e.status !== 'WITHDRAWN').length ?? 0), 0),
+    pending: results.some(q => q.isPending),
+    failed: results.some(q => q.isError),
+  };
 }

@@ -2,39 +2,42 @@
 // instead of a toast. It reaches the print centre and the other end-of-day jobs even after the event is completed,
 // when race control no longer lists it.
 import { Link } from 'react-router-dom';
-import { Check, Circle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { useResultsExports, useRaceHubConnected } from '@/hooks/admin/useResultsExports';
+import { ChecklistTick } from '@/components/ChecklistTick';
+import { useResultsExports } from '@/hooks/admin/useResultsExports';
 import { useRoles } from '@/hooks/useRoles';
 import { formatDateTime } from '@/lib/dates';
-import type { EventStatus } from '@/lib/adminApi';
+import type { EventStatus, ResultsExportRowDto } from '@/lib/adminApi';
 
 interface Props {
   eventId: number;
   status: EventStatus;
 }
 
-function Tick({ done }: { done: boolean }) {
-  return done
-    ? <Check className="h-4 w-4 text-success" aria-label="Done" />
-    : <Circle className="h-4 w-4 text-muted-foreground" aria-label="Still to do" />;
+/** What to say about the newest send of this event's results. */
+function sendDetail(latest: ResultsExportRowDto | undefined): string {
+  if (!latest) return 'nothing queued yet';
+  if (latest.status === 'SENT') return latest.sentAt ? `sent ${formatDateTime(latest.sentAt)}` : 'sent';
+  return latest.status === 'FAILED' ? 'failed, will retry' : 'queued';
 }
 
-/** Whether this event's results reached RaceHub; only an admin can read the export queue, so only they see it. */
+/**
+ * Whether this event's results reached RaceHub. Only an admin can read the export queue, and a club with no RaceHub
+ * key (standalone, or only publishing to a results site) is not shown a RaceHub line at all.
+ */
 function RaceHubLine({ eventId }: { eventId: number }) {
-  const connected = useRaceHubConnected();
   const { data } = useResultsExports();
-  if (!connected) return null;
-  const latest = data?.exports.find(x => x.eventId === eventId && x.status !== 'SUPERSEDED');
-  const sent = latest?.status === 'SENT';
+  if (!data || data.keySource === 'NONE') return null;
+  // The newest by id, since a correction after a send must not read as sent
+  const latest = data.exports
+    .filter(x => x.eventId === eventId && x.status !== 'SUPERSEDED')
+    .sort((a, b) => b.id - a.id)[0];
   return (
     <li className="flex items-center gap-2">
-      <Tick done={sent} />
+      <ChecklistTick state={latest?.status === 'SENT' ? 'done' : 'todo'} />
       <span className="font-medium">Results sent to RaceHub</span>
-      <span className="text-muted-foreground">
-        {!latest ? 'nothing queued yet' : sent ? `sent ${latest.sentAt ? formatDateTime(latest.sentAt) : ''}`.trim() : latest.status === 'FAILED' ? 'failed, will retry' : 'queued'}
-      </span>
+      <span className="text-muted-foreground">{sendDetail(latest)}</span>
       <Button asChild size="sm" variant="outline" className="ml-auto"><Link to="/admin/racehub">Details</Link></Button>
     </li>
   );
@@ -48,19 +51,19 @@ export function DayWrapUp({ eventId, status }: Props) {
       <h2 className="text-sm font-semibold">Day wrap-up</h2>
       <ul className="space-y-2 text-sm">
         <li className="flex items-center gap-2">
-          <Tick done={status === 'COMPLETED'} />
+          <ChecklistTick state={status === 'COMPLETED' ? 'done' : 'todo'} />
           <span className="font-medium">Meeting completed</span>
           {status !== 'COMPLETED' && <span className="text-muted-foreground">use Complete Event above when racing is over</span>}
         </li>
         <li className="flex items-center gap-2">
-          <Tick done={false} />
+          <ChecklistTick state="unknown" />
           <span className="font-medium">Print results</span>
           <Button asChild size="sm" variant="outline" className="ml-auto">
             <Link to={`/race-control/event/${eventId}/print`}>Open print centre</Link>
           </Button>
         </li>
         <li className="flex items-center gap-2">
-          <Tick done={false} />
+          <ChecklistTick state="unknown" />
           <span className="font-medium">Check championship standings</span>
           <Button asChild size="sm" variant="outline" className="ml-auto">
             <Link to="/admin/championships">Championships</Link>
@@ -69,7 +72,7 @@ export function DayWrapUp({ eventId, status }: Props) {
         {isAdmin && <RaceHubLine eventId={eventId} />}
         {isAdmin && (
           <li className="flex items-center gap-2">
-            <Tick done={false} />
+            <ChecklistTick state="unknown" />
             <span className="font-medium">Back up the data</span>
             <Button asChild size="sm" variant="outline" className="ml-auto">
               <Link to="/admin/backups">Backups</Link>

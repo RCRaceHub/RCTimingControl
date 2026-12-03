@@ -245,6 +245,7 @@ export default function EventDetailPage() {
   // The track can still be picked once the meeting has started: only a completed event is closed to it
   const canEditTrack = data.status !== 'COMPLETED';
   const hasResults = data.status === 'IN_PROGRESS' || data.status === 'COMPLETED';
+  const showResultsTab = dayWrapUp && hasResults;
   const trackName = tracks.find(t => t.id === data.trackId)?.name ?? null;
 
   return (
@@ -308,15 +309,13 @@ export default function EventDetailPage() {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={tab === 'results' && !showResultsTab ? 'overview' : tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="classes">Classes ({data.classes.length})</TabsTrigger>
           <TabsTrigger value="entries">Entries</TabsTrigger>
           <TabsTrigger value="sponsors">Sponsors</TabsTrigger>
-          {dayWrapUp && (data.status === 'IN_PROGRESS' || data.status === 'COMPLETED') && (
-            <TabsTrigger value="results">Results</TabsTrigger>
-          )}
+          {showResultsTab && <TabsTrigger value="results">Results</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">

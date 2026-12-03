@@ -40,9 +40,11 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
         assertThat(features).extracting(f -> f.get("key").asString())
                 .containsExactly("nextHeatButton", "raceKeys", "quickFinish", "wrongHeatBulk", "marshalLaps",
                         "reportDialog", "walkInDrawer", "swapPopover", "pinnedWrongHeat", "startMeetingButton",
-                        "plannerPrefill", "copyMeeting", "entryQuickAdd", "entryPaste", "entryInlineTransponder", "meetingChecklist", "dayWrapUp", "printPage");
+                        "plannerPrefill", "copyMeeting", "entryQuickAdd", "entryPaste", "entryInlineTransponder",
+                        "meetingChecklist", "dayWrapUp", "printPage");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
-                .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
+                .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false,
+                        false, false, false, false, false, false);
     }
 
     @Test
