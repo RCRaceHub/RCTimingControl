@@ -197,6 +197,11 @@ function CockpitView() {
   }
 
   const selectedRace = runOrder.find((r) => r.raceId === selectedRaceId);
+  // The race after a finished one that is still waiting: offered by the next heat button
+  const nextItem =
+    selectedRace?.status === 'FINISHED'
+      ? runOrder.slice(runOrder.findIndex((r) => r.raceId === selectedRaceId) + 1).find((r) => r.status === 'PENDING')
+      : undefined;
 
   // Live timing rows (for AUDIO-04 beep detection)
   const { rows: liveRows } = useLiveTiming(selectedRaceId);

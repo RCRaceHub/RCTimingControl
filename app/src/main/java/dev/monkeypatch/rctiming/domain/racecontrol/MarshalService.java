@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -29,6 +30,7 @@ public class MarshalService {
     private final RaceRepository raceRepository;
     private final MarshalAdjustmentRepository marshalAdjustmentRepository;
     private final UserRepository userRepository;
+    private final EntryRepository entryRepository;
     private final LapTimingService lapTimingService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -36,15 +38,18 @@ public class MarshalService {
     public MarshalService(RaceRepository raceRepository,
                           MarshalAdjustmentRepository marshalAdjustmentRepository,
                           UserRepository userRepository,
+                          EntryRepository entryRepository,
                           LapTimingService lapTimingService,
                           ApplicationEventPublisher eventPublisher) {
-        this(raceRepository, marshalAdjustmentRepository, userRepository, lapTimingService, eventPublisher, Clock.systemUTC());
+        this(raceRepository, marshalAdjustmentRepository, userRepository, entryRepository, lapTimingService, eventPublisher,
+                Clock.systemUTC());
     }
 
     /** For tests: the clock is injected so time can be fixed. */
     MarshalService(RaceRepository raceRepository,
                           MarshalAdjustmentRepository marshalAdjustmentRepository,
                           UserRepository userRepository,
+                          EntryRepository entryRepository,
                           LapTimingService lapTimingService,
                           ApplicationEventPublisher eventPublisher,
                     Clock clock) {
@@ -52,6 +57,7 @@ public class MarshalService {
         this.raceRepository = raceRepository;
         this.marshalAdjustmentRepository = marshalAdjustmentRepository;
         this.userRepository = userRepository;
+        this.entryRepository = entryRepository;
         this.lapTimingService = lapTimingService;
         this.eventPublisher = eventPublisher;
     }
@@ -62,6 +68,8 @@ public class MarshalService {
      * as the table allows only those. Runs on a request thread in one transaction; live timing is told only after
      * the commit, so a rolled-back adjustment never reaches the boards.
      *
+     * @param transponderNumber the number the lap is booked against; null or blank (a live timing row does not carry
+     *                          one) means the entry's own primary transponder
      * @param actingUserId the official making the adjustment
      * @return the adjustment as saved
      */
@@ -71,6 +79,9 @@ public class MarshalService {
             throw new IllegalArgumentException("A marshal adjustment adds or takes off one lap, not " + lapDelta);
         }
         Race race = raceRepository.getOrThrow(raceId);
+        if (transponderNumber == null || transponderNumber.isBlank()) {
+            transponderNumber = entryRepository.getOrThrow(entryId).getTransponderNumberSnapshot();
+        }
         String actingUserName = officialName(actingUserId);
 
         MarshalAdjustment adjustment = new MarshalAdjustment();

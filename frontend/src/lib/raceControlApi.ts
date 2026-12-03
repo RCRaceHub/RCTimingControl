@@ -158,7 +158,8 @@ export type RaceStateChangeDto = {
 
 export type MarshalAdjustmentRequest = {
   entryId: number;
-  transponderNumber: string;
+  /** Left out, the server books the lap against the entry's primary transponder. */
+  transponderNumber?: string;
   lapDelta: number;
 };
 

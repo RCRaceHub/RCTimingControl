@@ -24,7 +24,10 @@ public class ExperimentalFeatures {
                     "Finish Race does not ask for confirmation when every car has taken the flag, and names the cars "
                             + "still out when some have not."),
             new ExperimentalFeature("wrongHeatBulk", "Wrong-heat clean-up",
-                    "The wrong-heat alert counts the drivers waiting and has one Disapprove all button."));
+                    "The wrong-heat alert counts the drivers waiting and has one Disapprove all button."),
+            new ExperimentalFeature("marshalLaps", "Marshal laps on live rows",
+                    "Each live timing row gets a minus and plus beside its laps, so the race director can give or "
+                            + "take off a lap while the race runs, with an Undo."));
 
     private final List<ExperimentalFeature> features;
 

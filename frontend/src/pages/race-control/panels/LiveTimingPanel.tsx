@@ -1,3 +1,5 @@
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { MarshalLapStepper } from './MarshalLapStepper';
 import { RowIconsProvider } from '@/components/RowIconsContext';
 import { OperatorTimingControls } from '@/components/OperatorTimingControls';
 import { useOperatorRowIcons } from '@/hooks/race-control/useOperatorRowIcons';
@@ -77,6 +79,8 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
   const operatorIcons = useOperatorRowIcons(settings.hiddenRowIcons);
   // DNS is for a car that never ran: the button shows only while it has no lap
   const canMarkDns = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
+  // Experiment: marshal lap +/- beside the laps of a car while the race is live
+  const marshalLaps = useExperimentFlag('marshalLaps') && canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
   const canMark = elim.shikabane && (status === 'RUNNING' || status === 'STOPPED');
 
   return (
@@ -119,7 +123,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
               <TableHead className="w-14">Pos</TableHead>
               <TableHead className="w-16">Car</TableHead>
               <TableHead>Driver</TableHead>
-              <TableHead className="w-16 text-right">Laps</TableHead>
+              <TableHead className={cn('text-right', marshalLaps ? 'w-28' : 'w-16')}>Laps</TableHead>
               <TableHead className="hidden w-28 text-right xl:table-cell">Total Time</TableHead>
               <TableHead className="w-24 text-right">Last Lap</TableHead>
               <TableHead className="w-24 text-right">Best Lap</TableHead>
@@ -190,7 +194,11 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                   </div>
                   {status === 'RUNNING' && <LapProgressBar row={row} className="mt-1" />}
                 </TableCell>
-                <TableCell className="text-right font-mono">{row.lapsCompleted}</TableCell>
+                <TableCell className="text-right font-mono">
+                  {marshalLaps
+                    ? <MarshalLapStepper raceId={raceId} entryId={row.entryId} driverName={row.driverName} laps={row.lapsCompleted} />
+                    : row.lapsCompleted}
+                </TableCell>
                 <TableCell className="hidden text-right font-mono xl:table-cell">{fmtMs(row.totalTimeMs)}</TableCell>
                 <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.lastLapMs)}</TableCell>
                 <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.bestLapMs)}</TableCell>

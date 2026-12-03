@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.domain.racecontrol;
 
+import dev.monkeypatch.rctiming.domain.entry.Entry;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -38,12 +40,13 @@ class MarshalServiceTest {
     @Mock RaceRepository raceRepository;
     @Mock MarshalAdjustmentRepository marshalAdjustmentRepository;
     @Mock UserRepository userRepository;
+    @Mock EntryRepository entryRepository;
     @Mock LapTimingService lapTimingService;
     @Mock ApplicationEventPublisher eventPublisher;
 
     private MarshalService service() {
-        return new MarshalService(raceRepository, marshalAdjustmentRepository, userRepository, lapTimingService,
-                eventPublisher);
+        return new MarshalService(raceRepository, marshalAdjustmentRepository, userRepository, entryRepository,
+                lapTimingService, eventPublisher);
     }
 
     @Test
@@ -62,6 +65,19 @@ class MarshalServiceTest {
         assertThat(dto.getValue().actingUserName()).isEqualTo("Sam Marshal");
         assertThat(dto.getValue().adjustedAtEpochMs()).isEqualTo(adjustment.getAdjustedAt().toEpochMilli());
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void adjust_withoutATransponder_booksItAgainstTheEntrysPrimaryTransponder() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(7L, RaceStatus.RUNNING));
+        Entry entry = new Entry();
+        entry.setTransponderNumberSnapshot("7654321");
+        when(entryRepository.getOrThrow(11L)).thenReturn(entry);
+        when(userRepository.findById(3L)).thenReturn(Optional.of(official("Sam", "Marshal", "sam@club.test")));
+
+        MarshalAdjustment adjustment = service().adjust(7L, 11L, null, 1, 3L);
+
+        assertThat(adjustment.getTransponderNumber()).isEqualTo("7654321");
     }
 
     @Test
