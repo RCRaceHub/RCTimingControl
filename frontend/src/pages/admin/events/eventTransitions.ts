@@ -33,3 +33,22 @@ export function startNeedsEntriesWarning(
 ): boolean {
   return target === 'IN_PROGRESS' && event.racehubLinked && event.racehubLastImportAt == null;
 }
+
+/** The statuses a standalone meeting passes through on its way to in progress, in order. */
+const STANDALONE_PATH: readonly EventStatus[] = ['PUBLISHED', 'OPEN', 'ENTRIES_CLOSED', 'IN_PROGRESS'];
+
+/**
+ * The moves the one-click "Start meeting" button (experimental switch startMeetingButton) makes for a meeting that
+ * is not linked to RaceHub, from where it is now up to in progress. Empty when RaceHub owns the booking (it already
+ * has its own Start meeting button), when the meeting has started, or when the server does not offer the next step.
+ */
+export function startMeetingPath(
+  event: Pick<EventDetailDto, 'racehubLinked' | 'allowedTransitions'> & { status: EventStatus },
+): EventStatus[] {
+  if (event.racehubLinked) return [];
+  const at = STANDALONE_PATH.indexOf(event.status);
+  if (at < 0 && event.status !== 'DRAFT') return [];
+  const path = STANDALONE_PATH.slice(at + 1);
+  if (path.length <= 1 || !event.allowedTransitions.includes(path[0])) return [];
+  return [...path];
+}
