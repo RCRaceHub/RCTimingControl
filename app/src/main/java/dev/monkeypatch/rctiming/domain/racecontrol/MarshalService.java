@@ -2,9 +2,11 @@ package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
@@ -29,6 +31,8 @@ public class MarshalService {
     private final RaceRepository raceRepository;
     private final MarshalAdjustmentRepository marshalAdjustmentRepository;
     private final UserRepository userRepository;
+    private final EntryRepository entryRepository;
+    private final RaceEntryRepository raceEntryRepository;
     private final LapTimingService lapTimingService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -36,15 +40,20 @@ public class MarshalService {
     public MarshalService(RaceRepository raceRepository,
                           MarshalAdjustmentRepository marshalAdjustmentRepository,
                           UserRepository userRepository,
+                          EntryRepository entryRepository,
+                          RaceEntryRepository raceEntryRepository,
                           LapTimingService lapTimingService,
                           ApplicationEventPublisher eventPublisher) {
-        this(raceRepository, marshalAdjustmentRepository, userRepository, lapTimingService, eventPublisher, Clock.systemUTC());
+        this(raceRepository, marshalAdjustmentRepository, userRepository, entryRepository, raceEntryRepository,
+                lapTimingService, eventPublisher, Clock.systemUTC());
     }
 
     /** For tests: the clock is injected so time can be fixed. */
     MarshalService(RaceRepository raceRepository,
                           MarshalAdjustmentRepository marshalAdjustmentRepository,
                           UserRepository userRepository,
+                          EntryRepository entryRepository,
+                          RaceEntryRepository raceEntryRepository,
                           LapTimingService lapTimingService,
                           ApplicationEventPublisher eventPublisher,
                     Clock clock) {
@@ -52,6 +61,8 @@ public class MarshalService {
         this.raceRepository = raceRepository;
         this.marshalAdjustmentRepository = marshalAdjustmentRepository;
         this.userRepository = userRepository;
+        this.entryRepository = entryRepository;
+        this.raceEntryRepository = raceEntryRepository;
         this.lapTimingService = lapTimingService;
         this.eventPublisher = eventPublisher;
     }
@@ -62,6 +73,9 @@ public class MarshalService {
      * as the table allows only those. Runs on a request thread in one transaction; live timing is told only after
      * the commit, so a rolled-back adjustment never reaches the boards.
      *
+     * @param transponderNumber the number the lap is booked against; null or blank (a live timing row does not carry
+     *                          one) means the entry's own primary transponder
+     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if the entry is not in the race
      * @param actingUserId the official making the adjustment
      * @return the adjustment as saved
      */
@@ -71,12 +85,21 @@ public class MarshalService {
             throw new IllegalArgumentException("A marshal adjustment adds or takes off one lap, not " + lapDelta);
         }
         Race race = raceRepository.getOrThrow(raceId);
+        // The car must be in this race: otherwise the lap would be booked, and shown in live timing, for a stranger
+        raceEntryRepository.getByRaceIdAndEntryId(raceId, entryId);
+        String booked = transponderNumber;
+        if (booked == null || booked.isBlank()) {
+            booked = entryRepository.getOrThrow(entryId).getTransponderNumberSnapshot();
+            if (booked == null || booked.isBlank()) {
+                throw new IllegalArgumentException("Entry " + entryId + " has no transponder to book the lap against");
+            }
+        }
         String actingUserName = officialName(actingUserId);
 
         MarshalAdjustment adjustment = new MarshalAdjustment();
         adjustment.setRaceId(raceId);
         adjustment.setEntryId(entryId);
-        adjustment.setTransponderNumber(transponderNumber);
+        adjustment.setTransponderNumber(booked);
         adjustment.setLapDelta(lapDelta);
         adjustment.setRaceStateAtTime(race.getStatus().name());
         adjustment.setActingUserId(actingUserId);
@@ -88,7 +111,7 @@ public class MarshalService {
             // No live timing is left to adjust once a race finishes; send its results again instead (#27)
             eventPublisher.publishEvent(new FinishedRaceCorrected(raceId));
         } else {
-            MarshalAdjustmentDto dto = new MarshalAdjustmentDto(raceId, entryId, transponderNumber, lapDelta,
+            MarshalAdjustmentDto dto = new MarshalAdjustmentDto(raceId, entryId, booked, lapDelta,
                     actingUserName, adjustment.getAdjustedAt().toEpochMilli());
             AfterCommit.run(() -> lapTimingService.applyMarshalAdjustment(raceId, entryId, lapDelta, dto));
         }

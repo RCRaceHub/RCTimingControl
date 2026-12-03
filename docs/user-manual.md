@@ -96,6 +96,7 @@ Switches in test now, each on its own so you can compare them under use:
 - **Next heat button.** After a heat finishes, race control shows "Next: <heat>" with an **Open and call grid** button above the result.
 - **Race control keys.** Space does whatever the main race control button says (call grid, start, finish, resume, or the next heat when the button above is also on), N opens the next waiting heat, S stops a running race. Keys are ignored while you are typing, in a dialog, or while a button has focus (click an empty part of the page first); Space acts at most once every 1.5 seconds, and neither Space nor N touches a waiting heat while another heat is on the grid or track.
 - **Finish without asking.** Finish Race does not ask for confirmation when every car has taken the flag; when some have not, the question says how many.
+- **Marshal laps on live rows.** While a race runs or is stopped, each row's Laps cell has a minus and a plus (race director and admin). One press gives or takes off a lap, recalculates the positions at once, and a toast offers Undo. Each change is recorded with who made it and shows in the race history, as marshal laps always have.
 - **Wrong-heat clean-up.** The wrong-heat alert counts the drivers waiting and has one **Disapprove all** button.
 
 ## Race types and formats
