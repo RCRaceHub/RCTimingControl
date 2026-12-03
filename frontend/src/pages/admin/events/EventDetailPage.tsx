@@ -36,6 +36,7 @@ import { useTracksList } from '@/hooks/admin/useAdminTracks';
 import { useEntryFeed } from '@/hooks/admin/useEntryFeed';
 import { EntryFeedNote } from '@/components/EntryFeedNote';
 import type { EventStatus } from '@/lib/adminApi';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { useHelpContent } from '@/context/HelpContext';
 import { EventManagementHelp } from '@/help/EventManagementHelp';
@@ -47,7 +48,7 @@ import EntryFeedSection from './EntryFeedSection';
 import EventSponsorsSection from './EventSponsorsSection';
 import DownloadResultsButton from './DownloadResultsButton';
 import { eventStatusColor, eventStatusLabel } from './eventStatus';
-import { offeredTransitions, startNeedsEntriesWarning, transitionLabelFor } from './eventTransitions';
+import { offeredTransitions, startMeetingPath, startNeedsEntriesWarning, transitionLabelFor } from './eventTransitions';
 import { formatDateTime, formatEventDate } from '@/lib/dates';
 import { getApiErrorMessage, getApiErrorStatus } from '@/lib/errors';
 import { QueryError } from '@/components/QueryError';
@@ -125,6 +126,8 @@ export default function EventDetailPage() {
   const transitionMutation = useTransitionEvent(id);
   const { data: tracks = [] } = useTracksList();
   const { isAdmin, canRunEvent } = useRoles();
+  const startMeetingButton = useExperimentFlag('startMeetingButton');
+  const [starting, setStarting] = useState(false);
 
   const [transitionTarget, setTransitionTarget] = useState<EventStatus | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -172,6 +175,20 @@ export default function EventDetailPage() {
     }
   }
 
+  /** Experimental one-click start: publishes, opens, closes entries and starts, stopping at the first refusal. */
+  async function startMeetingNow(path: EventStatus[]) {
+    setStarting(true);
+    try {
+      for (const target of path) await transitionMutation.mutateAsync(target);
+      toast.success('Meeting started');
+    } catch (err) {
+      void refetch();
+      toast.error(getApiErrorMessage(err, 'The meeting could not be started. It may be part way there; check its status.'));
+    } finally {
+      setStarting(false);
+    }
+  }
+
   async function confirmTransition() {
     if (!transitionTarget) return;
     setConfirmOpen(false);
@@ -213,6 +230,7 @@ export default function EventDetailPage() {
   }
 
   const validNextStatuses = offeredTransitions(data);
+  const quickStartPath = startMeetingButton && canRunEvent ? startMeetingPath(data) : [];
   const confirmCopy = transitionTarget ? confirmCopyFor(transitionTarget) : null;
   const canEditDetails = data.status === 'DRAFT';
   // The track can still be picked once the meeting has started: only a completed event is closed to it
@@ -252,6 +270,12 @@ export default function EventDetailPage() {
             Plan the day
           </Button>
           {hasResults && <DownloadResultsButton eventId={id} />}
+          {quickStartPath.length > 0 && (
+            <Button size="sm" disabled={starting || transitionMutation.isPending} onClick={() => void startMeetingNow(quickStartPath)}>
+              {starting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              Start meeting
+            </Button>
+          )}
           {canRunEvent && validNextStatuses.map(target => (
             <Button
               key={target}

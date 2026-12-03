@@ -40,7 +40,11 @@ public class ExperimentalFeatures {
                             + "a dialog, so a failed transponder is fixed without leaving the race."),
             new ExperimentalFeature("pinnedWrongHeat", "Wrong-heat alert at the top",
                     "The wrong-heat alert sits straight under the race heading, above the live timing table, so it "
-                            + "cannot be missed or pushed off screen by a long field."));
+                            + "cannot be missed or pushed off screen by a long field."),
+            new ExperimentalFeature("startMeetingButton", "One Start meeting button",
+                    "A meeting that is not linked to RaceHub gets a Start meeting button on its event page that "
+                            + "publishes, opens, closes entries and starts it in one go, without the separate "
+                            + "confirmation for closing entries."));
 
     private final List<ExperimentalFeature> features;
 

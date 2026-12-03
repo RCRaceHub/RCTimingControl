@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offeredTransitions, startNeedsEntriesWarning, transitionLabelFor } from './eventTransitions';
+import { offeredTransitions, startMeetingPath, startNeedsEntriesWarning, transitionLabelFor } from './eventTransitions';
 
 const labels = {
   DRAFT: 'Re-open as Draft',
@@ -59,5 +59,35 @@ describe('startNeedsEntriesWarning', () => {
   it('does not warn for an unlinked event or another move', () => {
     expect(startNeedsEntriesWarning('IN_PROGRESS', { racehubLinked: false, racehubLastImportAt: null })).toBe(false);
     expect(startNeedsEntriesWarning('COMPLETED', { racehubLinked: true, racehubLastImportAt: null })).toBe(false);
+  });
+});
+
+describe('startMeetingPath', () => {
+  const base = { racehubLinked: false, allowedTransitions: ['PUBLISHED' as const] };
+
+  it('runs a draft through publish, open, close and start', () => {
+    expect(startMeetingPath({ ...base, status: 'DRAFT' })).toEqual(['PUBLISHED', 'OPEN', 'ENTRIES_CLOSED', 'IN_PROGRESS']);
+  });
+
+  it('continues from an open meeting', () => {
+    expect(startMeetingPath({ racehubLinked: false, allowedTransitions: ['ENTRIES_CLOSED'], status: 'OPEN' }))
+      .toEqual(['ENTRIES_CLOSED', 'IN_PROGRESS']);
+  });
+
+  it('adds nothing when only the start is left, since the normal button does that', () => {
+    expect(startMeetingPath({ racehubLinked: false, allowedTransitions: ['IN_PROGRESS'], status: 'ENTRIES_CLOSED' }))
+      .toEqual([]);
+  });
+
+  it('leaves a RaceHub meeting to its own button', () => {
+    expect(startMeetingPath({ ...base, racehubLinked: true, status: 'DRAFT' })).toEqual([]);
+  });
+
+  it('does nothing for a running or finished meeting', () => {
+    expect(startMeetingPath({ racehubLinked: false, allowedTransitions: ['COMPLETED'], status: 'IN_PROGRESS' })).toEqual([]);
+  });
+
+  it('does nothing when the server does not offer the first step', () => {
+    expect(startMeetingPath({ racehubLinked: false, allowedTransitions: [], status: 'DRAFT' })).toEqual([]);
   });
 });

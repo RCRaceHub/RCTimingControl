@@ -101,6 +101,7 @@ Switches in test now, each on its own so you can compare them under use:
 - **Walk-in drawer.** On race control the run order panel gets an **Add walk-in** button for the race director and admins. It opens a side drawer with the same steps as the Walk-in page: choose the class, pick or type the driver and transponder, then choose the heat. The race stays on screen behind it.
 - **Transponder swap on the cockpit.** For any official, the same panel gets a **Swap transponder** button that opens the Transponders page's swap form in a dialog: search for the driver, choose which transponder, enter the new number. A transponder is still never changed during that driver's race.
 - **Wrong-heat alert at the top.** While a race is running or stopped, the wrong-heat alert (and its Approve and Disapprove buttons) sits directly under the race heading, above the live timing table, instead of below it.
+- **One Start meeting button.** A meeting that is not linked to RaceHub gets a **Start meeting** button on its event page, for the race director and admins. It publishes the meeting, opens and closes entries and starts it in one go, with no confirmation for closing entries (you can still import entries or add walk-ins afterwards). If a step is refused it stops there and the event page shows how far it got. The separate Publish, Open Entries and Close Entries buttons stay for when you want one step on its own.
 - **Wrong-heat clean-up.** The wrong-heat alert counts the drivers waiting and has one **Disapprove all** button.
 
 ## Race types and formats
