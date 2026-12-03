@@ -51,7 +51,16 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("copyMeeting", "Create from a previous meeting",
                     "The Create Event dialog suggests the next Saturday, takes the track, and can start from a "
                             + "previous meeting: its classes, their formats and its day plan are copied (not "
-                            + "entries or results) and the new event opens."));
+                            + "entries or results) and the new event opens."),
+            new ExperimentalFeature("entryQuickAdd", "Quick-add row on Entries",
+                    "The Entries tab gets a row under the table: type a name and a transponder number and press "
+                            + "Enter to add a walk-in, then the next, without opening a dialog each time."),
+            new ExperimentalFeature("entryPaste", "Paste a list of entries",
+                    "The Entries tab gets a Paste a list button: paste one driver per line (name, transponder "
+                            + "number), for example from a spreadsheet, and add them all at once."),
+            new ExperimentalFeature("entryInlineTransponder", "Edit a transponder on its row",
+                    "Each entry row on the Entries tab gets a pencil to change the primary transponder in place. "
+                            + "It is the same audit-logged change as the swap on race control."));
 
     private final List<ExperimentalFeature> features;
 

@@ -16,6 +16,13 @@ vi.mock('@/hooks/admin/useDriverMedia', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/admin/useDriverMedia')>()),
   useUploadCarPhotoFor: () => ({ mutateAsync: vi.fn() }),
 }));
+const flags: Record<string, boolean> = {};
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: (key: string) => flags[key] === true }));
+vi.mock('./QuickAddEntries', () => ({
+  QuickAddRow: () => <p>quick add row</p>,
+  PasteListButton: () => <button>Paste a list…</button>,
+}));
+vi.mock('./InlineTransponder', () => ({ InlineTransponder: () => <button>pencil</button> }));
 vi.mock('./AddWalkInEntryDialog', () => ({ default: () => null }));
 vi.mock('./EntryHistoryDialog', () => ({
   default: ({ entry }: { entry: AdminEntryDto }) => <p>History of {entry.displayName}</p>,
@@ -42,6 +49,22 @@ describe('EntryListSection', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     entries = [];
+    Object.keys(flags).forEach(k => delete flags[k]);
+  });
+
+  it('shows the quick-add row, paste button and pencil only with their switches on', () => {
+    signInAs(['RACE_DIRECTOR']);
+    entries = [adaEntry];
+    const { unmount } = render(<EntryListSection eventId={5} classes={classes} />);
+    expect(screen.queryByText('quick add row')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Paste a list…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'pencil' })).not.toBeInTheDocument();
+    unmount();
+    Object.assign(flags, { entryQuickAdd: true, entryPaste: true, entryInlineTransponder: true });
+    render(<EntryListSection eventId={5} classes={classes} />);
+    expect(screen.getByText('quick add row')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paste a list…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'pencil' })).toBeInTheDocument();
   });
 
   it.each([['ADMIN'], ['RACE_DIRECTOR']] as const)('shows Add entry to %s', role => {
