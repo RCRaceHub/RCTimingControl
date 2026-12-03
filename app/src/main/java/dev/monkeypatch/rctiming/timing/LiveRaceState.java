@@ -811,6 +811,12 @@ public class LiveRaceState {
         pos.setLapsCompleted(Math.max(0, pos.getLapsCompleted() + lapDelta));
     }
 
+    /** Laps the entry has completed in live timing, zero for a car with no passings yet. Synchronized. */
+    public synchronized int lapsOf(long entryId) {
+        LiveRacePosition pos = positions.get(entryId);
+        return pos == null ? 0 : pos.getLapsCompleted();
+    }
+
     /**
      * Adds a referee's time penalty to an entry's time, so the live order and gaps match the result the race will be
      * given. Penalties add up. Synchronized.

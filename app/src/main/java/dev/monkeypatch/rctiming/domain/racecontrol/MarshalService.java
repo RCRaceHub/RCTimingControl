@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.racecontrol;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
+import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustmentRepository;
@@ -76,6 +77,8 @@ public class MarshalService {
      * @param transponderNumber the number the lap is booked against; null or blank (a live timing row does not carry
      *                          one) means the entry's own primary transponder
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException (404) if the entry is not in the race
+     * @throws StateConflictException (409) when a lap is taken off a car with none in live timing, so a double click
+     *         records one adjustment, not two
      * @param actingUserId the official making the adjustment
      * @return the adjustment as saved
      */
@@ -93,6 +96,10 @@ public class MarshalService {
             if (booked == null || booked.isBlank()) {
                 throw new IllegalArgumentException("Entry " + entryId + " has no transponder to book the lap against");
             }
+        }
+        // A second click arriving before the screen shows the first must not record a lap the car never had
+        if (lapDelta < 0 && race.getStatus() != RaceStatus.FINISHED && lapTimingService.liveLapsOf(raceId, entryId) <= 0) {
+            throw new StateConflictException("Entry " + entryId + " has no laps to take off");
         }
         String actingUserName = officialName(actingUserId);
 
