@@ -37,11 +37,14 @@ export function copiedDays(plan: DayPlanDto, idMap: Map<number, number>, shiftDa
     spans: day.spans.map(span => ({
       ...span,
       id: undefined,
-      groups: span.groups.map(group => ({
-        ...group,
-        id: undefined,
-        eventClassIds: group.eventClassIds.flatMap(old => (idMap.has(old) ? [idMap.get(old)!] : [])),
-      })),
+      groups: span.groups
+        .map(group => ({
+          ...group,
+          id: undefined,
+          eventClassIds: group.eventClassIds.flatMap(old => (idMap.has(old) ? [idMap.get(old)!] : [])),
+        }))
+        // A group whose classes were all left out has nothing to run
+        .filter(group => group.eventClassIds.length > 0),
     })),
   }));
 }

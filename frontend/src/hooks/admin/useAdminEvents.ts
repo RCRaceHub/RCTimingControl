@@ -51,17 +51,19 @@ export function useTransitionEvent(id: number) {
 
 /**
  * Creates a meeting as a copy of a previous one (experimental switch copyMeeting): the new event, then the previous
- * meeting's classes with their race formats and its day plan, moved to the new date. Entries and results are not
- * copied. Each step is its own request, so if one fails the event made so far is kept and the error reaches the
- * caller; classes that could not be copied (no format template recorded) are listed in {@code skippedClasses}.
+ * meeting's classes and its day plan with every class's race format, moved to the new date. Entries and results are
+ * not copied. Each step is its own request: a class that cannot be added is counted in {@code skippedClasses} and
+ * the rest carry on, and a plan that cannot be saved is reported in {@code planSaved}. A class whose format came from
+ * the planner has no template, so it is added with the first template and then given its real format through the
+ * plan save. If the event itself is made but a later step throws, the error carries {@code createdEventId}.
  */
 export function useCopyMeeting() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (vars: { name: string; eventDate: string; trackId: number | null; sourceEventId: number }) => {
-      const source = await adminApi.getEvent(vars.sourceEventId);
-      const sourceDate = (await adminApi.listEvents()).find(e => e.id === vars.sourceEventId)?.eventDate;
-      const sourcePlan = await adminApi.dayPlan.get(vars.sourceEventId);
+      const [source, sourcePlan, templates] = await Promise.all([
+        adminApi.getEvent(vars.sourceEventId), adminApi.dayPlan.get(vars.sourceEventId), adminApi.formats.list(),
+      ]);
       const created = await adminApi.createEvent({
         name: vars.name, eventDate: vars.eventDate, trackId: vars.trackId ?? source.trackId,
       });
@@ -69,21 +71,32 @@ export function useCopyMeeting() {
         const idMap = new Map<number, number>();
         let skippedClasses = 0;
         for (const cls of source.classes) {
-          if (cls.racingClassId == null || cls.templateId == null) {
+          const templateId = cls.templateId ?? templates[0]?.id;
+          if (cls.racingClassId == null || templateId == null) {
             skippedClasses += 1;
             continue;
           }
-          const added = await adminApi.addEventClass(created.id, { racingClassId: cls.racingClassId, templateId: cls.templateId });
-          idMap.set(cls.id, added.id);
+          try {
+            const added = await adminApi.addEventClass(created.id, { racingClassId: cls.racingClassId, templateId });
+            idMap.set(cls.id, added.id);
+          } catch {
+            skippedClasses += 1;
+          }
         }
-        if (sourcePlan.days.some(d => d.spans.length > 0)) {
-          const shift = sourceDate ? daysBetween(sourceDate, vars.eventDate) : 0;
-          await adminApi.dayPlan.save(created.id, copiedDays(sourcePlan, idMap, shift),
-            copiedFormats(sourcePlan.classFormats, idMap));
+        let planSaved = true;
+        if (idMap.size > 0) {
+          try {
+            const shift = daysBetween(source.eventDate, vars.eventDate);
+            await adminApi.dayPlan.save(created.id, copiedDays(sourcePlan, idMap, shift),
+              copiedFormats(sourcePlan.classFormats, idMap));
+          } catch {
+            planSaved = false;
+          }
         }
-        return { eventId: created.id, skippedClasses };
+        return { eventId: created.id, skippedClasses, planSaved };
       } catch (error) {
-        throw Object.assign(error as object, { createdEventId: created.id });
+        throw typeof error === 'object' && error !== null
+          ? Object.assign(error, { createdEventId: created.id }) : error;
       } finally {
         void qc.invalidateQueries({ queryKey: adminQueryKeys.events.all() });
       }

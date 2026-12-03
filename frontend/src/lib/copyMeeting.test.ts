@@ -50,6 +50,12 @@ describe('copiedDays', () => {
   });
 });
 
+describe('copiedDays with classes left out', () => {
+  it('drops a group left with no classes', () => {
+    expect(copiedDays(plan, new Map([[99, 5]]), 0)[0].spans[0].groups).toEqual([]);
+  });
+});
+
 describe('copiedFormats', () => {
   it('re-keys formats to the new classes', () => {
     expect(Object.keys(copiedFormats(plan.classFormats, new Map([[10, 20]])))).toEqual(['20']);

@@ -37,8 +37,8 @@ import { Label } from '@/components/ui/label';
 import { useAdminEventsList, useCopyMeeting, useCreateAdminEvent } from '@/hooks/admin/useAdminEvents';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useTracksList } from '@/hooks/admin/useAdminTracks';
-import { nextSaturday } from '@/lib/copyMeeting';
 import { useRoles } from '@/hooks/useRoles';
+import { nextSaturday } from '@/lib/copyMeeting';
 import type { AdminEventListDto } from '@/lib/adminApi';
 import { useHelpContent } from '@/context/HelpContext';
 import { EntryManagementHelp } from '@/help/EntryManagementHelp';
@@ -241,13 +241,25 @@ export default function EventListPage() {
         name: values.name, eventDate: values.eventDate, sourceEventId: Number(sourceId),
         trackId: trackId ? Number(trackId) : null,
       });
-      toast.success(result.skippedClasses > 0
-        ? `Event created. ${result.skippedClasses} class(es) could not be copied; add them on the Classes tab.`
-        : 'Event created from the previous meeting');
+      const problems = [
+        result.skippedClasses > 0 ? `${result.skippedClasses} class(es) could not be copied` : null,
+        result.planSaved ? null : 'the day plan could not be copied',
+      ].filter(Boolean);
+      if (problems.length > 0) {
+        toast.warning(`Event created, but ${problems.join(' and ')}. Check the Classes tab and the planner.`);
+      } else {
+        toast.success('Event created from the previous meeting');
+      }
       setCreateOpen(false);
       navigate(`/admin/events/${result.eventId}`);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'The event could not be copied. It may exist part way; check the list.'));
+      const createdId = (err as { createdEventId?: number }).createdEventId;
+      toast.error(getApiErrorMessage(err, 'The event could not be copied.'));
+      if (createdId !== undefined) {
+        // The event was made before the failure, so open it rather than leave it to be found in the list
+        setCreateOpen(false);
+        navigate(`/admin/events/${createdId}`);
+      }
     }
   }
 
