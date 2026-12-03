@@ -18,7 +18,11 @@ class SpanLengthEstimatorTest {
 
     /** Bump Up: 3 heats of 5 minutes, grid 10, finals run twice, at most 6 cars in a heat. */
     private static BumpUpConfig bumpUp(int maxCars) {
-        return new BumpUpConfig(3, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID, QualifyingType.ROUND_BY_ROUND,
+        return bumpUp(maxCars, 1);
+    }
+
+    private static BumpUpConfig bumpUp(int maxCars, int qualifyingHeats) {
+        return new BumpUpConfig(qualifyingHeats, 5, 2, 10, 3, StartType.STAGGER, StartType.GRID, QualifyingType.ROUND_BY_ROUND,
                 2, 5, 2, 0, maxCars);
     }
 
@@ -28,9 +32,9 @@ class SpanLengthEstimatorTest {
 
     @Test
     void qualifyingIsHeatsPerRoundTimesRoundsTimesHeatLengthPlusGaps() {
-        // 14 entries at most 6 a heat: 3 heats a round; 3 rounds = 9 heats of 5 minutes, 8 gaps of 60 seconds
+        // 14 entries at most 6 a heat: 3 heats a round; the format's 3 qualifying heats = 9 heats of 5 minutes, 8 gaps
         Estimate e = SpanLengthEstimator.estimate(SpanType.QUALIFYING, 60, null, 2,
-                List.of(group(3, false, new ClassLoad(1L, 14, bumpUp(6)))));
+                List.of(group(1, false, new ClassLoad(1L, 14, bumpUp(6, 3)))));
 
         assertThat(e.minutes()).isEqualTo(45 + 8);
         assertThat(e.gapMinutes()).isEqualTo(8);
@@ -115,7 +119,7 @@ class SpanLengthEstimatorTest {
         PointsFinalsConfig fourHeats = new PointsFinalsConfig(4, 3, 8, 5, StartType.STAGGER, StartType.GRID,
                 QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 3, 2);
         Estimate e = SpanLengthEstimator.estimate(SpanType.QUALIFYING, 0, null, 2,
-                List.of(group(1, false, new ClassLoad(1L, 6, bumpUp(6)), new ClassLoad(2L, 6, fourHeats))));
+                List.of(group(1, false, new ClassLoad(1L, 1, bumpUp(6, 3)), new ClassLoad(2L, 1, fourHeats))));
 
         assertThat(e.lines()).extracting(SpanLengthEstimator.Line::races).containsExactly(3, 4);
     }
@@ -125,7 +129,7 @@ class SpanLengthEstimatorTest {
         PointsFinalsConfig fourHeats = new PointsFinalsConfig(4, 3, 8, 5, StartType.STAGGER, StartType.GRID,
                 QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 3, 2);
         Estimate e = SpanLengthEstimator.estimate(SpanType.QUALIFYING, 0, null, 2,
-                List.of(group(1, true, new ClassLoad(1L, 3, bumpUp(6)), new ClassLoad(2L, 3, fourHeats))));
+                List.of(group(1, true, new ClassLoad(1L, 1, bumpUp(6, 3)), new ClassLoad(2L, 1, fourHeats))));
 
         assertThat(e.lines()).singleElement().satisfies(line -> assertThat(line.races()).isEqualTo(4));
     }
