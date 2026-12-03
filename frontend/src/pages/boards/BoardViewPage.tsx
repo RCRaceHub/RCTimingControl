@@ -4,10 +4,8 @@
 import { RowIconsProvider } from '@/components/RowIconsContext';
 import { rowIconsWithout } from '@/lib/rowIcons';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useRemainingAt } from '@/hooks/race-control/useRemainingAt';
 import { useRaceMedia } from '@/hooks/useRaceMedia';
 import { useBoardSettings } from '@/hooks/useBoardSettings';
-import { useLapBarClock } from '@/hooks/race-control/useLapBarClock';
 import { BoardShell, BoardMessage, BoardUnreachable } from './BoardShell';
 import { BoardViewPanel } from './BoardViewPanels';
 import { BoardRaceClock } from './BoardRaceClock';
@@ -26,11 +24,9 @@ export default function BoardViewPage() {
 
   const { data: view, isPending, isError, error } = useBoardViewQuery(slug);
   const { nowNext, currentRace, rows } = useBoardRace(eventId);
-  const barClock = useLapBarClock(rows, currentRace?.status, settings.lateMarginMs);
   const raceId = currentRace?.raceId ?? null;
   const media = useRaceMedia(raceId);
-  const { data: clock, dataUpdatedAt: clockReadAt } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
-  const remainingAt = useRemainingAt(clock, clockReadAt);
+  const { data: clock } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
 
   if (isPending) {
     return (
@@ -50,12 +46,12 @@ export default function BoardViewPage() {
     );
   }
 
-  const ctx = { eventId, nowNext, rows, barClock: showBars ? barClock : undefined,
+  const ctx = { eventId, nowNext, rows, showBars,
     closeMs,
     showLegend,
     showArrows,
     media,
-    predicted: showPredicted && clock?.remainingMs != null ? { clock: barClock, remainingAt } : undefined,
+    predicted: showPredicted && clock?.remainingMs != null,
   };
   return (
     <RowIconsProvider shown={rowIcons}>

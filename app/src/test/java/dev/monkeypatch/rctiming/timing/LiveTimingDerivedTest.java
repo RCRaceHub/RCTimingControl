@@ -94,14 +94,19 @@ class LiveTimingDerivedTest {
                 .predictedLaps()).isNull();
     }
 
+    private static boolean closeFlag(LiveTimingRowDto r, long thresholdMs) {
+        return LiveTimingDerived.apply(List.of(r), new LiveTimingDerived.Context(NOW, 0L, null, 1000, thresholdMs))
+                .get(0).derived().close();
+    }
+
     @Test
     void closeNeedsTheSameLapAFirstLapAndAGapWithinTheThreshold() {
-        assertThat(LiveTimingDerived.isClose(row(2, 2, 5, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isTrue();
-        assertThat(LiveTimingDerived.isClose(row(2, 2, 5, NOW, 1L, 1L, 0, 1200L, null, false), 1000)).isFalse();
-        assertThat(LiveTimingDerived.isClose(row(1, 1, 5, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isFalse();
-        assertThat(LiveTimingDerived.isClose(row(2, 2, 5, NOW, 1L, 1L, 1, 800L, null, false), 1000)).isFalse();
-        assertThat(LiveTimingDerived.isClose(row(2, 2, 0, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isFalse();
-        assertThat(LiveTimingDerived.isClose(row(2, 2, 5, NOW, 1L, 1L, 0, 800L, null, false), 0)).isFalse();
+        assertThat(closeFlag(row(2, 2, 5, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isTrue();
+        assertThat(closeFlag(row(2, 2, 5, NOW, 1L, 1L, 0, 1200L, null, false), 1000)).isFalse();
+        assertThat(closeFlag(row(1, 1, 5, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isFalse();
+        assertThat(closeFlag(row(2, 2, 5, NOW, 1L, 1L, 1, 800L, null, false), 1000)).isFalse();
+        assertThat(closeFlag(row(2, 2, 0, NOW, 1L, 1L, 0, 800L, null, false), 1000)).isFalse();
+        assertThat(closeFlag(row(2, 2, 5, NOW, 1L, 1L, 0, 800L, null, false), 0)).isFalse();
     }
 
     @Test

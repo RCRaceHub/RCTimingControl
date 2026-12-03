@@ -18,6 +18,8 @@ flowchart LR
         lss[timing.split.LiveSectorService<br/>last and best sectors per car]
         te[timingExecutor<br/>single timing thread]
         lts[timing.LapTimingService<br/>in-memory LiveRaceState]
+        ltd[timing.LiveTimingDerived<br/>pace, no signal, predicted laps, places gained]
+        ltt[timing.LiveTimingTicker<br/>once a second, sends on a flip]
         hub[timing.LiveTimingHub<br/>STOMP broadcast]
         api[api.*<br/>REST controllers]
         sec[security.*<br/>JWT filter and STOMP interceptor]
@@ -45,6 +47,8 @@ flowchart LR
     sdec -->|split passings| sl --> te --> sts
     lts -.->|LapPassingEvent| sts
     sts -->|SectorTimesEvent| lss --> hub
+    ltt --> lts
+    lts --> ltd
     lts --> hub -->|/topic/race/id/timing, battles, sectors| br
     br -->|REST + JWT| sec --> api
     api --> svc --> dom --> db

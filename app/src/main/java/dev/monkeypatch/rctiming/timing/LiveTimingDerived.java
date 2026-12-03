@@ -72,20 +72,21 @@ public final class LiveTimingDerived {
                 predicted = (int) (row.lapsCompleted() + (elapsed + ctx.remainingMs()) / average + 1);
             }
         }
+        Long gap = closeCandidateGapMs(row);
         return new LiveTimingDerivedDto(pace, lapState, elapsed, signalLost, predicted, placesGained(row, rows),
-                isClose(row, ctx.closeGapMs()));
+                gap != null && ctx.closeGapMs() > 0 && gap <= ctx.closeGapMs(), gap);
     }
 
     /**
-     * Whether a car is running close behind the one in front: on the same lap and within the threshold. The leader, a
-     * car a lap or more down, a car that has finished and one with no lap counted yet are never close.
+     * The gap to the car in front where the car could count as running close: on the same lap, with a lap counted.
+     * Null for the leader, a car a lap or more down, a car that has finished and one with no lap counted yet, which
+     * are never close.
      */
-    static boolean isClose(LiveTimingRowDto row, long thresholdMs) {
-        if (thresholdMs <= 0 || row.position() == 1 || row.intervalLapsDown() > 0 || row.finished()
-                || row.lapsCompleted() < 1) {
-            return false;
+    static Long closeCandidateGapMs(LiveTimingRowDto row) {
+        if (row.position() == 1 || row.intervalLapsDown() > 0 || row.finished() || row.lapsCompleted() < 1) {
+            return null;
         }
-        return row.gapToAheadMs() != null && row.gapToAheadMs() <= thresholdMs;
+        return row.gapToAheadMs();
     }
 
     /**

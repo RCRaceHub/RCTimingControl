@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
  * An arrow for the places a car has gained or lost against its grid place (#479): green up, red down, nothing
  * when it has held its place or has no grid place. Meant for finals, where the grid is the whole point.
  */
-export function PositionArrow({ row, rows, className }: { row: LiveTimingRowDto; rows: LiveTimingRowDto[]; className?: string }) {
-  const gained = placesGained(row, rows);
+export function PositionArrow({ row, className }: { row: LiveTimingRowDto; className?: string }) {
+  const gained = placesGained(row);
   if (gained === null || gained === 0) return null;
   const up = gained > 0;
   return (

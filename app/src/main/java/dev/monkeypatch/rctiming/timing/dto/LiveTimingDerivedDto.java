@@ -22,6 +22,9 @@ package dev.monkeypatch.rctiming.timing.dto;
  * @param placesGained  places gained since the start, negative for lost, null with no grid place; ranked among the
  *                      cars that have crossed the line, so it moves only at the line
  * @param close         the car is within the club's close gap of the car ahead on the same lap, after its first lap
+ * @param closeGapMs    the gap to the car ahead where the car could count as close (not the leader, on the same lap,
+ *                      not finished, a lap counted), else null; a board that sets its own close gap compares this
+ *                      with it, so every board agrees on which cars may be close
  */
 public record LiveTimingDerivedDto(
         String pace,
@@ -30,11 +33,12 @@ public record LiveTimingDerivedDto(
         boolean signalLost,
         Integer predictedLaps,
         Integer placesGained,
-        boolean close
+        boolean close,
+        Long closeGapMs
 ) {
 
     /** The same values with the lap's elapsed time set to {@code null}, to tell whether anything but time moved on. */
     public LiveTimingDerivedDto withoutElapsed() {
-        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close);
+        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close, closeGapMs);
     }
 }

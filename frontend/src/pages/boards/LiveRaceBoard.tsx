@@ -5,11 +5,9 @@
 import { RowIconsProvider } from '@/components/RowIconsContext';
 import { rowIconsWithout } from '@/lib/rowIcons';
 import { useSearchParams } from 'react-router-dom';
-import { useRemainingAt } from '@/hooks/race-control/useRemainingAt';
 import { PositionChart } from '@/components/print/PositionChart';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useBoardSettings } from '@/hooks/useBoardSettings';
-import { useLapBarClock } from '@/hooks/race-control/useLapBarClock';
 import { useBattles } from '@/hooks/race-control/useBattles';
 import { useSectors } from '@/hooks/race-control/useSectors';
 import { BattleStrip } from '@/components/BattleStrip';
@@ -35,9 +33,7 @@ export default function LiveRaceBoard() {
   const battleGroups = useBattles(showBattles ? raceId : null);
   const sectors = useSectors(raceId);
   const media = useRaceMedia(raceId);
-  const barClock = useLapBarClock(rows, currentRace?.status, settings.lateMarginMs);
-  const { data: clock, dataUpdatedAt: clockReadAt } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
-  const remainingAt = useRemainingAt(clock, clockReadAt);
+  const { data: clock } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
 
   if (isPending) {
     return (
@@ -82,11 +78,11 @@ export default function LiveRaceBoard() {
           rows={rows}
           media={media}
           sectors={sectors}
-          barClock={showBars && currentRace.status === 'RUNNING' ? barClock : undefined}
+          showBars={showBars && currentRace.status === 'RUNNING'}
           closeMs={closeMs}
           showLegend={showLegend}
           showArrows={showArrows && currentRace.finalLetter !== null}
-          predicted={showPredicted && clock?.remainingMs != null ? { clock: barClock, remainingAt } : undefined}
+          predicted={showPredicted && clock?.remainingMs != null}
         />
       ) : (
         <BoardMessage>Waiting for the first lap…</BoardMessage>

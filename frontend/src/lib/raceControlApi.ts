@@ -128,6 +128,27 @@ export type LiveTimingRowDto = {
   startPosition?: number | null;
   /** The car's latest lap was a flying lap (beat the average of its earlier laps); shows a flame until its next lap. */
   flyingLap?: boolean;
+  /**
+   * Values the server works out for the row (#966): pace, lap in progress, no signal, predicted laps, places gained
+   * and the close flag. Absent on rows that did not come from live timing. Laps down are already held at 0 until
+   * every car has crossed the line once.
+   */
+  derived?: LiveTimingDerivedDto | null;
+};
+
+export type LiveTimingDerivedDto = {
+  /** 'on' while the car is on its average pace, 'off' once its last lap or current lap is slower; null with none to judge. */
+  pace: 'on' | 'off' | null;
+  /** The lap in progress against the car's average: under it, at it, or late past the club's margin. */
+  lapState: 'under' | 'at' | 'late' | null;
+  /** How long the car had been on its lap when the server made the message, in milliseconds. */
+  lapElapsedMs: number | null;
+  signalLost: boolean;
+  predictedLaps: number | null;
+  placesGained: number | null;
+  close: boolean;
+  /** The gap to the car ahead where the car could count as close (same lap, not the leader), else null; a board compares it with its own close gap. */
+  closeGapMs: number | null;
 };
 
 export type RaceStateChangeDto = {
