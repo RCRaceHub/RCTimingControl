@@ -56,6 +56,7 @@ class MarshalServiceTest {
         when(raceRepository.getOrThrow(7L)).thenReturn(race(7L, RaceStatus.RUNNING));
         when(userRepository.findById(3L)).thenReturn(Optional.of(official("Sam", "Marshal", "sam@club.test")));
 
+        when(lapTimingService.liveLapsOf(7L, 11L)).thenReturn(3);
         MarshalAdjustment adjustment = service().adjust(7L, 11L, "1234567", -1, 3L);
 
         verify(marshalAdjustmentRepository).save(adjustment);
@@ -100,6 +101,16 @@ class MarshalServiceTest {
 
         assertThatThrownBy(() -> service().adjust(7L, 11L, " ", 1, 3L))
                 .isInstanceOf(IllegalArgumentException.class);
+        verify(marshalAdjustmentRepository, never()).save(any());
+    }
+
+    @Test
+    void adjust_takingALapOffACarWithNone_isRefusedAsAConflictAndNothingIsSaved() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(7L, RaceStatus.RUNNING));
+        when(lapTimingService.liveLapsOf(7L, 11L)).thenReturn(0);
+
+        assertThatThrownBy(() -> service().adjust(7L, 11L, "1234567", -1, 3L))
+                .isInstanceOf(dev.monkeypatch.rctiming.domain.StateConflictException.class);
         verify(marshalAdjustmentRepository, never()).save(any());
     }
 

@@ -655,6 +655,14 @@ public class LapTimingService {
     }
 
     /**
+     * The laps a car has in live timing; zero when the race has no live timing yet or the car has none. Read by
+     * {@code MarshalService} so a lap is not taken off a car that has none.
+     */
+    public int liveLapsOf(long raceId, long entryId) {
+        return peek(raceId).map(state -> state.lapsOf(entryId)).orElse(0);
+    }
+
+    /**
      * Takes a lap penalty off a car in live timing and rebroadcasts positions. Does nothing for a race with no live
      * timing; a penalty given after the finish is applied to the result instead.
      */
