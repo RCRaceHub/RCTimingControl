@@ -20,12 +20,14 @@ import {
 import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { getApiErrorData } from '@/lib/errors';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, HeatLineupDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
+import { longestFormatGap } from './dayPlanClasses';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
 import { SPAN_LABELS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
@@ -53,6 +55,7 @@ export default function DayPlannerPage() {
   const estimateMutation = useEstimateDayPlan(eventId);
   // What a new span starts with comes from the server, so adding one waits until it has loaded
   const planDefaults = useDayPlanDefaults();
+  const plannerPrefill = useExperimentFlag('plannerPrefill');
   // The last estimate of the whole plan, one entry per span in plan order across the days
   const [estimates, setEstimates] = useState<SpanEstimateDto[] | null>(null);
   const autoRan = useRef(false);
@@ -139,11 +142,17 @@ export default function DayPlannerPage() {
   const addSpan = (type: DaySpanType) => {
     const spanDefaults = planDefaults.data;
     if (!spanDefaults) return;
+    // With the plannerPrefill switch a new span starts with one group holding every class of the event
+    const everyClass = eventClasses.map(ec => ec.id);
+    const prefill = plannerPrefill && type !== 'BREAK' && everyClass.length > 0;
     changeDay({
       spans: [...day.spans, {
         type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
-        gapSeconds: spanDefaults.gapSeconds, interlaced: false, seedsQualifying: true,
-        autoAdvance: true, countEarlierDays: false, groups: [],
+        gapSeconds: (prefill ? longestFormatGap(everyClass, classFormats, type) : null) ?? spanDefaults.gapSeconds,
+        interlaced: false, seedsQualifying: true, autoAdvance: true, countEarlierDays: false,
+        groups: prefill
+          ? [{ name: 'Group 1', rounds: 1, mixClasses: false, eventClassIds: everyClass, rules: null }]
+          : [],
       }],
     });
   };
