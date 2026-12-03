@@ -18,16 +18,16 @@ import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
 import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { getApiErrorData } from '@/lib/errors';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, HeatLineupDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
-import { longestFormatGap } from './dayPlanClasses';
+import { classesNeedingAGroup, longestFormatGap } from './dayPlanClasses';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
 import { SPAN_LABELS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
@@ -142,18 +142,24 @@ export default function DayPlannerPage() {
   const addSpan = (type: DaySpanType) => {
     const spanDefaults = planDefaults.data;
     if (!spanDefaults) return;
-    // With the plannerPrefill switch a new span starts with one group holding every class of the event
+    // With the plannerPrefill switch a new span starts with one group holding the event's classes. A qualifying or
+    // finals span takes only the classes no span of that type holds yet, since a class runs each on one day only.
+    const base: DayPlanSpanDto = {
+      type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
+      gapSeconds: spanDefaults.gapSeconds, interlaced: false, seedsQualifying: true,
+      autoAdvance: true, countEarlierDays: false, groups: [],
+    };
     const everyClass = eventClasses.map(ec => ec.id);
-    const prefill = plannerPrefill && type !== 'BREAK' && everyClass.length > 0;
+    const needing = type === 'QUALIFYING' || type === 'FINALS'
+      ? classesNeedingAGroup(base, everyClass, [...days.flatMap(d => d.spans), base])
+      : everyClass;
+    const prefilled = plannerPrefill && type !== 'BREAK' && needing.length > 0;
     changeDay({
-      spans: [...day.spans, {
-        type, name: null, windowMinutes: spanDefaults.spans.find(s => s.type === type)!.windowMinutes,
-        gapSeconds: (prefill ? longestFormatGap(everyClass, classFormats, type) : null) ?? spanDefaults.gapSeconds,
-        interlaced: false, seedsQualifying: true, autoAdvance: true, countEarlierDays: false,
-        groups: prefill
-          ? [{ name: 'Group 1', rounds: 1, mixClasses: false, eventClassIds: everyClass, rules: null }]
-          : [],
-      }],
+      spans: [...day.spans, prefilled ? {
+        ...base,
+        gapSeconds: longestFormatGap(needing, classFormats, type) ?? base.gapSeconds,
+        groups: [{ name: 'Group 1', rounds: 1, mixClasses: false, eventClassIds: needing, rules: null }],
+      } : base],
     });
   };
   const openSpan = openIndex !== null && openIndex < day.spans.length ? openIndex : null;

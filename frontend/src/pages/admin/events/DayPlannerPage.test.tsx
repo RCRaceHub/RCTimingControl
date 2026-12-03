@@ -91,6 +91,27 @@ describe('DayPlannerPage', () => {
     expect(screen.getByLabelText('2WD 10th')).toBeChecked();
   });
 
+  it('does not prefill a second qualifying span with a class qualifying elsewhere', () => {
+    mocks.prefill.mockReturnValue(true);
+    renderPage();
+
+    const timeline = screen.getByRole('group', { name: 'Day timeline' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Qualifying' }).find(b => !timeline.contains(b))!);
+    fireEvent.click(within(timeline).getAllByRole('button', { name: 'Qualifying' })[1]);
+
+    expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
+  });
+
+  it('starts a new break with no groups when the prefill switch is on', () => {
+    mocks.prefill.mockReturnValue(true);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Break' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Break' }));
+
+    expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
+  });
+
   it('starts a new span empty when the prefill switch is off', () => {
     renderPage();
 
