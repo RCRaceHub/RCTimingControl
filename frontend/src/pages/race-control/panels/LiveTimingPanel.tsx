@@ -65,9 +65,8 @@ function flashTint(flash: ReturnType<ReturnType<typeof useLapFlash>['get']>): st
 
 export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions }: Props) {
   const { rows: liveRows, wsStatus, snapshotFailed } = useLiveTiming(raceId);
-  const sorted = liveRows;
-  const lappedEntryIds = useLappedBadge(sorted);
-  const lapFlash = useLapFlash(sorted);
+  const lappedEntryIds = useLappedBadge(liveRows);
+  const lapFlash = useLapFlash(liveRows);
   const elim = useEliminations(raceId);
   const { canRunEvent } = useRoles();
   const dns = useDidNotStart(raceId, { enabled: canRunEvent });
@@ -107,7 +106,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
         </div>
       </div>
 
-      {sorted.length === 0 ? (
+      {liveRows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {snapshotFailed
             ? 'The laps so far could not be loaded. They will show from the next passing, or refresh the page to try again.'
@@ -135,7 +134,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted.map((row) => {
+            {liveRows.map((row) => {
               const flash = lapFlash.get(row.entryId);
               const close = isClose(row, settings.closeGapMs);
               return (
