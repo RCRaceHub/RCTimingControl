@@ -110,6 +110,7 @@ function CockpitView() {
   const quickFinish = useExperimentFlag('quickFinish');
   const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
   const reportDialog = useExperimentFlag('reportDialog');
+  const pinnedWrongHeat = useExperimentFlag('pinnedWrongHeat');
   const walkInDrawer = useExperimentFlag('walkInDrawer');
   const swapPopover = useExperimentFlag('swapPopover');
   const [walkInOpen, setWalkInOpen] = useState(false);
@@ -529,6 +530,15 @@ function CockpitView() {
   }
 
   /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
+  const wrongHeatAlert = (
+    <WrongHeatAlert
+      flags={wrongHeat}
+      onApprove={(n) => decideWrongHeat('approve', n)}
+      onDisapprove={(n) => decideWrongHeat('disapprove', n)}
+      busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
+      onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
+    />
+  );
   const moreMenu = (
     <MoreMenu>
       {(close) => (
@@ -718,6 +728,7 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
+            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
@@ -736,13 +747,7 @@ function CockpitView() {
               />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
-            <WrongHeatAlert
-              flags={wrongHeat}
-              onApprove={(n) => decideWrongHeat('approve', n)}
-              onDisapprove={(n) => decideWrongHeat('disapprove', n)}
-              busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-              onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
-            />
+            {!pinnedWrongHeat && wrongHeatAlert}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>
@@ -789,6 +794,7 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
+            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
@@ -807,13 +813,7 @@ function CockpitView() {
               />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
-            <WrongHeatAlert
-              flags={wrongHeat}
-              onApprove={(n) => decideWrongHeat('approve', n)}
-              onDisapprove={(n) => decideWrongHeat('disapprove', n)}
-              busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-              onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
-            />
+            {!pinnedWrongHeat && wrongHeatAlert}
           </div>
         );
 

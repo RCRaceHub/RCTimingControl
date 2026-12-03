@@ -37,7 +37,10 @@ public class ExperimentalFeatures {
                             + "the class, the driver and the heat without leaving the race."),
             new ExperimentalFeature("swapPopover", "Transponder swap on the cockpit",
                     "The run order panel on race control gets a Swap transponder button that opens the swap form in "
-                            + "a dialog, so a failed transponder is fixed without leaving the race."));
+                            + "a dialog, so a failed transponder is fixed without leaving the race."),
+            new ExperimentalFeature("pinnedWrongHeat", "Wrong-heat alert at the top",
+                    "The wrong-heat alert sits straight under the race heading, above the live timing table, so it "
+                            + "cannot be missed or pushed off screen by a long field."));
 
     private final List<ExperimentalFeature> features;
 

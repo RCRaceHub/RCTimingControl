@@ -16,7 +16,9 @@ vi.mock('@/hooks/race-control/useRaceStateMutations', () => ({
   useRaceStateMutations: () =>
     new Proxy({}, { get: () => ({ mutate: mockMutate, isPending: false }) }),
 }));
-vi.mock('./panels/LiveTimingPanel', () => ({ LiveTimingPanel: () => null }));
+vi.mock('./panels/LiveTimingPanel', () => ({ LiveTimingPanel: () => <p>live table</p> }));
+const mockWrongHeat = vi.fn(() => []);
+vi.mock('@/hooks/race-control/useWrongHeat', () => ({ useWrongHeat: () => mockWrongHeat() }));
 const mockUseStomp = vi.fn<(topic: string | null) => { data: unknown; status: string }>(() => ({ data: null, status: 'connected' }));
 vi.mock('@/hooks/race-control/useStomp', () => ({ useStomp: (topic: string | null) => mockUseStomp(topic) }));
 vi.mock('@/hooks/race-control/useLiveTiming', () => ({ useLiveTiming: () => ({ rows: [] }) }));
@@ -261,7 +263,7 @@ describe('CockpitPage bump-up alert', () => {
 
 describe('CockpitPage race control keys experiment', () => {
   const flags = (...on: string[]) => ({
-    features: ['nextHeatButton', 'raceKeys', 'quickFinish', 'wrongHeatBulk'].map((key) => ({
+    features: ['nextHeatButton', 'raceKeys', 'quickFinish', 'wrongHeatBulk', 'pinnedWrongHeat'].map((key) => ({
       key, label: key, description: '', enabled: on.includes(key),
     })),
   });
@@ -316,5 +318,42 @@ describe('CockpitPage race control keys experiment', () => {
     fireEvent.keyDown(document.body, { key: ' ' });
 
     expect(mockMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('CockpitPage pinned wrong-heat alert experiment', () => {
+  const flagsWith = (on: boolean) => ({
+    features: [{ key: 'pinnedWrongHeat', label: 'p', description: '', enabled: on }],
+  });
+  const running = {
+    data: [{ raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
+    isLoading: false, isError: false,
+  };
+  const flag = { transponderNumber: '555', carNumber: 4, driverName: 'Sam', heat: 'Heat 2', passings: 3, status: 'OPEN' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadiness.mockReturnValue(undefined);
+    mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
+    mockRunOrder.mockReturnValue(running);
+    mockWrongHeat.mockReturnValue([flag] as never);
+  });
+
+  it('puts the alert above the live table when the switch is on', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(true));
+    renderCockpit();
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => {
+      const table = screen.getByText('live table');
+      expect(alert.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  it('keeps the alert below the live table when the switch is off', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(false));
+    renderCockpit();
+    const alert = await screen.findByRole('alert');
+    const table = screen.getByText('live table');
+    expect(alert.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
