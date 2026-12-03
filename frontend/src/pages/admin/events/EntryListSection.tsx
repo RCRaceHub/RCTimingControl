@@ -31,6 +31,9 @@ import AddWalkInEntryDialog from './AddWalkInEntryDialog';
 import EntryHistoryDialog from './EntryHistoryDialog';
 import { ImportedTransponderDifference } from '@/pages/race-control/transponders/ImportedTransponderDifference';
 import { useRoles } from '@/hooks/useRoles';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { InlineTransponder } from './InlineTransponder';
+import { PasteListButton, QuickAddRow } from './QuickAddEntries';
 import { formatDateTime } from '@/lib/dates';
 
 const entryStatusColor: Record<AdminEntryDto['status'], string> = {
@@ -134,7 +137,8 @@ function EntriesTable({
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [historyTarget, setHistoryTarget] = useState<AdminEntryDto | null>(null);
   const [photoTarget, setPhotoTarget] = useState<AdminEntryDto | null>(null);
-  const { canRunEvent } = useRoles();
+  const { canRunEvent, isOfficial } = useRoles();
+  const inlineTransponder = useExperimentFlag('entryInlineTransponder');
 
   if (isLoading) {
     return (
@@ -188,6 +192,10 @@ function EntriesTable({
                   primary={entry.importedTransponderNumber}
                   secondary={entry.importedSecondaryTransponderNumber}
                 />
+                {inlineTransponder && isOfficial && entry.status !== 'WITHDRAWN' && (
+                  <InlineTransponder eventId={eventId} classId={classId} entryId={entry.id}
+                    current={entry.transponderNumber} driverName={entry.displayName ?? 'Unknown driver'} />
+                )}
               </TableCell>
               <TableCell className="max-sm:p-0">
                 <Badge className={entryStatusColor[entry.status]}>
@@ -285,6 +293,8 @@ export default function EntryListSection({ eventId, classes }: EntryListSectionP
   // The add-entry endpoint is for admins and race directors; referees can see entries but not add them.
   // The history names the officials who acted, so it is for admins only.
   const { isAdmin: canSeeHistory, canRunEvent: canAddEntries } = useRoles();
+  const quickAdd = useExperimentFlag('entryQuickAdd');
+  const pasteList = useExperimentFlag('entryPaste');
 
   if (classes.length === 0) {
     return (
@@ -320,6 +330,7 @@ export default function EntryListSection({ eventId, classes }: EntryListSectionP
           {canAddEntries && (
             <div className="flex justify-end gap-2">
               <CarPhotoImport eventId={eventId} classId={selectedClass.id} />
+              {pasteList && <PasteListButton eventId={eventId} classId={selectedClass.id} />}
               <Button size="sm" onClick={() => setAddOpen(true)}>
                 Add entry
               </Button>
@@ -327,6 +338,7 @@ export default function EntryListSection({ eventId, classes }: EntryListSectionP
           )}
           <div className="rounded-lg border">
             <EntriesTable eventId={eventId} classId={selectedClass.id} canSeeHistory={canSeeHistory} />
+            {quickAdd && canAddEntries && <QuickAddRow eventId={eventId} classId={selectedClass.id} />}
           </div>
           {canAddEntries && (
             <AddWalkInEntryDialog

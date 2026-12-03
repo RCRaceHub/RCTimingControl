@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/lib/adminApi';
 import type { CreateWalkInEntryRequest } from '@/lib/adminApi';
+import { swapTransponder } from '@/lib/raceControlApi';
+import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from './adminQueryKeys';
 
 export function useEntriesForClass(eventId: number, classId: number) {
@@ -45,6 +47,23 @@ export function useCreateWalkInEntry(eventId: number, classId: number) {
         queryKey: adminQueryKeys.events.entriesForClass(eventId, body.eventClassId ?? classId),
       });
       qc.invalidateQueries({ queryKey: adminQueryKeys.competitors.all() });
+    },
+  });
+}
+
+/**
+ * Changes an entry's primary transponder from the Entries tab (experimental switch entryInlineTransponder): the same
+ * audit-logged swap as race control, refused by the server during the driver's race. Refreshes this class's entries
+ * and the race control lists that show the number.
+ */
+export function useSwapPrimaryTransponder(eventId: number, classId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { entryId: number; transponder: string }) =>
+      swapTransponder(eventId, args.entryId, 'PRIMARY', args.transponder),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: adminQueryKeys.events.entriesForClass(eventId, classId) });
+      qc.invalidateQueries({ queryKey: raceControlQueryKeys.all });
     },
   });
 }
