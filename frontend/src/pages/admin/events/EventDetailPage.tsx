@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useForm, Controller } from 'react-hook-form';
@@ -128,6 +128,7 @@ export default function EventDetailPage() {
   const { isAdmin, canRunEvent } = useRoles();
   const startMeetingButton = useExperimentFlag('startMeetingButton');
   const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
 
   const [transitionTarget, setTransitionTarget] = useState<EventStatus | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -177,6 +178,8 @@ export default function EventDetailPage() {
 
   /** Experimental one-click start: publishes, opens, closes entries and starts, stopping at the first refusal. */
   async function startMeetingNow(path: EventStatus[]) {
+    if (startingRef.current) return;
+    startingRef.current = true;
     setStarting(true);
     try {
       for (const target of path) await transitionMutation.mutateAsync(target);
@@ -185,6 +188,7 @@ export default function EventDetailPage() {
       void refetch();
       toast.error(getApiErrorMessage(err, 'The meeting could not be started. It may be part way there; check its status.'));
     } finally {
+      startingRef.current = false;
       setStarting(false);
     }
   }
@@ -271,7 +275,7 @@ export default function EventDetailPage() {
           </Button>
           {hasResults && <DownloadResultsButton eventId={id} />}
           {quickStartPath.length > 0 && (
-            <Button size="sm" disabled={starting || transitionMutation.isPending} onClick={() => void startMeetingNow(quickStartPath)}>
+            <Button size="sm" disabled={starting} onClick={() => void startMeetingNow(quickStartPath)}>
               {starting && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
               Start meeting
             </Button>
@@ -287,7 +291,7 @@ export default function EventDetailPage() {
                   : 'default'
               }
               size="sm"
-              disabled={transitionMutation.isPending}
+              disabled={transitionMutation.isPending || starting}
               onClick={() => requestTransition(target)}
             >
               {transitionMutation.isPending && (
@@ -445,7 +449,7 @@ export default function EventDetailPage() {
               <Button
                 variant={confirmCopy.destructive ? 'destructive' : 'default'}
                 onClick={() => void confirmTransition()}
-                disabled={transitionMutation.isPending}
+                disabled={transitionMutation.isPending || starting}
               >
                 {transitionMutation.isPending ? (
                   <Loader2 className="h-4 w-4 mr-1 animate-spin" />

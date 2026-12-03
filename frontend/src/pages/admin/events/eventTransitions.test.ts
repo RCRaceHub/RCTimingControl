@@ -74,6 +74,11 @@ describe('startMeetingPath', () => {
       .toEqual(['ENTRIES_CLOSED', 'IN_PROGRESS']);
   });
 
+  it('continues from a published meeting', () => {
+    expect(startMeetingPath({ racehubLinked: false, allowedTransitions: ['OPEN', 'DRAFT'], status: 'PUBLISHED' }))
+      .toEqual(['OPEN', 'ENTRIES_CLOSED', 'IN_PROGRESS']);
+  });
+
   it('adds nothing when only the start is left, since the normal button does that', () => {
     expect(startMeetingPath({ racehubLinked: false, allowedTransitions: ['IN_PROGRESS'], status: 'ENTRIES_CLOSED' }))
       .toEqual([]);

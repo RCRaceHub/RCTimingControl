@@ -46,8 +46,8 @@ export function startMeetingPath(
   event: Pick<EventDetailDto, 'racehubLinked' | 'allowedTransitions'> & { status: EventStatus },
 ): EventStatus[] {
   if (event.racehubLinked) return [];
-  const at = event.status === 'DRAFT' ? -1 : STANDALONE_PATH.indexOf(event.status);
-  if (event.status !== 'DRAFT' && at < 0) return [];
+  const at = STANDALONE_PATH.indexOf(event.status);
+  if (at < 0 && event.status !== 'DRAFT') return [];
   const path = STANDALONE_PATH.slice(at + 1);
   if (path.length <= 1 || !event.allowedTransitions.includes(path[0])) return [];
   return [...path];
