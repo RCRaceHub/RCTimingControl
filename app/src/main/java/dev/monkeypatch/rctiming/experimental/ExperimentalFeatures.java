@@ -44,7 +44,10 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("startMeetingButton", "One Start meeting button",
                     "A meeting that is not linked to RaceHub gets a Start meeting button on its event page that "
                             + "publishes, opens, closes entries and starts it in one go, without the separate "
-                            + "confirmation for closing entries."));
+                            + "confirmation for closing entries."),
+            new ExperimentalFeature("plannerPrefill", "Planner spans start filled",
+                    "A new span in the day planner starts with one class group holding every class of the event, "
+                            + "instead of empty, so a simple day needs no ticking."));
 
     private final List<ExperimentalFeature> features;
 

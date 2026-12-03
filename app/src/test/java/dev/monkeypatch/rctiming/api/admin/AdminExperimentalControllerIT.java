@@ -39,9 +39,10 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
         JsonNode features = seen.getBody().get("features");
         assertThat(features).extracting(f -> f.get("key").asString())
                 .containsExactly("nextHeatButton", "raceKeys", "quickFinish", "wrongHeatBulk", "marshalLaps",
-                        "reportDialog", "walkInDrawer", "swapPopover", "pinnedWrongHeat", "startMeetingButton");
+                        "reportDialog", "walkInDrawer", "swapPopover", "pinnedWrongHeat", "startMeetingButton",
+                        "plannerPrefill");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
-                .containsExactly(false, true, false, false, false, false, false, false, false, false);
+                .containsExactly(false, true, false, false, false, false, false, false, false, false, false);
     }
 
     @Test
