@@ -34,8 +34,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-import { useAdminEventsList, useCreateAdminEvent } from '@/hooks/admin/useAdminEvents';
+import { useAdminEventsList, useCopyMeeting, useCreateAdminEvent } from '@/hooks/admin/useAdminEvents';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { useTracksList } from '@/hooks/admin/useAdminTracks';
 import { useRoles } from '@/hooks/useRoles';
+import { nextSaturday } from '@/lib/copyMeeting';
 import type { AdminEventListDto } from '@/lib/adminApi';
 import { useHelpContent } from '@/context/HelpContext';
 import { EntryManagementHelp } from '@/help/EntryManagementHelp';
@@ -73,6 +76,12 @@ export default function EventListPage() {
   const { data: events, isLoading, isError, refetch } = useAdminEventsList();
   const { data: feedSummaries } = useEntryFeedSummaries();
   const createEvent = useCreateAdminEvent();
+  const copyMeeting = useExperimentFlag('copyMeeting');
+  const copyEvent = useCopyMeeting();
+  const { data: tracks = [] } = useTracksList();
+  // Experimental create form: the track, and a previous meeting to copy the classes and day plan from
+  const [trackId, setTrackId] = useState('');
+  const [sourceId, setSourceId] = useState('');
   const { isAdmin } = useRoles();
 
   const {
@@ -219,13 +228,49 @@ export default function EventListPage() {
     }
   }
 
+  function openCreate() {
+    reset({ name: '', eventDate: copyMeeting ? nextSaturday(new Date()) : '' });
+    setTrackId('');
+    setSourceId('');
+    setCreateOpen(true);
+  }
+
+  async function onCopySubmit(values: CreateEventFormValues) {
+    try {
+      const result = await copyEvent.mutateAsync({
+        name: values.name, eventDate: values.eventDate, sourceEventId: Number(sourceId),
+        trackId: trackId ? Number(trackId) : null,
+      });
+      const problems = [
+        result.skippedClasses > 0 ? `${result.skippedClasses} class(es) could not be copied` : null,
+        result.planSaved ? null : 'the day plan could not be copied',
+      ].filter(Boolean);
+      if (problems.length > 0) {
+        toast.warning(`Event created, but ${problems.join(' and ')}. Check the Classes tab and the planner.`);
+      } else {
+        toast.success('Event created from the previous meeting');
+      }
+      setCreateOpen(false);
+      navigate(`/admin/events/${result.eventId}`);
+    } catch (err) {
+      const createdId = (err as { createdEventId?: number }).createdEventId;
+      toast.error(getApiErrorMessage(err, 'The event could not be copied.'));
+      if (createdId !== undefined) {
+        // The event was made before the failure, so open it rather than leave it to be found in the list
+        setCreateOpen(false);
+        navigate(`/admin/events/${createdId}`);
+      }
+    }
+  }
+
   async function onCreateSubmit(values: CreateEventFormValues) {
+    if (copyMeeting && sourceId) return onCopySubmit(values);
     try {
       await createEvent.mutateAsync({
         name: values.name,
         eventDate: values.eventDate,
-        // The track is picked on the event's own page
-        trackId: null,
+        // The track is picked on the event's own page, or here with the copyMeeting switch on
+        trackId: copyMeeting && trackId ? Number(trackId) : null,
       });
       toast.success('Event created');
       setCreateOpen(false);
@@ -257,7 +302,7 @@ export default function EventListPage() {
               aria-label="Entry Export file"
               onChange={e => void importFromFile(e)}
             />
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button onClick={() => openCreate()}>
               <Plus className="h-4 w-4 mr-1" />
               Create Event
             </Button>
@@ -282,7 +327,7 @@ export default function EventListPage() {
             {isAdmin ? 'Create your first event to get started.' : 'An admin has not created any events yet.'}
           </p>
           {isAdmin && (
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button onClick={() => openCreate()}>
               <Plus className="h-4 w-4 mr-1" />
               Create Event
             </Button>
@@ -342,9 +387,36 @@ export default function EventListPage() {
                 <p className="text-xs text-destructive">{errors.eventDate.message}</p>
               )}
             </div>
+            {copyMeeting && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="trackId">Track</Label>
+                  <select id="trackId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
+                    value={trackId} onChange={e => setTrackId(e.target.value)}>
+                    <option value="">{sourceId ? 'Same as the previous meeting' : 'Choose later'}</option>
+                    {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sourceId">Start from</Label>
+                  <select id="sourceId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
+                    value={sourceId} onChange={e => setSourceId(e.target.value)}>
+                    <option value="">Blank</option>
+                    {[...(events ?? [])].sort((a, b) => b.eventDate.localeCompare(a.eventDate)).map(e => (
+                      <option key={e.id} value={e.id}>{e.name} ({formatEventDate(e.eventDate)})</option>
+                    ))}
+                  </select>
+                  {sourceId && (
+                    <p className="text-xs text-muted-foreground">
+                      Copies the classes, their formats and the day plan. Not entries or results.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
             <DialogFooter>
-              <Button type="submit" disabled={isSubmitting || createEvent.isPending}>
-                {createEvent.isPending ? 'Creating…' : 'Create Event'}
+              <Button type="submit" disabled={isSubmitting || createEvent.isPending || copyEvent.isPending}>
+                {createEvent.isPending || copyEvent.isPending ? 'Creating…' : 'Create Event'}
               </Button>
             </DialogFooter>
           </form>

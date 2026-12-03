@@ -26,8 +26,8 @@ export function assignClass(span: DayPlanSpanDto, eventClassId: number, groupInd
 
 /**
  * The classes a qualifying or finals span still needs a group for: a class that is in no group of any span of that
- * type anywhere in the plan. A class may run its qualifying or finals on one day only, so a span of another day
- * holding it is enough. {@code planSpans} is every span of every day (the span's own day alone when omitted). Other
+ * type anywhere in the plan. A class has one continuous set of qualifying or finals, which may carry over to the
+ * next day, so a span of another day holding it is enough. {@code planSpans} is every span of every day (the span's own day alone when omitted). Other
  * span types may leave a class out, so they never list one.
  */
 export function classesNeedingAGroup(span: DayPlanSpanDto, eventClassIds: number[],
