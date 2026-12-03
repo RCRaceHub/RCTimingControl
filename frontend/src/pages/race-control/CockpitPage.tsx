@@ -529,7 +529,7 @@ function CockpitView() {
     });
   }
 
-  /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
+  /** The wrong-heat alert; shown above or below the live table depending on the pinnedWrongHeat switch. */
   const wrongHeatAlert = (
     <WrongHeatAlert
       flags={wrongHeat}
@@ -539,6 +539,7 @@ function CockpitView() {
       onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
     />
   );
+  /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
   const moreMenu = (
     <MoreMenu>
       {(close) => (

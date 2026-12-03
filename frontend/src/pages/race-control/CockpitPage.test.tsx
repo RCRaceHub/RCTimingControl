@@ -342,18 +342,23 @@ describe('CockpitPage pinned wrong-heat alert experiment', () => {
   it('puts the alert above the live table when the switch is on', async () => {
     vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(true));
     renderCockpit();
-    const alert = await screen.findByRole('alert');
     await waitFor(() => {
-      const table = screen.getByText('live table');
-      expect(alert.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const alerts = screen.getAllByRole('alert');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
+        .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
   });
 
   it('keeps the alert below the live table when the switch is off', async () => {
     vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(false));
     renderCockpit();
-    const alert = await screen.findByRole('alert');
-    const table = screen.getByText('live table');
-    expect(alert.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    await waitFor(() => expect(adminApi.experimental.get).toHaveBeenCalled());
+    await waitFor(() => {
+      const alerts = screen.getAllByRole('alert');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
+        .toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    });
   });
 });
