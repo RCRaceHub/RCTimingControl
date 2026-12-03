@@ -945,6 +945,8 @@ Open practice is a timing session with no heats and no result that scores. `POST
 
 ## Admin — Audio horns
 
+**Announcer cues.** The server decides what is said and when, so any client can follow a race by playing what arrives on `/topic/race/{raceId}/audio`. A cue is `{ "type": "cue", "id", "at", "kind", "text", "clipKey", "route", "horn", "afterHorn" }`: `kind` is one of `gridCall`, `startHorn`, `go`, `staggerCall`, `countdown`, `finalBeep`, `timeUp`, `stop`, `resume`, `finishHorn`, `raceFinished`, `abandon`, `carFinish` or `nextRace`; `text` is the words in the club's wording (null for a horn alone); `clipKey` names the pre-made clip (`grid-{entryId}`, `countdown-{seconds}`, `finish`, `car-finish-{entryId}`) to play instead of speaking `text`; `route` is the sound's name in the club's output routing; `horn` (`start`, `finish`, `tick`, `tickLast`) is a horn to sound first, and `afterHorn` (`start` or `finish`) says to wait that horn's length before speaking. Cues follow the race commands (grid call, start, stop, resume, finish, abandon), each car taking the flag, and the race clock for the countdown, so a stop cancels the calls still to come and a resume works them out again. Which calls are sent follows the club's audio switches. The same topic still carries `running-order` and auto run's `next-race-warning`, `auto-run-held` and `start-countdown` messages, which have no `cue` type.
+
 The announcer settings themselves are `GET` and `PATCH /race-control/settings/audio` (`ADMIN` or `RACE_DIRECTOR`), used by race control's panel and the admin audio page alike. `PATCH` saves only the fields it is sent, including the default Piper voice `defaultVoiceId` (blank keeps the stored one), answers the settings as saved, and is **400** for a value out of range (for example `runningOrderPercent` 1 to 100, `startCountdownSeconds` 0 to 60, `timeUpText` at most 200 characters). `hornSounds` is ignored on a write. The change is audited with the values before and after.
 
 ```
@@ -1274,7 +1276,7 @@ PUT  /api/v1/race-control/events/{eventId}/auto-run/settings    { "gapSeconds": 
 GET  /api/v1/race-control/events/{eventId}/day-progress          (day planner: current span, ahead/behind plan, estimated end; { "planned": false } when the event has no plan)
 POST /api/v1/race-control/events/{eventId}/day-progress/spans/{spanId}/skip   (RACE_DIRECTOR or ADMIN: abandons the span's races not yet on the grid; { "abandoned": n }; 409 when none left)
 ```
-**404** for an unknown event; **403** for a change by a referee; **400** for a gap outside 0 to 3600 seconds. The state is pushed to `/topic/event/{eventId}/auto-run` whenever it changes. The announcements go out on the next race's `/topic/race/{raceId}/audio` as `{ "type": "next-race-warning", "text": "…" }`, `{ "type": "auto-run-held", "text": "…" }` and `{ "type": "start-countdown", "seconds": 10 }`.
+**404** for an unknown event; **403** for a change by a referee; **400** for a gap outside 0 to 3600 seconds. The state is pushed to `/topic/event/{eventId}/auto-run` whenever it changes. The announcements go out on the next race's `/topic/race/{raceId}/audio` (which also carries the announcer cues described under race control audio) as `{ "type": "next-race-warning", "text": "…" }`, `{ "type": "auto-run-held", "text": "…" }` and `{ "type": "start-countdown", "seconds": 10 }`.
 
 ---
 

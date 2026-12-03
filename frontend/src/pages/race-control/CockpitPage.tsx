@@ -16,10 +16,10 @@ import { useResultsHold } from '@/hooks/race-control/useResultsHold';
 import { AutoRunPanel } from './panels/AutoRunPanel';
 import { DayProgressBanner } from './panels/DayProgressBanner';
 import { useDayProgress } from '@/hooks/race-control/useDayProgress';
-import { useAnnouncements, type NextRaceCall } from '@/hooks/race-control/useAnnouncements';
+import { useAnnouncements } from '@/hooks/race-control/useAnnouncements';
 import { usePreRaceReadiness } from '@/hooks/race-control/usePreRaceReadiness';
 import { usePregeneratedClips } from '@/hooks/race-control/usePregeneratedClips';
-import { lapPace, raceEndsAt } from '@/hooks/race-control/raceAudioCues';
+import { lapPace } from '@/hooks/race-control/raceAudioCues';
 import { getAudioSettings } from '@/lib/audioApi';
 import { RunOrderPanel, type RaceSpanPlace } from './panels/RunOrderPanel';
 import { GridEditorPanel } from './panels/GridEditorPanel';
@@ -204,42 +204,22 @@ function CockpitView() {
     queryFn: () => getAudioSettings(),
   });
 
-  // Fetch grid entries for the stagger sequencer at GRID, and keep them once the race starts: the calls play then
+  // How the race starts, shown under the race title while it is on the grid or running
   const { data: preRaceReadiness } = usePreRaceReadiness(
     selectedRace?.status === 'GRID' || selectedRace?.status === 'RUNNING' ? selectedRaceId : null,
   );
-  const gridEntries = preRaceReadiness?.gridCall;
 
-  // The race after a finished one, with the marshals it will have (the drivers of the race just finished), for the
-  // call between races
-  const selectedIndex = runOrder.findIndex((r) => r.raceId === selectedRaceId);
-  const nextItem =
-    selectedRace?.status === 'FINISHED'
-      ? runOrder.slice(selectedIndex + 1).find((r) => r.status === 'PENDING')
-      : undefined;
-  const { data: nextReadiness } = usePreRaceReadiness(nextItem ? nextItem.raceId : null);
-  const nextRace: NextRaceCall | null = nextReadiness
-    ? { label: nextReadiness.raceLabel, marshals: nextReadiness.marshalDuty.map((m) => m.driverName) }
-    : null;
-
-  // The race clock shows the time left, and tells the countdown announcements when the race ends
+  // The race clock shows the time left
   const { clock: raceClock, readAt: raceClockReadAt } = useRaceClock(selectedRaceId, selectedRace?.status);
 
   // Audio announcements (AUDIO-02, AUDIO-03, AUDIO-04, AUDIO-05, AUDIO-06, AUDIO-11)
   // Auto run's lead-in cue arrives through the announcements, but the count itself is below
   const leadInRef = useRef<(seconds: number) => void>(() => undefined);
-  const { playBeep, announceCarFinish, setClipMap, markAbandoned, clearAbandoned } = useAnnouncements({
+  const { playBeep, setClipMap, recentCalls } = useAnnouncements({
     raceId: selectedRaceId,
     onStartCountdown: (seconds) => leadInRef.current(seconds),
     settings: audioSettings ?? null,
     volume: volumePercent / 100,
-    raceState: selectedRace?.status,
-    raceEndsAt: raceEndsAt(raceClock, raceClockReadAt),
-    gridEntries,
-    startType: preRaceReadiness?.startType,
-    staggerIntervalSeconds: preRaceReadiness?.staggerIntervalSeconds,
-    raceLabel: preRaceReadiness?.raceLabel,
-    nextRace,
   });
 
   // Fetch and cache pre-generated clips when race enters GRID (AUDIO-10)
@@ -256,14 +236,6 @@ function CockpitView() {
   const prevPassingRef = useRef<Map<number, number>>(new Map());
   // Each driver's best lap before the latest passing, to tell whether a lap improved on it
   const prevBestRef = useRef<Map<number, number>>(new Map());
-  // Whether each car had finished when last seen, for the race on screen (an entry can be in several races): a
-  // car is called when it is seen going from not finished to finished, so a page opened mid-race, or a race
-  // reselected, stays quiet about the cars already home
-  const finishSeenRef = useRef<{ raceId: number | null; finished: Map<number, boolean> }>({
-    raceId: null,
-    finished: new Map(),
-  });
-
   useEffect(() => {
     if (selectedRace?.status !== 'RUNNING') return;
     const prev = prevPassingRef.current;
@@ -284,21 +256,6 @@ function CockpitView() {
       }
     });
   }, [liveRows, playBeep, selectedRace?.status]);
-
-  // The call is not tied to the race still running: the last car's row can arrive in the same render as the finish
-  useEffect(() => {
-    if (finishSeenRef.current.raceId !== selectedRaceId) {
-      finishSeenRef.current = { raceId: selectedRaceId, finished: new Map() };
-    }
-    const seen = finishSeenRef.current.finished;
-    liveRows.forEach((row) => {
-      const finished = row.finished === true;
-      if (finished && seen.get(row.entryId) === false && announceCarFinish(row.entryId) === false) {
-        return; // the grid is not loaded yet: try again on the next frame
-      }
-      seen.set(row.entryId, finished);
-    });
-  }, [liveRows, announceCarFinish, selectedRaceId]);
 
   // Subscribe to unknown transponder events when a race is running
   const unknownTopic =
@@ -427,13 +384,7 @@ function CockpitView() {
       destructive: true,
     });
     if (!confirmed) return;
-    if (selectedRaceId != null) markAbandoned(selectedRaceId);
-    mutations.abandon.mutate(undefined, {
-      onError: (err) => {
-        clearAbandoned();
-        commandFailed('Abandon')(err);
-      },
-    });
+    mutations.abandon.mutate(undefined, { onError: commandFailed('Abandon') });
   }
 
   async function onRestart() {
@@ -830,7 +781,7 @@ function CockpitView() {
           </div>
         )}
 
-        {sections.isShown('audio') && <AudioSettingsPanel />}
+        {sections.isShown('audio') && <AudioSettingsPanel recentCalls={recentCalls} />}
       </aside>
 
       <div

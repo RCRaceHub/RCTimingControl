@@ -30,7 +30,7 @@ import java.util.Map;
  * - /topic/race/{raceId}/jump-start — cars that crossed the line before their turn in a stagger start
  * - /topic/race/{raceId}/warmup — cars of a race on the grid the decoder has seen so far
  * - /topic/race/{raceId}/bump-up-alert — drivers promoted when a lower final finishes
- * - /topic/race/{raceId}/audio — spoken running orders and auto run's start cues, for the announcer's browser
+ * - /topic/race/{raceId}/audio — announcer cues (grid call, horns, stagger, countdown, finish, car finish, next race), spoken running orders and auto run's start cues, for the announcer's browser
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
  */
