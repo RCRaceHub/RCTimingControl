@@ -91,6 +91,13 @@ Without a plan, auto run and race control work exactly as before.
 
 A feature that is still being tried out sits behind a switch under **Experimental** in the admin menu (admins only). The menu entry appears only while at least one feature is in test, so when nothing is, you see nothing about it. Every switch is off until you turn it on, and with every switch off RCTC is exactly as it was. Turning a switch off again returns you to the current screens, and nothing you have already recorded is changed by switching. The day planner was the first and is now part of RCTC for everyone.
 
+Switches in test now, each on its own so you can compare them under use:
+
+- **Next heat button.** After a heat finishes, race control shows "Next: <heat>" with an **Open and call grid** button above the result.
+- **Race control keys.** Space does whatever the main race control button says (call grid, start, finish, resume, or the next heat when the button above is also on), N opens the next waiting heat, S stops a running race. Keys are ignored while you are typing, in a dialog, or while a button has focus (click an empty part of the page first); Space acts at most once every 1.5 seconds, and neither Space nor N touches a waiting heat while another heat is on the grid or track.
+- **Finish without asking.** Finish Race does not ask for confirmation when every car has taken the flag; when some have not, the question says how many.
+- **Wrong-heat clean-up.** The wrong-heat alert counts the drivers waiting and has one **Disapprove all** button.
+
 ## Race types and formats
 
 A class races to a **format**, which you pick in step 4 and again for each class in step 5. The full rules, with the details of how each one starts and ends, are in [race-types.md](race-types.md); how results are ranked is in [scoring.md](scoring.md). In short:
