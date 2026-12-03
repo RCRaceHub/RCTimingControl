@@ -27,16 +27,20 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
     @Autowired TestHttp restTemplate;
 
     @Test
-    void anAdminSavesAndAnyOfficialSeesAnEmptyListWhileNothingIsInTest() {
+    void anAdminSavesAndAnyOfficialSeesEachFeatureInTestWithItsOwnSwitch() {
         String admin = loginAs(Set.of(Role.ADMIN));
         String referee = loginAs(Set.of(Role.REFEREE));
 
-        // A switch for a feature that is not in test is dropped, so a stale one cannot linger
-        assertThat(put(admin, Map.of("dayPlanner", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        // A switch for a feature that is not in test is dropped, so a stale one cannot linger; the others are kept
+        assertThat(put(admin, Map.of("dayPlanner", true, "raceKeys", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         ResponseEntity<JsonNode> seen = get(referee);
         assertThat(seen.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(seen.getBody().get("features")).isEmpty();
+        JsonNode features = seen.getBody().get("features");
+        assertThat(features).extracting(f -> f.get("key").asString())
+                .containsExactly("nextHeatButton", "raceKeys", "quickFinish", "wrongHeatBulk");
+        assertThat(features).extracting(f -> f.get("enabled").asBoolean())
+                .containsExactly(false, true, false, false);
     }
 
     @Test
