@@ -61,9 +61,8 @@ export function RunOrderPanel({ items, selectedRaceId, onSelect, onMoveFinal, sp
   }
 
   // The finals can only be moved about when one runs in legs (the server enforces this and the rules on Bump Up)
-  // The next race to run is marked while nothing is on the grid or on track
-  const busy = items.some((i) => i.status === 'GRID' || i.status === 'RUNNING' || i.status === 'STOPPED');
-  const nextRaceId = busy ? null : items.find((i) => i.status === 'PENDING')?.raceId ?? null;
+  // The server marks the next race to run: the first pending one while nothing is on the grid or on track
+  const nextRaceId = items.find((i) => i.next)?.raceId ?? null;
   const canReorder = onMoveFinal !== undefined && items.some((i) => i.finalLetter !== null && i.heatNumber > 1);
   // The plan place of the nearest earlier race that has one, so a race with no span does not hide a day or span change
   const previousPlaces: (RaceSpanPlace | undefined)[] = [];

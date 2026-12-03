@@ -31,6 +31,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -88,6 +89,10 @@ public class LapTimingService {
     private int stalledAfterLaps = LiveRaceState.DEFAULT_STALLED_AFTER_LAPS;
     /** Each running race's length and stagger, read once so a passing never queries for them. */
     private final Map<Long, RaceClockService.RacePlan> plans = new ConcurrentHashMap<>();
+    /** The entries already seen finished, for each race, so each car is called once. */
+    private final Map<Long, Set<Long>> finishedSeen = new ConcurrentHashMap<>();
+    /** One lock for each race's table sends. */
+    private final Map<Long, Object> sendLocks = new ConcurrentHashMap<>();
 
     /** Without a club profile service the battle gap stays at its default. */
     public LapTimingService(LiveTimingHub liveTimingHub,
@@ -110,6 +115,21 @@ public class LapTimingService {
                             RaceClockService raceClockService,
                             ApplicationEventPublisher publisher,
                             ClubProfileService clubProfileService) {
+        this(liveTimingHub, raceEntryRepository, entryRepository, competitorRepository, lapThresholdQuery,
+                raceClockService, publisher, clubProfileService, Clock.systemUTC());
+    }
+
+    /** As above with the clock the derived values read "now" from; a fixed clock in tests. */
+    LapTimingService(LiveTimingHub liveTimingHub,
+                     RaceEntryRepository raceEntryRepository,
+                     EntryRepository entryRepository,
+                     CompetitorRepository competitorRepository,
+                     LapThresholdQuery lapThresholdQuery,
+                     RaceClockService raceClockService,
+                     ApplicationEventPublisher publisher,
+                     ClubProfileService clubProfileService,
+                     Clock clock) {
+        this.clock = clock;
         this.clubProfileService = clubProfileService;
         this.liveTimingHub = liveTimingHub;
         this.raceEntryRepository = raceEntryRepository;
@@ -119,6 +139,17 @@ public class LapTimingService {
         this.raceClockService = raceClockService;
         this.publisher = publisher;
     }
+
+    /** Where "now" comes from for the derived values. */
+    private final Clock clock;
+    /**
+     * What was last sent for each race, with its elapsed times removed so the tick sends only when a value flipped,
+     * and when the race clock last started running so a stop or a resume is sent too.
+     */
+    private final Map<Long, LastSent> lastSentDerived = new ConcurrentHashMap<>();
+
+    /** One race's last-sent table for flip detection: {@code runningSince} is null while the race clock is not running. */
+    private record LastSent(Long runningSince, List<LiveTimingRowDto> bare) {}
 
     /** Tells a wrong-heat driver from an unknown transponder; null in tests that do not need it. */
     private WrongHeatFinder wrongHeatFinder;
@@ -212,10 +243,109 @@ public class LapTimingService {
      */
     private void broadcastTiming(long raceId, LiveRaceState state) {
         LiveRaceState.TimingSnapshot snapshot = state.snapshot();
-        liveTimingHub.broadcastTimingUpdate(raceId, snapshot.rows());
+        sendRows(raceId, snapshot.rows());
         if (snapshot.battlesChanged()) {
             liveTimingHub.broadcastBattles(raceId, snapshot.battles());
         }
+        if (publisher != null) {
+            publisher.publishEvent(new BattlesAdvancedEvent(raceId, snapshot.battles(),
+                    snapshot.rows().stream().anyMatch(row -> row.lapsCompleted() >= 1),
+                    raceClockService.runningSinceMs(raceId).isPresent()));
+        }
+    }
+
+    /**
+     * Sends the rows with their derived values (#966) and remembers them so {@link #refreshDerived} can tell later
+     * whether anything but time moved. Runs on the timing thread or a request thread.
+     */
+    private void sendRows(long raceId, List<LiveTimingRowDto> rows) {
+        // One race's tables go out one at a time, so an older table cannot overtake a newer one
+        synchronized (sendLock(raceId)) {
+            List<LiveTimingRowDto> decorated = derive(raceId, rows);
+            lastSentDerived.put(raceId, lastSentOf(raceId, decorated));
+            liveTimingHub.broadcastTimingUpdate(raceId, decorated);
+            announceFinishers(raceId, decorated);
+        }
+    }
+
+    /**
+     * Publishes a {@link CarFinishedEvent} for each car whose row is finished for the first time (#968). The first
+     * table of a race only records who is already home, so a race picked up part-way after a restart does not call
+     * its finished cars again. Called with the race's send lock held.
+     */
+    private void announceFinishers(long raceId, List<LiveTimingRowDto> rows) {
+        boolean first = !finishedSeen.containsKey(raceId);
+        Set<Long> seen = finishedSeen.computeIfAbsent(raceId, id -> ConcurrentHashMap.newKeySet());
+        for (LiveTimingRowDto row : rows) {
+            if (row.finished() && seen.add(row.entryId()) && !first && publisher != null) {
+                publisher.publishEvent(new CarFinishedEvent(raceId, row.entryId()));
+            }
+        }
+    }
+
+    private Object sendLock(long raceId) {
+        return sendLocks.computeIfAbsent(raceId, id -> new Object());
+    }
+
+    private LastSent lastSentOf(long raceId, List<LiveTimingRowDto> decorated) {
+        return new LastSent(raceClockService.runningSinceMs(raceId).orElse(null), withoutElapsed(decorated));
+    }
+
+    /** The race's current order with derived values, as sent to the boards; empty for a race with no live timing. */
+    public List<LiveTimingRowDto> derivedPositions(long raceId) {
+        return peek(raceId).map(state -> derive(raceId, state.calculatePositions())).orElse(List.of());
+    }
+
+    /**
+     * Once a second for each race with live state (called by {@link LiveTimingTicker}, on the scheduler thread):
+     * works the derived values out again and sends the table only if a value other than a lap's elapsed time
+     * changed, such as a car going late or losing signal, so the boards need no clock of their own.
+     */
+    void refreshDerived() {
+        for (Map.Entry<Long, LiveRaceState> e : states.entrySet()) {
+            long raceId = e.getKey();
+            try {
+                refreshDerived(raceId, e.getValue());
+            } catch (RuntimeException ex) {
+                // One race's failure must not stop the others
+                log.warn("Could not refresh the live timing values of race {}", raceId, ex);
+            }
+        }
+    }
+
+    /**
+     * One race of {@link #refreshDerived()}. A stop or a resume changes {@code runningSince}, which counts as a flip,
+     * so the boards drop or restart their lap bars.
+     */
+    private void refreshDerived(long raceId, LiveRaceState state) {
+        synchronized (sendLock(raceId)) {
+            if (released.contains(raceId) || states.get(raceId) != state) {
+                return;
+            }
+            List<LiveTimingRowDto> decorated = derive(raceId, state.calculatePositions());
+            LastSent now = lastSentOf(raceId, decorated);
+            if (!now.equals(lastSentDerived.put(raceId, now))) {
+                liveTimingHub.broadcastTimingUpdate(raceId, decorated);
+            }
+        }
+    }
+
+    private static List<LiveTimingRowDto> withoutElapsed(List<LiveTimingRowDto> rows) {
+        return rows.stream().map(r -> r.withDerived(r.derived() == null ? null : r.derived().withoutElapsed(),
+                r.lapsDown(), r.intervalLapsDown())).toList();
+    }
+
+    private List<LiveTimingRowDto> derive(long raceId, List<LiveTimingRowDto> rows) {
+        RaceClockService.RacePlan plan = planOf(raceId);
+        Long runningSince = raceClockService.runningSinceMs(raceId).orElse(null);
+        Long remaining = null;
+        if (runningSince != null && plan.durationMs() != null) {
+            remaining = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).remainingMs();
+        }
+        LiveTimingSettings settings = clubProfileService == null ? LiveTimingSettings.defaults()
+                : clubProfileService.liveTimingSettings();
+        return LiveTimingDerived.apply(rows, new LiveTimingDerived.Context(clock.millis(), runningSince, remaining,
+                settings.lateMarginMs(), settings.closeGapMs()));
     }
 
     /** The race's battles as of the last update; empty for a race with no live timing. */
@@ -557,6 +687,11 @@ public class LapTimingService {
     public void releaseState(long raceId) {
         released.add(raceId);
         plans.remove(raceId);
+        synchronized (sendLock(raceId)) {
+            lastSentDerived.remove(raceId);
+        }
+        sendLocks.remove(raceId);
+        finishedSeen.remove(raceId);
         LiveRaceState removed = states.remove(raceId);
         if (removed != null && !removed.battles().isEmpty()) {
             liveTimingHub.broadcastBattles(raceId, List.of());
@@ -582,6 +717,7 @@ public class LapTimingService {
         }
         if (event.getNewStatus() == RaceStatus.GRID) {
             plans.remove(event.getRaceId());
+            finishedSeen.remove(event.getRaceId());
         }
         if (event.getNewStatus() == RaceStatus.RUNNING) {
             released.remove(event.getRaceId());
@@ -650,7 +786,7 @@ public class LapTimingService {
         LiveRaceState state = stateFor(raceId);
         List<LiveTimingRowDto> positions =
                 state.retroactiveLinkTransponder(transponderNumber, entryId);
-        liveTimingHub.broadcastTimingUpdate(raceId, positions);
+        sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
         return positions;
     }

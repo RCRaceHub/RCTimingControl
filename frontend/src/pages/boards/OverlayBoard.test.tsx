@@ -151,8 +151,10 @@ describe('OverlayBoard', () => {
   });
 
   it('adds lap bars, a close tint and, in a final, places-gained arrows, each switchable from the address', async () => {
-    const close = { ...row(2, 'Grace Hopper', 13_500), gapToAheadMs: 600, startPosition: 4, avgLapMs: 13_000, lastPassingTimeMs: Date.now() };
-    stompFrames['/topic/race/12/timing'] = [{ ...row(1, 'Ada Lovelace', 13_870), startPosition: 5 }, close];
+    // The server works these out (#966): the row carries its lap, places gained and the gap that could count as close
+    const derived = { pace: 'on', lapState: 'under', lapElapsedMs: 2_000, signalLost: false, predictedLaps: null, close: true, closeGapMs: 600 } as const;
+    const close = { ...row(2, 'Grace Hopper', 13_500), gapToAheadMs: 600, startPosition: 4, avgLapMs: 13_000, lastPassingTimeMs: Date.now(), derived: { ...derived, placesGained: 2 } };
+    stompFrames['/topic/race/12/timing'] = [{ ...row(1, 'Ada Lovelace', 13_870), startPosition: 5, derived: { ...derived, close: false, closeGapMs: null, placesGained: 1 } }, close];
     vi.mocked(getNowNext).mockResolvedValue(nowNext({ ...race, finalLetter: 'A' }));
     const { container, unmount } = renderOverlay();
 

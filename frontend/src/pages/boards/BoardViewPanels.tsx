@@ -3,11 +3,10 @@
 import { type NowNextDto, type RaceMediaDto } from '@/lib/boardsApi';
 import type { BoardPanel } from '@/lib/boardViewsApi';
 import { ClassSwatch } from '@/components/ClassSwatch';
-import type { LapBarClock } from '@/components/LapProgressBar';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 import { CarThumb } from '@/components/CarThumb';
 import { useSectors } from '@/hooks/race-control/useSectors';
-import { BoardLiveTable, type PredictedClock } from './BoardLiveTable';
+import { BoardLiveTable } from './BoardLiveTable';
 import { BoardResultsTable } from './BoardResultsTable';
 import { LiveTopTable } from './LiveTopTable';
 import { NameList, NextRacePanel } from './NextRacePanel';
@@ -19,11 +18,11 @@ export type PanelContext = {
   eventId: number | null;
   nowNext: NowNextDto | undefined;
   rows: LiveTimingRowDto[];
-  barClock: LapBarClock | undefined;
+  showBars: boolean;
   closeMs: number;
   showLegend: boolean;
   showArrows: boolean;
-  predicted: PredictedClock | undefined;
+  predicted: boolean;
   /** Headshots, car photos and driver sponsors of the race on track, by entry id (#520). */
   media: Map<number, RaceMediaDto>;
 };
@@ -64,7 +63,7 @@ function LiveTimingPanel({ ctx }: { ctx: PanelContext }) {
           rows={ctx.rows}
           media={ctx.media}
           sectors={sectors}
-          barClock={race.status === 'RUNNING' ? ctx.barClock : undefined}
+          showBars={ctx.showBars && race.status === 'RUNNING'}
           closeMs={ctx.closeMs}
           showLegend={ctx.showLegend}
           showArrows={ctx.showArrows && race.finalLetter !== null}

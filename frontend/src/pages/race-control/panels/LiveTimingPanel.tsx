@@ -29,8 +29,7 @@ import { PaceIcon } from '@/components/PaceIcon';
 import { FlyingLapIcon } from '@/components/RowBadges';
 import { PositionArrow } from '@/components/PositionArrow';
 import { RowStateIcon } from '@/components/StateIcon';
-import { useLapBarClock } from '@/hooks/race-control/useLapBarClock';
-import { holdBackLapped, isClose } from '@/lib/lapProgress';
+import { isClose } from '@/lib/lapProgress';
 import { CarThumb } from '@/components/CarThumb';
 import { carColoursFor } from '@/lib/carColours';
 import { useRaceMedia } from '@/hooks/useRaceMedia';
@@ -66,9 +65,8 @@ function flashTint(flash: ReturnType<ReturnType<typeof useLapFlash>['get']>): st
 
 export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions }: Props) {
   const { rows: liveRows, wsStatus, snapshotFailed } = useLiveTiming(raceId);
-  const sorted = useMemo(() => holdBackLapped(liveRows), [liveRows]);
-  const lappedEntryIds = useLappedBadge(sorted);
-  const lapFlash = useLapFlash(sorted);
+  const lappedEntryIds = useLappedBadge(liveRows);
+  const lapFlash = useLapFlash(liveRows);
   const elim = useEliminations(raceId);
   const { canRunEvent } = useRoles();
   const dns = useDidNotStart(raceId, { enabled: canRunEvent });
@@ -76,7 +74,6 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
   const media = useRaceMedia(raceId);
   const sectors = useSectors(raceId);
   const sectorRows = useMemo(() => new Map(sectors.rows.map((r) => [r.entryId, r])), [sectors.rows]);
-  const barClock = useLapBarClock(sorted, status, settings.lateMarginMs);
   const operatorIcons = useOperatorRowIcons(settings.hiddenRowIcons);
   // DNS is for a car that never ran: the button shows only while it has no lap
   const canMarkDns = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
@@ -109,7 +106,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
         </div>
       </div>
 
-      {sorted.length === 0 ? (
+      {liveRows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {snapshotFailed
             ? 'The laps so far could not be loaded. They will show from the next passing, or refresh the page to try again.'
@@ -137,7 +134,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted.map((row) => {
+            {liveRows.map((row) => {
               const flash = lapFlash.get(row.entryId);
               const close = isClose(row, settings.closeGapMs);
               return (
@@ -150,7 +147,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                   jumpStartEntryIds?.has(row.entryId) && 'bg-destructive/20',
                 )}
               >
-                <TableCell className="font-mono font-semibold">{row.position}{showArrows && <PositionArrow row={row} rows={sorted} />}</TableCell>
+                <TableCell className="font-mono font-semibold">{row.position}{showArrows && <PositionArrow row={row} />}</TableCell>
                 <TableCell className="font-mono">{row.carNumber ?? '—'}</TableCell>
                 <TableCell>
                   <div className="flex min-w-0 items-center overflow-hidden whitespace-nowrap">
@@ -160,7 +157,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                       className="mr-2 shrink-0"
                     />
                     <span className="min-w-0 truncate">{row.driverName}</span>
-                    {status === 'RUNNING' && <PaceIcon row={row} clock={barClock} className="ml-1" />}
+                    {status === 'RUNNING' && <PaceIcon row={row} className="ml-1" />}
                     <FlyingLapIcon row={row} className="ml-1" />
                     {/* The CLOSE badge below already says close, so only the lap flash gets an icon here */}
                     <RowStateIcon flash={flash} close={false} className="ml-2" />
@@ -191,7 +188,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                       </Badge>
                     )}
                   </div>
-                  {status === 'RUNNING' && <LapProgressBar row={row} clock={barClock} className="mt-1" />}
+                  {status === 'RUNNING' && <LapProgressBar row={row} className="mt-1" />}
                 </TableCell>
                 <TableCell className="text-right font-mono">{row.lapsCompleted}</TableCell>
                 <TableCell className="hidden text-right font-mono xl:table-cell">{fmtMs(row.totalTimeMs)}</TableCell>

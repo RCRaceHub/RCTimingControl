@@ -18,6 +18,8 @@ flowchart LR
         lss[timing.split.LiveSectorService<br/>last and best sectors per car]
         te[timingExecutor<br/>single timing thread]
         lts[timing.LapTimingService<br/>in-memory LiveRaceState]
+        ltd[timing.LiveTimingDerived<br/>pace, no signal, predicted laps, places gained]
+        ltt[timing.LiveTimingTicker<br/>once a second, sends on a flip]
         hub[timing.LiveTimingHub<br/>STOMP broadcast]
         api[api.*<br/>REST controllers]
         sec[security.*<br/>JWT filter and STOMP interceptor]
@@ -45,6 +47,8 @@ flowchart LR
     sdec -->|split passings| sl --> te --> sts
     lts -.->|LapPassingEvent| sts
     sts -->|SectorTimesEvent| lss --> hub
+    ltt --> lts
+    lts --> ltd
     lts --> hub -->|/topic/race/id/timing, battles, sectors| br
     br -->|REST + JWT| sec --> api
     api --> svc --> dom --> db
@@ -80,3 +84,4 @@ flowchart LR
 - **HTTPS.** When `rctiming.https.enabled` is on, `HttpsConnectorCustomizer` adds a second Tomcat connector beside HTTP. `TlsService` keeps a club certificate authority and a server certificate in the data folder's `tls` folder, re-issues the server certificate when the laptop gains a name or it nears expiry (checked every ten minutes), and tells the connector to reload. Only the authority's certificate is served, at `/api/v1/about/ca.crt`.
 - **Screen manager.** `ScreenMonitor` polls every known screen's `/status` on virtual threads every five seconds and keeps the readings in memory; `ScreenControlService` sends pushes and controls outside any database transaction and records the outcome through `ScreenService`; `ScreenDiscovery` browses `_eventscreen._tcp` on each venue interface and parks unknown screens in `PendingScreens` (memory only) until an official adds them, unless `auto-add` is on. `ScreenMessageService` puts messages and banners on the screens the same way (all at once, one result per screen) and does "Finals are up" as a playlist push followed by an announcement on the screens that took it; the presets and hook switches live in `MessageSettingsService` (one JSON row, `display_message_settings`). `ScreenMessageHooks` listens, after commit, for the last qualifying heat finishing (`RaceStatusChangedEvent`) and for `FinalsPublished` (published by `FinalsLineupService.confirm`) and queues the opt-in sends on its own thread. Screens are keyed by the id they report, and the pages they are told to open use the server's venue-network addresses, never `localhost`.
 - **Events.** `RaceStatusChangedEvent` is how the state machine tells audio, the race clock, the live feed, results export and practice that a race moved, without depending on them.
+- **Announcer cues.** `AnnouncerCueService` turns `RaceStatusChangedEvent`s and `CarFinishedEvent`s (published by `LapTimingService` the first time a car's row is finished) into `AnnouncerCue`s on `/topic/race/{id}/audio`. Timed cues (stagger calls, countdown, final beeps, time up, next race) run on the service's own two-thread scheduler and are cancelled on a stop or finish; the browser only plays what it receives.

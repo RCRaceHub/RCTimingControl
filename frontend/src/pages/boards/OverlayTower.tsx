@@ -3,23 +3,21 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { FinishedFlag } from '@/components/FinishedFlag';
-import { LapProgressBar, type LapBarClock } from '@/components/LapProgressBar';
+import { LapProgressBar } from '@/components/LapProgressBar';
 import { BATTLE_ROW_CLASS, BattleRowTag } from '@/components/BattleRowTag';
 import { PaceIcon } from '@/components/PaceIcon';
 import { PredictedLaps } from '@/components/PredictedLaps';
 import { PositionArrow } from '@/components/PositionArrow';
 import { RowMarkers } from '@/components/RowBadges';
-import { useNoSignal } from '@/hooks/race-control/useNoSignal';
 import { RowStateIcon } from '@/components/StateIcon';
 import type { FlashColor } from '@/hooks/race-control/useLapFlash';
 import type { BattleLink } from '@/lib/battles';
 import { DriverMark } from '@/components/DriverMark';
 import type { RaceMediaDto } from '@/lib/boardsApi';
-import { isClose } from '@/lib/lapProgress';
+import { isClose, signalLostIds } from '@/lib/lapProgress';
 import { fmtMs } from '@/lib/format';
 import { NO_SECTORS, sectorTone, type SectorBoard } from '@/lib/sectors';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
-import type { PredictedClock } from './BoardLiveTable';
 import { gapText, leaderGapText } from './boardFormat';
 
 /** The height of one row in rem; the rows are placed by it, so it is the one number the layout hangs on. */
@@ -58,10 +56,10 @@ interface OverlayTowerProps {
   bumpUpPlaces?: number;
   /** Tag each row with its class colour when the rows span more than one class (#532); never drawn for one class. */
   classTags?: boolean;
-  /** How the lap bars read the clock; omitted to leave the bars out. */
-  barClock?: LapBarClock;
-  /** Given for a timed race, adds the laps each car is on course to finish with. */
-  predicted?: PredictedClock;
+  /** Show each car's lap bar and pace icon (the race is running); omitted to leave them out. */
+  showBars?: boolean;
+  /** A timed race: allows the laps each car is on course to finish with to be shown. */
+  predicted?: boolean;
   /** Given for a qualifying heat, adds each driver's projected qualifying place by entry id. */
   qualifying?: Map<number, ProjectedQualifying>;
   /** The heat has ended, so the places in {@code qualifying} are settled rather than a projection. */
@@ -141,6 +139,8 @@ function QualifyingChip({ projected, final }: { projected: ProjectedQualifying; 
  * The timing tower. Each row is placed with a transform from its index, so a change of order slides the rows
  * rather than redrawing them. The rows are role "row" elements in a labelled "Running order" list.
  */
+const NO_SIGNAL_IDS: ReadonlySet<number> = new Set();
+
 export function OverlayTower({
   media,
   showHeadshots = false,
@@ -151,8 +151,8 @@ export function OverlayTower({
   lapFlash,
   closeMs,
   showArrows,
-  barClock,
-  predicted,
+  showBars = false,
+  predicted = false,
   qualifying,
   qualifyingFinal = false,
   bumpUpPlaces = 0,
@@ -166,10 +166,10 @@ export function OverlayTower({
 }: OverlayTowerProps) {
   const sectorRows = new Map(sectors.rows.map((r) => [r.entryId, r]));
   const sectorIndexes = Array.from({ length: sectors.sectorCount }, (_, i) => i);
-  const noSignal = useNoSignal(allRows, barClock);
+  const noSignal = showBars ? signalLostIds(allRows) : NO_SIGNAL_IDS;
   const tagging = classTags && new Set(allRows.map((r) => r.classColour ?? null)).size > 1;
   const showQualifying = qualifying !== undefined && qualifying.size > 0;
-  const showPredicted = predicted !== undefined && lapsView === 'predicted';
+  const showPredicted = predicted && lapsView === 'predicted';
   const lapsClass = cn('transition-opacity duration-200', lapsFading && 'opacity-0');
   const gapClass = cn('transition-opacity duration-200', gapFading && 'opacity-0');
   return (
@@ -250,21 +250,21 @@ export function OverlayTower({
                   <RowStateIcon flash={flash} close={close} />
                 </span>
                 {/* Its own slot, like the flash icon, so the name keeps its width when the thumbs up or down comes and goes */}
-                {barClock && (
+                {showBars && (
                   <span className="ml-1 inline-block h-[1em] w-[1em] shrink-0 text-base [[data-contrast=high]_&]:w-auto [[data-contrast=high]_&]:min-w-[1em]">
-                    {!row.finished && <PaceIcon row={row} clock={barClock} />}
+                    {!row.finished && <PaceIcon row={row} />}
                   </span>
                 )}
-                {showArrows && row.startPosition != null && <PositionArrow row={row} rows={allRows} />}
+                {showArrows && row.startPosition != null && <PositionArrow row={row} />}
                 <RowMarkers row={row} noSignal={noSignal.has(row.entryId)} className="ml-1" />
                 {row.finished && <FinishedFlag className="ml-1" />}
-                {barClock && !row.finished && (
-                  <LapProgressBar row={row} clock={barClock} className="absolute inset-x-0 -bottom-1 h-0.5" />
+                {showBars && !row.finished && (
+                  <LapProgressBar row={row} className="absolute inset-x-0 -bottom-1 h-0.5" />
                 )}
               </span>
               <span className={cn('w-9 shrink-0 text-right text-lg tabular-nums', colours.muted, lapsClass)}>
                 {showPredicted ? (
-                  <PredictedLaps row={row} clock={predicted.clock} remainingAt={predicted.remainingAt} />
+                  <PredictedLaps row={row} />
                 ) : (
                   row.lapsCompleted
                 )}

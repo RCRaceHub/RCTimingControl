@@ -23,7 +23,7 @@ import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.racecontrol.PreRaceReadinessDto;
 import dev.monkeypatch.rctiming.query.racecontrol.PreRaceReadinessQuery;
 import dev.monkeypatch.rctiming.timing.LapTimingService;
-import dev.monkeypatch.rctiming.timing.LiveTimingHub;
+import dev.monkeypatch.rctiming.timing.FeaturedDriverService;
 import dev.monkeypatch.rctiming.timing.WarmUpCheckService;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
@@ -60,7 +60,7 @@ public class RaceControlService {
     private final RaceEntryRepository raceEntryRepository;
     private final MarshalAdjustmentRepository marshalAdjustmentRepository;
     private final PenaltyRepository penaltyRepository;
-    private final LiveTimingHub hub;
+    private final FeaturedDriverService featuredDriverService;
 
     public RaceControlService(RaceRepository raceRepository,
                               RoundRepository roundRepository,
@@ -75,7 +75,7 @@ public class RaceControlService {
                               RaceEntryRepository raceEntryRepository,
                               MarshalAdjustmentRepository marshalAdjustmentRepository,
                               PenaltyRepository penaltyRepository,
-                              LiveTimingHub hub) {
+                              FeaturedDriverService featuredDriverService) {
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
         this.eventClassRepository = eventClassRepository;
@@ -89,7 +89,7 @@ public class RaceControlService {
         this.raceEntryRepository = raceEntryRepository;
         this.marshalAdjustmentRepository = marshalAdjustmentRepository;
         this.penaltyRepository = penaltyRepository;
-        this.hub = hub;
+        this.featuredDriverService = featuredDriverService;
     }
 
     /**
@@ -237,7 +237,7 @@ public class RaceControlService {
     public void featureDriver(long raceId, long entryId) {
         raceRepository.requireExists(raceId);
         raceEntryRepository.getByRaceIdAndEntryId(raceId, entryId);
-        hub.broadcastFeaturedDriver(raceId, entryId);
+        featuredDriverService.feature(raceId, entryId);
     }
 
     /**

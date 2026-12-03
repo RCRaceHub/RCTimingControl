@@ -26,7 +26,6 @@ import { TqPace } from '@/components/TqPace';
 import { OverlayTower, TOWER_WIDTH_CLASS, type ProjectedQualifying } from './OverlayTower';
 import { useSectors } from '@/hooks/race-control/useSectors';
 import { useGapView } from '@/hooks/useGapView';
-import { useRemainingAt } from '@/hooks/race-control/useRemainingAt';
 import { useLivePositionSeries } from './useLivePositionSeries';
 import { PositionChart } from '@/components/print/PositionChart';
 import { TimingLegend, type LegendKind } from '@/components/TimingLegend';
@@ -49,7 +48,6 @@ import { useRaceMedia } from '@/hooks/useRaceMedia';
 import { FeaturedLowerThird } from './FeaturedLowerThird';
 import { OverlayZones } from './OverlayZones';
 import { useBoardRaceClock } from '@/hooks/useBoardRaceClock';
-import { useLapBarClock } from '@/hooks/race-control/useLapBarClock';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 import { useBoardSponsorsQuery, useLiveQualifyingQuery, useDefaultOverlayThemeQuery, useOverlayThemeQuery, useRaceClockQuery, useRaceHighlightsQuery, useRoundFastestQuery, useTickerQuery } from '@/hooks/useBoardQueries';
 
@@ -277,18 +275,16 @@ export default function OverlayBoard() {
   const { nowNext, isError, currentRace: race, raceId, rows: allRows } = useBoardRace(eventId);
   const { data: clock, dataUpdatedAt: clockReadAt } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS });
 
-  const remainingAt = useRemainingAt(clock, clockReadAt);
   const battleGroups = useBattles(showBattles || lowerThird === 'battle' || lowerThird === 'both' ? raceId : null);
   // The grid is bunched up until the field has spread out, so no battle call-outs before a lap has been counted
   const lapCounted = allRows.some(row => row.lapsCompleted >= 1);
   const battleShowing = showBattles && lapCounted && race?.status === 'RUNNING';
   // The chasing car's row, when battles are to show on the rows (#681)
   const battleRows = battleShowing && battleStyle !== 'panel' ? battleChasers(battleGroups) : undefined;
-  const featuredEntryId = useFeaturedDriver(raceId, lowerThird, battleGroups, lapCounted && race?.status === 'RUNNING');
+  const featuredEntryId = useFeaturedDriver(raceId, lowerThird);
   // Only the tower draws sectors, and only when asked, so no request is made otherwise
   const sectors = useSectors(showSectors && layout === 'tower' ? raceId : null);
   const media = useRaceMedia(lowerThird === 'off' && !showHeadshots && !showCarColours ? null : raceId);
-  const barClock = useLapBarClock(allRows, race?.status, settings.lateMarginMs);
   const legendKinds: LegendKind[] = ['lap', ...(closeMs > 0 ? ['close' as const] : []), ...(showBars ? ['pace' as const] : []), ...(layout === 'tower' ? ['status' as const] : [])];
   const { text: clockText, overrun } = useBoardRaceClock(raceId, clock, clockReadAt);
   const rows = allRows.slice(0, top);
@@ -388,8 +384,8 @@ export default function OverlayBoard() {
           showHeadshots={showHeadshots}
           showCarColours={showCarColours}
           bumpUpPlaces={showBumpLine ? race.bumpUpPlaces ?? 0 : 0}
-          barClock={showBars && race.status === 'RUNNING' ? barClock : undefined}
-          predicted={showPredicted && clock?.remainingMs != null ? { clock: barClock, remainingAt } : undefined}
+          showBars={showBars && race.status === 'RUNNING'}
+          predicted={showPredicted && clock?.remainingMs != null}
           qualifying={qualifying}
           qualifyingFinal={liveQualifying?.phase === 'FINISHED'}
           gap={gapView.view}
@@ -404,8 +400,6 @@ export default function OverlayBoard() {
         <TqPace
           leader={allRows[0]}
           tq={tqRow}
-          clock={barClock}
-          remainingAt={remainingAt}
           className={cn('px-2 py-1 text-[11px] font-semibold', colours.muted)}
         />
       )}
@@ -462,12 +456,12 @@ export default function OverlayBoard() {
                     />
                     {row.driverName}
                     <RowStateIcon flash={flash} close={close} className="ml-1" />
-                    {showBars && race.status === 'RUNNING' && <PaceIcon row={row} clock={barClock} className="ml-1" />}
+                    {showBars && race.status === 'RUNNING' && <PaceIcon row={row} className="ml-1" />}
                     <FlyingLapIcon row={row} className="ml-1" />
                     {battle && <BattleRowTag link={battle} className="ml-2 inline-flex align-middle text-xs" />}
-                    {showArrows && race.finalLetter !== null && <PositionArrow row={row} rows={allRows} />}
+                    {showArrows && race.finalLetter !== null && <PositionArrow row={row} />}
                     {row.finished && <FinishedFlag className="ml-1" />}
-                    {showBars && race.status === 'RUNNING' && <LapProgressBar row={row} clock={barClock} className="mt-0.5 h-1" />}
+                    {showBars && race.status === 'RUNNING' && <LapProgressBar row={row} className="mt-0.5 h-1" />}
                   </td>
                   <td className="w-12 py-1 pr-2 text-right tabular-nums">{row.lapsCompleted}</td>
                   <td className={cn('w-20 py-1 pr-2 text-right tabular-nums', colours.muted)}>

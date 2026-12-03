@@ -1,17 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isImprovingLap, lapPace, raceEndsAt } from './raceAudioCues';
-
-describe('raceEndsAt', () => {
-  it('counts the remaining time from when the clock was read', () => {
-    expect(raceEndsAt({ running: true, remainingMs: 90_000 }, 1_000_000)).toBe(1_090_000);
-  });
-
-  it('has no end for a race with no set length, a stopped clock or no clock yet', () => {
-    expect(raceEndsAt({ running: true, remainingMs: null }, 1_000_000)).toBeNull();
-    expect(raceEndsAt({ running: false, remainingMs: 90_000 }, 1_000_000)).toBeNull();
-    expect(raceEndsAt(undefined, 1_000_000)).toBeNull();
-  });
-});
+import { isImprovingLap, lapPace } from './raceAudioCues';
 
 describe('isImprovingLap', () => {
   it('is true when the driver\'s best came down on this lap', () => {

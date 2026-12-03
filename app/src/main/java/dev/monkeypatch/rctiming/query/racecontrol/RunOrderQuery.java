@@ -33,10 +33,11 @@ public class RunOrderQuery {
      * in a round starts again at heat 1. The boards and the pre-race check use the same order.
      *
      * @param eventId the event to load the run order for
-     * @return ordered list of RunOrderItemDto
+     * @return ordered list of RunOrderItemDto, with the race on the grid or track marked current and, while there is
+     *         none, the first pending race marked next (#967)
      */
     public List<RunOrderItemDto> findForEvent(long eventId) {
-        return dsl
+        return RunOrderItemDto.marked(dsl
                 .select(
                         RACES.ID,
                         RACES.EVENT_CLASS_ID,
@@ -71,6 +72,6 @@ public class RunOrderQuery {
                         r.get(RACES.STARTED_AT),
                         r.get(RACING_CLASSES.COLOUR),
                         r.get(RACES.FINALS_ROUND)
-                ));
+                )));
     }
 }

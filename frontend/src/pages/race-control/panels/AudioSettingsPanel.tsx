@@ -19,9 +19,15 @@ import {
   patchAudioSettings,
   type AudioSettingsDto,
 } from '@/lib/audioApi';
+import type { RecentCall } from '@/hooks/race-control/useAnnouncements';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
-export function AudioSettingsPanel() {
+interface Props {
+  /** The calls just played on this page, newest first. */
+  recentCalls?: RecentCall[];
+}
+
+export function AudioSettingsPanel({ recentCalls = [] }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [volume, setVolume] = useAudioVolume();
   const queryClient = useQueryClient();
@@ -127,6 +133,23 @@ export function AudioSettingsPanel() {
           id="audio-settings-panel-content"
           className="px-4 pb-4 space-y-4"
         >
+          <section aria-label="Recent calls" data-testid="recent-calls">
+            <p className="text-xs font-semibold text-muted-foreground">Recent calls</p>
+            {recentCalls.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing announced yet for this race.</p>
+            ) : (
+              <ul className="max-h-40 space-y-1 overflow-y-auto pt-1 text-sm">
+                {recentCalls.map((call) => (
+                  <li key={call.id} className="flex gap-2">
+                    <time className="shrink-0 tabular-nums text-muted-foreground" dateTime={new Date(call.at).toISOString()}>
+                      {new Date(call.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                    </time>
+                    <span>{call.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           {isLoading ? (
             <div className="flex items-center gap-2 py-4">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

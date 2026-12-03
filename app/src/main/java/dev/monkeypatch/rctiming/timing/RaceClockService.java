@@ -147,6 +147,17 @@ public class RaceClockService {
     }
 
     /**
+     * When the race's clock last started counting, in UTC milliseconds: the start, or the last resume after a stop.
+     * Empty while the clock is stopped, held for a rolling start's first car, or not kept. Memory only, so it is cheap
+     * enough for the timing thread. Live timing counts a car's current lap from the later of its last crossing and
+     * this, so a stoppage is never counted against a car.
+     */
+    public Optional<Long> runningSinceMs(long raceId) {
+        RaceClock kept = clocks.get(raceId);
+        return kept == null ? Optional.empty() : Optional.ofNullable(kept.runningSinceMs());
+    }
+
+    /**
      * The race's clock with its length, or empty for an unknown race. On the write connection, not the read pool,
      * so it waits for a status change in progress and never shows the new clock with the old status.
      */
@@ -321,6 +332,11 @@ public class RaceClockService {
 
         synchronized long elapsedMs(Instant now) {
             return accumulatedMs + (runningSince == null ? 0 : Duration.between(runningSince, now).toMillis());
+        }
+
+        /** When the clock last started counting, in UTC milliseconds, or null while it is not counting. */
+        synchronized Long runningSinceMs() {
+            return runningSince == null ? null : runningSince.toEpochMilli();
         }
 
         synchronized boolean running() {

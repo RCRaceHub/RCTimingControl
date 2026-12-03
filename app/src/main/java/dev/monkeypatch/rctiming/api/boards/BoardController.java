@@ -342,9 +342,7 @@ public class BoardController {
     /** Seeds a board's live table before the first STOMP frame arrives. */
     @GetMapping("/races/{raceId}/live-timing")
     public List<LiveTimingRowDto> liveTiming(@PathVariable long raceId) {
-        return lapTimingService.peek(raceId)
-                .map(LiveRaceState::calculatePositions)
-                .orElse(List.of());
+        return lapTimingService.derivedPositions(raceId);
     }
 
     /**

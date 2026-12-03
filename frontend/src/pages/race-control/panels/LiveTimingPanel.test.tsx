@@ -39,7 +39,6 @@ vi.mock('@/hooks/race-control/useSectors', () => ({ useSectors: () => sectors })
 vi.mock('@/hooks/race-control/useEliminations', () => ({ useEliminations: () => ({ shikabane: false, deadOrder: new Map(), revivals: new Map() }) }));
 vi.mock('@/hooks/race-control/useDidNotStart', () => ({ useDidNotStart: () => ({ marked: new Set(), mark: {}, undo: {} }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ isAdmin: false, canRunEvent: false, isOfficial: true }) }));
-vi.mock('@/hooks/race-control/useLapBarClock', () => ({ useLapBarClock: () => 0 }));
 vi.mock('@/hooks/useRaceMedia', () => ({ useRaceMedia: () => new Map() }));
 vi.mock('@/hooks/useBoardSettings', () => ({
   useBoardSettings: () => ({ closeGapMs: 0, lateMarginMs: 5000, truncateToHundredths: false, hiddenRowIcons: [] }),
