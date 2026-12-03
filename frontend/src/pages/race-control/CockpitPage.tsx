@@ -54,6 +54,7 @@ import { getApiErrorMessage } from '@/lib/errors';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { NextHeatBanner } from './panels/NextHeatBanner';
+import { ReportDialog } from './dialogs/ReportDialog';
 import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
@@ -106,6 +107,8 @@ function CockpitView() {
   const raceKeys = useExperimentFlag('raceKeys');
   const quickFinish = useExperimentFlag('quickFinish');
   const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
+  const reportDialog = useExperimentFlag('reportDialog');
+  const [reportEntryId, setReportEntryId] = useState<number | null>(null);
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);
 
@@ -710,7 +713,21 @@ function CockpitView() {
               </div>
             </div>
             {sections.isShown('liveTiming') && (
-              <LiveTimingPanel raceId={selectedRace.raceId} status={selectedRace.status} showArrows={selectedRace.finalLetter !== null} />
+              <LiveTimingPanel
+                raceId={selectedRace.raceId}
+                status={selectedRace.status}
+                showArrows={selectedRace.finalLetter !== null}
+                rowActions={reportDialog && canControlRace ? (row) => (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Report ${row.driverName}`}
+                    onClick={() => setReportEntryId(row.entryId)}
+                  >
+                    Report
+                  </Button>
+                ) : undefined}
+              />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <WrongHeatAlert
@@ -767,7 +784,21 @@ function CockpitView() {
               </div>
             </div>
             {sections.isShown('liveTiming') && (
-              <LiveTimingPanel raceId={selectedRace.raceId} status={selectedRace.status} showArrows={selectedRace.finalLetter !== null} />
+              <LiveTimingPanel
+                raceId={selectedRace.raceId}
+                status={selectedRace.status}
+                showArrows={selectedRace.finalLetter !== null}
+                rowActions={reportDialog && canControlRace ? (row) => (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Report ${row.driverName}`}
+                    onClick={() => setReportEntryId(row.entryId)}
+                  >
+                    Report
+                  </Button>
+                ) : undefined}
+              />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <WrongHeatAlert
@@ -935,6 +966,17 @@ function CockpitView() {
         onOpenChange={setLinkDialogOpen}
         onLinked={handleLinked}
       />
+      {reportDialog && canControlRace && selectedRace && (
+        <ReportDialog
+          key={selectedRace.raceId}
+          open={reportEntryId !== null}
+          onOpenChange={(open) => { if (!open) setReportEntryId(null); }}
+          raceId={selectedRace.raceId}
+          eventId={eventId}
+          drivers={liveRows.map((r) => ({ entryId: r.entryId, driverName: r.driverName, carNumber: r.carNumber }))}
+          defaultEntryId={reportEntryId ?? undefined}
+        />
+      )}
       {confirmDialog}
       {selectedRace && (
         <RunLaterDialog

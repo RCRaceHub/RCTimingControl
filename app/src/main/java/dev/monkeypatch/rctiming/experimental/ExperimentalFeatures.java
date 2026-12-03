@@ -27,7 +27,11 @@ public class ExperimentalFeatures {
                     "The wrong-heat alert counts the drivers waiting and has one Disapprove all button."),
             new ExperimentalFeature("marshalLaps", "Marshal laps on live rows",
                     "Each live timing row gets a minus and plus beside its laps, so the race director can give or "
-                            + "take off a lap while the race runs, with an Undo."));
+                            + "take off a lap while the race runs, with an Undo."),
+            new ExperimentalFeature("reportDialog", "One Report dialog",
+                    "Referee and race control rows get one Report button: tap a reason, tap what happens (note only, "
+                            + "5 s, 10 s, minus a lap or a custom time) and Record, with no typing. It replaces the "
+                            + "separate Incident and Penalty dialogs on the referee page."));
 
     private final List<ExperimentalFeature> features;
 
