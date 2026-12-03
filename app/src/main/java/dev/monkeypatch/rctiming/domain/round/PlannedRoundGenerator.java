@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanView;
 import dev.monkeypatch.rctiming.domain.dayplan.HeatOrdering;
+import dev.monkeypatch.rctiming.domain.dayplan.SpanRounds;
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
@@ -539,7 +540,25 @@ public class PlannedRoundGenerator {
         }
         out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
-                group.group().getRounds(), heats));
+                SpanRounds.of(type == RoundType.QUALIFIER ? SpanType.QUALIFYING : SpanType.SEEDED_PRACTICE,
+                        group.group().getRounds(),
+                        classes.stream().map(c -> formatOf(c, group.group().getRules())).toList()), heats));
+    }
+
+    /**
+     * The class's effective format, else the group's own rules (a plan saved before class formats were edited in the
+     * planner), else null. A class override that does not fit is treated as no format here, deliberately: the bad
+     * override surfaces where the format is read for its own sake, and the group's Rounds then applies.
+     */
+    private RaceFormatConfig formatOf(EventClass eventClass, RaceFormatConfig groupRules) {
+        if (eventClass.getConfigSnapshot() == null) {
+            return groupRules;
+        }
+        try {
+            return raceFormatService.getEffectiveConfig(eventClass);
+        } catch (IllegalStateException e) {
+            return null;
+        }
     }
 
     /** The group's own rules decide the start; a group with none uses its first class's old format. */

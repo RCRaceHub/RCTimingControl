@@ -60,8 +60,7 @@ public class DayPlanEstimateService {
                                 current.getOrDefault(classId, group.rules()));
                         classes.add(new SpanLengthEstimator.ClassLoad(classId, count, format));
                     }
-                    // A plan sent by hand could ask for any number of rounds
-                    groups.add(new SpanLengthEstimator.GroupInput(Math.min(group.rounds(), 100), group.mixClasses(), classes));
+                    groups.add(new SpanLengthEstimator.GroupInput(group.rounds(), group.mixClasses(), classes));
                 }
                 out.add(new SpanSuggestion(SpanLengthEstimator.estimate(span.type(), span.gapSeconds(),
                         span.heatMinutes(), minCars, groups)));

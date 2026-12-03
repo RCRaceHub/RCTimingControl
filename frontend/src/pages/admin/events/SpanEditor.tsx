@@ -64,6 +64,18 @@ interface Props {
 }
 
 /**
+ * True when a qualifying span's rounds come from the ticked classes' own formats (their Qualifying Heats), so the group
+ * has no Rounds box of its own. Classes racing apart need every format to give heats; classes racing together take
+ * the most any of them asks for, so one is enough. False when there are no classes yet, or the formats have none
+ * (Timed, Shikabane), where the group's Rounds is still used.
+ */
+function qualifyingRoundsFromFormats(type: string, group: DayPlanGroupDto, formats: Record<number, RaceFormatConfig>): boolean {
+  if (type !== 'QUALIFYING' || group.eventClassIds.length === 0) return false;
+  const hasHeats = (id: number) => 'qualifyingHeats' in (formats[id] ?? {}) && (formats[id] as { qualifyingHeats: number }).qualifyingHeats >= 1;
+  return group.mixClasses ? group.eventClassIds.some(hasHeats) : group.eventClassIds.every(hasHeats);
+}
+
+/**
  * Everything one span of the day plan can be set to: its window, how its heats are ordered, what happens when it ends,
  * the practice heat length and start, and its class groups. Shown when a block on the timeline is opened (#873).
  * It edits the plan held by the page and saves nothing itself.
@@ -223,12 +235,14 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                   <Input id={`group-name-${spanIndex}-${groupIndex}`} className="w-40" value={group.name}
                     disabled={readOnly} onChange={e => changeGroup(groupIndex, { name: e.target.value })} />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`group-rounds-${spanIndex}-${groupIndex}`} className="text-xs">Rounds</Label>
-                  <Input id={`group-rounds-${spanIndex}-${groupIndex}`} type="number" min={1} max={10} className="w-20"
-                    value={group.rounds} disabled={readOnly}
-                    onChange={e => changeGroup(groupIndex, { rounds: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
-                </div>
+                {!qualifyingRoundsFromFormats(span.type, group, classFormats) && (
+                  <div className="space-y-1">
+                    <Label htmlFor={`group-rounds-${spanIndex}-${groupIndex}`} className="text-xs">Rounds</Label>
+                    <Input id={`group-rounds-${spanIndex}-${groupIndex}`} type="number" min={1} max={10} className="w-20"
+                      value={group.rounds} disabled={readOnly}
+                      onChange={e => changeGroup(groupIndex, { rounds: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
+                  </div>
+                )}
                 {!readOnly && (
                   <Button size="sm" variant="ghost" className="ml-auto"
                     onClick={() => onChange({ groups: span.groups.filter((_, i) => i !== groupIndex) })}>
