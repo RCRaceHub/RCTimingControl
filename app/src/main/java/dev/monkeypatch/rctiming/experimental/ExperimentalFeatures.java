@@ -60,7 +60,17 @@ public class ExperimentalFeatures {
                             + "number), for example from a spreadsheet, and add them all at once."),
             new ExperimentalFeature("entryInlineTransponder", "Edit a transponder on its row",
                     "Each entry row on the Entries tab gets a pencil to change the primary transponder in place. "
-                            + "It is the same audit-logged change as the swap on race control."));
+                            + "It is the same audit-logged change as the swap on race control."),
+            new ExperimentalFeature("meetingChecklist", "Meeting checklist on the event page",
+                    "The event's Overview tab starts with a checklist of the track, classes, entries and day plan, "
+                            + "each ticked or with a link to where it is set."),
+            new ExperimentalFeature("dayWrapUp", "Day wrap-up on the event page",
+                    "An event that is in progress or completed gets a Results tab with the end of the day as a "
+                            + "checklist: completed, print results, championships, RaceHub results sent and a "
+                            + "backup, each with a link."),
+            new ExperimentalFeature("printPage", "One Print page in the menu",
+                    "A Print entry in the admin menu lists every event that has raced, finished ones included, "
+                            + "each with its print centre, and links the championship, practice and printable guides."));
 
     private final List<ExperimentalFeature> features;
 
