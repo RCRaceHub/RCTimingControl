@@ -9,7 +9,7 @@ export function FindMyName() {
   const { enabled, name, setName } = useMyName();
   if (!enabled) return null;
   return (
-    <div className="mb-4 flex items-center gap-2">
+    <div className="mb-4 flex items-center gap-2 print:hidden">
       <Input
         aria-label="Find my name"
         placeholder="Find my name…"

@@ -27,6 +27,15 @@ describe('PublicTabBar', () => {
     expect(screen.getByRole('link', { name: 'Live' })).toHaveAttribute('href', '/boards/live-race');
   });
 
+  it('stays on the live race board, with Live marked, but not on other boards', async () => {
+    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['phoneNav'] });
+    const { unmount } = renderAt('/boards/live-race');
+    expect(await screen.findByRole('link', { name: 'Live' })).toHaveAttribute('aria-current', 'page');
+    unmount();
+    renderAt('/boards/overlay');
+    expect(screen.queryByRole('navigation', { name: 'Spectator pages' })).not.toBeInTheDocument();
+  });
+
   it('is absent while the switch is off, and on staff pages', async () => {
     vi.mocked(getPublicExperiments).mockResolvedValue({ on: [] });
     const { unmount } = renderAt('/events');
@@ -35,7 +44,8 @@ describe('PublicTabBar', () => {
     unmount();
     vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['phoneNav'] });
     renderAt('/admin/events');
-    await vi.waitFor(() => expect(getPublicExperiments).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('navigation', { name: 'Spectator pages' })).not.toBeInTheDocument();
+    // A staff page never even asks for the switch
+    expect(getPublicExperiments).toHaveBeenCalledTimes(1);
   });
 });

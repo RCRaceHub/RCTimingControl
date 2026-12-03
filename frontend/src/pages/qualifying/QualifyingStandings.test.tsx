@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QualifyingStandings } from './QualifyingStandings';
 
 vi.mock('@/lib/boardsApi', () => ({ getQualifyingBoard: vi.fn() }));
+vi.mock('@/lib/raceControlApi', () => ({ getPublicExperiments: vi.fn().mockResolvedValue({ on: [] }) }));
 vi.mock('@/lib/api', () => ({
   default: {},
   getAboutInfo: vi.fn().mockResolvedValue({ version: '1', buildTime: '', addresses: [] }),

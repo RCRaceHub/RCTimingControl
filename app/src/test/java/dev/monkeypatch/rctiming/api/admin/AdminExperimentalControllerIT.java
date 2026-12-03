@@ -41,8 +41,8 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
                 .containsExactly("nextHeatButton", "raceKeys", "quickFinish", "wrongHeatBulk", "marshalLaps",
                         "reportDialog", "walkInDrawer", "swapPopover", "pinnedWrongHeat", "startMeetingButton",
                         "plannerPrefill", "copyMeeting", "entryQuickAdd", "entryPaste", "entryInlineTransponder",
-                        "meetingChecklist", "dayWrapUp", "printPage", "backupDownload", "menuGroups", "phoneNav", "findMyName",
-                        "scheduleToday");
+                        "meetingChecklist", "dayWrapUp", "printPage", "backupDownload", "menuGroups", "phoneNav",
+                        "findMyName", "scheduleToday");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
                 .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false,
                         false, false, false, false, false, false, false, false, false, false, false);
@@ -51,14 +51,15 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
     @Test
     void anyoneCanSeeWhichSwitchesAreOnWithoutSigningIn() {
         String admin = loginAs(Set.of(Role.ADMIN));
-        assertThat(put(admin, Map.of("phoneNav", true, "findMyName", false)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(put(admin, Map.of("phoneNav", true, "findMyName", false, "raceKeys", true)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
         try {
             ResponseEntity<JsonNode> open = restTemplate.exchange("/api/v1/public/experimental", HttpMethod.GET,
                     HttpEntity.EMPTY, JsonNode.class);
             assertThat(open.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(open.getBody().get("on")).extracting(JsonNode::asString).containsExactly("phoneNav");
         } finally {
-            put(admin, Map.of("phoneNav", false));
+            put(admin, Map.of("phoneNav", false, "raceKeys", false));
         }
     }
 

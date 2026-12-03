@@ -11,6 +11,7 @@ import UnauthorizedPage from '@/pages/UnauthorizedPage';
 import { Toaster } from '@/components/ui/sonner';
 import { HelpProvider } from '@/context/HelpContext';
 import PageLoading from '@/components/PageLoading';
+import { PublicTabBar } from '@/components/PublicTabBar';
 import { useTimePrecision } from '@/hooks/useBoardSettings';
 import { setTimeInHundredths } from '@/lib/format';
 // The overlay sits over a live stream, so it loads with the app: a loading spinner would show on air
@@ -76,8 +77,6 @@ const ResultsBoard = lazy(() => import('@/pages/boards/ResultsBoard'));
 const LiveRaceBoard = lazy(() => import('@/pages/boards/LiveRaceBoard'));
 const LiveTopBoard = lazy(() => import('@/pages/boards/LiveTopBoard'));
 const BoardViewPage = lazy(() => import('@/pages/boards/BoardViewPage'));
-
-import { PublicTabBar } from '@/components/PublicTabBar';
 
 function RootLayout() {
   // Times are shown to hundredths or thousandths of a second as the club chooses. The page waits for the answer

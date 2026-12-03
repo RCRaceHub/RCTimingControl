@@ -1,10 +1,13 @@
 package dev.monkeypatch.rctiming.api.pub;
 
 import dev.monkeypatch.rctiming.api.pub.dto.PublicExperimentsDto;
+import dev.monkeypatch.rctiming.experimental.ExperimentalFeature;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Set;
 
 /**
  * Which experimental switches are on, for the spectator pages, which have no signed-in official to read them (the
@@ -15,16 +18,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/public/experimental")
 public class PublicExperimentsController {
 
+    /** The switches a spectator page reads. Staff-only switches are never listed, so a spectator learns nothing about them. */
+    private static final Set<String> PUBLIC_KEYS = Set.of("phoneNav", "findMyName", "scheduleToday");
+
     private final ExperimentalSettingsService settings;
 
     public PublicExperimentsController(ExperimentalSettingsService settings) {
         this.settings = settings;
     }
 
-    /** The keys switched on. {@code GET}; answers 200 with an empty list when none is. */
+    /** The spectator keys switched on. {@code GET}; answers 200 with an empty list when none is. */
     @GetMapping
     public PublicExperimentsDto on() {
         return new PublicExperimentsDto(settings.features().stream()
-                .filter(f -> settings.isOn(f.key())).map(f -> f.key()).toList());
+                .map(ExperimentalFeature::key).filter(PUBLIC_KEYS::contains).filter(settings::isOn).toList());
     }
 }
