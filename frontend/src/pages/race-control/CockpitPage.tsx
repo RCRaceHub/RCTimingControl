@@ -55,6 +55,8 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { NextHeatBanner } from './panels/NextHeatBanner';
 import { ReportDialog } from './dialogs/ReportDialog';
+import { WalkInDrawer } from './dialogs/WalkInDrawer';
+import { SwapTransponderDialog } from './dialogs/SwapTransponderDialog';
 import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
@@ -108,6 +110,10 @@ function CockpitView() {
   const quickFinish = useExperimentFlag('quickFinish');
   const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
   const reportDialog = useExperimentFlag('reportDialog');
+  const walkInDrawer = useExperimentFlag('walkInDrawer');
+  const swapPopover = useExperimentFlag('swapPopover');
+  const [walkInOpen, setWalkInOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const [reportEntryId, setReportEntryId] = useState<number | null>(null);
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);
@@ -175,7 +181,7 @@ function CockpitView() {
   }, [holdingResultsOf, holdSeconds, moveOnNow]);
 
   // Generating rounds and finishing races are race director commands; referees also see the cockpit
-  const { canRunEvent: canControlRace } = useRoles();
+  const { canRunEvent: canControlRace, isOfficial } = useRoles();
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [regenerateOpen, setRegenerateOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -893,6 +899,21 @@ function CockpitView() {
           </div>
         )}
 
+        {((canControlRace && walkInDrawer) || (isOfficial && swapPopover)) && (
+          <div className="flex gap-2 px-3 pb-3">
+            {canControlRace && walkInDrawer && (
+              <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setWalkInOpen(true)}>
+                Add walk-in
+              </Button>
+            )}
+            {isOfficial && swapPopover && (
+              <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setSwapOpen(true)}>
+                Swap transponder
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Skip-to button: shown when user selects a PENDING race different from the active race */}
         {selectedRace?.status === 'PENDING' &&
           activeRace &&
@@ -976,6 +997,12 @@ function CockpitView() {
           drivers={liveRows.map((r) => ({ entryId: r.entryId, driverName: r.driverName, carNumber: r.carNumber }))}
           defaultEntryId={reportEntryId ?? undefined}
         />
+      )}
+      {walkInDrawer && canControlRace && (
+        <WalkInDrawer eventId={eventId} open={walkInOpen} onOpenChange={setWalkInOpen} />
+      )}
+      {swapPopover && isOfficial && (
+        <SwapTransponderDialog eventId={eventId} open={swapOpen} onOpenChange={setSwapOpen} />
       )}
       {confirmDialog}
       {selectedRace && (

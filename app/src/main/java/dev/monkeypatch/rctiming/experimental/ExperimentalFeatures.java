@@ -31,7 +31,13 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("reportDialog", "One Report dialog",
                     "Referee and race control rows get one Report button: tap a reason, tap what happens (note only, "
                             + "5 s, 10 s, minus a lap or a custom time) and Record, with no typing. It replaces the "
-                            + "separate Incident and Penalty dialogs on the referee page."));
+                            + "separate Incident and Penalty dialogs on the referee page."),
+            new ExperimentalFeature("walkInDrawer", "Walk-in drawer",
+                    "The run order panel on race control gets an Add walk-in button that opens a side drawer: pick "
+                            + "the class, the driver and the heat without leaving the race."),
+            new ExperimentalFeature("swapPopover", "Transponder swap on the cockpit",
+                    "The run order panel on race control gets a Swap transponder button that opens the swap form in "
+                            + "a dialog, so a failed transponder is fixed without leaving the race."));
 
     private final List<ExperimentalFeature> features;
 
