@@ -1146,7 +1146,7 @@ POST /api/v1/admin/backups
 ```http
 GET /api/v1/admin/backups/{name}/download
 ```
-Experimental (switch `backupDownload`). **200 OK** — the backup file as an attachment. **404** while the switch is off or when `name` is not one of the listed backups. The download is recorded in the audit log as `BACKUP_DOWNLOADED`.
+Experimental (switch `backupDownload`). **200 OK** — the backup file as an attachment. **404** while the switch is off or when `name` is not one of the listed backups. The file is the whole database, so it is admin only and sent with `Cache-Control: no-store`; the request is recorded in the audit log as `BACKUP_DOWNLOADED`.
 
 ---
 

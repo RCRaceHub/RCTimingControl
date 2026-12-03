@@ -37,6 +37,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -94,34 +95,52 @@ class BackupIT extends AbstractIntegrationTest {
         BackupFile taken = restTemplate.exchange("/api/v1/admin/backups", HttpMethod.POST,
                 new HttpEntity<>(admin), BackupFile.class).getBody();
         String url = "/api/v1/admin/backups/" + taken.name() + "/download";
+        try {
+            setBackupDownload(admin, false);
+            assertThat(restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), byte[].class).getStatusCode())
+                    .isEqualTo(HttpStatus.NOT_FOUND);
 
-        setBackupDownload(admin, false);
-        assertThat(restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), byte[].class).getStatusCode())
-                .isEqualTo(HttpStatus.NOT_FOUND);
+            setBackupDownload(admin, true);
+            ResponseEntity<byte[]> file = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), byte[].class);
+            assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(file.getHeaders().getContentDisposition().getFilename()).isEqualTo(taken.name());
+            assertThat(file.getHeaders().getCacheControl()).contains("no-store");
+            assertThat(file.getBody()).hasSize((int) taken.sizeBytes());
+            assertThat(jdbc.queryForList("select * from audit_log where action = 'BACKUP_DOWNLOADED' and entity_id = ?",
+                    taken.name())).hasSize(1);
+        } finally {
+            setBackupDownload(admin, false);
+        }
+    }
 
-        setBackupDownload(admin, true);
-        ResponseEntity<byte[]> file = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(admin), byte[].class);
-        assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(file.getHeaders().getContentDisposition().getFilename()).isEqualTo(taken.name());
-        assertThat(file.getBody()).hasSize((int) taken.sizeBytes());
-        assertThat(jdbc.queryForList("select * from audit_log where action = 'BACKUP_DOWNLOADED' and entity_id = ?",
-                taken.name())).hasSize(1);
-
-        // Only a listed backup is served, never a path
-        assertThat(restTemplate.exchange("/api/v1/admin/backups/passwd/download", HttpMethod.GET,
-                new HttpEntity<>(admin), String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(restTemplate.exchange("/api/v1/admin/backups/..%2F..%2Fapplication.properties/download",
-                HttpMethod.GET, new HttpEntity<>(admin), String.class).getStatusCode().is2xxSuccessful()).isFalse();
-
-        // Race directors cannot download
-        assertThat(restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headersFor(Role.RACE_DIRECTOR)),
-                String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        setBackupDownload(admin, false);
+    @Test
+    void onlyAListedBackupIsServedAndOnlyToAnAdmin() {
+        HttpHeaders admin = adminHeaders();
+        BackupFile taken = restTemplate.exchange("/api/v1/admin/backups", HttpMethod.POST,
+                new HttpEntity<>(admin), BackupFile.class).getBody();
+        String url = "/api/v1/admin/backups/" + taken.name() + "/download";
+        try {
+            setBackupDownload(admin, true);
+            // A name that is not a listed backup finds nothing, whatever it looks like
+            for (String bad : new String[] {"passwd", "..", taken.name() + ".partial", "..%2F..%2Fapplication.properties"}) {
+                assertThat(restTemplate.exchange("/api/v1/admin/backups/" + bad + "/download", HttpMethod.GET,
+                        new HttpEntity<>(admin), String.class).getStatusCode()).as(bad)
+                        .isIn(HttpStatus.NOT_FOUND, HttpStatus.BAD_REQUEST);
+            }
+            for (Role role : new Role[] {Role.RACE_DIRECTOR, Role.REFEREE}) {
+                assertThat(restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headersFor(role)), String.class)
+                        .getStatusCode()).as(role.name()).isEqualTo(HttpStatus.FORBIDDEN);
+            }
+            assertThat(restTemplate.getForEntity(url, String.class).getStatusCode())
+                    .isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        } finally {
+            setBackupDownload(admin, false);
+        }
     }
 
     private void setBackupDownload(HttpHeaders admin, boolean on) {
         assertThat(restTemplate.exchange("/api/v1/admin/experimental", HttpMethod.PUT,
-                new HttpEntity<>(java.util.Map.of("enabled", java.util.Map.of("backupDownload", on)), admin),
+                new HttpEntity<>(Map.of("enabled", Map.of("backupDownload", on)), admin),
                 String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 

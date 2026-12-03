@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -107,13 +109,13 @@ public class BackupService {
      * The file of one listed backup, for a download. The name is looked up among the backups {@link #list()} returns,
      * never joined onto the folder, so a name with a path in it finds nothing.
      *
-     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if no backup has that name (the API answers 404)
+     * @throws EntityNotFoundException if no backup has that name (the API answers 404)
      * @throws BackupFailedException if a configured folder is missing
      */
     public Path fileOf(String name) {
         return list().stream().filter(b -> b.name().equals(name)).findFirst()
                 .map(b -> directory().resolve(b.name()))
-                .orElseThrow(() -> new dev.monkeypatch.rctiming.domain.EntityNotFoundException("No backup named " + name));
+                .orElseThrow(() -> new EntityNotFoundException("No backup named " + name));
     }
 
     /**

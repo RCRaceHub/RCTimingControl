@@ -194,69 +194,69 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
           groupedMenu.map(group => (
             <div key={group.title} className="space-y-1 pb-2">
               <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">{group.title}</p>
-              {group.title === 'Meeting' && printPage && (
-                <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />
-              )}
               {visibleTo(group.entries, isAdmin, canRunEvent)
                 .filter(entry => !entry.whenExperiments || hasExperiments)
                 .map(({ to, label, Icon }) => (
                   <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick}
                     badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined} />
                 ))}
+              {group.title === 'Meeting' && printPage && (
+                <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />
+              )}
             </div>
           ))
         ) : (
           <>
-        <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Events &amp; Competitions
-        </p>
-        {visibleTo(eventsGroup, isAdmin).map(({ to, label, Icon }) => (
-          <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
-        ))}
-        <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
+            <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Events &amp; Competitions
+            </p>
+            {visibleTo(eventsGroup, isAdmin).map(({ to, label, Icon }) => (
+              <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
+            ))}
+            <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
 
-        <div className="pt-4">
-          <Separator />
-        </div>
+            <div className="pt-4">
+              <Separator />
+            </div>
 
-        <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Operations
-        </p>
-        {visibleTo(operationsGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
-          <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
-        ))}
-        {printPage && <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />}
-        {isAdmin &&
-          adminOnlyOperations
-            // Always listed: a standalone club opens the page to see how to connect
-            .filter(entry => !entry.whenExperiments || hasExperiments)
-            .map(({ to, label, Icon }) => (
+            <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Operations
+            </p>
+            {visibleTo(operationsGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
+              <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
+            ))}
+            {printPage && <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />}
+            {isAdmin &&
+              adminOnlyOperations
+                // Always listed: a standalone club opens the page to see how to connect
+                .filter(entry => !entry.whenExperiments || hasExperiments)
+                .map(({ to, label, Icon }) => (
+                  <NavItem
+                    key={to}
+                    to={to}
+                    label={label}
+                    Icon={Icon}
+                    onClick={onNavClick}
+                    badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined}
+                  />
+                ))}
+
+            <div className="pt-4">
+              <Separator />
+            </div>
+
+            <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Configuration
+            </p>
+            {visibleTo(configGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
               <NavItem
                 key={to}
                 to={to}
                 label={label}
                 Icon={Icon}
                 onClick={onNavClick}
-                badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined}
               />
             ))}
-
-        <div className="pt-4">
-          <Separator />
-        </div>
-
-        <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          Configuration
-        </p>
-        {visibleTo(configGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
-          <NavItem
-            key={to}
-            to={to}
-            label={label}
-            Icon={Icon}
-            onClick={onNavClick}
-          />
-        ))}
           </>
         )}
       </nav>

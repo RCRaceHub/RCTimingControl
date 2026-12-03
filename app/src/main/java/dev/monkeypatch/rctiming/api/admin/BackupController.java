@@ -4,13 +4,13 @@ import dev.monkeypatch.rctiming.api.admin.dto.BackupsDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.backup.BackupFile;
+import dev.monkeypatch.rctiming.backup.BackupDownloadService;
 import dev.monkeypatch.rctiming.backup.BackupService;
-import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,12 +36,12 @@ public class BackupController {
 
     private final BackupService backupService;
     private final AuditService audit;
-    private final ExperimentalSettingsService experiments;
+    private final BackupDownloadService downloads;
 
-    public BackupController(BackupService backupService, AuditService audit, ExperimentalSettingsService experiments) {
+    public BackupController(BackupService backupService, AuditService audit, BackupDownloadService downloads) {
         this.backupService = backupService;
         this.audit = audit;
-        this.experiments = experiments;
+        this.downloads = downloads;
     }
 
     /** The backups on disk and where they are kept. {@code GET}; read only. */
@@ -67,20 +67,16 @@ public class BackupController {
     }
 
     /**
-     * Downloads one backup as a file, to keep a copy off the laptop (experimental switch {@code backupDownload}; 404
-     * while it is off). The database holds drivers' names, so who took the copy is recorded in the audit log, like a
-     * backup taken by hand. {@code GET}; answers 404 for a name that is not a listed backup.
+     * Downloads one backup as a file, to keep a copy off the laptop (experimental switch {@code backupDownload}). The
+     * file is a full copy of the database, password hashes and RaceHub key included, so it is admin only, audited and
+     * never cached. {@code GET}; answers 404 while the switch is off or for a name that is not a listed backup.
      */
     @GetMapping("/{name}/download")
     public ResponseEntity<Resource> download(@PathVariable String name) {
-        if (!experiments.isOn("backupDownload")) {
-            throw new EntityNotFoundException("Backup download is not switched on");
-        }
-        Resource file = new FileSystemResource(backupService.fileOf(name));
-        audit.entry(CurrentOfficial.actor(), "BACKUP_DOWNLOADED").entity("backup", name)
-                .summary("Downloaded the backup " + name).recordStandalone();
+        Resource file = new FileSystemResource(downloads.download(name));
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name).build().toString())
                 .body(file);
     }
