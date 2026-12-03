@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanService;
 import dev.monkeypatch.rctiming.domain.dayplan.DayPlanView;
 import dev.monkeypatch.rctiming.domain.dayplan.HeatOrdering;
+import dev.monkeypatch.rctiming.domain.dayplan.SpanRounds;
 import dev.monkeypatch.rctiming.domain.dayplan.SpanType;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
@@ -539,7 +540,20 @@ public class PlannedRoundGenerator {
         }
         out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
-                group.group().getRounds(), heats));
+                SpanRounds.of(type == RoundType.QUALIFIER ? SpanType.QUALIFYING : SpanType.SEEDED_PRACTICE,
+                        group.group().getRounds(), classes.stream().map(this::formatOf).toList()), heats));
+    }
+
+    /** The class's effective format, or null when it has none or its override does not fit. */
+    private RaceFormatConfig formatOf(EventClass eventClass) {
+        if (eventClass.getConfigSnapshot() == null) {
+            return null;
+        }
+        try {
+            return raceFormatService.getEffectiveConfig(eventClass);
+        } catch (IllegalStateException e) {
+            return null;
+        }
     }
 
     /** The group's own rules decide the start; a group with none uses its first class's old format. */

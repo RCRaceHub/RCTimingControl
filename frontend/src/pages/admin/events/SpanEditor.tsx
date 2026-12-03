@@ -64,6 +64,19 @@ interface Props {
 }
 
 /**
+ * True when a qualifying span's rounds come from each ticked class's own format (its Qualifying Heats), so the group
+ * has no Rounds box of its own. False when there are no classes yet or a class's format has no qualifying heats
+ * (Timed, Shikabane), where the group's Rounds is still used.
+ */
+function qualifyingRoundsFromFormats(type: string, classIds: number[], formats: Record<number, RaceFormatConfig>): boolean {
+  if (type !== 'QUALIFYING' || classIds.length === 0) return false;
+  return classIds.every(id => {
+    const f = formats[id] as { qualifyingHeats?: number } | undefined;
+    return (f?.qualifyingHeats ?? 0) >= 1;
+  });
+}
+
+/**
  * Everything one span of the day plan can be set to: its window, how its heats are ordered, what happens when it ends,
  * the practice heat length and start, and its class groups. Shown when a block on the timeline is opened (#873).
  * It edits the plan held by the page and saves nothing itself.
@@ -223,12 +236,14 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                   <Input id={`group-name-${spanIndex}-${groupIndex}`} className="w-40" value={group.name}
                     disabled={readOnly} onChange={e => changeGroup(groupIndex, { name: e.target.value })} />
                 </div>
+                {!qualifyingRoundsFromFormats(span.type, group.eventClassIds, classFormats) && (
                 <div className="space-y-1">
                   <Label htmlFor={`group-rounds-${spanIndex}-${groupIndex}`} className="text-xs">Rounds</Label>
                   <Input id={`group-rounds-${spanIndex}-${groupIndex}`} type="number" min={1} max={10} className="w-20"
                     value={group.rounds} disabled={readOnly}
                     onChange={e => changeGroup(groupIndex, { rounds: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
                 </div>
+                )}
                 {!readOnly && (
                   <Button size="sm" variant="ghost" className="ml-auto"
                     onClick={() => onChange({ groups: span.groups.filter((_, i) => i !== groupIndex) })}>

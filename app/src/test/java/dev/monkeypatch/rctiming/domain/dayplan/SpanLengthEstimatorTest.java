@@ -110,6 +110,27 @@ class SpanLengthEstimatorTest {
     }
 
     @Test
+    void qualifyingRoundsComeFromEachClassFormatNotTheGroupsRoundsBox() {
+        // The group says 1 round, but each class's format asks for its own qualifying heats: 3 and 4
+        PointsFinalsConfig fourHeats = new PointsFinalsConfig(4, 3, 8, 5, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 3, 2);
+        Estimate e = SpanLengthEstimator.estimate(SpanType.QUALIFYING, 0, null, 2,
+                List.of(group(1, false, new ClassLoad(1L, 6, bumpUp(6)), new ClassLoad(2L, 6, fourHeats))));
+
+        assertThat(e.lines()).extracting(SpanLengthEstimator.Line::races).containsExactly(3, 4);
+    }
+
+    @Test
+    void aMixedQualifyingGroupRunsTheMostRoundsAnyClassAsksFor() {
+        PointsFinalsConfig fourHeats = new PointsFinalsConfig(4, 3, 8, 5, StartType.STAGGER, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 2, 5, 0, false, false, 0, 0, false, 3, 2);
+        Estimate e = SpanLengthEstimator.estimate(SpanType.QUALIFYING, 0, null, 2,
+                List.of(group(1, true, new ClassLoad(1L, 3, bumpUp(6)), new ClassLoad(2L, 3, fourHeats))));
+
+        assertThat(e.lines()).singleElement().satisfies(line -> assertThat(line.races()).isEqualTo(4));
+    }
+
+    @Test
     void freePracticeAndBreaksAreNotMeasured() {
         List<GroupInput> groups = List.of(group(1, false, new ClassLoad(1L, 10, bumpUp(6))));
 
