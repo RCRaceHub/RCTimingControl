@@ -73,6 +73,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/about", "/api/v1/about/ca.crt",
                                 "/api/v1/privacy-notice").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/boards/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/experimental").permitAll()
                         // Club logos and TTS clips are public content served from local disk —
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()

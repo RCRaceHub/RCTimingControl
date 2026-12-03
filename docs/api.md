@@ -1129,6 +1129,15 @@ GET /boards/ticker?eventId={id}
 
 ---
 
+## Public — Experimental switches
+
+```http
+GET /api/v1/public/experimental
+```
+No sign-in. **200 OK** — `{ "on": ["phoneNav"] }`, the keys of the experimental switches that are on and nothing else, so spectator pages can gate on them.
+
+---
+
 ## Admin — Backups
 
 `ADMIN` only. The app also backs up by itself when an event is marked `COMPLETED` and every night (see `docs/development.md` → Backups).

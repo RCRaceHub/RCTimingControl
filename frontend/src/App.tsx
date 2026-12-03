@@ -11,6 +11,7 @@ import UnauthorizedPage from '@/pages/UnauthorizedPage';
 import { Toaster } from '@/components/ui/sonner';
 import { HelpProvider } from '@/context/HelpContext';
 import PageLoading from '@/components/PageLoading';
+import { PublicTabBar } from '@/components/PublicTabBar';
 import { useTimePrecision } from '@/hooks/useBoardSettings';
 import { setTimeInHundredths } from '@/lib/format';
 // The overlay sits over a live stream, so it loads with the app: a loading spinner would show on air
@@ -94,6 +95,7 @@ function RootLayout() {
           <Suspense key={String(firstChoice)} fallback={<PageLoading />}>
             <Outlet />
           </Suspense>
+          <PublicTabBar />
         </SetupGuard>
       </HelpProvider>
       <Toaster />

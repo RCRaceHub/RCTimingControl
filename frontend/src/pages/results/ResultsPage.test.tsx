@@ -11,6 +11,7 @@ vi.mock('@/lib/boardsApi', () => ({
 }));
 vi.mock('@/lib/raceControlApi', () => ({
   getEventSchedule: vi.fn(),
+  getPublicExperiments: vi.fn().mockResolvedValue({ on: [] }),
   getPublicChampionshipInfo: vi.fn().mockResolvedValue({ name: 'Club Series', classes: [], splits: [] }),
   getPublicChampionshipStandings: vi.fn().mockResolvedValue([]),
 }));

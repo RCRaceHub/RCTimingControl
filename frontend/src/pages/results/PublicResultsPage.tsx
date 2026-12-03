@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { useMyName } from '@/hooks/useMyName';
+import { cn } from '@/lib/utils';
 import { useParams } from 'react-router-dom';
 import { usePublicResultSnapshot } from '@/hooks/race-control/usePublicResultSnapshot';
 import type { PositionAtLap } from '@/lib/raceControlApi';
@@ -48,6 +50,7 @@ function LapTimesPanel({ entryId, lapHistory }: { entryId: number; lapHistory: P
 export default function PublicResultsPage() {
   const { raceId: raceIdStr } = useParams<{ raceId: string }>();
   const raceId = raceIdStr ? Number(raceIdStr) : null;
+  const { matches } = useMyName();
 
   const { data, isLoading, error } = usePublicResultSnapshot(raceId);
 
@@ -128,7 +131,7 @@ export default function PublicResultsPage() {
           {data.positions.map((row) => (
             <React.Fragment key={row.entryId}>
               <tr
-                className={`border-b border-border/50 cursor-pointer select-none hover:bg-muted/30 ${row.position === 1 ? 'text-primary font-bold' : ''}`}
+                className={cn('border-b border-border/50 cursor-pointer select-none hover:bg-muted/30', row.position === 1 && 'text-primary font-bold', matches(row.driverName) && 'bg-primary/15 font-semibold')}
                 style={{ minHeight: '44px' }}
                 onClick={() => setExpandedEntryId(expandedEntryId === row.entryId ? null : row.entryId)}
               >

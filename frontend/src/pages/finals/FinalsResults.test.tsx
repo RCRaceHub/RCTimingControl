@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { FinalsResults } from './FinalsResults';
 
 vi.mock('@/lib/boardsApi', () => ({ getFinalsBoard: vi.fn() }));
+vi.mock('@/lib/raceControlApi', () => ({ getPublicExperiments: vi.fn().mockResolvedValue({ on: [] }) }));
 vi.mock('@/lib/api', () => ({
   default: {},
   getAboutInfo: vi.fn().mockResolvedValue({ version: '1', buildTime: '', addresses: [] }),
