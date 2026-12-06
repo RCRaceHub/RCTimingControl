@@ -1,3 +1,6 @@
+# The published image is not public yet, so pulling it needs a GHCR login with read:packages.
+# Until it is, the docs use docker-compose.club.yml, which builds the same app from the repository.
+#
 # The club's own timing server from the published image: the app and the announcer voices, on a
 # laptop or a small server on the club network, with no copy of the repository and no build.
 # It suits a Docker manager such as Portainer or Dockhand too: paste this file in as a stack and set
@@ -6,7 +9,7 @@
 #   docker compose -f docker-compose.club-image.yml up -d
 #
 # with CLUB_ADDRESS (this machine's address on the club network) set in a .env file beside this one.
-# Then open http://localhost:8080 on that machine and follow the setup wizard. See docs/docker.md.
+# Then open http://localhost:8080 on that machine and follow the setup wizard.
 #
 # RCTC_VERSION picks the release: `latest` (the default) is the newest stable release (1.0 onwards),
 # `edge` the newest release including pre-releases, or pin a version such as 0.2.0-alpha.3 so the
