@@ -100,7 +100,7 @@ class QualifyingStandingsServiceTest {
                 2L, new QualifyingStandingsService.CountingRounds(List.of(1, 1, 4), 900_000, 18, 300_000),
                 3L, new QualifyingStandingsService.CountingRounds(List.of(1, 2, 3), 900_000, 19, 300_000),
                 4L, new QualifyingStandingsService.CountingRounds(List.of(1, 2, 3), 900_000, 20, 300_000));
-        List<QualifyingStandingsService.QualifyingResult> results = new java.util.ArrayList<>();
+        List<QualifyingStandingsService.QualifyingResult> results = new ArrayList<>();
         for (long id = 1; id <= 4; id++) {
             results.add(new QualifyingStandingsService.QualifyingResult(id, 20_000, 50, 6));
         }

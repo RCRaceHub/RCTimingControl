@@ -286,7 +286,7 @@ public class QualifyingStandingsService {
      *
      * <p>{@code rules} can change three things: each car gets its own place even on an exact tie, a driver with no
      * laps (or missing from the round) scores the class's entries plus one, and a tie on points follows the BRCA
-     * tie-break (see {@link #brcaOrder}).
+     * tie-break (see {@link #brcaOrder}), or the Reedy most-1sts order (see {@link #firstsOrder}); BRCA wins when both are set.
      */
     private List<QualifyingResult> roundByRound(Long eventClassId, RoundRules rules, Map<Long, Integer> lostBest) {
         return roundByRound(eventClassId, rules, lostBest, null, null);
@@ -558,8 +558,9 @@ public class QualifyingStandingsService {
     private static final long MAX_ROUND_TIME_MS = 24L * 60 * 60 * 1000;
 
     /**
-     * What the BRCA tie-break reads of a driver's counting rounds: their points, best first, and their times added
-     * together (the laps are already in the driver's result).
+     * What the tie-breaks read of a driver's counting rounds: their points, best first, and their times added
+     * together (the laps are already in the driver's result), and the laps and time of the fastest counting round
+     * (most laps, then least time) that the Reedy order uses.
      */
     record CountingRounds(List<Integer> pointsBestFirst, long totalTimeMs, int fastestRoundLaps,
                           long fastestRoundTimeMs) {
