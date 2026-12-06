@@ -96,7 +96,8 @@ public record BumpUpConfig(
                         int finalsRoundsCounted, int maxCarsPerHeat) {
         this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
-                finalsRoundsCounted, false, false, 0, 0, false, false, false, false, null, new Pacing(maxCarsPerHeat, null, null));
+                finalsRoundsCounted, false, false, 0, 0, false, false, false, false, null,
+                new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config with its own pacing and no scoring options. */

@@ -12,6 +12,7 @@ import type { ChampionshipScoringConfig, RaceScoringConfig, ScoringConfig } from
 export const NEW_RACE_CONFIG: RaceScoringConfig = {
   type: 'CLASSIC', bestHeatsCount: 0, splitTiedPlaces: false, maxRaceWindowSeconds: 0, finalLegs: 1, legsCounted: 0,
   carsPerFinal: 0, fillTopFirst: false, winnerScoresZeroInQualifying: false, winnerScoresZeroInLegs: false,
+  lastLegBreaksTies: false,
 };
 
 export const NEW_CHAMPIONSHIP_CONFIG: ChampionshipScoringConfig = {

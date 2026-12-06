@@ -167,7 +167,7 @@ a driver who won both leg 1 and leg 2 is taken off leg 3's grid, and scores the 
 the number of drivers, as for any leg a driver did not run). It only acts while leg 3 has not been called, and a leg
 with no stored result (abandoned) never triggers it. The change is written to the audit log as `A_FINAL_LEG_SIT_OUT`.
 
-**A tie on leg points goes to the last leg** (Reedy open) is a fourth switch on the same formats and systems, off unless a
+**A tie on leg points goes to the last leg** (Reedy open) is another switch on the same formats and systems, off unless a
 system turns it on (the built-in *Reedy open* system does). With it on, two drivers level on the points of their counting
 legs are ordered by their place in the last leg run, so the better finisher in the second A main wins ("the higher
 finishing position in the second main determining the tie breaker"). The countback described above applies only if they
