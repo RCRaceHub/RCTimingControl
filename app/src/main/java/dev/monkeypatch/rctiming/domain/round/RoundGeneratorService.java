@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -231,7 +232,8 @@ public class RoundGeneratorService {
     /** Whether the class's format rotates its qualifying heats; a format that can't be read is taken as not. */
     private boolean rotatesHeats(EventClass ec) {
         try {
-            return raceFormatService.getEffectiveConfig(ec).rotateHeats();
+            RaceFormatConfig format = raceFormatService.getEffectiveConfig(ec);
+            return format != null && format.rotateHeats();
         } catch (IllegalStateException e) {
             return false;
         }
