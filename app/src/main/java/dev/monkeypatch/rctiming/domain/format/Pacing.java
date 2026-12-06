@@ -23,13 +23,16 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param rotateHeats          true when each qualifying round reshuffles the drivers so everyone meets as many
  *                             different rivals as possible (Reedy rotating grid, #953); false (the default, and what a
  *                             config saved without it reads) repeats the same heats every round
+ * @param firstsTieBreak       true when round-by-round qualifying breaks a tie on points by the most 1st places,
+ *                             then 2nds and so on, then the fastest counting round's laps and time (Reedy heats,
+ *                             #954); false keeps the laps-then-quickest-lap tie-break (or BRCA's, where set)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds,
-                     boolean rotateHeats) {
+                     boolean rotateHeats, boolean firstsTieBreak) {
 
     /** The pacing of a config that sets none: the default heat size and gap. */
-    public static final Pacing DEFAULTS = new Pacing(0, null, null, false);
+    public static final Pacing DEFAULTS = new Pacing(0, null, null, false, false);
 
     /** Reads a missing or out-of-range value as its default, so a saved config always has a usable pacing. */
     public Pacing {
@@ -38,9 +41,9 @@ public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer f
         finalsGapSeconds = clampGap(finalsGapSeconds);
     }
 
-    /** A pacing without rotation, which is every format that existed before #953. */
+    /** A pacing without rotation or the firsts tie-break, which is every format that existed before #953. */
     public Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds) {
-        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, false);
+        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, false, false);
     }
 
     /** A gap as saved: null reads as the default, and anything else is kept between 0 and the maximum. */

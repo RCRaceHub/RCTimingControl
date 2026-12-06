@@ -50,6 +50,11 @@ public sealed interface RaceFormatConfig
         return pacing().rotateHeats();
     }
 
+    /** Whether a tie on qualifying points goes to the most 1sts, 2nds and so on (#954); see {@link Pacing}. */
+    default boolean firstsTieBreak() {
+        return pacing().firstsTieBreak();
+    }
+
     /** The pause between races in qualifying and practice, in seconds. */
     default int qualifyingGapSeconds() {
         return pacing().qualifyingGapSeconds();
