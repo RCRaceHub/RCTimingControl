@@ -6,33 +6,11 @@ Docker runs the same app on Windows, macOS and Linux. It's the quickest way to t
 
 - **Windows or macOS:** [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and running.
 - **Linux:** Docker Engine with the Compose plugin (`docker compose version` should print a version).
-- For the published demo, nothing else: Docker downloads the app. To build the app yourself, or to run the club's server, a copy of this repository: `git clone https://github.com/RCRaceHub/RCTimingControl.git`, or **Code → Download ZIP** on GitHub, unzipped.
+- A copy of this repository: `git clone https://github.com/RCRaceHub/RCTimingControl.git`, or **Code → Download ZIP** on GitHub, unzipped.
 
-## Try the demo without building it
-
-Each release is published as a ready-built image for Intel and ARM machines (including Apple Silicon Macs and a Raspberry Pi 4 or 5 with a 64-bit system). Download the demo's compose file into an empty folder and start it:
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/RCRaceHub/RCTimingControl/main/docker-compose.demo-image.yml
-docker compose -f docker-compose.demo-image.yml up
-```
-
-In Windows PowerShell, type `curl.exe` in place of `curl`. Or open the file on GitHub, choose **Download raw file**, and run the second command in the folder you saved it to.
-
-This starts the same demo as below: the demo club, a simulated decoder and the announcer voice. Sign in at **[http://localhost:8080](http://localhost:8080)** as `admin@example.com` / **`trial123`**. Everything in the next section, from [Starting again from scratch](#starting-again-from-scratch) to [Voice announcements](#voice-announcements), works the same with `docker-compose.demo-image.yml` in place of `docker-compose.demo.yml`, and without `--build`.
-
-By default it runs the newest release, pre-releases included (`edge`). To run the newest stable release (from 1.0, the same releases the installers call stable), or a particular version, set `RCTC_VERSION`:
-
-```bash
-RCTC_VERSION=latest docker compose -f docker-compose.demo-image.yml up
-RCTC_VERSION=0.2.0-alpha.3 docker compose -f docker-compose.demo-image.yml up
-```
-
-In Windows PowerShell, run `$env:RCTC_VERSION="latest"` first, and in Command Prompt `set RCTC_VERSION=latest`. To move to a newer release, run `docker compose -f docker-compose.demo-image.yml pull` before `up`. The demo data is loaded only into a new database, so if the newer version won't start with the old data, run `docker compose -f docker-compose.demo-image.yml down -v` and start again.
+The first start builds the app inside Docker, which takes several minutes. Later starts reuse the build.
 
 ## Try the demo
-
-This builds the app from a copy of the repository, so it runs the code you have, including changes not yet released. The first start builds the app inside Docker, which takes several minutes. Later starts reuse the build.
 
 In a terminal, in the repository folder, run:
 
@@ -127,21 +105,6 @@ Open **http://localhost:8080** on that machine and follow the setup wizard to cr
 
 To use port 80, so devices can open `http://192.168.1.50/` with no port, add `HOST_PORT=80` to `.env` and give the address as a full URL: `CLUB_ADDRESS=http://192.168.1.50/`.
 
-### From the published image, without the repository
-
-`docker-compose.club-image.yml` runs the same server from the ready-built image, so the machine needs no copy of the repository and nothing is built on it. It also suits a Docker manager such as Portainer or Dockhand: add the file's contents as a stack and set the variables in the manager instead of a `.env` file.
-
-For a new server, download it into a folder of its own, create the same `.env` file beside it, and start it. To move a server already running from `docker-compose.club.yml`, download it into that repository folder instead, so it keeps the data (see below).
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/RCRaceHub/RCTimingControl/main/docker-compose.club-image.yml
-docker compose -f docker-compose.club-image.yml up -d
-```
-
-`RCTC_VERSION` in `.env` picks the release. `latest` (the default) is the newest stable release, from 1.0 onwards, the same releases the installers call stable. `edge` is the newest release including pre-releases, and a version such as `RCTC_VERSION=0.2.0-alpha.3` pins the server to that release, so it changes only when you change the setting. Until 1.0 is out, set `edge` or a version, because `latest` has nothing to point at yet.
-
-Everything below works the same with `docker-compose.club-image.yml` in place of `docker-compose.club.yml`, except upgrading: see [Upgrading](#upgrading). The data lives in a volume named after the folder (or the stack's name in a Docker manager), so a server already running from `docker-compose.club.yml` keeps its data only if the new file is started from the same folder. Started from another folder, it gets an empty volume and opens the setup wizard: your data is still in the old volume, so stop the new one and start it from the repository folder. Stop the old one first with `docker compose -f docker-compose.club.yml down` (without `-v`), and take a backup under **Admin → Backups**. Pick a release at least as new as the code you built: an older release won't recognise a database a newer build has already changed.
-
 ### Secure connection (HTTPS)
 
 The secure connection described in [installing.md](installing.md#secure-connection-https) works in Docker too, but the compose files publish only port 8080. In `docker-compose.club.yml`, add `RCTIMING_HTTPS_ENABLED: "true"` to `environment:` and `- "8443:8443"` to `ports:`, then run `docker compose -f docker-compose.club.yml up -d`. Set `CLUB_ADDRESS` to the machine's real address or name, because the certificate can only cover names the app can see (inside a container it can't see the machine's own). The certificates are kept in the `club_data` volume, so they survive upgrades.
@@ -162,15 +125,6 @@ docker compose -f docker-compose.club.yml up -d --build
 ```
 
 The data stays in the volume. Take a backup under **Admin → Backups** first.
-
-From the published image, take the backup, set `RCTC_VERSION` to the new version if you pinned one, then pull and restart:
-
-```bash
-docker compose -f docker-compose.club-image.yml pull
-docker compose -f docker-compose.club-image.yml up -d
-```
-
-A Docker manager does the same with its pull or redeploy button, or its automatic update check.
 
 ### Restoring a backup, or a lost admin password
 

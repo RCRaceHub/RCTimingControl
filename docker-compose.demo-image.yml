@@ -1,9 +1,12 @@
+# The published image is not public yet, so pulling it needs a GHCR login with read:packages.
+# Until it is, the docs use docker-compose.demo.yml, which builds the same app from the repository.
+#
 # Try RC Timing Control with the Wyvern RC Club demo data and a simulated decoder sending live laps,
 # from the published image: no copy of the repository and no build needed. Download this one file, then
 #
 #   docker compose -f docker-compose.demo-image.yml up
 #
-# Then open http://localhost:8080 and sign in as admin@example.com / trial123. See docs/docker.md.
+# Then open http://localhost:8080 and sign in as admin@example.com / trial123.
 # `docker compose -f docker-compose.demo-image.yml down -v` removes the demo and its data.
 #
 # RCTC_VERSION picks the release: `edge` (the default) is the newest release, pre-releases included,

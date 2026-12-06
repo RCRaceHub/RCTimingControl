@@ -21,11 +21,10 @@ The club's server can also run in Docker on a laptop or a small server on the cl
 To explore the app with a demo club and a simulated decoder sending live laps, the quickest way on any system is Docker:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/RCRaceHub/RCTimingControl/main/docker-compose.demo-image.yml
-docker compose -f docker-compose.demo-image.yml up
+git clone https://github.com/RCRaceHub/RCTimingControl.git
+cd RCTimingControl
+docker compose -f docker-compose.demo.yml up --build
 ```
-
-That runs the newest published release. To build it from the repository instead, run `docker compose -f docker-compose.demo.yml up --build` in a clone.
 
 Then open **http://localhost:8080** and sign in as `admin@example.com` / `trial123`. See [docs/docker.md](docs/docker.md), and [docs/trial-quickstart.md](docs/trial-quickstart.md#things-to-try) for what to try. The trial guide also covers the demo on an installed copy. When you are ready to set up your own club, the [user manual](docs/user-manual.md) takes you from install to race day.
 
@@ -41,7 +40,7 @@ Then open **http://localhost:8080** and sign in as `admin@example.com` / `trial1
 | `decoder-protocol/` | Shared AMB/MyLaps decoder protocol parsing (RC-4 text) — used by `app/` and `decoder-simulator/` |
 | `mapstruct-jooq/` | Compile-time plugin that lets MapStruct map jOOQ records to entities ([docs/development.md](docs/development.md)) |
 | `docker-compose.yml` | Piper (TTS), optional, for announcer voices in development. The database is a SQLite file and club logos and TTS clips are stored on local disk, so nothing else needs Docker. |
-| `docker/`, `docker-compose.demo.yml`, `docker-compose.demo-image.yml`, `docker-compose.club.yml`, `docker-compose.club-image.yml` | The app's Docker image, the demo with a simulated decoder, and the club's own server with announcer voices, each built locally or from the published image ([docs/docker.md](docs/docker.md)) |
+| `docker/`, `docker-compose.demo.yml`, `docker-compose.club.yml` | The app's Docker image, the demo with a simulated decoder, and the club's own server with announcer voices ([docs/docker.md](docs/docker.md)) |
 
 ### Quick start (dev)
 
