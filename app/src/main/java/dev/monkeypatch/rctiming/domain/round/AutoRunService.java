@@ -2,7 +2,6 @@ package dev.monkeypatch.rctiming.domain.round;
 
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.event.Event;
@@ -18,6 +17,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
@@ -189,8 +189,8 @@ public class AutoRunService {
         this.liveTimingHub = liveTimingHub;
         this.transactions = transactions;
         this.audit = audit;
-        this.experiments = experiments;
         this.spanHandover = spanHandover;
+        this.experiments = experiments;
         this.clock = clock;
     }
 
@@ -299,7 +299,8 @@ public class AutoRunService {
     /**
      * A race of an armed event finished: the next tick plans what follows. A race started by hand switches auto
      * run on for its event when the event asks for that and an official has not stopped it, so the races carry
-     * on without anyone pressing Go.
+     * on without anyone pressing Go. While the {@code autoRunAsk} experimental switch is on it never does; race
+     * control offers the choice instead.
      */
     @EventListener
     public void onRaceStatusChanged(RaceStatusChangedEvent event) {

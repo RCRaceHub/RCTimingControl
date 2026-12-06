@@ -876,8 +876,14 @@ function CockpitView() {
           </div>
         </div>
         <DayProgressBanner eventId={eventId} autoRunning={autoRunArmed} canControl={canControlRace} />
-        {sections.isShown('autoRun') && <AutoRunPanel autoRun={autoRun} canControl={canControlRace} showChip={autoRunAsk}
-                      offerRun={autoRunAsk && !autoRunArmed && activeRace?.status === 'RUNNING'} />}
+        {sections.isShown('autoRun') && (
+          <AutoRunPanel
+            autoRun={autoRun}
+            canControl={canControlRace}
+            showChip={autoRunAsk}
+            offerRun={autoRunAsk && !autoRunArmed && activeRace?.status === 'RUNNING'}
+          />
+        )}
         {isLoading ? (
           <div className="p-4 space-y-2">
             {[...Array(6)].map((_, i) => (
