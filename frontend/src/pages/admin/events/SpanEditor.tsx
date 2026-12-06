@@ -64,12 +64,14 @@ interface Props {
 }
 
 /**
- * True when a qualifying span's rounds come from the ticked classes' own formats (their Qualifying Heats), so the group
- * has no Rounds box of its own. Classes racing apart need every format to give heats; classes racing together take
- * the most any of them asks for, so one is enough. False when there are no classes yet, or the formats have none
- * (Timed, Shikabane), where the group's Rounds is still used.
+ * True when a span's rounds come from the classes' formats, so the group has no Rounds box of its own. A finals span
+ * always does: its finals, and any rounds of them, come from each class's format. A qualifying span does when the
+ * ticked classes' formats give Qualifying Heats: classes racing apart need every format to give heats, classes racing
+ * together take the most any of them asks for, so one is enough. Otherwise (practice, a one-off race, no classes yet,
+ * or Timed and Shikabane formats) the group's Rounds is still used.
  */
-function qualifyingRoundsFromFormats(type: string, group: DayPlanGroupDto, formats: Record<number, RaceFormatConfig>): boolean {
+function roundsFromFormats(type: string, group: DayPlanGroupDto, formats: Record<number, RaceFormatConfig>): boolean {
+  if (type === 'FINALS') return true;
   if (type !== 'QUALIFYING' || group.eventClassIds.length === 0) return false;
   const hasHeats = (id: number) => 'qualifyingHeats' in (formats[id] ?? {}) && (formats[id] as { qualifyingHeats: number }).qualifyingHeats >= 1;
   return group.mixClasses ? group.eventClassIds.some(hasHeats) : group.eventClassIds.every(hasHeats);
@@ -235,7 +237,7 @@ export function SpanEditor({ span, spanIndex, spanCount, eventClasses, readOnly,
                   <Input id={`group-name-${spanIndex}-${groupIndex}`} className="w-40" value={group.name}
                     disabled={readOnly} onChange={e => changeGroup(groupIndex, { name: e.target.value })} />
                 </div>
-                {!qualifyingRoundsFromFormats(span.type, group, classFormats) && (
+                {!roundsFromFormats(span.type, group, classFormats) && (
                   <div className="space-y-1">
                     <Label htmlFor={`group-rounds-${spanIndex}-${groupIndex}`} className="text-xs">Rounds</Label>
                     <Input id={`group-rounds-${spanIndex}-${groupIndex}`} type="number" min={1} max={10} className="w-20"
