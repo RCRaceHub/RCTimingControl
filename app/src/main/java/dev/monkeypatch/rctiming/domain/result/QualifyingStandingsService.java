@@ -230,9 +230,11 @@ public class QualifyingStandingsService {
      * How a round by round class is scored: {@code bestRounds} is the number of rounds that count (0 for all of
      * them), {@code splitTiedPlaces} gives each car its own place in a round even on identical laps and time, and
      * {@code brca} applies the BRCA rules (flat points for a driver with no laps, and its tie-break) and
-     * {@code winnerScoresZero} gives the round's top place 0 points instead of 1 (ROAR, EFRA and BRCA Qual-Points).
+     * {@code winnerScoresZero} gives the round's top place 0 points instead of 1 (ROAR, EFRA and BRCA Qual-Points), and
+     * {@code firstsTieBreak} breaks a tie on points by the most 1sts, then 2nds, then the fastest counting round (#954).
      */
-    private record RoundRules(int bestRounds, boolean splitTiedPlaces, boolean brca, boolean winnerScoresZero) {}
+    private record RoundRules(int bestRounds, boolean splitTiedPlaces, boolean brca, boolean winnerScoresZero,
+                              boolean firstsTieBreak) {}
 
     /**
      * The scoring rules when the class's format ranks qualifying round by round (low points); empty for any other
@@ -264,10 +266,12 @@ public class QualifyingStandingsService {
         }
         return Optional.of(switch (config) {
             case BumpUpConfig bumpUp -> new RoundRules(Math.max(0, bumpUp.bestHeatsCount()),
-                    bumpUp.splitTiedPlaces(), bumpUp.brcaQualifying(), bumpUp.winnerScoresZeroInQualifying());
+                    bumpUp.splitTiedPlaces(), bumpUp.brcaQualifying(), bumpUp.winnerScoresZeroInQualifying(),
+                    bumpUp.firstsTieBreak());
             case PointsFinalsConfig points -> new RoundRules(Math.max(0, points.bestHeatsCount()),
-                    points.splitTiedPlaces(), points.brcaQualifying(), points.winnerScoresZeroInQualifying());
-            default -> new RoundRules(0, false, false, false);
+                    points.splitTiedPlaces(), points.brcaQualifying(), points.winnerScoresZeroInQualifying(),
+                    points.firstsTieBreak());
+            default -> new RoundRules(0, false, false, false, false);
         });
     }
 
@@ -310,6 +314,10 @@ public class QualifyingStandingsService {
         }
         if (rules.brca()) {
             results.sort(brcaOrder(counting));
+            return results;
+        }
+        if (rules.firstsTieBreak()) {
+            results.sort(firstsOrder(counting));
             return results;
         }
         results.sort(Comparator
@@ -526,9 +534,14 @@ public class QualifyingStandingsService {
         while (counting.size() < counted) {
             counting.add(new RoundScore(worst, 0, Long.MAX_VALUE, NO_LAP));
         }
+        RoundScore fastest = counting.stream()
+                .min(Comparator.<RoundScore>comparingInt(r -> -r.laps())
+                        .thenComparingLong(r -> Math.min(r.totalTimeMs(), MAX_ROUND_TIME_MS)))
+                .orElse(new RoundScore(worst, 0, Long.MAX_VALUE, NO_LAP));
         countingByEntry.put(entryId, new CountingRounds(
                 counting.stream().map(RoundScore::points).sorted().toList(),
-                counting.stream().mapToLong(r -> Math.min(r.totalTimeMs(), MAX_ROUND_TIME_MS)).sum()));
+                counting.stream().mapToLong(r -> Math.min(r.totalTimeMs(), MAX_ROUND_TIME_MS)).sum(),
+                fastest.laps(), Math.min(fastest.totalTimeMs(), MAX_ROUND_TIME_MS)));
         Set<Integer> countingSet = new HashSet<>(countingRounds);
         List<RoundPlace> places = new ArrayList<>();
         for (int i = 0; i < byRound.size(); i++) {
@@ -548,7 +561,14 @@ public class QualifyingStandingsService {
      * What the BRCA tie-break reads of a driver's counting rounds: their points, best first, and their times added
      * together (the laps are already in the driver's result).
      */
-    record CountingRounds(List<Integer> pointsBestFirst, long totalTimeMs) {}
+    record CountingRounds(List<Integer> pointsBestFirst, long totalTimeMs, int fastestRoundLaps,
+                          long fastestRoundTimeMs) {
+
+        /** Counting rounds whose fastest round is not needed (the BRCA order does not read it). */
+        CountingRounds(List<Integer> pointsBestFirst, long totalTimeMs) {
+            this(pointsBestFirst, totalTimeMs, 0, Long.MAX_VALUE);
+        }
+    }
 
     /**
      * The BRCA qualifying order: lowest total points, then the best single counting round, then the second best
@@ -557,7 +577,32 @@ public class QualifyingStandingsService {
      * changes between calls.
      */
     static Comparator<QualifyingResult> brcaOrder(Map<Long, CountingRounds> counting) {
-        Comparator<QualifyingResult> byRounds = (a, b) -> {
+        return Comparator.comparingInt(QualifyingResult::points)
+                .thenComparing(byCountingRounds(counting))
+                .thenComparing(Comparator.comparingInt(QualifyingResult::lapsCompleted).reversed())
+                .thenComparingLong(r -> counting.get(r.entryId()).totalTimeMs())
+                .thenComparingLong(QualifyingResult::bestLapMs)
+                .thenComparing(QualifyingResult::entryId);
+    }
+
+    /**
+     * The Reedy heats order (#954): lowest total points, then the most 1st places among the counting rounds, then the
+     * most 2nds and so on (comparing the counting rounds' places best first, which is that count), then the fastest
+     * counting round: most laps, then least time. A driver's throw-out rounds never decide a tie. The entry id ends
+     * the chain so the order never changes between calls.
+     */
+    static Comparator<QualifyingResult> firstsOrder(Map<Long, CountingRounds> counting) {
+        return Comparator.comparingInt(QualifyingResult::points)
+                .thenComparing(byCountingRounds(counting))
+                .thenComparing(Comparator.<QualifyingResult>comparingInt(
+                        r -> counting.get(r.entryId()).fastestRoundLaps()).reversed())
+                .thenComparingLong(r -> counting.get(r.entryId()).fastestRoundTimeMs())
+                .thenComparing(QualifyingResult::entryId);
+    }
+
+    /** Compares the counting rounds' places best first, so a 1 + 3 beats a 2 + 2. */
+    private static Comparator<QualifyingResult> byCountingRounds(Map<Long, CountingRounds> counting) {
+        return (a, b) -> {
             List<Integer> left = counting.get(a.entryId()).pointsBestFirst();
             List<Integer> right = counting.get(b.entryId()).pointsBestFirst();
             for (int i = 0; i < Math.min(left.size(), right.size()); i++) {
@@ -568,12 +613,6 @@ public class QualifyingStandingsService {
             }
             return 0;
         };
-        return Comparator.comparingInt(QualifyingResult::points)
-                .thenComparing(byRounds)
-                .thenComparing(Comparator.comparingInt(QualifyingResult::lapsCompleted).reversed())
-                .thenComparingLong(r -> counting.get(r.entryId()).totalTimeMs())
-                .thenComparingLong(QualifyingResult::bestLapMs)
-                .thenComparing(QualifyingResult::entryId);
     }
 
     /** A driver's place in one finished round, and whether that round counts towards their total. */

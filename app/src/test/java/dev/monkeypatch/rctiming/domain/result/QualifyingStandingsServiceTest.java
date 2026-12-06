@@ -91,4 +91,23 @@ class QualifyingStandingsServiceTest {
         assertThat(brcaRank(counting, total(1, 4, 40), total(2, 4, 40), total(3, 4, 41)))
                 .containsExactly(3L, 2L, 1L);
     }
+
+    @Test
+    void firstsOrderBreaksAPointsTieByMostFirstsThenTheFastestCountingRound() {
+        // Same total of 6 points over three rounds: 1+1+4 beats 2+2+2, and two equal 1+2+3 runs go to the faster round
+        Map<Long, QualifyingStandingsService.CountingRounds> counting = Map.of(
+                1L, new QualifyingStandingsService.CountingRounds(List.of(2, 2, 2), 900_000, 20, 300_000),
+                2L, new QualifyingStandingsService.CountingRounds(List.of(1, 1, 4), 900_000, 18, 300_000),
+                3L, new QualifyingStandingsService.CountingRounds(List.of(1, 2, 3), 900_000, 19, 300_000),
+                4L, new QualifyingStandingsService.CountingRounds(List.of(1, 2, 3), 900_000, 20, 300_000));
+        List<QualifyingStandingsService.QualifyingResult> results = new java.util.ArrayList<>();
+        for (long id = 1; id <= 4; id++) {
+            results.add(new QualifyingStandingsService.QualifyingResult(id, 20_000, 50, 6));
+        }
+
+        results.sort(QualifyingStandingsService.firstsOrder(counting));
+
+        assertThat(results).extracting(QualifyingStandingsService.QualifyingResult::entryId)
+                .containsExactly(2L, 4L, 3L, 1L);
+    }
 }
