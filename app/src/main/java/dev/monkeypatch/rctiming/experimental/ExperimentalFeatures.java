@@ -85,7 +85,11 @@ public class ExperimentalFeatures {
                             + "phone only and their rows are highlighted in every results list."),
             new ExperimentalFeature("scheduleToday", "Schedule: today and upcoming first",
                     "The public schedule lists today's and upcoming meetings first, soonest at the top, then past "
-                            + "meetings newest first, instead of one list by date."));
+                            + "meetings newest first, instead of one list by date."),
+            new ExperimentalFeature("restoreGuide", "Guided restore on Backups",
+                    "Each backup on the Backups page gets a Restore button that shows the exact stop, restore and "
+                            + "start commands for that backup on the chosen system, to copy one at a time. It runs "
+                            + "nothing itself."));
 
     private final List<ExperimentalFeature> features;
 
