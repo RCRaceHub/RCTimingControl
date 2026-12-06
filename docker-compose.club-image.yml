@@ -8,9 +8,10 @@
 # with CLUB_ADDRESS (this machine's address on the club network) set in a .env file beside this one.
 # Then open http://localhost:8080 on that machine and follow the setup wizard. See docs/docker.md.
 #
-# RCTC_VERSION picks the release: `latest` (the default) is the newest stable release, `edge` the
-# newest release including pre-releases, or pin a version such as 0.2.0-alpha.3 so the club's server
-# only changes when you choose.
+# RCTC_VERSION picks the release: `latest` (the default) is the newest stable release (1.0 onwards),
+# `edge` the newest release including pre-releases, or pin a version such as 0.2.0-alpha.3 so the
+# club's server only changes when you choose. Until 1.0 is out, `latest` has nothing to point at, so
+# set `edge` or a version.
 services:
   app:
     image: ghcr.io/rcracehub/rctimingcontrol:${RCTC_VERSION:-latest}

@@ -7,7 +7,7 @@
 # `docker compose -f docker-compose.demo-image.yml down -v` removes the demo and its data.
 #
 # RCTC_VERSION picks the release: `edge` (the default) is the newest release, pre-releases included,
-# `latest` the newest stable release, or a version such as 0.2.0-alpha.3.
+# `latest` the newest stable release (1.0 onwards), or a version such as 0.2.0-alpha.3.
 services:
   app:
     image: ghcr.io/rcracehub/rctimingcontrol:${RCTC_VERSION:-edge}
