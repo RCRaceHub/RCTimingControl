@@ -46,6 +46,8 @@ export interface Pacing {
   qualifyingGapSeconds?: number;
   /** The pause between races in the finals, in seconds; absent reads as DEFAULT_GAP_SECONDS. */
   finalsGapSeconds?: number;
+  /** Qualifying rounds reshuffle the heats so everyone meets as many rivals as possible (Reedy); absent is off. */
+  rotateHeats?: boolean;
 }
 
 /** What a format without a saved heat size or gap uses; the same numbers as the backend's RaceFormatConfig. */
