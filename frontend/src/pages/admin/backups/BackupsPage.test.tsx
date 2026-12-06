@@ -106,4 +106,13 @@ describe('BackupsPage', () => {
     await waitFor(() => expect(api.backups.create).toHaveBeenCalled());
     await waitFor(() => expect(api.backups.list).toHaveBeenCalledTimes(2));
   });
+
+  it('opens the guided restore for a backup only while its switch is on', async () => {
+    const backups = [{ name: 'rctiming-20261004-020000-nightly.db', sizeBytes: 2048, createdAt: '2026-10-04T02:00:00Z', reason: 'nightly' }];
+    api.backups.list.mockResolvedValue({ directory: '/data/backups', backups });
+    api.experimental.get.mockResolvedValue({ features: [{ key: 'restoreGuide', label: '', description: '', enabled: true }] });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore rctiming-20261004-020000-nightly.db' }));
+    expect(await screen.findByText(/This replaces everything with that backup/)).toBeInTheDocument();
+  });
 });
