@@ -542,7 +542,9 @@ public class ChampionshipStandingsQuery {
         int legsCounted = legClass == null ? 0 : raceFormatService.legsCounted(legClass);
         boolean zeroWinner = legClass != null && raceFormatService.winnerScoresZeroInLegs(legClass);
         List<ResultSnapshotDto.ResultRow> rows = new ArrayList<>();
-        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted, zeroWinner)) {
+        boolean lastLegBreaksTies = legClass != null && raceFormatService.lastLegBreaksTies(legClass);
+        for (FinalLegScoring.Standing standing : FinalLegScoring.rank(runs, drivers, legsCounted, zeroWinner,
+                lastLegBreaksTies)) {
             ResultSnapshotDto.ResultRow row = sample.get(standing.entryId());
             rows.add(new ResultSnapshotDto.ResultRow(rows.size() + 1, standing.entryId(),
                     row == null ? null : row.competitorId(), row == null ? "" : row.driverName(),

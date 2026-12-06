@@ -73,6 +73,7 @@ public record PointsFinalsConfig(
     boolean winnerScoresZeroInQualifying,
     boolean winnerScoresZeroInLegs,
     boolean doubleWinnerSitsOut,
+    boolean lastLegBreaksTies,
     Long scoringSystemId,
     @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
@@ -80,6 +81,21 @@ public record PointsFinalsConfig(
     /** A config saved before heats had a size or a gap reads the default pacing. */
     public PointsFinalsConfig {
         pacing = pacing == null ? Pacing.DEFAULTS : pacing;
+    }
+
+    /** A config saved before the last-leg tie-break existed: ties go to the countback. */
+    public PointsFinalsConfig(int qualifyingHeats, int finalsCount, int finalDurationMinutes, int heatDurationMinutes,
+                              StartType qualifyingStartType, StartType finalsStartType, QualifyingType qualifyingType,
+                              int racePaddingMinutes, int staggerIntervalSeconds, int bestHeatsCount,
+                              boolean splitTiedPlaces, boolean brcaQualifying, int maxRaceWindowSeconds,
+                              int carsPerFinal, boolean fillTopFirst, int finalLegs, int legsCounted,
+                              boolean winnerScoresZeroInQualifying, boolean winnerScoresZeroInLegs,
+                              boolean doubleWinnerSitsOut, Long scoringSystemId, Pacing pacing) {
+        this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
+                splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
+                legsCounted, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false,
+                scoringSystemId, pacing);
     }
 
     /** A config with a heat size and the default gaps between races. */
@@ -92,7 +108,7 @@ public record PointsFinalsConfig(
         this(qualifyingHeats, finalsCount, finalDurationMinutes, heatDurationMinutes, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, bestHeatsCount,
                 splitTiedPlaces, brcaQualifying, maxRaceWindowSeconds, carsPerFinal, fillTopFirst, finalLegs,
-                legsCounted, false, false, false, scoringSystemId, new Pacing(maxCarsPerHeat, null, null));
+                legsCounted, false, false, false, false, scoringSystemId, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config without a heat size. */
@@ -152,6 +168,7 @@ public record PointsFinalsConfig(
                 scoring == null ? winnerScoresZeroInQualifying : scoring.winnerScoresZeroInQualifying(),
                 scoring == null ? winnerScoresZeroInLegs : scoring.winnerScoresZeroInLegs(),
                 scoring == null ? doubleWinnerSitsOut : scoring.doubleWinnerSitsOut(),
+                scoring == null ? lastLegBreaksTies : scoring.lastLegBreaksTies(),
                 scoringSystemId, pacing);
     }
 }

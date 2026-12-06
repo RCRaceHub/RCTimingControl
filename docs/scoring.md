@@ -167,6 +167,15 @@ a driver who won both leg 1 and leg 2 is taken off leg 3's grid, and scores the 
 the number of drivers, as for any leg a driver did not run). It only acts while leg 3 has not been called, and a leg
 with no stored result (abandoned) never triggers it. The change is written to the audit log as `A_FINAL_LEG_SIT_OUT`.
 
+**A tie on leg points goes to the last leg** (Reedy open) is another switch on the same formats and systems, off unless a
+system turns it on (the built-in *Reedy open* system does). With it on, two drivers level on the points of their counting
+legs are ordered by their place in the last leg run, so the better finisher in the second A main wins ("the higher
+finishing position in the second main determining the tie breaker"). The countback described above applies only if they
+are still level. With it off, the best single counting leg decides first, as before.
+
+Example (Reedy open, two legs, both count): Ann 1st then 4th and Bob 2nd then 3rd both total 5. The switch puts Bob
+ahead because he finished 3rd in leg 2 against Ann's 4th. Without it Ann's win in leg 1 would put her ahead.
+
 Example (ROAR, best 2 of 3 rounds): Ann 1st, 3rd, 2nd scores 0, 3, 2, so her best two are 0 + 2 = 2; Bob 2nd, 1st, 5th
 scores 2, 0, 5 and also 2. The tie goes to the best single round, which is Ann's and Bob's 0, then to laps and time.
 
@@ -351,7 +360,7 @@ a race or championship system, edit or delete a custom one, clone any system, ex
 new system. The same operations are available under `/api/v1/admin/scoring-systems`. Race directors and referees can read
 and export them through the API.
 
-Eight are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship), and *EFRA electric (from spec)* (race) and *EFRA GP (series scale from spec)* (championship); clone one to change it. The EFRA final legs follow EFRA Handbook 2026 Appendix 3 (10.3 to 10.5); the EFRA qualifying and series scale come from the club's own spec, and the names say so. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
+Nine are built in and locked: a *Club default* and *BRCA 1/10 off-road* of each kind, *Reedy open (from the Reedy site)* (race), *ROAR electric* (race) and *ROAR electric (series scale from spec)* (championship), and *EFRA electric (from spec)* (race) and *EFRA GP (series scale from spec)* (championship); clone one to change it. The EFRA final legs follow EFRA Handbook 2026 Appendix 3 (10.3 to 10.5); the EFRA qualifying and series scale come from the club's own spec, and the names say so. The ROAR series scale is not published by ROAR: it is the 100, 98, 96, 95 then one less per place scale from the club's ROAR spec, and the name says so. The BRCA
 championship system holds the published BRCA points: 130 for 1st, 129 for 2nd and so on down to 1 (130th place and
 beyond score 1), one extra point for the TQ, and the best 4 of 6 rounds counting (2026 BRCA 1/10th Electric Off-Road
 Rules, rules 5.2 and 18.2). Those are the National Championship values, so applying it to a regional championship needs

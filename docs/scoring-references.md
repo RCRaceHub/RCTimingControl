@@ -57,6 +57,19 @@ scale from spec)* championship system is **not** from a ROAR document: ROAR publ
 industry model, and its name says so. Nothing else in that spec (attendance and fastest lap bonuses, the finale
 multiplier) is built.
 
+## Reedy Race of Champions (Open)
+
+Source: the public Reedy International Off-road Race of Champions pages (reedyrace.com: the classes page, the 2017 and
+2020 rules pages and the 2018 handout). They give the Open class as 4 qualifying rounds with 2 of the 4 counting
+("qual points"), mains of 8 drivers with 2 bump-ups, a double A main with "the higher finishing position in the second
+main determining the tie breaker", 5 minute qualifiers and 10 minute mains. The built-in *Reedy open (from the Reedy
+site)* race system (migration V91) sets best 2, A final in 2 legs both counting, 8 cars a final and the last-leg
+tie-break. The rounds count, bump spots, grid size and race lengths belong to the format.
+
+Not in those pages, so assumed: that a leg is scored by finishing place (1, 2, 3 ...), how the two A mains combine into
+a class result (taken as the sum of both, lowest wins), how main grids are formed from qualifying, and the start type of
+the mains. Check any of these against the event's own rules sheet.
+
 ## EFRA
 
 The EFRA Handbook 2026, Appendix 3 (Electric Cars), rules 10.3 to 10.9 were supplied as pasted text. The rest of the

@@ -82,6 +82,8 @@ export interface BumpUpConfig extends Pacing {
   winnerScoresZeroInLegs?: boolean;
   /** A driver who wins the first two A final legs sits out the third (ROAR). */
   doubleWinnerSitsOut?: boolean;
+  /** A tie on A final leg points goes to the better place in the last leg (Reedy open). */
+  lastLegBreaksTies?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
@@ -119,6 +121,8 @@ export interface PointsFinalsConfig extends Pacing {
   winnerScoresZeroInLegs?: boolean;
   /** A driver who wins the first two A final legs sits out the third (ROAR). */
   doubleWinnerSitsOut?: boolean;
+  /** A tie on A final leg points goes to the better place in the last leg (Reedy open). */
+  lastLegBreaksTies?: boolean;
   /** The race scoring system the options above were set from; the server copies its values over them on save. */
   scoringSystemId?: number | null;
 }
@@ -137,6 +141,8 @@ export interface RaceScoringConfig {
   winnerScoresZeroInLegs: boolean;
   /** A driver who wins the first two A final legs sits out the third (ROAR 14.3.7); missing counts as false. */
   doubleWinnerSitsOut?: boolean;
+  /** A tie on A final leg points goes to the better place in the last leg (Reedy open); missing counts as false. */
+  lastLegBreaksTies?: boolean;
 }
 
 /** The rules of a championship scoring system (type PLACE_POINTS). */

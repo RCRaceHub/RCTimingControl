@@ -104,4 +104,29 @@ class FinalLegScoringTest {
 
         assertThat(FinalLegScoring.rank(legs, List.of(1L, 2L), 0).get(0).legPoints()).containsExactly(1);
     }
+
+    @Test
+    void withTheLastLegSwitchATieOnPointsGoesToTheBetterPlaceInTheLastLeg() {
+        // Driver 1 is 1st then 2nd, driver 2 is 2nd then 1st: both total 3, and driver 1 has more laps over the two legs
+        List<Map<Long, Run>> legs = List.of(
+                Map.of(1L, run(14, 300_000), 2L, run(13, 300_000)),
+                Map.of(1L, run(12, 300_000), 2L, run(12, 299_000)));
+
+        List<Standing> countback = FinalLegScoring.rank(legs, List.of(1L, 2L), 2, false, false);
+        List<Standing> lastLeg = FinalLegScoring.rank(legs, List.of(1L, 2L), 2, false, true);
+
+        assertThat(countback).extracting(Standing::entryId).as("laps decide without the switch").containsExactly(1L, 2L);
+        assertThat(lastLeg).extracting(Standing::entryId).as("the leg 2 win decides with the switch").containsExactly(2L, 1L);
+        assertThat(lastLeg.get(0).points()).isEqualTo(3);
+    }
+
+    @Test
+    void theLastLegSwitchDoesNotChangeAnOrderDecidedByPoints() {
+        List<Map<Long, Run>> legs = List.of(
+                Map.of(1L, run(13, 300_000), 2L, run(12, 300_000)),
+                Map.of(1L, run(13, 300_000), 2L, run(12, 300_000)));
+
+        assertThat(FinalLegScoring.rank(legs, List.of(1L, 2L), 2, false, true))
+                .extracting(Standing::entryId).containsExactly(1L, 2L);
+    }
 }

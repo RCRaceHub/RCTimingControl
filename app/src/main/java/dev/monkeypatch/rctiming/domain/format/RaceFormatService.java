@@ -221,6 +221,13 @@ public class RaceFormatService {
                 .orElse(false);
     }
 
+    /** Whether a tie on A final leg points goes to the better place in the last leg, for the class's format (Reedy). */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean lastLegBreaksTies(EventClass eventClass) {
+        return legSetting(eventClass, PointsFinalsConfig::lastLegBreaksTies, BumpUpConfig::lastLegBreaksTies)
+                .orElse(false);
+    }
+
     /** The most finals (A to Z) a class can have, the letters a final can be named by. */
     private static final int MAX_FINALS = 26;
 

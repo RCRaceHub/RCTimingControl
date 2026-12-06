@@ -75,6 +75,12 @@ class ScoringSystemControllerIT extends AbstractIntegrationTest {
         assertThat(((Map<?, ?>) roar.get("config")).get("type")).isEqualTo("ROAR");
         assertThat(((Map<?, ?>) roar.get("config")).get("winnerScoresZeroInLegs")).isEqualTo(true);
 
+        Map<String, Object> reedy = race.stream().filter(m -> "Reedy open (from the Reedy site)".equals(m.get("name"))).findFirst().orElseThrow();
+        assertThat(((Map<?, ?>) reedy.get("config")).get("type")).isEqualTo("CLASSIC");
+        assertThat(((Map<?, ?>) reedy.get("config")).get("finalLegs")).isEqualTo(2);
+        assertThat(((Map<?, ?>) reedy.get("config")).get("legsCounted")).isEqualTo(2);
+        assertThat(((Map<?, ?>) reedy.get("config")).get("lastLegBreaksTies")).isEqualTo(true);
+
         Map<String, Object> efra = race.stream().filter(m -> "EFRA electric (from spec)".equals(m.get("name"))).findFirst().orElseThrow();
         assertThat(((Map<?, ?>) efra.get("config")).get("type")).isEqualTo("EFRA");
         assertThat(((Map<?, ?>) efra.get("config")).get("bestHeatsCount")).isEqualTo(3);
