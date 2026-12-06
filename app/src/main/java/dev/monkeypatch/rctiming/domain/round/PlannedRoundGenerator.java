@@ -552,7 +552,9 @@ public class PlannedRoundGenerator {
                 classes.stream().map(c -> formatOf(c, group.group().getRules())).toList());
         // A class that rotates its heats (Reedy, #953) has every qualifying round planned now, round 1 being the dealt heats
         RaceFormatConfig format = formatOf(representative, group.group().getRules());
-        boolean rotate = type == RoundType.QUALIFIER && format != null && format.rotateHeats() && rounds > 1;
+        // The first class's format decides for a mixed group; Shikabane's random first draw has no place in a rotation
+        boolean rotate = type == RoundType.QUALIFIER && format != null && format.rotateHeats() && rounds > 1
+                && !(format instanceof ShikabaneConfig);
         out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
                 ownStart != null ? ownStart : startType(group.group().getRules(), representative, type), rounds, heats,
                 rotate ? RotatingHeats.planFrom(heats, rounds) : null));

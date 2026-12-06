@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
+import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
@@ -171,6 +172,15 @@ public class RoundGeneratorService {
     }
 
     /**
+     * Whether every entry of a race already has a grid position, as in a rotated round whose grids were planned at
+     * generation. Joins the caller's transaction.
+     */
+    public boolean gridIsSet(Long raceId) {
+        return raceEntryRepository.findByRaceIdOrderByGridPosition(raceId).stream()
+                .allMatch(e -> e.getGridPosition() != null);
+    }
+
+    /**
      * Builds the complete generation plan (rounds, races, heat assignments) without any I/O.
      */
     private GenerationPlan buildPlan(RoundGenerationRequest request) {
@@ -233,7 +243,8 @@ public class RoundGeneratorService {
     private boolean rotatesHeats(EventClass ec) {
         try {
             RaceFormatConfig format = raceFormatService.getEffectiveConfig(ec);
-            return format != null && format.rotateHeats();
+            // Shikabane's random first draw has no place in a rotation
+            return format != null && format.rotateHeats() && !(format instanceof ShikabaneConfig);
         } catch (IllegalStateException e) {
             return false;
         }
@@ -346,7 +357,7 @@ public class RoundGeneratorService {
                         entry.setRaceId(savedRace.getId());
                         entry.setEntryId(entryIds.get(pos));
                         // The first round of its kind: set gridPosition to seed (car number) order within heat
-                        // (1-based). Subsequent rounds: gridPosition=null — will be assigned when the
+                        // (1-based). Subsequent rounds (unless rotated, whose grids are planned): gridPosition=null — will be assigned when the
                         // previous round finishes via applyPreviousRoundFinishingOrder.
                         entry.setGridPosition(isFirstRound || rotated != null ? gridOrder.indexOf(entryIds.get(pos)) + 1 : null);
                         entry.setCarNumber(pos + 1);  // car_number = 1-N, same as heat slot order for qualifying heats

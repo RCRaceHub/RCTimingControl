@@ -364,12 +364,6 @@ public class RaceStateMachineService {
             return;
         }
 
-        // A class whose qualifying heats rotate has every grid planned already, and the next heat holds other drivers
-        if (finishedRound.getType() == RoundType.QUALIFIER && nextRound.getType() == RoundType.QUALIFIER
-                && rotatesHeats(finishedRace)) {
-            return;
-        }
-
         // Find the race in the next round with the same heatNumber and eventClassId
         List<Race> nextRoundRaces = raceRepository.findByRoundIdOrderBySequenceInRound(nextRound.getId());
         Optional<Race> nextRace = nextRoundRaces.stream()
@@ -378,6 +372,14 @@ public class RaceStateMachineService {
                 .findFirst();
 
         if (nextRace.isEmpty()) {
+            return;
+        }
+
+        // A class whose qualifying heats rotate has every grid planned already, and the next heat holds other drivers
+        // (only when its grid is already set: a flag switched on after generation leaves the grids to the carry-over)
+        if (finishedRound.getType() == RoundType.QUALIFIER && nextRound.getType() == RoundType.QUALIFIER
+                && rotatesHeats(finishedRace)
+                && roundGeneratorService.gridIsSet(nextRace.get().getId())) {
             return;
         }
 

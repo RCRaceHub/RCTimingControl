@@ -67,12 +67,11 @@ public final class RotatingHeats {
             List<List<Long>> gridded = new ArrayList<>();
             for (List<Long> heat : composition) {
                 List<Long> ordered = new ArrayList<>(heat);
-                // A driver whose earlier slots add up high started far back, so goes nearer the front now; the
-                // input order breaks ties so the plan is the same every time
-                ordered.sort(Comparator.<Long>comparingInt(slotSum::get).reversed()
-                        .thenComparingInt(drivers::indexOf));
-                if (round == 0) {
-                    ordered = new ArrayList<>(heat);
+                if (round > 0) {
+                    // A driver whose earlier slots add up high started far back, so goes nearer the front now; the
+                    // input order breaks ties so the plan is the same every time
+                    ordered.sort(Comparator.<Long>comparingInt(slotSum::get).reversed()
+                            .thenComparingInt(drivers::indexOf));
                 }
                 for (int slot = 0; slot < ordered.size(); slot++) {
                     slotSum.merge(ordered.get(slot), slot, Integer::sum);
