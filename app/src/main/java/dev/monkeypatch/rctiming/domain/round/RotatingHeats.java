@@ -39,6 +39,20 @@ public final class RotatingHeats {
      */
     public static List<List<List<Long>>> plan(List<Long> drivers, int heatCount, int rounds) {
         int heats = Math.max(1, Math.min(heatCount, Math.max(1, drivers.size())));
+        return planFrom(snake(drivers, heats), rounds);
+    }
+
+    /**
+     * Plans every round when round 1 is already settled, for instance after an official rearranged its heats on the
+     * review screen. Later rounds keep round 1's heat sizes and meet the same fewest-repeats rule.
+     *
+     * @param firstRound round 1's heats, each the entry ids in grid order; the driver order for ties is the order of
+     *                   the drivers read heat by heat
+     * @param rounds     how many rounds to plan, at least 1
+     * @return as {@link #plan}; round 1 is {@code firstRound} unchanged
+     */
+    public static List<List<List<Long>>> planFrom(List<List<Long>> firstRound, int rounds) {
+        List<Long> drivers = firstRound.stream().flatMap(List::stream).toList();
         Map<Long, Map<Long, Integer>> met = new HashMap<>();
         Map<Long, Integer> slotSum = new HashMap<>();
         for (Long d : drivers) {
@@ -48,8 +62,8 @@ public final class RotatingHeats {
         List<List<List<Long>>> plan = new ArrayList<>();
         for (int round = 0; round < rounds; round++) {
             List<List<Long>> composition = round == 0
-                    ? snake(drivers, heats)
-                    : shuffle(drivers, plan.get(0).stream().mapToInt(List::size).toArray(), met);
+                    ? firstRound
+                    : shuffle(drivers, firstRound.stream().mapToInt(List::size).toArray(), met);
             List<List<Long>> gridded = new ArrayList<>();
             for (List<Long> heat : composition) {
                 List<Long> ordered = new ArrayList<>(heat);

@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.domain.race;
 import dev.monkeypatch.rctiming.domain.event.IllegalStateTransitionException;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
@@ -363,6 +364,12 @@ public class RaceStateMachineService {
             return;
         }
 
+        // A class whose qualifying heats rotate has every grid planned already, and the next heat holds other drivers
+        if (finishedRound.getType() == RoundType.QUALIFIER && nextRound.getType() == RoundType.QUALIFIER
+                && rotatesHeats(finishedRace)) {
+            return;
+        }
+
         // Find the race in the next round with the same heatNumber and eventClassId
         List<Race> nextRoundRaces = raceRepository.findByRoundIdOrderBySequenceInRound(nextRound.getId());
         Optional<Race> nextRace = nextRoundRaces.stream()
@@ -384,6 +391,16 @@ public class RaceStateMachineService {
         // rollback, and catching it would only turn the error into a failed commit (#217)
         roundGeneratorService.applyPreviousRoundFinishingOrder(nextRace.get().getId(), finishingEntryIds);
         log.info("Applied finishing order from race {} to next race {}", finishedRace.getId(), nextRace.get().getId());
+    }
+
+    /** Whether the race's class rotates its qualifying heats (#953); an unreadable format counts as not. */
+    private boolean rotatesHeats(Race race) {
+        try {
+            return eventClassRepository.findById(race.getEventClassId())
+                    .map(raceFormatService::getEffectiveConfig).map(RaceFormatConfig::rotateHeats).orElse(false);
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 
     /**

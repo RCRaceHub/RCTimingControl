@@ -42,6 +42,14 @@ public sealed interface RaceFormatConfig
         return pacing().maxCarsPerHeat();
     }
 
+    /**
+     * Whether qualifying rounds reshuffle the heats so everyone meets everyone (#953). The generators then plan every
+     * round up front with {@code RotatingHeats}, and a finished heat no longer sets the next round's grid.
+     */
+    default boolean rotateHeats() {
+        return pacing().rotateHeats();
+    }
+
     /** The pause between races in qualifying and practice, in seconds. */
     default int qualifyingGapSeconds() {
         return pacing().qualifyingGapSeconds();

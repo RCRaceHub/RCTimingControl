@@ -70,4 +70,17 @@ class RotatingHeatsTest {
         assertThat(plan).allSatisfy(round -> assertThat(round).hasSize(1));
         assertThat(plan.get(1).get(0).get(0)).as("last on the grid in round 1 is on pole in round 2").isEqualTo(5L);
     }
+
+    @Test
+    void planFromKeepsAnArrangedRoundOneAndItsHeatSizes() {
+        List<List<Long>> arranged = List.of(List.of(1L, 2L, 3L, 4L), List.of(5L, 6L));
+
+        List<List<List<Long>>> plan = RotatingHeats.planFrom(arranged, 4);
+
+        assertThat(plan.get(0)).isEqualTo(arranged);
+        for (List<List<Long>> round : plan) {
+            assertThat(round).extracting(List::size).containsExactly(4, 2);
+            assertThat(round.stream().flatMap(List::stream).collect(Collectors.toSet())).hasSize(6);
+        }
+    }
 }

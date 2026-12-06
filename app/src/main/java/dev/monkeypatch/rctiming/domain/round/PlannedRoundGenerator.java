@@ -57,7 +57,8 @@ import java.util.stream.Collectors;
  *
  * <p>Each seeded practice or qualifying span becomes rounds. Each class's drivers (every confirmed entry) are dealt
  * into heats by the same championship-seeded snake draft the old generator uses, and the heats repeat for the group's
- * {@code rounds}. A group marked to race together deals all its classes into shared heats instead, recorded against
+ * {@code rounds}, unless the class's format rotates its qualifying heats ({@link RotatingHeats}, #953), when every
+ * round is planned up front. A group marked to race together deals all its classes into shared heats instead, recorded against
  * the group's first class; each driver keeps their own class through their entry. Inside a round the heats run in the
  * order the span's interlaced switch gives ({@link HeatOrdering}). Free practice, one-off races and breaks make
  * no heats here, and a finals span makes only the empty finals (the old generator's, via {@link FinalsRoundWriter}).
@@ -248,8 +249,10 @@ public class PlannedRoundGenerator {
                         + "Review the heats again before generating");
             }
             unused.remove(lineup);
+            List<List<Long>> arrangedHeats = lineup.heats().stream().filter(heat -> !heat.isEmpty())
+                    .map(List::copyOf).toList();
             out.add(new GroupHeats(group.representative(), group.eventClassIds(), group.startType(), group.rounds(),
-                    lineup.heats().stream().filter(heat -> !heat.isEmpty()).map(List::copyOf).toList()));
+                    arrangedHeats, group.rotated() == null ? null : RotatingHeats.planFrom(arrangedHeats, group.rounds())));
         }
         return out;
     }
@@ -464,7 +467,13 @@ public class PlannedRoundGenerator {
 
     /** One group's heats (each a list of entry ids, in car order) and how many rounds it runs. */
     private record GroupHeats(EventClass representative, List<Long> eventClassIds, StartType startType, int rounds,
-                              List<List<Long>> heats) {}
+                              List<List<Long>> heats, List<List<List<Long>>> rotated) {
+
+        /** The heats of round {@code roundInSpan} (1-based): the rotated plan's, else the same heats every round. */
+        List<List<Long>> heatsOfRound(int roundInSpan) {
+            return rotated == null ? heats : rotated.get(Math.min(roundInSpan, rotated.size()) - 1);
+        }
+    }
 
     private List<GroupHeats> heatsFor(Long eventId, DayPlanView.Span span, Integer maxCars, int minCars) {
         List<GroupHeats> out = new ArrayList<>();
@@ -538,11 +547,15 @@ public class PlannedRoundGenerator {
         for (int i = 0; i < entries.size(); i++) {
             heats.get(RoundGeneratorService.snakeHeat(i, heatCount)).add(entries.get(i).getId());
         }
+        int rounds = SpanRounds.of(type == RoundType.QUALIFIER ? SpanType.QUALIFYING : SpanType.SEEDED_PRACTICE,
+                group.group().getRounds(),
+                classes.stream().map(c -> formatOf(c, group.group().getRules())).toList());
+        // A class that rotates its heats (Reedy, #953) has every qualifying round planned now, round 1 being the dealt heats
+        RaceFormatConfig format = formatOf(representative, group.group().getRules());
+        boolean rotate = type == RoundType.QUALIFIER && format != null && format.rotateHeats() && rounds > 1;
         out.add(new GroupHeats(representative, classes.stream().map(EventClass::getId).toList(),
-                ownStart != null ? ownStart : startType(group.group().getRules(), representative, type),
-                SpanRounds.of(type == RoundType.QUALIFIER ? SpanType.QUALIFYING : SpanType.SEEDED_PRACTICE,
-                        group.group().getRounds(),
-                        classes.stream().map(c -> formatOf(c, group.group().getRules())).toList()), heats));
+                ownStart != null ? ownStart : startType(group.group().getRules(), representative, type), rounds, heats,
+                rotate ? RotatingHeats.planFrom(heats, rounds) : null));
     }
 
     /**
@@ -598,12 +611,13 @@ public class PlannedRoundGenerator {
             race.setStartType(group.startType());
             race.setStatus(RaceStatus.PENDING);
             Race savedRace = raceRepository.save(race);
-            List<Long> entryIds = group.heats().get(slot.heat() - 1);
+            List<Long> entryIds = group.heatsOfRound(roundInSpan).get(slot.heat() - 1);
             for (int pos = 0; pos < entryIds.size(); pos++) {
                 RaceEntry entry = new RaceEntry();
                 entry.setRaceId(savedRace.getId());
                 entry.setEntryId(entryIds.get(pos));
-                entry.setGridPosition(roundInSpan == 1 ? pos + 1 : null);
+                // A rotated round's grid is part of the plan; any other later round waits for the previous finish
+                entry.setGridPosition(roundInSpan == 1 || group.rotated() != null ? pos + 1 : null);
                 entry.setCarNumber(pos + 1);
                 entry.setBumped(false);
                 raceEntryRepository.save(entry);
