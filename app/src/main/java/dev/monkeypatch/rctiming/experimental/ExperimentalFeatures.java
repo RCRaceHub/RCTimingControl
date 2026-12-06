@@ -89,7 +89,10 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("restoreGuide", "Guided restore on Backups",
                     "Each backup on the Backups page gets a Restore button that shows the exact stop, restore and "
                             + "start commands for that backup on the chosen system, to copy one at a time. It runs "
-                            + "nothing itself."));
+                            + "nothing itself."),
+            new ExperimentalFeature("autoRunAsk", "Ask before auto run switches on",
+                    "Starting a race by hand never switches auto run on by itself. Race control asks Run the day "
+                            + "for me, or No thanks, and shows an AUTO ON chip while it is running."));
 
     private final List<ExperimentalFeature> features;
 

@@ -17,6 +17,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
@@ -63,6 +64,7 @@ class AutoRunServiceTest {
     private final AuditService audit = mock(AuditService.class, Mockito.RETURNS_DEEP_STUBS);
     private final Event event = new Event();
     private final SpanHandover spanHandover = mock(SpanHandover.class);
+    private final ExperimentalSettingsService experiments = mock(ExperimentalSettingsService.class);
     private AutoRunService service;
 
     @BeforeEach
@@ -92,7 +94,7 @@ class AutoRunServiceTest {
         when(tm.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new AutoRunService(runOrderQuery, raceRepository, roundRepository, raceEntryRepository,
                 eventRepository, stateMachine, clubProfileService, messaging, new TransactionTemplate(tm), audit,
-                spanHandover, clock);
+                spanHandover, experiments, clock);
     }
 
     private Race addRace(long id, RoundType type, RaceStatus status) {
@@ -446,6 +448,20 @@ class AutoRunServiceTest {
         var state = service.state(EVENT_ID);
         assertThat(state.phase()).isEqualTo(AutoRunService.Phase.WAITING);
         assertThat(state.nextRaceId()).isEqualTo(2L);
+    }
+
+    @Test
+    void aRaceStartedByHandStaysOffWhileAutoRunAskIsSwitchedOn() {
+        event.setAutoRunAutoStart(true);
+        when(experiments.isOn("autoRunAsk")).thenReturn(true);
+        Race running = addRace(1, RoundType.QUALIFIER, RaceStatus.RUNNING);
+        Round round = new Round();
+        round.setEventId(EVENT_ID);
+        when(roundRepository.findById(running.getRoundId())).thenReturn(Optional.of(round));
+
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, 1, RaceStatus.RUNNING));
+
+        assertThat(service.state(EVENT_ID).armed()).isFalse();
     }
 
     @Test

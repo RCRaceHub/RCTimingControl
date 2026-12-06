@@ -107,6 +107,7 @@ function CockpitView() {
   // Experiments, each with its own switch: next-heat button, key shortcuts, finish without a question, wrong-heat clean-up
   const nextHeatButton = useExperimentFlag('nextHeatButton');
   const raceKeys = useExperimentFlag('raceKeys');
+  const autoRunAsk = useExperimentFlag('autoRunAsk');
   const quickFinish = useExperimentFlag('quickFinish');
   const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
   const reportDialog = useExperimentFlag('reportDialog');
@@ -875,7 +876,14 @@ function CockpitView() {
           </div>
         </div>
         <DayProgressBanner eventId={eventId} autoRunning={autoRunArmed} canControl={canControlRace} />
-        {sections.isShown('autoRun') && <AutoRunPanel autoRun={autoRun} canControl={canControlRace} />}
+        {sections.isShown('autoRun') && (
+          <AutoRunPanel
+            autoRun={autoRun}
+            canControl={canControlRace}
+            showChip={autoRunAsk}
+            offerRun={autoRunAsk && !autoRunArmed && activeRace?.status === 'RUNNING'}
+          />
+        )}
         {isLoading ? (
           <div className="p-4 space-y-2">
             {[...Array(6)].map((_, i) => (

@@ -17,6 +17,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
@@ -160,6 +161,7 @@ public class AutoRunService {
     private final TransactionTemplate transactions;
     private final AuditService audit;
     private final SpanHandover spanHandover;
+    private final ExperimentalSettingsService experiments;
     private final Clock clock;
 
     @Autowired
@@ -167,16 +169,16 @@ public class AutoRunService {
                           RaceEntryRepository raceEntryRepository, EventRepository eventRepository,
                           RaceStateMachineService stateMachine, ClubProfileService clubProfileService,
                           LiveTimingHub liveTimingHub, TransactionTemplate transactions,
-                          AuditService audit, SpanHandover spanHandover) {
+                          AuditService audit, SpanHandover spanHandover, ExperimentalSettingsService experiments) {
         this(runOrderQuery, raceRepository, roundRepository, raceEntryRepository, eventRepository, stateMachine,
-                clubProfileService, liveTimingHub, transactions, audit, spanHandover, Clock.systemUTC());
+                clubProfileService, liveTimingHub, transactions, audit, spanHandover, experiments, Clock.systemUTC());
     }
 
     AutoRunService(RunOrderQuery runOrderQuery, RaceRepository raceRepository, RoundRepository roundRepository,
                    RaceEntryRepository raceEntryRepository, EventRepository eventRepository,
                    RaceStateMachineService stateMachine, ClubProfileService clubProfileService,
                    LiveTimingHub liveTimingHub, TransactionTemplate transactions, AuditService audit,
-                   SpanHandover spanHandover, Clock clock) {
+                   SpanHandover spanHandover, ExperimentalSettingsService experiments, Clock clock) {
         this.runOrderQuery = runOrderQuery;
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
@@ -188,6 +190,7 @@ public class AutoRunService {
         this.transactions = transactions;
         this.audit = audit;
         this.spanHandover = spanHandover;
+        this.experiments = experiments;
         this.clock = clock;
     }
 
@@ -296,7 +299,8 @@ public class AutoRunService {
     /**
      * A race of an armed event finished: the next tick plans what follows. A race started by hand switches auto
      * run on for its event when the event asks for that and an official has not stopped it, so the races carry
-     * on without anyone pressing Go.
+     * on without anyone pressing Go. While the {@code autoRunAsk} experimental switch is on it never does; race
+     * control offers the choice instead.
      */
     @EventListener
     public void onRaceStatusChanged(RaceStatusChangedEvent event) {
@@ -341,7 +345,9 @@ public class AutoRunService {
             return;
         }
         Event event = eventRepository.findById(round.getEventId()).orElse(null);
-        if (event != null && event.isAutoRunAutoStart()) {
+        // With the switch autoRunAsk on, a hand start never switches it on: race control offers "Run the day for me"
+        // instead, so arming is a choice. Read here, in the start's own transaction, only when it would matter.
+        if (event != null && event.isAutoRunAutoStart() && !experiments.isOn("autoRunAsk")) {
             Plan plan = new Plan();
             plan.release = false;
             plan.replan = true;
