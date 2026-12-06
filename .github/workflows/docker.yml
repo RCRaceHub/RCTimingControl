@@ -24,8 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the club compose file
-        run: docker compose -f docker-compose.club.yml config -q
+      - name: Check the club and published-image compose files
+        run: |
+          docker compose -f docker-compose.club.yml config -q
+          docker compose -f docker-compose.demo-image.yml config -q
+          docker compose -f docker-compose.club-image.yml config -q
 
       - name: Build and start the demo
         run: docker compose -f docker-compose.demo.yml up --build -d

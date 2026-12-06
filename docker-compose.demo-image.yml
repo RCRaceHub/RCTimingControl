@@ -1,0 +1,46 @@
+# Try RC Timing Control with the Wyvern RC Club demo data and a simulated decoder sending live laps,
+# from the published image: no copy of the repository and no build needed. Download this one file, then
+#
+#   docker compose -f docker-compose.demo-image.yml up
+#
+# Then open http://localhost:8080 and sign in as admin@example.com / trial123. See docs/docker.md.
+# `docker compose -f docker-compose.demo-image.yml down -v` removes the demo and its data.
+#
+# RCTC_VERSION picks the release: `edge` (the default) is the newest release, pre-releases included,
+# `latest` the newest stable release (1.0 onwards), or a version such as 0.2.0-alpha.3.
+services:
+  app:
+    image: ghcr.io/rcracehub/rctimingcontrol:${RCTC_VERSION:-edge}
+    environment:
+      # Loads the demo club into a fresh database
+      SPRING_PROFILES_ACTIVE: demo
+      # Announcer voices come from the piper service below
+      TTS_ENDPOINT: piper:10200
+      TTS_ENABLED: "true"
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    volumes:
+      - demo_data:/data
+    depends_on:
+      - piper
+
+  # Announcer voice (Piper text to speech). The first start downloads the voice, so it needs the internet.
+  piper:
+    image: rhasspy/wyoming-piper:latest
+    volumes:
+      - piper_data:/data
+    command: >
+      --voice en_GB-alan-medium
+
+  # The fake decoder shares the app's network, so it is on localhost:5100 where the demo club's
+  # decoder settings point
+  simulator:
+    image: ghcr.io/rcracehub/rctimingcontrol:${RCTC_VERSION:-edge}
+    command: ["simulate"]
+    network_mode: "service:app"
+    depends_on:
+      - app
+
+volumes:
+  demo_data:
+  piper_data:

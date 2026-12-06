@@ -3,9 +3,12 @@
 # It holds the app with the UI built in; `simulate` runs the fake decoder from the same image.
 # See docs/docker.md.
 
-FROM node:26-bookworm-slim AS node
+# The build stages run on the build machine's own platform: the jar they make runs anywhere, so a
+# multi-platform image (amd64 and arm64) builds it once, natively, and only the small final stage is
+# built per platform.
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS node
 
-FROM eclipse-temurin:21-jdk AS builder
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS builder
 # Node 26's binary links libatomic, which the Temurin (Ubuntu) image does not ship.
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
