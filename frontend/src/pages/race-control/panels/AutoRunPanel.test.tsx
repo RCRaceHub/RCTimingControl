@@ -173,4 +173,24 @@ describe('AutoRunPanel', () => {
     fireEvent.change(field, { target: { value: '45' } });
     expect(localStorage.getItem('rc-results-hold-seconds')).toBe('45');
   });
+
+  it('offers to run the day after a hand start, and Go runs it', () => {
+    const autoRun = autoRunOf(stateOf());
+    render(<AutoRunPanel autoRun={autoRun} canControl offerRun showChip />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run the day for me' }));
+    expect(autoRun.go.mutate).toHaveBeenCalled();
+  });
+
+  it('keeps quiet after No thanks, and shows no offer when not asked or already armed', () => {
+    const { rerender } = render(<AutoRunPanel autoRun={autoRunOf(stateOf())} canControl offerRun />);
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks' }));
+    expect(screen.queryByTestId('auto-run-offer')).not.toBeInTheDocument();
+
+    rerender(<AutoRunPanel autoRun={autoRunOf(stateOf())} canControl />);
+    expect(screen.queryByTestId('auto-run-offer')).not.toBeInTheDocument();
+    rerender(<AutoRunPanel autoRun={autoRunOf(stateOf({ armed: true }))} canControl offerRun showChip />);
+    expect(screen.queryByTestId('auto-run-offer')).not.toBeInTheDocument();
+    expect(screen.getByText('AUTO ON')).toBeInTheDocument();
+  });
 });

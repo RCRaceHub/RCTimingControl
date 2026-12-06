@@ -40,8 +40,18 @@ function heldText(state: AutoRunStateDto): string {
  * a hold before the finals. Go starts it (and resumes it after a hold); the start-in buttons (2 min, 60s, 30s, 10s)
  * and the seconds box bring the next start forward, never back. Settings are saved on the event as they are changed.
  */
-export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canControl: boolean }) {
+export function AutoRunPanel({ autoRun, canControl, offerRun = false, showChip = false }: {
+  autoRun: AutoRun;
+  canControl: boolean;
+  /** A race is running by hand and auto run is off: offer to run the day (experimental switch autoRunAsk). */
+  offerRun?: boolean;
+  /** Show the AUTO ON chip in the header while armed (experimental switch autoRunAsk). */
+  showChip?: boolean;
+}) {
   const { state } = autoRun;
+  // "No thanks" holds until the race that asked is over; the offer reappears with the next hand-started race
+  const [declined, setDeclined] = useState(false);
+  if (!offerRun && declined) setDeclined(false);
   const left = useCountdown(state?.phase === 'WAITING' ? state.startAt : null, state?.serverTime);
   // What has been typed or ticked and not yet shown back by the server; null means "as the server has it"
   const [gap, setGap] = useState<string | null>(null);
@@ -97,7 +107,21 @@ export function AutoRunPanel({ autoRun, canControl }: { autoRun: AutoRun; canCon
 
   return (
     <section className="border-b px-3 py-3 short:py-2 flex flex-col gap-2 short:gap-1" aria-label="Auto run" data-testid="auto-run-panel">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Auto run</h3>
+      <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        Auto run
+        {showChip && state.armed && (
+          <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold text-success">AUTO ON</span>
+        )}
+      </h3>
+      {offerRun && canControl && !state.armed && !declined && (
+        <div role="status" className="space-y-2 rounded-md border border-info/40 bg-info/10 p-2" data-testid="auto-run-offer">
+          <p className="text-sm">This race was started by hand. Run the rest of the day for you?</p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => autoRun.go.mutate()} disabled={busy}>Run the day for me</Button>
+            <Button size="sm" variant="outline" onClick={() => setDeclined(true)}>No thanks</Button>
+          </div>
+        </div>
+      )}
 
       {!state.armed && <p className="text-sm text-muted-foreground">Off. Races are started by hand.</p>}
       {state.phase === 'WAITING' && left != null && (
