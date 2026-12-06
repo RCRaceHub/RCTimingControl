@@ -6,7 +6,9 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
+import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
@@ -170,6 +172,15 @@ public class RoundGeneratorService {
     }
 
     /**
+     * Whether every entry of a race already has a grid position, as in a rotated round whose grids were planned at
+     * generation. Joins the caller's transaction.
+     */
+    public boolean gridIsSet(Long raceId) {
+        return raceEntryRepository.findByRaceIdOrderByGridPosition(raceId).stream()
+                .allMatch(e -> e.getGridPosition() != null);
+    }
+
+    /**
      * Builds the complete generation plan (rounds, races, heat assignments) without any I/O.
      */
     private GenerationPlan buildPlan(RoundGenerationRequest request) {
@@ -178,6 +189,8 @@ public class RoundGeneratorService {
         // For each class, load CONFIRMED entries and compute snake-draft heat assignment
         // classId -> list of heats (each heat is list of entryIds)
         Map<Long, List<List<Long>>> heatsByClass = new HashMap<>();
+        // classId -> every qualifying round's heats, for a class whose format rotates them (#953)
+        Map<Long, List<List<List<Long>>>> rotatedByClass = new HashMap<>();
         List<EventClass> classesWithEntries = new ArrayList<>();
 
         for (EventClass ec : eventClasses) {
@@ -213,6 +226,9 @@ public class RoundGeneratorService {
             }
 
             heatsByClass.put(ec.getId(), heats);
+            if (request.qualifyingRoundsCount() > 1 && rotatesHeats(ec)) {
+                rotatedByClass.put(ec.getId(), RotatingHeats.planFrom(heats, request.qualifyingRoundsCount()));
+            }
         }
 
         if (classesWithEntries.isEmpty()) {
@@ -220,7 +236,18 @@ public class RoundGeneratorService {
                     "No drivers are entered in any class of this event, so there is nothing to generate heats for. "
                             + "Add entries or walk-ins first.");
         }
-        return new GenerationPlan(request, classesWithEntries, heatsByClass);
+        return new GenerationPlan(request, classesWithEntries, heatsByClass, rotatedByClass);
+    }
+
+    /** Whether the class's format rotates its qualifying heats; a format that can't be read is taken as not. */
+    private boolean rotatesHeats(EventClass ec) {
+        try {
+            RaceFormatConfig format = raceFormatService.getEffectiveConfig(ec);
+            // Shikabane's random first draw has no place in a rotation
+            return format != null && format.rotateHeats() && !(format instanceof ShikabaneConfig);
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 
     /**
@@ -255,10 +282,13 @@ public class RoundGeneratorService {
         private final RoundGenerationRequest request;
         private final List<EventClass> eventClasses;
         private final Map<Long, List<List<Long>>> heatsByClass;
+        private final Map<Long, List<List<List<Long>>>> rotatedByClass;
 
         GenerationPlan(RoundGenerationRequest request,
                        List<EventClass> classesWithEntries,
-                       Map<Long, List<List<Long>>> heatsByClass) {
+                       Map<Long, List<List<Long>>> heatsByClass,
+                       Map<Long, List<List<List<Long>>>> rotatedByClass) {
+            this.rotatedByClass = rotatedByClass;
             this.request = request;
             this.eventClasses = classesWithEntries;
             this.heatsByClass = heatsByClass;
@@ -297,6 +327,11 @@ public class RoundGeneratorService {
             int seq = sequenceStart;
             for (EventClass ec : eventClasses) {
                 List<List<Long>> heats = heatsByClass.getOrDefault(ec.getId(), List.of());
+                // Rotated qualifying rounds carry their own heats and grids, planned up front
+                List<List<List<Long>>> rotated = type == RoundType.QUALIFIER ? rotatedByClass.get(ec.getId()) : null;
+                if (rotated != null) {
+                    heats = rotated.get(roundNumber - 1);
+                }
                 StartType startType = raceFormatService.startType(ec, type);
                 for (int h = 0; h < heats.size(); h++) {
                     Race race = new Race();
@@ -322,9 +357,9 @@ public class RoundGeneratorService {
                         entry.setRaceId(savedRace.getId());
                         entry.setEntryId(entryIds.get(pos));
                         // The first round of its kind: set gridPosition to seed (car number) order within heat
-                        // (1-based). Subsequent rounds: gridPosition=null — will be assigned when the
+                        // (1-based). Subsequent rounds (unless rotated, whose grids are planned): gridPosition=null — will be assigned when the
                         // previous round finishes via applyPreviousRoundFinishingOrder.
-                        entry.setGridPosition(isFirstRound ? gridOrder.indexOf(entryIds.get(pos)) + 1 : null);
+                        entry.setGridPosition(isFirstRound || rotated != null ? gridOrder.indexOf(entryIds.get(pos)) + 1 : null);
                         entry.setCarNumber(pos + 1);  // car_number = 1-N, same as heat slot order for qualifying heats
                         entry.setBumped(false);
                         raceEntryRepository.save(entry);

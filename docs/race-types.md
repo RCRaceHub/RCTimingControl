@@ -51,6 +51,12 @@ The round generator splits each class into heats and keeps the same heats for ev
   A driver bumped up into a higher final is numbered by their place on that grid instead (see Finals, below).
 - **Later practice and qualifying rounds**: when a heat finishes, its finishing order becomes the grid of the same
   heat in the next round. The best finisher is on grid position 1.
+- **Rotating heats** (Pacing setting `rotateHeats`, for Reedy-style heats-only classes, #953): every qualifying round
+  is planned when the run order is generated, so each driver meets as many different rivals as the heat size
+  allows. Round 1 is the usual seeded draw; later rounds depend only on the driver order, never on results, and keep
+  round 1's heat sizes. Grids are set at generation (a driver who started near the back starts nearer the front next
+  time), so a finished heat no longer sets the next round's grid. Practice rounds are unaffected. Off by default; the
+  setting is not yet on a screen (it can be set in the format's JSON).
 - **Finals**: seeded from the qualifying order (section 4).
 
 The grid matters most in a staggered start (section 2), where it is the order drivers are called in.

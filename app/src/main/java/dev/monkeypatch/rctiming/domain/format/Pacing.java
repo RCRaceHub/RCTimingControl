@@ -20,18 +20,27 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param maxCarsPerHeat       the most cars in one qualifying or practice heat, at least 1 once built
  * @param qualifyingGapSeconds the pause between races in qualifying and practice, in seconds, never null once built
  * @param finalsGapSeconds     the pause between races in the finals, in seconds, never null once built
+ * @param rotateHeats          true when each qualifying round reshuffles the drivers so everyone meets as many
+ *                             different rivals as possible (Reedy rotating grid, #953); false (the default, and what a
+ *                             config saved without it reads) repeats the same heats every round
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds) {
+public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds,
+                     boolean rotateHeats) {
 
     /** The pacing of a config that sets none: the default heat size and gap. */
-    public static final Pacing DEFAULTS = new Pacing(0, null, null);
+    public static final Pacing DEFAULTS = new Pacing(0, null, null, false);
 
     /** Reads a missing or out-of-range value as its default, so a saved config always has a usable pacing. */
     public Pacing {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : RaceFormatConfig.DEFAULT_MAX_CARS_PER_HEAT;
         qualifyingGapSeconds = clampGap(qualifyingGapSeconds);
         finalsGapSeconds = clampGap(finalsGapSeconds);
+    }
+
+    /** A pacing without rotation, which is every format that existed before #953. */
+    public Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds) {
+        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, false);
     }
 
     /** A gap as saved: null reads as the default, and anything else is kept between 0 and the maximum. */

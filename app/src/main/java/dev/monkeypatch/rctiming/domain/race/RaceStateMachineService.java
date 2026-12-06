@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.domain.race;
 import dev.monkeypatch.rctiming.domain.event.IllegalStateTransitionException;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
@@ -374,6 +375,14 @@ public class RaceStateMachineService {
             return;
         }
 
+        // A class whose qualifying heats rotate has every grid planned already, and the next heat holds other drivers
+        // (only when its grid is already set: a flag switched on after generation leaves the grids to the carry-over)
+        if (finishedRound.getType() == RoundType.QUALIFIER && nextRound.getType() == RoundType.QUALIFIER
+                && rotatesHeats(finishedRace)
+                && roundGeneratorService.gridIsSet(nextRace.get().getId())) {
+            return;
+        }
+
         // The stored result is the one that counts, corrections included
         List<Long> finishingEntryIds = resultSnapshotService.finishingOrder(finishedRace.getId());
         if (finishingEntryIds.isEmpty()) {
@@ -384,6 +393,16 @@ public class RaceStateMachineService {
         // rollback, and catching it would only turn the error into a failed commit (#217)
         roundGeneratorService.applyPreviousRoundFinishingOrder(nextRace.get().getId(), finishingEntryIds);
         log.info("Applied finishing order from race {} to next race {}", finishedRace.getId(), nextRace.get().getId());
+    }
+
+    /** Whether the race's class rotates its qualifying heats (#953); an unreadable format counts as not. */
+    private boolean rotatesHeats(Race race) {
+        try {
+            return eventClassRepository.findById(race.getEventClassId())
+                    .map(raceFormatService::getEffectiveConfig).map(RaceFormatConfig::rotateHeats).orElse(false);
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 
     /**
