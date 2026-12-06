@@ -10,6 +10,8 @@ function renderTimeline(type: Parameters<typeof defaultConfigFor>[0]) {
   return onChange;
 }
 
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: () => false }));
+
 vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
 

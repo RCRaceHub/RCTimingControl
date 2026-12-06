@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RaceFormatConfig } from '@/lib/adminApi';
 import { ClassFormatSlices } from './ClassFormatSlices';
 
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: () => false }));
+
 vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
