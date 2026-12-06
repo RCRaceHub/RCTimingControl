@@ -5,6 +5,8 @@ import type { BumpUpConfig, PointsFinalsConfig } from '@/lib/adminApi';
 
 vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: (key: string) => key === 'rotateHeats' }));
+
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({
   useScoringSystems: () => ({
     data: [
@@ -146,5 +148,16 @@ describe('FormatConfigFields rounds of finals', () => {
     fireEvent.change(numInput('Rounds Counted (0 = all)'), { target: { value: '5' } });
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsRoundsCounted: 2 }));
+  });
+});
+
+describe('FormatConfigFields rotate heats', () => {
+  it('ticks rotateHeats on a Points Finals format when the experiment is on', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={base} onChange={onChange} />);
+
+    fireEvent.click(screen.getByLabelText('Rotate heats each round'));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rotateHeats: true }));
   });
 });
