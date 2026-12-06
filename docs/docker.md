@@ -6,11 +6,33 @@ Docker runs the same app on Windows, macOS and Linux. It's the quickest way to t
 
 - **Windows or macOS:** [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and running.
 - **Linux:** Docker Engine with the Compose plugin (`docker compose version` should print a version).
-- A copy of this repository: `git clone https://github.com/RCRaceHub/RCTimingControl.git`, or **Code → Download ZIP** on GitHub, unzipped.
+- For the published demo, nothing else: Docker downloads the app. To build the app yourself, or to run the club's server, a copy of this repository: `git clone https://github.com/RCRaceHub/RCTimingControl.git`, or **Code → Download ZIP** on GitHub, unzipped.
 
-The first start builds the app inside Docker, which takes several minutes. Later starts reuse the build.
+## Try the demo without building it
+
+Each release is published as a ready-built image for Intel and ARM machines (including Apple Silicon Macs and a Raspberry Pi 4 or 5 with a 64-bit system). Download the demo's compose file into an empty folder and start it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/RCRaceHub/RCTimingControl/main/docker-compose.demo-image.yml
+docker compose -f docker-compose.demo-image.yml up
+```
+
+In Windows PowerShell, type `curl.exe` in place of `curl`. Or open the file on GitHub, choose **Download raw file**, and run the second command in the folder you saved it to.
+
+This starts the same demo as below: the demo club, a simulated decoder and the announcer voice. Sign in at **[http://localhost:8080](http://localhost:8080)** as `admin@example.com` / **`trial123`**. Everything else in this section, from [Starting again from scratch](#starting-again-from-scratch) to [Voice announcements](#voice-announcements), works the same with `docker-compose.demo-image.yml` in place of `docker-compose.demo.yml`, and without `--build`.
+
+By default it runs the newest release, pre-releases included (`edge`). To run the newest stable release, or a particular version, set `RCTC_VERSION`:
+
+```bash
+RCTC_VERSION=latest docker compose -f docker-compose.demo-image.yml up
+RCTC_VERSION=0.2.0-alpha.3 docker compose -f docker-compose.demo-image.yml up
+```
+
+On Windows Command Prompt, run `set RCTC_VERSION=latest` first. To move to a newer release, run `docker compose -f docker-compose.demo-image.yml pull` before `up`. The demo data is loaded only into a new database, so if the newer version won't start with the old data, run `docker compose -f docker-compose.demo-image.yml down -v` and start again.
 
 ## Try the demo
+
+This builds the app from a copy of the repository, so it runs the code you have, including changes not yet released. The first start builds the app inside Docker, which takes several minutes. Later starts reuse the build.
 
 In a terminal, in the repository folder, run:
 

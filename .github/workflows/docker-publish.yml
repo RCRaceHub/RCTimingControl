@@ -1,9 +1,11 @@
 name: Docker publish
 
 # Publishes the Docker image (docker/Dockerfile) to the GitHub Container Registry when a version tag
-# is pushed, so a Docker host can pull a released build instead of building from source.
-# Each tag is published as its version (v0.2.0-alpha.2 -> 0.2.0-alpha.2). `latest` moves only on
-# a stable release; a pre-release (a version with a hyphen) moves `edge` instead.
+# is pushed, for linux/amd64 and linux/arm64, so anyone can run the demo (docker-compose.demo-image.yml)
+# or a Docker host can pull a released build instead of building from source.
+# Each tag is published as its version (v0.2.0-alpha.2 -> 0.2.0-alpha.2) and moves `edge`, the newest
+# release of any kind. `latest` moves only on a stable release (a version without a hyphen).
+# Then it starts the published demo and checks it comes up, as docker.yml does for the local build.
 on:
   push:
     tags: ['v*']
@@ -29,6 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The jar is built once on the runner's own platform; QEMU runs only the small final stage for arm64
+      - uses: docker/setup-qemu-action@v4
+
       - uses: docker/setup-buildx-action@v4
 
       - uses: docker/login-action@v4
@@ -45,16 +50,49 @@ jobs:
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
+            type=raw,value=edge
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
-            type=raw,value=edge,enable=${{ contains(github.ref_name, '-') }}
 
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start the published demo
+        env:
+          RCTC_VERSION: ${{ steps.meta.outputs.version }}
+        run: docker compose -f docker-compose.demo-image.yml up -d
+
+      - name: Wait for the app and the simulator
+        run: |
+          app=$(docker compose -f docker-compose.demo-image.yml ps -q app)
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' "$app")" = healthy ] \
+                && docker compose -f docker-compose.demo-image.yml logs app | grep -q 'Connected to RC-4 decoder'; then
+              echo "Demo is up after ${i} checks"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "The published demo did not come up"
+          exit 1
+
+      - name: Check the demo club can sign in
+        run: |
+          curl -sf http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"admin@example.com","password":"trial123"}' | grep -q accessToken
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose -f docker-compose.demo-image.yml logs --tail 200
+
+      - name: Stop the demo
+        if: always()
+        run: docker compose -f docker-compose.demo-image.yml down -v
