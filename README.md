@@ -41,7 +41,7 @@ Then open **http://localhost:8080** and sign in as `admin@example.com` / `trial1
 | `decoder-protocol/` | Shared AMB/MyLaps decoder protocol parsing (RC-4 text) — used by `app/` and `decoder-simulator/` |
 | `mapstruct-jooq/` | Compile-time plugin that lets MapStruct map jOOQ records to entities ([docs/development.md](docs/development.md)) |
 | `docker-compose.yml` | Piper (TTS), optional, for announcer voices in development. The database is a SQLite file and club logos and TTS clips are stored on local disk, so nothing else needs Docker. |
-| `docker/`, `docker-compose.demo.yml`, `docker-compose.demo-image.yml`, `docker-compose.club.yml` | The app's Docker image, the demo with a simulated decoder (built locally, or the published image), and the club's own server with announcer voices ([docs/docker.md](docs/docker.md)) |
+| `docker/`, `docker-compose.demo.yml`, `docker-compose.demo-image.yml`, `docker-compose.club.yml`, `docker-compose.club-image.yml` | The app's Docker image, the demo with a simulated decoder, and the club's own server with announcer voices, each built locally or from the published image ([docs/docker.md](docs/docker.md)) |
 
 ### Quick start (dev)
 

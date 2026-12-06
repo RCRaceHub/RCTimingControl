@@ -127,6 +127,21 @@ Open **http://localhost:8080** on that machine and follow the setup wizard to cr
 
 To use port 80, so devices can open `http://192.168.1.50/` with no port, add `HOST_PORT=80` to `.env` and give the address as a full URL: `CLUB_ADDRESS=http://192.168.1.50/`.
 
+### From the published image, without the repository
+
+`docker-compose.club-image.yml` runs the same server from the ready-built image, so the machine needs no copy of the repository and nothing is built on it. It also suits a Docker manager such as Portainer or Dockhand: add the file's contents as a stack and set the variables in the manager instead of a `.env` file.
+
+Download it into a folder of its own, create the same `.env` file beside it, and start it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/RCRaceHub/RCTimingControl/main/docker-compose.club-image.yml
+docker compose -f docker-compose.club-image.yml up -d
+```
+
+`RCTC_VERSION` in `.env` picks the release. `latest` (the default) is the newest stable release. `edge` is the newest release including pre-releases, and a version such as `RCTC_VERSION=0.2.0-alpha.3` pins the server to that release, so it changes only when you change the setting. Until the first stable release is out, set `edge` or a version, because `latest` has nothing to point at yet.
+
+Everything below works the same with `docker-compose.club-image.yml` in place of `docker-compose.club.yml`, except upgrading: see [Upgrading](#upgrading). The data lives in a volume named after the folder (or the stack's name in a Docker manager), so a server already running from `docker-compose.club.yml` keeps its data if the new file is started from the same folder. Stop the old one first with `docker compose -f docker-compose.club.yml down` (without `-v`).
+
 ### Secure connection (HTTPS)
 
 The secure connection described in [installing.md](installing.md#secure-connection-https) works in Docker too, but the compose files publish only port 8080. In `docker-compose.club.yml`, add `RCTIMING_HTTPS_ENABLED: "true"` to `environment:` and `- "8443:8443"` to `ports:`, then run `docker compose -f docker-compose.club.yml up -d`. Set `CLUB_ADDRESS` to the machine's real address or name, because the certificate can only cover names the app can see (inside a container it can't see the machine's own). The certificates are kept in the `club_data` volume, so they survive upgrades.
@@ -147,6 +162,15 @@ docker compose -f docker-compose.club.yml up -d --build
 ```
 
 The data stays in the volume. Take a backup under **Admin → Backups** first.
+
+From the published image, take the backup, set `RCTC_VERSION` to the new version if you pinned one, then pull and restart:
+
+```bash
+docker compose -f docker-compose.club-image.yml pull
+docker compose -f docker-compose.club-image.yml up -d
+```
+
+A Docker manager does the same with its pull or redeploy button, or its automatic update check.
 
 ### Restoring a backup, or a lost admin password
 
