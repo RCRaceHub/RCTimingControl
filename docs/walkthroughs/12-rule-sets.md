@@ -12,6 +12,7 @@ Wyvern RC Club wants its next meeting scored the way a national body scores it. 
 |---|---|---|---|
 | **BRCA** 1/10 off-road | Points Finals | BRCA 1/10 off-road | Round winner scores 0, best 2 rounds count, 10 cars a final filled from the top, the A final in 3 legs of 1, 2, 3 with the best 2 counting |
 | **ROAR** electric | **Bump Up** (two bump-ups) | ROAR electric | Round winner scores 0, best 2 rounds count; D, C and B run once, the bump-ups settle into the A, then the A runs 3 legs scored 0, 2, 3 with the best 2 counting; the winner of legs 1 and 2 sits out leg 3 |
+| **Reedy** Open (off-road) | **Bump Up** (two bump-ups, grid size 8) | Reedy open (from the Reedy site) | Best 2 of 4 qualifying rounds count; D down to B run once, the bump-ups settle into the A, then the A runs 2 legs (the double A main), both counting, a tie going to the better place in leg 2 |
 | **EFRA** electric | Points Finals | EFRA electric (from spec) | Round winner scores 0, best 3 of 5 rounds count, no bump-ups, 3 legs of 1, 2, 3 with the best 2 counting |
 
 The EFRA qualifying settings and both series scales come from the club's own spec rather than a published rule, and their names say so. The legs follow the EFRA Handbook 2026, Appendix 3.

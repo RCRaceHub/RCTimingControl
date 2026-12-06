@@ -49,6 +49,13 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
      */
     boolean doubleWinnerSitsOut();
 
+    /**
+     * Whether a tie on leg points goes to the driver who placed better in the last leg run, before the countback
+     * (Reedy open: "the higher finishing position in the second main determines the tie breaker"). A file that leaves
+     * it out counts as false.
+     */
+    boolean lastLegBreaksTies();
+
     @Override
     default ScoringKind kind() {
         return ScoringKind.RACE;
@@ -77,13 +84,21 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Classic(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                    int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                   boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+                   boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut, boolean lastLegBreaksTies) implements RaceScoringConfig {
+        /** A system saved before the last-leg tie-break existed: ties go to the countback. */
+        public Classic(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false);
+        }
+
         /** A system saved before the sit-out rule existed: nobody sits out. */
         public Classic(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
                   int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
                   boolean winnerScoresZeroInLegs) {
             this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
-                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false, false);
         }
 
         @Override
@@ -96,13 +111,21 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Brca(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                 int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut, boolean lastLegBreaksTies) implements RaceScoringConfig {
+        /** A system saved before the last-leg tie-break existed: ties go to the countback. */
+        public Brca(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false);
+        }
+
         /** A system saved before the sit-out rule existed: nobody sits out. */
         public Brca(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
                   int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
                   boolean winnerScoresZeroInLegs) {
             this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
-                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false, false);
         }
 
         @Override
@@ -120,13 +143,21 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Roar(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                 int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut, boolean lastLegBreaksTies) implements RaceScoringConfig {
+        /** A system saved before the last-leg tie-break existed: ties go to the countback. */
+        public Roar(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false);
+        }
+
         /** A system saved before the sit-out rule existed: nobody sits out. */
         public Roar(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
                   int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
                   boolean winnerScoresZeroInLegs) {
             this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
-                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false);
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, false, false);
         }
 
         @Override
@@ -144,7 +175,15 @@ public sealed interface RaceScoringConfig extends ScoringConfig {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Efra(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs,
                 int legsCounted, int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
-                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) implements RaceScoringConfig {
+                boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut, boolean lastLegBreaksTies) implements RaceScoringConfig {
+        /** A system saved before the last-leg tie-break existed: ties go to the countback. */
+        public Efra(int bestHeatsCount, boolean splitTiedPlaces, int maxRaceWindowSeconds, int finalLegs, int legsCounted,
+                  int carsPerFinal, boolean fillTopFirst, boolean winnerScoresZeroInQualifying,
+                  boolean winnerScoresZeroInLegs, boolean doubleWinnerSitsOut) {
+            this(bestHeatsCount, splitTiedPlaces, maxRaceWindowSeconds, finalLegs, legsCounted, carsPerFinal,
+                    fillTopFirst, winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false);
+        }
+
         @Override
         public boolean brcaQualifying() {
             return true;

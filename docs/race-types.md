@@ -252,6 +252,9 @@ other, and the editor refuses both.
 - **Legs counted** says how many of a driver's legs count (0 for all); the lowest total of finishing places wins.
   A scoring system with **A final leg winner scores 0** (ROAR) scores each leg 0, 2, 3 and so on.
 - Choosing a scoring system with several A final legs puts Rounds of finals back to 1.
+- **Reedy open** is this with 2 legs, both counting: the *Reedy open* scoring system sets A final legs 2, legs counted
+  2, best 2 qualifying rounds and a tie on points going to the better place in the second leg. Use a Bump Up format with
+  grid size 8, bump spots 2, 4 qualifying rounds, 5 minute heats and 10 minute mains.
 - With **winner of the first two legs sits out the third** on (the ROAR system sets it), a driver who wins legs 1 and 2
   is taken off leg 3's grid when leg 2 finishes and scores the did-not-run points for leg 3. See
   [Scoring](scoring.md#winner-scores-0-roar-efra-and-brca-qual-points).

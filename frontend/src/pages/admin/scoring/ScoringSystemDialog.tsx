@@ -72,6 +72,11 @@ function RaceFields({ value, onChange }: { value: RaceScoringConfig; onChange: (
           onCheckedChange={c => set({ doubleWinnerSitsOut: c === true })} />
         <Label htmlFor="ss-sit-out" className="text-xs">Winner of the first two A final legs sits out the third (ROAR)</Label>
       </div>
+      <div className="col-span-2 flex items-center gap-2">
+        <Checkbox id="ss-last-leg" checked={value.lastLegBreaksTies === true}
+          onCheckedChange={c => set({ lastLegBreaksTies: c === true })} />
+        <Label htmlFor="ss-last-leg" className="text-xs">A tie on leg points goes to the better place in the last leg (Reedy)</Label>
+      </div>
     </div>
   );
 }

@@ -13,6 +13,9 @@ import java.util.Map;
  * lowest total wins. A tie goes to the best single counting leg, then the second best, then the most laps over the counting legs, then the least time over
  * them. A driver who did not run a leg (no laps) scores one more than the number of drivers.
  *
+ * <p>With {@code lastLegBreaksTies} (Reedy: "the higher finishing position in the second main determines the tie
+ * breaker") a tie on points goes to the better place in the last leg run, before the countback above.
+ *
  * <p>Pure: no Spring, no database. {@link FinalLegsService} and the championship standings read the legs' results
  * and call it.
  */
@@ -62,6 +65,15 @@ public final class FinalLegScoring {
      */
     public static List<Standing> rank(List<Map<Long, Run>> legs, Collection<Long> drivers, int legsCounted,
                                       boolean winnerScoresZero) {
+        return rank(legs, drivers, legsCounted, winnerScoresZero, false);
+    }
+
+    /**
+     * As {@link #rank(List, Collection, int, boolean)}, with {@code lastLegBreaksTies} sending a tie on points to the
+     * driver who placed better in the last leg that has been run.
+     */
+    public static List<Standing> rank(List<Map<Long, Run>> legs, Collection<Long> drivers, int legsCounted,
+                                      boolean winnerScoresZero, boolean lastLegBreaksTies) {
         List<Map<Long, Placed>> placed = new ArrayList<>();
         for (Map<Long, Run> leg : legs) {
             List<Map.Entry<Long, Run>> ran = leg.entrySet().stream()
@@ -77,7 +89,7 @@ public final class FinalLegScoring {
             }
             placed.add(places);
         }
-        return rankPlaced(placed, drivers, legsCounted, winnerScoresZero);
+        return rankPlaced(placed, drivers, legsCounted, winnerScoresZero, lastLegBreaksTies);
     }
 
     /**
@@ -96,6 +108,15 @@ public final class FinalLegScoring {
     /** As {@link #rankPlaced(List, Collection, int)}, with the winner of a leg scoring 0 when {@code winnerScoresZero}. */
     public static List<Standing> rankPlaced(List<Map<Long, Placed>> legs, Collection<Long> drivers,
                                             int legsCounted, boolean winnerScoresZero) {
+        return rankPlaced(legs, drivers, legsCounted, winnerScoresZero, false);
+    }
+
+    /**
+     * As {@link #rankPlaced(List, Collection, int, boolean)}, with {@code lastLegBreaksTies} sending a tie on points
+     * to the driver whose points in the last leg are lower (the better place), before the countback.
+     */
+    public static List<Standing> rankPlaced(List<Map<Long, Placed>> legs, Collection<Long> drivers,
+                                            int legsCounted, boolean winnerScoresZero, boolean lastLegBreaksTies) {
         int didNotRun = drivers.size() + 1;
         List<Standing> standings = new ArrayList<>();
         for (Long driver : drivers) {
@@ -108,7 +129,11 @@ public final class FinalLegScoring {
             }
             standings.add(standing(driver, points, runs, legsCounted));
         }
+        Comparator<Standing> byLastLeg = lastLegBreaksTies
+                ? Comparator.comparingInt(FinalLegScoring::lastLegPoints)
+                : (a, b) -> 0;
         standings.sort(Comparator.comparingInt(Standing::points)
+                .thenComparing(byLastLeg)
                 .thenComparing(FinalLegScoring::byCountingLegs)
                 .thenComparing(Comparator.comparingInt(Standing::laps).reversed())
                 .thenComparingLong(Standing::timeMs)
@@ -141,6 +166,12 @@ public final class FinalLegScoring {
             flags.add(c);
         }
         return new Standing(entryId, total, laps, time, List.copyOf(points), flags);
+    }
+
+    /** A driver's points in the last leg run, or 0 when none has been run (so nobody is ordered by it). */
+    private static int lastLegPoints(Standing standing) {
+        List<Integer> points = standing.legPoints();
+        return points.isEmpty() ? 0 : points.get(points.size() - 1);
     }
 
     /** The counting legs' points best first, compared one by one: 1 + 3 beats 2 + 2. */

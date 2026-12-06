@@ -26,8 +26,8 @@ export type FormatPart = FormatSlice | 'class';
  */
 const CLASS_FIELDS: Record<RaceFormatConfig['type'], string[]> = {
   TIMED: [],
-  BUMP_UP: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
-  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
+  BUMP_UP: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
+  POINTS_FINALS: ['scoringSystemId', 'splitTiedPlaces', 'brcaQualifying', 'winnerScoresZeroInQualifying', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
   SHIKABANE: [],
 };
 
@@ -50,13 +50,13 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'bestHeatsCount', 'staggerIntervalSeconds',
       'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
-      'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'finalsStartType'],
+      'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies', 'finalsStartType'],
   },
   POINTS_FINALS: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
       'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
-      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut'],
+      'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
   },
   SHIKABANE: {
     qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
@@ -228,6 +228,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
         winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
         winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
         doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
+        lastLegBreaksTies: c.lastLegBreaksTies === true,
         // Legs and rounds of finals cannot both be set
         finalsRounds: c.finalLegs > 1 ? 1 : value.finalsRounds,
         finalsRoundsCounted: c.finalLegs > 1 ? 0 : value.finalsRoundsCounted,
@@ -248,6 +249,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
       winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
       winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
       doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
+      lastLegBreaksTies: c.lastLegBreaksTies === true,
     });
   }
 
@@ -325,6 +327,16 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
               onCheckedChange={checked => patchScoring('doubleWinnerSitsOut', checked === true)}
             />
             <Label htmlFor="points-sit-out" className="text-xs">Winner of the first two A final legs sits out the third</Label>
+          </div>
+          )}
+          {show('lastLegBreaksTies') && (
+          <div className="flex items-center gap-2 pt-5">
+            <Checkbox
+              id="points-last-leg"
+              checked={scored.lastLegBreaksTies === true}
+              onCheckedChange={checked => patchScoring('lastLegBreaksTies', checked === true)}
+            />
+            <Label htmlFor="points-last-leg" className="text-xs">A tie on leg points goes to the better place in the last leg</Label>
           </div>
           )}
     </>

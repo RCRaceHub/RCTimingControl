@@ -33,6 +33,7 @@ import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
  * class copies the system's {@code bestHeatsCount}, {@code splitTiedPlaces}, {@code brcaQualifying},
  * {@code finalLegs}, {@code legsCounted} and the two winner switches over the format's own, as for
  * {@link PointsFinalsConfig}. The system's finals layout defaults and race window do not apply to a Bump Up format.
+ * {@code lastLegBreaksTies} sends a tie on leg points to the driver who placed better in the last leg (Reedy open).
  * {@code doubleWinnerSitsOut} makes a driver who wins the first two A final legs sit out the third (ROAR; see
  * {@code FinalLegSitOutService}). All are off (0, false or null) in configs saved before they existed.
  *
@@ -64,6 +65,7 @@ public record BumpUpConfig(
     boolean winnerScoresZeroInQualifying,
     boolean winnerScoresZeroInLegs,
     boolean doubleWinnerSitsOut,
+    boolean lastLegBreaksTies,
     Long scoringSystemId,
     @JsonUnwrapped Pacing pacing
 ) implements RaceFormatConfig {
@@ -73,6 +75,20 @@ public record BumpUpConfig(
         pacing = pacing == null ? Pacing.DEFAULTS : pacing;
     }
 
+    /** A config saved before the last-leg tie-break existed: ties go to the countback. */
+    public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int bumpSpots,
+                        StartType qualifyingStartType, StartType finalsStartType, QualifyingType qualifyingType,
+                        int racePaddingMinutes, int staggerIntervalSeconds, int finalsRounds, int finalsRoundsCounted,
+                        boolean splitTiedPlaces, boolean brcaQualifying, int finalLegs, int legsCounted,
+                        boolean winnerScoresZeroInQualifying, boolean winnerScoresZeroInLegs,
+                        boolean doubleWinnerSitsOut, Long scoringSystemId, Pacing pacing) {
+        this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
+                finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
+                finalsRoundsCounted, splitTiedPlaces, brcaQualifying, finalLegs, legsCounted,
+                winnerScoresZeroInQualifying, winnerScoresZeroInLegs, doubleWinnerSitsOut, false, scoringSystemId,
+                pacing);
+    }
+
     /** A config with a heat size and the default gaps between races. */
     public BumpUpConfig(int qualifyingHeats, int heatDurationMinutes, int bestHeatsCount, int gridSize, int
                         bumpSpots, StartType qualifyingStartType, StartType finalsStartType, QualifyingType
@@ -80,7 +96,7 @@ public record BumpUpConfig(
                         int finalsRoundsCounted, int maxCarsPerHeat) {
         this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
-                finalsRoundsCounted, false, false, 0, 0, false, false, false, null, new Pacing(maxCarsPerHeat, null, null));
+                finalsRoundsCounted, false, false, 0, 0, false, false, false, false, null, new Pacing(maxCarsPerHeat, null, null));
     }
 
     /** A config with its own pacing and no scoring options. */
@@ -90,7 +106,7 @@ public record BumpUpConfig(
                         Pacing pacing) {
         this(qualifyingHeats, heatDurationMinutes, bestHeatsCount, gridSize, bumpSpots, qualifyingStartType,
                 finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds, finalsRounds,
-                finalsRoundsCounted, false, false, 0, 0, false, false, false, null, pacing);
+                finalsRoundsCounted, false, false, 0, 0, false, false, false, false, null, pacing);
     }
 
     /**
@@ -116,6 +132,7 @@ public record BumpUpConfig(
                 scoring == null ? winnerScoresZeroInQualifying : scoring.winnerScoresZeroInQualifying(),
                 scoring == null ? winnerScoresZeroInLegs : scoring.winnerScoresZeroInLegs(),
                 scoring == null ? doubleWinnerSitsOut : scoring.doubleWinnerSitsOut(),
+                scoring == null ? lastLegBreaksTies : scoring.lastLegBreaksTies(),
                 scoringSystemId, pacing);
     }
 

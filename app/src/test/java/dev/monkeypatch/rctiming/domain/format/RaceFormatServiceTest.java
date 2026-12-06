@@ -196,6 +196,22 @@ class RaceFormatServiceTest {
     }
 
     @Test
+    void resolveScoring_aBumpUpFormatTakesTheReedyOpenRules() {
+        systemExists(11L, ScoringKind.RACE,
+                new RaceScoringConfig.Classic(2, false, 0, 2, 2, 8, true, false, false, false, true));
+        BumpUpConfig bump = new BumpUpConfig(4, 5, 0, 8, 2, StartType.GRID, StartType.GRID,
+                QualifyingType.ROUND_BY_ROUND, 0, 5, 0, 0, false, false, 0, 0, false, false, false, 11L, null);
+
+        BumpUpConfig resolved = (BumpUpConfig) service.resolveScoring(bump, true);
+
+        assertThat(resolved.bestHeatsCount()).isEqualTo(2);
+        assertThat(resolved.finalLegs()).isEqualTo(2);
+        assertThat(resolved.legsCounted()).isEqualTo(2);
+        assertThat(resolved.lastLegBreaksTies()).isTrue();
+        assertThat(resolved.gridSize()).isEqualTo(8);
+    }
+
+    @Test
     void resolveScoring_aBumpUpFormatTakesTheLegRulesAndKeepsItsGrid() {
         systemExists(9L, ScoringKind.RACE,
                 new RaceScoringConfig.Roar(2, false, 0, 3, 2, 10, true, true, true));
