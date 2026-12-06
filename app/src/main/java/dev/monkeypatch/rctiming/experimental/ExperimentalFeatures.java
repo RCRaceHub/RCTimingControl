@@ -92,7 +92,11 @@ public class ExperimentalFeatures {
                             + "nothing itself."),
             new ExperimentalFeature("autoRunAsk", "Ask before auto run switches on",
                     "Starting a race by hand never switches auto run on by itself. Race control asks Run the day "
-                            + "for me, or No thanks, and shows an AUTO ON chip while it is running."));
+                            + "for me, or No thanks, and shows an AUTO ON chip while it is running."),
+            new ExperimentalFeature("rotateHeats", "Rotate heats each round",
+                    "A Bump Up or Points Finals format gets a Rotate heats each round tick in its qualifying "
+                            + "settings: every round is planned when the run order is made so each driver meets as "
+                            + "many different rivals as the heat size allows (Reedy)."));
 
     private final List<ExperimentalFeature> features;
 
