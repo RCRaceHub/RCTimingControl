@@ -96,7 +96,11 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("rotateHeats", "Rotate heats each round",
                     "A Bump Up or Points Finals format gets a Rotate heats each round tick in its qualifying "
                             + "settings: every round is planned when the run order is made so each driver meets as "
-                            + "many different rivals as the heat size allows (Reedy)."));
+                            + "many different rivals as the heat size allows (Reedy)."),
+            new ExperimentalFeature("landingChooser", "Start page with two choices",
+                    "The address with no page after it shows a small page with Spectator and Staff sign in "
+                            + "buttons, and a Live now link while a race is running, instead of going straight to the "
+                            + "sign-in page."));
 
     private final List<ExperimentalFeature> features;
 
