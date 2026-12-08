@@ -71,6 +71,7 @@ const AdminGuidePage = lazy(() => import('@/pages/print/AdminGuidePage'));
 const DocsLayout = lazy(() => import('@/pages/docs/DocsLayout'));
 const DocPage = lazy(() => import('@/pages/docs/DocPage'));
 const DocsIndexRedirect = lazy(() => import('@/pages/docs/DocPage').then(m => ({ default: m.DocsIndexRedirect })));
+const HomePage = lazy(() => import('@/pages/HomePage'));
 const AboutPage = lazy(() => import('@/pages/AboutPage'));
 const NowNextBoard = lazy(() => import('@/pages/boards/NowNextBoard'));
 const ResultsBoard = lazy(() => import('@/pages/boards/ResultsBoard'));
@@ -107,7 +108,7 @@ const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
-      { path: '/', element: <Navigate to="/login" replace /> },
+      { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
       {
         path: '/admin',
