@@ -16,7 +16,7 @@ The simplest day.
 2. In each, press **Add class group** and tick the class. The span shows the class's qualifying or finals settings to change.
 3. Save and generate. Heats are as big as each class's **Max cars per heat** (a format setting), unless you type a number in **Most cars in a heat**.
 
-The **Classes by span** grid under the spans shows the class against both spans. In a qualifying or finals cell a line under the group shows the class's format for that span, such as "Bump-up · 3 heats of 5 min". A class that no qualifying span, or no finals span, holds is marked **Needs a group**; a class needs one of each, not one on every day, and the plan lists it under **Still to do** until you place it.
+The **Classes by span** grid under the spans shows the class against both spans. In a qualifying or finals cell a line under the group shows the class's format for that span, such as "Bump-up · 3 heats of 5 min". A class that no qualifying span, or no finals span, holds is marked **Needs a group** (a class on a heats-only format, such as the built-in **Reedy invitational (heats only)** template, has no finals and is never flagged for a finals span); a class needs one of each, not one on every day, and the plan lists it under **Still to do** until you place it.
 
 ## Several groups with different formats
 

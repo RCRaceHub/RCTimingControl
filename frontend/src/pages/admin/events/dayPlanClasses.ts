@@ -31,10 +31,13 @@ export function assignClass(span: DayPlanSpanDto, eventClassId: number, groupInd
  * span types may leave a class out, so they never list one.
  */
 export function classesNeedingAGroup(span: DayPlanSpanDto, eventClassIds: number[],
-                                     planSpans: DayPlanSpanDto[] = [span]): number[] {
+                                     planSpans: DayPlanSpanDto[] = [span],
+                                     classFormats: Record<number, RaceFormatConfig> = {}): number[] {
   if (!NEEDS_EVERY_CLASS.has(span.type)) return [];
   const sameType = planSpans.filter(s => s.type === span.type);
-  return eventClassIds.filter(id => sameType.every(s => groupOfClass(s, id) < 0));
+  // A heats-only class (Reedy Invitational) has no finals, so a finals span never needs a group for it
+  const needs = (id: number) => !(span.type === 'FINALS' && (classFormats[id] as { heatsOnly?: boolean } | undefined)?.heatsOnly === true);
+  return eventClassIds.filter(id => needs(id) && sameType.every(s => groupOfClass(s, id) < 0));
 }
 
 /**

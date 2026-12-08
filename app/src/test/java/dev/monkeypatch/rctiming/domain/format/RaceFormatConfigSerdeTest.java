@@ -230,4 +230,28 @@ class RaceFormatConfigSerdeTest {
             assertThat(deserialized).isEqualTo(type);
         }
     }
+
+    @Test
+    void reedyPacingFlagsRoundTripAndAnOlderConfigReadsThemAsOff() throws JacksonException {
+        PointsFinalsConfig reedy = (PointsFinalsConfig) jsonMapper.readValue(
+                "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":6,\"finalsCount\":1,\"finalDurationMinutes\":5,"
+                        + "\"heatDurationMinutes\":5,\"qualifyingStartType\":\"GRID\",\"finalsStartType\":\"GRID\","
+                        + "\"qualifyingType\":\"ROUND_BY_ROUND\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":5,"
+                        + "\"bestHeatsCount\":5,\"rotateHeats\":true,\"firstsTieBreak\":true,\"heatsOnly\":true}",
+                RaceFormatConfig.class);
+        assertThat(reedy.rotateHeats()).isTrue();
+        assertThat(reedy.firstsTieBreak()).isTrue();
+        assertThat(reedy.heatsOnly()).isTrue();
+
+        PointsFinalsConfig again = (PointsFinalsConfig) jsonMapper.readValue(jsonMapper.writeValueAsString(reedy),
+                RaceFormatConfig.class);
+        assertThat(again.heatsOnly()).isTrue();
+
+        PointsFinalsConfig plain = (PointsFinalsConfig) jsonMapper.readValue(
+                jsonMapper.writeValueAsString(new PointsFinalsConfig(3, 3, 5, 5, StartType.STAGGER, StartType.GRID,
+                        QualifyingType.ROUND_BY_ROUND, 2, 5)), RaceFormatConfig.class);
+        assertThat(plain.rotateHeats()).isFalse();
+        assertThat(plain.firstsTieBreak()).isFalse();
+        assertThat(plain.heatsOnly()).isFalse();
+    }
 }

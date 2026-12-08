@@ -146,7 +146,8 @@ class FinalsRoundWriter {
         Run(Long eventId, List<EventClass> eventClasses, List<ClassFinalsConfig> classFinalsConfigs,
             Map<Long, List<SpanWindow>> chains) {
             this.eventId = eventId;
-            this.eventClasses = eventClasses;
+            // A heats-only class (Reedy Invitational) is decided by its heats and gets no finals
+            this.eventClasses = eventClasses.stream().filter(ec -> !raceFormatService.heatsOnly(ec)).toList();
             this.classFinalsConfigs = classFinalsConfigs;
             this.chains = chains;
         }
