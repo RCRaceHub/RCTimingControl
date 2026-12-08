@@ -58,7 +58,7 @@ The round generator splits each class into heats and keeps the same heats for ev
   time), so a finished heat no longer sets the next round's grid. Practice rounds are unaffected. Off by default. Switch on the
   experiment "Rotate heats each round" (Admin, Experimental) and a Bump Up or Points Finals format gets a *Rotate
   heats each round* tick in its qualifying settings, in the format editor and the day planner.
-- **Finals**: seeded from the qualifying order (section 4).
+- **Finals**: seeded from the qualifying order (section 4). A class on a heats-only format (`heatsOnly`, the built-in *Reedy invitational (heats only)* template: six 5 minute rounds of up to 10 cars, best 5 count, rotating heats, most-1sts tie-break) makes no finals; its qualifying standings are its result.
 
 The grid matters most in a staggered start (section 2), where it is the order drivers are called in.
 

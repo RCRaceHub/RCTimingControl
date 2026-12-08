@@ -48,6 +48,10 @@ export interface Pacing {
   finalsGapSeconds?: number;
   /** Qualifying rounds reshuffle the heats so everyone meets as many rivals as possible (Reedy); absent is off. */
   rotateHeats?: boolean;
+  /** Tie on qualifying points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy); absent is off. */
+  firstsTieBreak?: boolean;
+  /** The class is decided by its heats alone: no finals are made and no finals span is needed (Reedy Invitational). */
+  heatsOnly?: boolean;
 }
 
 /** What a format without a saved heat size or gap uses; the same numbers as the backend's RaceFormatConfig. */

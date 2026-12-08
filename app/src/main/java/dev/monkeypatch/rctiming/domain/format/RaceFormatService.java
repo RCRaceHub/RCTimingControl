@@ -228,6 +228,20 @@ public class RaceFormatService {
                 .orElse(false);
     }
 
+    /**
+     * Whether the class's format is heats only: no finals are made for it and the day plan needs no finals span for it
+     * (#955). A format that cannot be read counts as not. Joins the caller's transaction if there is one.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public boolean heatsOnly(EventClass eventClass) {
+        try {
+            RaceFormatConfig config = getEffectiveConfig(eventClass);
+            return config != null && config.heatsOnly();
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
     /** The most finals (A to Z) a class can have, the letters a final can be named by. */
     private static final int MAX_FINALS = 26;
 

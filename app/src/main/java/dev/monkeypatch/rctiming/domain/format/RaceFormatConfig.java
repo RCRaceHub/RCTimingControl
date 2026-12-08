@@ -55,6 +55,11 @@ public sealed interface RaceFormatConfig
         return pacing().firstsTieBreak();
     }
 
+    /** Whether the class is decided by its heats alone and has no finals (#955); see {@link Pacing}. */
+    default boolean heatsOnly() {
+        return pacing().heatsOnly();
+    }
+
     /** The pause between races in qualifying and practice, in seconds. */
     default int qualifyingGapSeconds() {
         return pacing().qualifyingGapSeconds();

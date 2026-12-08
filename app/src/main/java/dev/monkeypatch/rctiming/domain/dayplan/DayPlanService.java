@@ -300,7 +300,7 @@ public class DayPlanService {
     /**
      * What is still missing from the plan before heats can be made from it, in words for the planner's checks line:
      * no qualifying or finals span, or an entered class that no qualifying span, or no finals span, holds in a
-     * group. A class needs one span of each kind, not one on every day, so a class can run on one day only.
+     * group (a heats-only class needs no finals span). A class needs one span of each kind, not one on every day, so a class can run on one day only.
      * Empty when the plan is complete.
      */
     @ReadTransaction
@@ -311,6 +311,10 @@ public class DayPlanService {
         boolean hasFinals = false;
         Set<Long> entered = new HashSet<>();
         eventClasses.findRefsByEventId(eventId).forEach(ref -> entered.add(ref.id()));
+        // A heats-only class (Reedy Invitational, #955) has no finals, so no finals span has to hold it
+        Set<Long> heatsOnly = entered.stream()
+                .filter(id -> eventClasses.findById(id).map(raceFormats::heatsOnly).orElse(false))
+                .collect(java.util.stream.Collectors.toSet());
         Set<Long> inQualifying = new HashSet<>();
         Set<Long> inFinals = new HashSet<>();
         for (DayPlanView.Day day : view.days()) {
@@ -328,7 +332,8 @@ public class DayPlanService {
         // A class may run its qualifying or finals on one day only, so it needs a group in one span of each kind
         for (SpanType type : List.of(SpanType.QUALIFYING, SpanType.FINALS)) {
             Set<Long> grouped = type == SpanType.QUALIFYING ? inQualifying : inFinals;
-            int missing = (int) entered.stream().filter(id -> !grouped.contains(id)).count();
+            int missing = (int) entered.stream().filter(id -> !grouped.contains(id))
+                    .filter(id -> type == SpanType.QUALIFYING || !heatsOnly.contains(id)).count();
             if (missing > 0 && (type == SpanType.QUALIFYING ? hasQualifying : hasFinals)) {
                 problems.add(missing + (missing == 1 ? " class is" : " classes are") + " not in a group in any "
                         + type.name().toLowerCase(Locale.ROOT) + " span");
@@ -359,7 +364,7 @@ public class DayPlanService {
         if (!hasQualifying) {
             problems.add("The plan has no qualifying span");
         }
-        if (!hasFinals) {
+        if (!hasFinals && (entered.isEmpty() || heatsOnly.size() < entered.size())) {
             problems.add("The plan has no finals span");
         }
         return problems;
