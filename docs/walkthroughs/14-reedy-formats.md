@@ -1,6 +1,6 @@
 # 14. Run a Reedy Race of Champions meeting (Open and Invitational)
 
-The Reedy International Race of Champions is two competitions in each class: the **Open** (qualify, then bump-up mains with a double A main) and the **Invitational** (heats only, no mains). RCTC sets up both from built-in starting points. The rules were taken from the Reedy site, and a few details are not published there (how the main grids are drawn, how the two A mains combine); those are marked in [scoring-references.md](../scoring-references.md). Check them against your own rule sheet before race day.
+The Reedy International Race of Champions is two competitions in each class: the **Open** (qualify, then bump-up mains with a double A main) and the **Invitational** (heats only, no mains). RCTC sets up both from built-in starting points. The rules were taken from the Reedy site, and a few details are not published there (how the main grids are drawn, how the two A mains combine); those are marked in the scoring references document in the repository. Check them against your own rule sheet before race day.
 
 Who can do it: an **admin** sets up the formats and the plan; a **race director** runs the day.
 
