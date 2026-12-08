@@ -17,3 +17,4 @@ The pictures are made by a script from the real app, so they match the current s
 11. [Connect to RaceHub](walkthroughs/11-racehub.md) (key, linking, entries and results; the whole picture is in [racehub-integration.md](racehub-integration.md))
 12. [Set up a meeting under BRCA, ROAR or EFRA rules](walkthroughs/12-rule-sets.md) (scoring systems, formats, legs, championship, and a checklist)
 13. [Fix a missed lap: split a lap](walkthroughs/13-split-a-lap.md) (the decoder missed a car; add the lap back and fix the result)
+14. [Run a Reedy meeting (Open and Invitational)](walkthroughs/14-reedy-formats.md) (the double A main, heats only with rotating heats, and how each is scored)
