@@ -152,7 +152,7 @@ export default function DayPlannerPage() {
     };
     const everyClass = eventClasses.map(ec => ec.id);
     const needing = type === 'QUALIFYING' || type === 'FINALS'
-      ? classesNeedingAGroup(base, everyClass, [...days.flatMap(d => d.spans), base])
+      ? classesNeedingAGroup(base, everyClass, [...days.flatMap(d => d.spans), base], classFormats)
       : everyClass;
     const prefilled = plannerPrefill && type !== 'BREAK' && needing.length > 0;
     changeDay({

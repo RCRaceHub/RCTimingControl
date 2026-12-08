@@ -37,9 +37,8 @@ export function ClassSpanGrid({ spans, planSpans, eventClasses, readOnly, classF
   // A day often has two spans of one type, so each column is named with its place in the day too
   const columnName = (span: DayPlanSpanDto, index: number) =>
     `${spanLabel(span)} (span ${index + 1})`;
-  // A heats-only class (Reedy Invitational) has no finals, so a finals span never needs a group for it
-  const needing = new Map(columns.map(({ span, index }) => [index, new Set(classesNeedingAGroup(span, classIds, planSpans)
-    .filter(id => !(span.type === 'FINALS' && (classFormats?.[id] as { heatsOnly?: boolean } | undefined)?.heatsOnly === true)))]));
+  const needing = new Map(columns.map(({ span, index }) =>
+    [index, new Set(classesNeedingAGroup(span, classIds, planSpans, classFormats))]));
 
   return (
     <div className="space-y-2">

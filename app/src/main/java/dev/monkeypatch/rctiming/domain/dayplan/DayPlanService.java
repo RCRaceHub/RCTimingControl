@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * Stores and checks an event's day plan (#870). The plan is additive to the old per-class formats: nothing here
@@ -300,7 +301,7 @@ public class DayPlanService {
     /**
      * What is still missing from the plan before heats can be made from it, in words for the planner's checks line:
      * no qualifying or finals span, or an entered class that no qualifying span, or no finals span, holds in a
-     * group (a heats-only class needs no finals span). A class needs one span of each kind, not one on every day, so a class can run on one day only.
+     * group (a heats-only class needs no finals span, judged by its own format, not a group's rules). A class needs one span of each kind, not one on every day, so a class can run on one day only.
      * Empty when the plan is complete.
      */
     @ReadTransaction
@@ -314,7 +315,7 @@ public class DayPlanService {
         // A heats-only class (Reedy Invitational, #955) has no finals, so no finals span has to hold it
         Set<Long> heatsOnly = entered.stream()
                 .filter(id -> eventClasses.findById(id).map(raceFormats::heatsOnly).orElse(false))
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
         Set<Long> inQualifying = new HashSet<>();
         Set<Long> inFinals = new HashSet<>();
         for (DayPlanView.Day day : view.days()) {

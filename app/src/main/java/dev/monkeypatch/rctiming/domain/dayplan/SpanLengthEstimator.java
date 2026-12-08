@@ -105,6 +105,10 @@ public final class SpanLengthEstimator {
     }
 
     private static Optional<Line> finalsLine(ClassLoad c) {
+        // A heats-only class (Reedy Invitational) has no finals to time
+        if (c.format() != null && c.format().heatsOnly()) {
+            return Optional.empty();
+        }
         if (c.entries() == 0 || c.format() == null) {
             return Optional.empty();
         }
