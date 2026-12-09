@@ -24,7 +24,8 @@ Who can do it: an **admin** sets up the formats and the plan; a **race director*
 The Invitational template already carries its settings. To use them on your own format:
 
 - **Rotate heats each round**: Admin, Experimental, switch on *Rotate heats each round*. The format's qualifying settings then show a tick of the same name (Bump Up and Points Finals formats).
-- **Most-1sts tie-break** and **heats only** are in the template; they have no tick on screen yet.
+- **Most-1sts tie-break**: switch on *Most 1sts tie-break* the same way. The format's qualifying settings then show *Tie on points: most 1sts, then 2nds, then fastest round*.
+- **Heats only** is in the template; it has no tick on screen yet.
 
 ## Checklist before the day
 

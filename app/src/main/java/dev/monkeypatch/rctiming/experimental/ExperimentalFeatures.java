@@ -97,6 +97,9 @@ public class ExperimentalFeatures {
                     "A Bump Up or Points Finals format gets a Rotate heats each round tick in its qualifying "
                             + "settings: every round is planned when the run order is made so each driver meets as "
                             + "many different rivals as the heat size allows (Reedy)."),
+            new ExperimentalFeature("firstsTieBreak", "Most 1sts tie-break",
+                    "A Bump Up or Points Finals format gets a tick in its qualifying settings: a tie on "
+                            + "points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy)."),
             new ExperimentalFeature("landingChooser", "Start page with two choices",
                     "The address with no page after it shows a small page with Spectator and Staff sign in "
                             + "buttons, and a Live now link while a race is running, instead of going straight to the "

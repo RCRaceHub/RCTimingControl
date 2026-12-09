@@ -5,7 +5,7 @@ import type { BumpUpConfig, PointsFinalsConfig } from '@/lib/adminApi';
 
 vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 
-vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: (key: string) => key === 'rotateHeats' }));
+vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: (key: string) => key === 'rotateHeats' || key === 'firstsTieBreak' }));
 
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({
   useScoringSystems: () => ({
@@ -159,5 +159,14 @@ describe('FormatConfigFields rotate heats', () => {
     fireEvent.click(screen.getByLabelText('Rotate heats each round'));
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rotateHeats: true }));
+  });
+
+  it('ticks firstsTieBreak when its experiment is on', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={base} onChange={onChange} />);
+
+    fireEvent.click(screen.getByLabelText('Tie on points: most 1sts, then 2nds, then fastest round'));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ firstsTieBreak: true }));
   });
 });
