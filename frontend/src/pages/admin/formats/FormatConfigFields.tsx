@@ -48,13 +48,13 @@ const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[
     finals: ['durationMinutes', 'finalsStartType'],
   },
   BUMP_UP: {
-    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'bestHeatsCount', 'staggerIntervalSeconds',
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'bestHeatsCount', 'staggerIntervalSeconds',
       'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
       'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies', 'finalsStartType'],
   },
   POINTS_FINALS: {
-    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
       'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
       'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
@@ -197,6 +197,22 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
 
   const { data: raceSystems } = useScoringSystems('RACE');
   const rotateExperiment = useExperimentFlag('rotateHeats');
+  const firstsExperiment = useExperimentFlag('firstsTieBreak');
+  const firstsField = firstsExperiment && show('firstsTieBreak') && (
+    <div className="col-span-2 space-y-1">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="firsts-tie-break"
+          checked={(value as { firstsTieBreak?: boolean }).firstsTieBreak === true}
+          onCheckedChange={checked => patch('firstsTieBreak', checked === true)}
+        />
+        <Label htmlFor="firsts-tie-break" className="text-xs">Tie on points: most 1sts, then 2nds, then fastest round</Label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Used by the Reedy Invitational. Off keeps most laps, then quickest lap.
+      </p>
+    </div>
+  );
   const rotateField = rotateExperiment && show('rotateHeats') && (
     <div className="col-span-2 space-y-1">
       <div className="flex items-center gap-2">
@@ -395,6 +411,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
           {rotateField}
+          {firstsField}
           {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {systemPicker}
           {show('bestHeatsCount') && <NumField label="Best Heats Count" value={value.bestHeatsCount} onChange={v => patchScoring('bestHeatsCount', v)} />}
@@ -437,6 +454,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
           {rotateField}
+          {firstsField}
           {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
