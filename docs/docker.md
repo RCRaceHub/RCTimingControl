@@ -107,7 +107,17 @@ To use port 80, so devices can open `http://192.168.1.50/` with no port, add `HO
 
 ### Secure connection (HTTPS)
 
-The secure connection described in [installing.md](installing.md#secure-connection-https) works in Docker too, but the compose files publish only port 8080. In `docker-compose.club.yml`, add `RCTIMING_HTTPS_ENABLED: "true"` to `environment:` and `- "8443:8443"` to `ports:`, then run `docker compose -f docker-compose.club.yml up -d`. Set `CLUB_ADDRESS` to the machine's real address or name, because the certificate can only cover names the app can see (inside a container it can't see the machine's own). The certificates are kept in the `club_data` volume, so they survive upgrades.
+HTTPS is on by default in Docker, beside plain HTTP. The compose files publish port 8443 as well as 8080 (change the host side with `HTTPS_PORT` in `.env`), so the demo is at **https://localhost:8443** and the club server at `https://192.168.1.50:8443/`. The app makes its own certificate the first time it starts, so each browser warns once ("not secure", with a button to continue) until it trusts the club certificate; the steps are on the About page and in [installing.md](installing.md#secure-connection-https). Plain HTTP on 8080 keeps working, and the decoder, the boards and OBS can stay on it. Set `CLUB_ADDRESS` to the machine's real address or name, because the certificate can only cover names the app can see (inside a container it can't see the machine's own); if you change the address later the app makes the certificate again on its own. The certificates are kept in the data volume, so they survive upgrades.
+
+To switch HTTPS off, add `RCTIMING_HTTPS_ENABLED: "false"` to `environment:`. To use a certificate you bought or got from your own authority, mount the files into the container and point the app at them (see [Using your own certificate](installing.md#using-your-own-certificate)):
+
+```yaml
+    environment:
+      RCTIMING_HTTPS_CERTIFICATE: /certs/fullchain.pem
+      RCTIMING_HTTPS_PRIVATE_KEY: /certs/privkey.pem
+    volumes:
+      - ./certs:/certs:ro
+```
 
 ### Where the data is
 

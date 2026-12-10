@@ -61,6 +61,7 @@ public class TlsService {
     private static final int CHECK_MINUTES = 10;
 
     private final boolean enabled;
+    private final HttpsProperties custom;
     private final int port;
     private final Path folder;
     private final LanAddresses lan;
@@ -75,10 +76,16 @@ public class TlsService {
 
     @Autowired
     public TlsService(HttpsProperties https, DatabaseProperties database, LanAddresses lan) {
-        this(https.enabled(), https.port(), database.effectiveDataDirectory().resolve("tls"), lan, Clock.systemUTC());
+        this(https.enabled(), https.port(), database.effectiveDataDirectory().resolve("tls"), lan, Clock.systemUTC(),
+                https.custom() ? https : null);
     }
 
     TlsService(boolean enabled, int port, Path folder, LanAddresses lan, Clock clock) {
+        this(enabled, port, folder, lan, clock, null);
+    }
+
+    private TlsService(boolean enabled, int port, Path folder, LanAddresses lan, Clock clock, HttpsProperties custom) {
+        this.custom = custom;
         this.enabled = enabled;
         this.port = port;
         this.folder = folder;
@@ -89,6 +96,20 @@ public class TlsService {
     /** Whether HTTPS is switched on in the settings. */
     public boolean enabled() {
         return enabled;
+    }
+
+    /**
+     * The club's own certificate and key settings, or null when the app makes the certificates itself. When set, the
+     * connector reads the PEM files directly and the club certificate authority, its download and the regenerate
+     * buttons do not apply.
+     */
+    HttpsProperties customCertificate() {
+        return custom;
+    }
+
+    /** Whether the app makes and renews the certificates itself (true) or the club supplied its own (false). */
+    public boolean managed() {
+        return custom == null;
     }
 
     /** Whether the HTTPS connector is really serving: switched on and its certificates could be made at start-up. */
@@ -120,6 +141,9 @@ public class TlsService {
      * @throws IllegalStateException if the files cannot be written
      */
     public synchronized boolean ensure() {
+        if (custom != null) {
+            return false;
+        }
         if (ca == null) {
             ca = load(caFile(), ClubCertificates.CA_ALIAS);
             if (ca == null) {
@@ -182,6 +206,9 @@ public class TlsService {
         if (!active()) {
             return new Status(false, port, List.of(), List.of(), null, null, null);
         }
+        if (custom != null) {
+            return new Status(true, port, lan.httpsUrls(port), List.of(), null, null, null);
+        }
         ensure();
         return new Status(true, port, lan.httpsUrls(port), List.copyOf(ClubCertificates.namesIn(server.certificate())),
                 ca.certificate().getNotAfter().toInstant(), server.certificate().getNotAfter().toInstant(),
@@ -200,7 +227,7 @@ public class TlsService {
     /** Starts the ten-minute check of the names once the app is up. */
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void startChecking() {
-        if (!enabled || scheduler != null) {
+        if (!enabled || custom != null || scheduler != null) {
             return;
         }
         scheduler = Executors.newSingleThreadScheduledExecutor(r -> {

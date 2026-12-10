@@ -3,6 +3,9 @@ spring:
     enabled: true
 
 rctiming:
+  https:
+    # On by default; tests would otherwise each try to bind 8443
+    enabled: false
   screens:
     discovery: false
     allowed-hosts: 10.0.0.2

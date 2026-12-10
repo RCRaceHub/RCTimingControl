@@ -78,11 +78,11 @@ public class TlsController {
 
     private TlsStateDto state() {
         TlsService.Status running = tls.status();
-        boolean switchedOn = settings.get("rctiming.https.enabled").map(Boolean::parseBoolean).orElse(false);
+        boolean switchedOn = settings.get("rctiming.https.enabled").map(Boolean::parseBoolean).orElse(tls.enabled());
         int configuredPort = settings.get("rctiming.https.port").map(TlsController::parsePort).orElse(running.port());
         return new TlsStateDto(running.enabled(), running.port(), running.urls(), running.names(),
                 running.caExpires(), running.serverExpires(), running.caFingerprint(), switchedOn, configuredPort,
-                switchedOn != running.enabled() || (switchedOn && configuredPort != running.port()));
+                switchedOn != tls.enabled() || (switchedOn && configuredPort != running.port()));
     }
 
     private static int parsePort(String text) {
@@ -125,6 +125,10 @@ public class TlsController {
         if (!tls.active()) {
             throw new StateConflictException(
                     "HTTPS is switched off. Set rctiming.https.enabled=true and restart.");
+        }
+        if (!tls.managed()) {
+            throw new StateConflictException(
+                    "HTTPS uses the club's own certificate files, so there is nothing for the app to make again.");
         }
     }
 }

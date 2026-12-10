@@ -52,11 +52,11 @@ public class AboutController {
 
     /**
      * {@code GET /api/v1/about/ca.crt}, anonymous: the club's certificate authority certificate (never its key), which
-     * a device installs once to trust the app's HTTPS address (#503). 404 when HTTPS is switched off.
+     * a device installs once to trust the app's HTTPS address (#503). 404 when HTTPS is switched off or uses the club's own certificate files.
      */
     @GetMapping("/ca.crt")
     public ResponseEntity<String> caCertificate() {
-        if (!tls.active()) {
+        if (!tls.active() || !tls.managed()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
         return ResponseEntity.ok()

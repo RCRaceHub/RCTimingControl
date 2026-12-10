@@ -126,7 +126,8 @@ The app copies its database into a backup folder when an event is marked complet
 | `rctiming.entry-feed.far-interval-ms` | `3600000` | How often it is fetched while the event is further away. A feed that is overdue (the laptop was off) is fetched shortly after start-up |
 | `rctiming.entry-feed.near-days` | `7` | How many days before its date an event counts as close |
 | `rctiming.screens.poll-interval-ms` | `5000` | How often the screen manager reads each screen's status |
-| `rctiming.https.enabled` / `rctiming.https.port` | `false` / `8443` | Optional local HTTPS connector using the club's own certificate |
+| `rctiming.https.enabled` / `rctiming.https.port` | `true` / `8443` | HTTPS connector beside HTTP, using the club's own certificate authority; skipped with an error log when the port is taken |
+| `rctiming.https.certificate` / `rctiming.https.private-key` / `rctiming.https.key-password` | unset | PEM files of a bought or club-issued certificate; replace the app's own certificates when both paths are set |
 | `app.jwt.secret`, `app.jwt.access-token-ttl-ms`, `app.jwt.refresh-token-ttl-ms` | generated / 15 min / 7 days | Signing secret (a random `jwt-secret` file in the data folder when blank) and token lifetimes |
 | `storage.local-path` / `storage.public-base-url` | database folder / `/storage` | Where uploaded images are kept and the URL they are served from |
 | `rctiming.results-site.directory` / `rctiming.results-site.refresh-minutes` | empty / `5` | Folder the standalone results site is written to and how often it is rebuilt |
