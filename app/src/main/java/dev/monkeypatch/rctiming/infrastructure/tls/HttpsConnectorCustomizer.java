@@ -13,15 +13,14 @@ import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.nio.file.Files;
 
 /**
  * Adds an HTTPS connector beside the web server's HTTP one when {@code rctiming.https.enabled} is true, which it is
- * unless switched off (#503), so
- * phones and boards keep using plain HTTP while a browser that needs a secure page (the audio output page's sound card
+ * unless switched off (#503), so phones and boards keep using plain HTTP while a browser that needs a secure page (the audio output page's sound card
  * list) can use HTTPS. The certificate comes from {@link TlsService}, and the connector reloads it when the service
  * makes a new one, so regenerating from the Club page needs no restart. It listens on {@code server.address} like the
  * HTTP connector; other {@code server.tomcat.*} settings apply only to the HTTP one. A club that supplies its own PEM
