@@ -25,6 +25,13 @@ public record HttpsProperties(
         Path privateKey,
         @DefaultValue("") String keyPassword) {
 
+    /** Keeps the key's password out of any log line that prints the settings. */
+    @Override
+    public String toString() {
+        return "HttpsProperties[enabled=" + enabled + ", port=" + port + ", certificate=" + certificate
+                + ", privateKey=" + privateKey + "]";
+    }
+
     /** Whether the club supplied its own certificate and key, so the app makes none. */
     public boolean custom() {
         return certificate != null && privateKey != null;

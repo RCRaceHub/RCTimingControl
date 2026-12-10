@@ -82,7 +82,7 @@ public class TlsController {
         int configuredPort = settings.get("rctiming.https.port").map(TlsController::parsePort).orElse(running.port());
         return new TlsStateDto(running.enabled(), running.port(), running.urls(), running.names(),
                 running.caExpires(), running.serverExpires(), running.caFingerprint(), switchedOn, configuredPort,
-                switchedOn != running.enabled() || (switchedOn && configuredPort != running.port()));
+                switchedOn != tls.enabled() || (switchedOn && configuredPort != running.port()));
     }
 
     private static int parsePort(String text) {

@@ -13,12 +13,14 @@ import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 
 /**
- * Adds an HTTPS connector beside the web server's HTTP one when {@code rctiming.https.enabled} is true, which it is unless switched off (#503), so
+ * Adds an HTTPS connector beside the web server's HTTP one when {@code rctiming.https.enabled} is true, which it is
+ * unless switched off (#503), so
  * phones and boards keep using plain HTTP while a browser that needs a secure page (the audio output page's sound card
  * list) can use HTTPS. The certificate comes from {@link TlsService}, and the connector reloads it when the service
  * makes a new one, so regenerating from the Club page needs no restart. It listens on {@code server.address} like the
@@ -46,9 +48,19 @@ public class HttpsConnectorCustomizer implements WebServerFactoryCustomizer<Tomc
         if (!tls.enabled()) {
             return;
         }
+        HttpsProperties own = tls.customCertificate();
+        if (own != null && !(Files.isReadable(own.certificate()) && Files.isReadable(own.privateKey()))) {
+            log.error("HTTPS is off: cannot read the certificate file {} or the key file {}",
+                    own.certificate(), own.privateKey());
+            return;
+        }
+        if (server != null && server.getPort() != null && server.getPort() == tls.port()) {
+            log.error("HTTPS is off: rctiming.https.port {} is the same as server.port", tls.port());
+            return;
+        }
         if (!portFree(tls.port())) {
             // Turned on by default, so a taken port must not stop an existing install from starting at all
-            log.error("HTTPS port {} is already in use, so HTTPS is off. Set rctiming.https.port to a free port.",
+            log.error("HTTPS is off: port {} cannot be opened (already in use?). Set rctiming.https.port to a free port.",
                     tls.port());
             return;
         }
@@ -67,7 +79,6 @@ public class HttpsConnectorCustomizer implements WebServerFactoryCustomizer<Tomc
         Http11NioProtocol protocol = (Http11NioProtocol) connector.getProtocolHandler();
         protocol.setSSLEnabled(true);
         SSLHostConfig hostConfig = new SSLHostConfig();
-        HttpsProperties own = tls.customCertificate();
         SSLHostConfigCertificate certificate;
         if (own != null) {
             // The club's own certificate from a real authority: Tomcat reads the PEM files and works out the key type
