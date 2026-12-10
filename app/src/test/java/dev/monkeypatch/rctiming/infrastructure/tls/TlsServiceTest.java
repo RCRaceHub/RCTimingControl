@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.infrastructure.tls;
 
 import dev.monkeypatch.rctiming.infrastructure.network.LanAddresses;
+import dev.monkeypatch.rctiming.persistence.DatabaseProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -129,5 +130,24 @@ class TlsServiceTest {
         assertThat(off.status().enabled()).isFalse();
         assertThat(off.status().urls()).isEmpty();
         assertThat(Files.exists(folder.resolve("tls"))).isFalse();
+    }
+
+    @Test
+    void makesNoCertificatesWhenTheClubSuppliesItsOwn() {
+        HttpsProperties own = new HttpsProperties(true, 8443, Path.of("full.pem"), Path.of("key.pem"), "");
+        when(lan.httpsUrls(8443)).thenReturn(List.of("https://timing.local:8443/"));
+        TlsService service = new TlsService(own, new DatabaseProperties(null, folder, null, 4), lan);
+        service.markActive();
+
+        assertThat(service.managed()).isFalse();
+        assertThat(service.ensure()).isFalse();
+        assertThat(service.status().urls()).containsExactly("https://timing.local:8443/");
+        assertThat(service.status().caFingerprint()).isNull();
+        assertThat(Files.exists(folder.resolve("tls"))).isFalse();
+    }
+
+    @Test
+    void httpsIsOnByDefault() {
+        assertThat(new HttpsProperties(true, 8443, null, null, "").custom()).isFalse();
     }
 }

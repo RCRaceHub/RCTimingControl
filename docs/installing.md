@@ -91,15 +91,29 @@ With `rctiming.network.mdns-name` set, the app announces itself by that name ove
 
 ## Secure connection (HTTPS)
 
-Browsers only offer the sound card list on the audio output page, and some other device features, on a secure page. A public authority cannot sign `.local` names or private addresses, so the app can act as the club's own certificate authority instead. HTTPS is off unless you turn it on, and it runs beside plain HTTP, so existing bookmarks keep working:
+Browsers only offer the sound card list on the audio output page, and some other device features, on a secure page. A public authority cannot sign `.local` names or private addresses, so the app acts as the club's own certificate authority instead. HTTPS is **on by default** and runs beside plain HTTP, so existing bookmarks, boards and OBS sources keep working. To change the port or switch it off:
 
 ```properties
+# On by default; set to false to serve plain HTTP only
 rctiming.https.enabled=true
 # The default; change it if 8443 is taken
 rctiming.https.port=8443
 ```
 
-You can also switch it on from **Club profile → Secure connection**, which writes these lines for you; it still takes a restart. After a restart, devices open `https://timing.local:8443/` (the About page lists every secure address). The app creates a club certificate authority valid for 10 years and a server certificate valid for 1 year that covers the laptop's names and addresses. The server certificate is renewed automatically within 30 days of expiry, and re-issued when the laptop gains a new address or name; the app checks every 10 minutes and picks the change up without a restart. The certificates live in the `tls` folder of the data folder. Back that folder up with the rest of the data folder, and keep it private, because whoever holds the authority's key can issue certificates the club's devices trust.
+If port 8443 is already used by something else, the app logs an error and starts with HTTP only rather than failing; set another port to get HTTPS. You can also switch it on or off from **Club profile → Secure connection**, which writes these lines for you; it still takes a restart. Devices open `https://timing.local:8443/` (the About page lists every secure address). The app creates a club certificate authority valid for 10 years and a server certificate valid for 1 year that covers the laptop's names and addresses. The server certificate is renewed automatically within 30 days of expiry, and re-issued when the laptop gains a new address or name; the app checks every 10 minutes and picks the change up without a restart. The certificates live in the `tls` folder of the data folder. Back that folder up with the rest of the data folder, and keep it private, because whoever holds the authority's key can issue certificates the club's devices trust.
+
+### Using your own certificate
+
+To serve a certificate you bought, or one from your club's or a free public authority, give the app the PEM files in `application.properties`. The certificate file holds the server certificate first, then any intermediate certificates; the key file is the matching private key.
+
+```properties
+rctiming.https.certificate=/etc/rctiming/fullchain.pem
+rctiming.https.private-key=/etc/rctiming/privkey.pem
+# Only if the key is encrypted
+rctiming.https.key-password=secret
+```
+
+Restart the app. The app then makes no certificates of its own, the club certificate download is switched off, and devices need nothing installed, as long as they open the address the certificate was issued for (a bought certificate covers a real domain name, not an IP address or `.local` name). The app does not renew it: when you get a new one, replace the files and restart. Remove the two lines to go back to the app's own certificate.
 
 Each device warns about the certificate until it trusts the club authority. On the About page, download the club certificate and follow the steps shown there for Windows, macOS, iOS, Android or Linux. This is needed once per device, and the 10-year lifetime means it will not need repeating soon.
 

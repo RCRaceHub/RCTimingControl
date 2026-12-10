@@ -20,6 +20,7 @@ services:
       TTS_ENABLED: "true"
     ports:
       - "${HOST_PORT:-8080}:8080"
+      - "${HTTPS_PORT:-8443}:8443"
     volumes:
       - club_data:/data
     depends_on:

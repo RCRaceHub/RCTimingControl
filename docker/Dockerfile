@@ -41,7 +41,7 @@ COPY --from=builder /build/app/build/libs/app.jar app.jar
 ENV RCTIMING_DATA_DIR=/data
 VOLUME /data
 USER rctiming
-EXPOSE 8080
+EXPOSE 8080 8443
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=12 \
   CMD curl -sf http://localhost:8080/actuator/health | grep -q UP || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]
