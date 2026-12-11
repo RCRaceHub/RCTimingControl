@@ -395,6 +395,19 @@ describe('CockpitPage wrong-heat list under the results experiment', () => {
     });
   });
 
+  it('shows one list under the results when the pinned switch is on as well', async () => {
+    vi.mocked(adminApi.experimental.get).mockResolvedValue({
+      features: ['wrongHeatUnderResults', 'pinnedWrongHeat'].map((key) => ({ key, label: key, description: '', enabled: true })),
+    });
+    renderCockpit();
+    await waitFor(() => {
+      const alerts = screen.getAllByRole('alert');
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
+        .toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    });
+  });
+
   it('keeps the cars below the other panels when the switch is off', async () => {
     vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(false));
     renderCockpit();

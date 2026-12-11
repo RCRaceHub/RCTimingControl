@@ -533,7 +533,8 @@ function CockpitView() {
     });
   }
 
-  /** The wrong-heat alert; shown above or below the live table depending on the pinnedWrongHeat and wrongHeatUnderResults switches. */
+  /** The wrong-heat alert; above, directly under or further below the live table, by the pinnedWrongHeat and
+   *  wrongHeatUnderResults switches. */
   const wrongHeatAlert = (
     <WrongHeatAlert
       flags={wrongHeat}
