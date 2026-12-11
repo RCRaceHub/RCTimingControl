@@ -31,6 +31,7 @@ import java.util.Map;
  * - /topic/race/{raceId}/warmup — cars of a race on the grid the decoder has seen so far
  * - /topic/race/{raceId}/bump-up-alert — drivers promoted when a lower final finishes
  * - /topic/race/{raceId}/audio — announcer cues (grid call, horns, stagger, countdown, finish, car finish, next race), spoken running orders and auto run's start cues, for the announcer's browser
+ * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (the driver voice experiment, #1007)
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
  */
@@ -157,6 +158,15 @@ public class LiveTimingHub {
      */
     public void broadcastAudioCue(long raceId, Object cue) {
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/audio", cue);
+    }
+
+    /**
+     * Sends a spoken cue for one driver's phone on the event's {@code driver-cues} topic (#1007). Each phone plays
+     * only the cues for the entry it follows. Sent at once, because a cue is only ever heard when it is sent. Called
+     * from the driver voice service on the timing thread or a request thread.
+     */
+    public void broadcastDriverCue(long eventId, Object cue) {
+        messagingTemplate.convertAndSend("/topic/event/" + eventId + "/driver-cues", cue);
     }
 
     /**

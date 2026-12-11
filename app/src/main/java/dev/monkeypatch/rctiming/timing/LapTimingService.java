@@ -265,6 +265,9 @@ public class LapTimingService {
             lastSentDerived.put(raceId, lastSentOf(raceId, decorated));
             liveTimingHub.broadcastTimingUpdate(raceId, decorated);
             announceFinishers(raceId, decorated);
+            if (publisher != null) {
+                publisher.publishEvent(new TimingRowsSentEvent(raceId, decorated));
+            }
         }
     }
 
