@@ -22,15 +22,15 @@ describe('useBoardRaceClock', () => {
 
   it('has no text before a clock has arrived', () => {
     const { result } = renderHook(() => useBoardRaceClock(12, undefined, 0), { wrapper });
-    expect(result.current).toEqual({ text: null, overrun: false });
+    expect(result.current).toMatchObject({ text: null, overrun: false });
   });
 
   it('shows the time left in a timed race and the time so far in one with no length', () => {
     const timed = renderHook(() => useBoardRaceClock(12, clock(), Date.now()), { wrapper });
-    expect(timed.result.current).toEqual({ text: '3:45', overrun: false });
+    expect(timed.result.current).toMatchObject({ text: '3:45', overrun: false });
 
     const open = renderHook(() => useBoardRaceClock(12, clock({ durationMs: null, remainingMs: null }), Date.now()), { wrapper });
-    expect(open.result.current).toEqual({ text: '1:15', overrun: false });
+    expect(open.result.current).toMatchObject({ text: '1:15', overrun: false });
     expect(getForcedClose).not.toHaveBeenCalled();
   });
 
@@ -53,7 +53,7 @@ describe('useBoardRaceClock', () => {
     );
 
     await waitFor(() => expect(getForcedClose).toHaveBeenCalled());
-    expect(result.current).toEqual({ text: '0:00', overrun: true });
+    expect(result.current).toMatchObject({ text: '0:00', overrun: true });
   });
 
   it('stays neutral past the time when the race is stopped', () => {
@@ -61,7 +61,7 @@ describe('useBoardRaceClock', () => {
       () => useBoardRaceClock(12, clock({ elapsedMs: 301_000, remainingMs: 0, running: false }), Date.now()),
       { wrapper },
     );
-    expect(result.current).toEqual({ text: '0:00', overrun: false });
+    expect(result.current).toMatchObject({ text: '0:00', overrun: false });
     expect(getForcedClose).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,7 @@ public class PublicExperimentsController {
 
     /** The switches a spectator page reads. Staff-only switches are never listed, so a spectator learns nothing about them. */
     private static final Set<String> PUBLIC_KEYS = Set.of("phoneNav", "findMyName", "scheduleToday", "landingChooser",
-            "driverVoice");
+            "driverVoice", "overlayClock");
 
     private final ExperimentalSettingsService settings;
 

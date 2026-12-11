@@ -4,7 +4,7 @@
 // default zone, so an unmoved layout adds nothing to the address.
 
 /** The parts of the overlay that can be placed. */
-export const OVERLAY_COMPONENTS = ['tower', 'battles', 'chart', 'lowerThird', 'ticker', 'sponsors'] as const;
+export const OVERLAY_COMPONENTS = ['tower', 'clock', 'battles', 'chart', 'lowerThird', 'ticker', 'sponsors'] as const;
 export type OverlayComponent = (typeof OVERLAY_COMPONENTS)[number];
 
 /** The areas of the screen a part can be dropped into: two full-width strips and, between them, six cells. */
@@ -18,6 +18,7 @@ export type OverlayPlacement = Record<OverlayComponent, OverlayZone>;
 /** Where each part sits when nothing is moved: the overlay as it looked before the layout could be changed. */
 export const DEFAULT_PLACEMENT: OverlayPlacement = {
   tower: 'top-left',
+  clock: 'top-right',
   battles: 'bottom-left',
   chart: 'bottom-right',
   lowerThird: 'bottom-center',
@@ -27,6 +28,7 @@ export const DEFAULT_PLACEMENT: OverlayPlacement = {
 
 export const COMPONENT_LABELS: Record<OverlayComponent, string> = {
   tower: 'Timing tower',
+  clock: 'Race clock',
   battles: 'Battles and fastest laps',
   chart: 'Position chart',
   lowerThird: 'Featured driver',
@@ -98,6 +100,6 @@ export function samePlacement(a: OverlayPlacement, b: OverlayPlacement): boolean
  * foot of the page, with everything else above them. The top zones use the same order from the top of the page down.
  */
 export function partsInZone(placement: OverlayPlacement, zone: OverlayZone): OverlayComponent[] {
-  const edgeFirst: OverlayComponent[] = ['sponsors', 'ticker', 'battles', 'chart', 'lowerThird', 'tower'];
+  const edgeFirst: OverlayComponent[] = ['sponsors', 'ticker', 'battles', 'chart', 'lowerThird', 'clock', 'tower'];
   return edgeFirst.filter((c) => placement[c] === zone);
 }
