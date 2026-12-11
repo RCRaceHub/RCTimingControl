@@ -9,6 +9,7 @@ POST /api/v1/admin/events/{eventId}/entry-feed/fetch | EXEMPT: downloads the fil
 POST /api/v1/admin/events/{eventId}/entry-feed/preview | READ-ONLY: previews the held file, applies nothing
 POST /api/v1/admin/racehub/test | READ-ONLY: asks RaceHub whether the address and key work, stores nothing in RCTC or RaceHub
 POST /api/v1/race-control/race/{raceId}/skip-to | READ-ONLY: checks the run order, stores nothing
+PUT /api/v1/race-control/race/{raceId}/driver-voice | EXEMPT: an in-memory switch for the driver voice experiment that stores nothing and is gone at restart
 POST /api/v1/race-control/race/{raceId}/featured-driver | READ-ONLY: sends a one-off message to the stream overlay, stores nothing
 POST /api/v1/setup/decoder-config/test | READ-ONLY: tries a decoder address, saves nothing
 POST /api/v1/admin/events/{eventId}/day-plan/estimate | READ-ONLY: works out suggested span lengths from the plan sent and the entries, stores nothing

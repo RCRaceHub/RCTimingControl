@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.api.boards.dto.DriverVoiceStatusDto;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.DriverVoiceRequest;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
 import dev.monkeypatch.rctiming.timing.voice.DriverVoiceService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,8 +31,8 @@ public class DriverVoiceController {
      * Turns spoken cues on or off for the race. {@code PUT}; 200 with the new state; 404 if the race does not exist.
      */
     @PutMapping
-    public DriverVoiceStatusDto set(@PathVariable long raceId, @RequestBody DriverVoiceRequest request) {
-        driverVoiceService.setRaceEnabled(raceId, request.enabled());
+    public DriverVoiceStatusDto set(@PathVariable long raceId, @RequestBody @Valid DriverVoiceRequest request) {
+        driverVoiceService.setRaceEnabled(raceId, Boolean.TRUE.equals(request.enabled()));
         return new DriverVoiceStatusDto(driverVoiceService.isEnabled(raceId));
     }
 }

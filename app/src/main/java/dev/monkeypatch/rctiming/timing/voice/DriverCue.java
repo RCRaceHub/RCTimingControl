@@ -4,12 +4,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One spoken message for one driver's earpiece, sent on {@code /topic/race/{raceId}/driver-cues} (the driver voice
+ * One spoken message for one driver's earpiece, sent on {@code /topic/event/{eventId}/driver-cues} (the driver voice
  * experiment, #1007). The server works out what is worth saying and words it; the driver's phone plays only the cues
  * whose {@code entryId} it follows, after dropping the {@link Segment}s the driver switched off.
  *
  * @param type     always {@code "driverCue"}, so a client can tell it from other messages
- * @param id       unique to this cue, so a phone can drop a duplicate
+ * @param id       unique to this cue
  * @param at       when the server sent it, in UTC milliseconds
  * @param entryId  the entry (car) the cue is for
  * @param kind     {@code lap} (a lap was counted), {@code penalty} or {@code flag}

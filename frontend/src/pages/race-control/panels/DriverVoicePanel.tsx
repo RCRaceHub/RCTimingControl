@@ -1,4 +1,5 @@
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useDriverVoiceRace } from '@/hooks/race-control/useDriverVoiceRace';
 
@@ -8,17 +9,17 @@ import { useDriverVoiceRace } from '@/hooks/race-control/useDriverVoiceRace';
  */
 export function DriverVoicePanel({ raceId }: { raceId: number }) {
   const on = useExperimentFlag('driverVoice');
-  const { enabled, toggle, pending } = useDriverVoiceRace(raceId, on);
+  const { enabled, loading, toggle, pending } = useDriverVoiceRace(raceId, on);
   if (!on) return null;
   return (
     <section aria-label="Driver voice" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
       <Checkbox
         id={`driver-voice-${raceId}`}
         checked={enabled}
-        disabled={pending}
+        disabled={pending || loading}
         onCheckedChange={v => toggle(v === true)}
       />
-      <label htmlFor={`driver-voice-${raceId}`}>Driver voice on this race (calls to drivers' phones)</label>
+      <Label htmlFor={`driver-voice-${raceId}`} className="font-normal">Driver voice on this race (calls to drivers' phones)</Label>
     </section>
   );
 }

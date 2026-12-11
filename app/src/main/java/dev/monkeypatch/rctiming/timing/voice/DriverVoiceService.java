@@ -28,8 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>It does nothing unless the {@code driverVoice} experiment switch is on (read on every table, so switching it
  * takes effect at once) and the race director has not turned voice off for the race. The per-race off switch is kept in
  * memory, so a restart turns voice back on for every race. Runs on the thread that sends the table (the timing
- * thread or a request thread), under that race's send lock, so one race's tables arrive in order; it never touches
- * the database except to find a race's event once. A failure is logged and the race carries on.
+ * thread or a request thread), under that race's send lock, so one race's tables arrive in order; it reads the
+ * database only to find a race's event once and, every couple of seconds, the experiment switch. A failure is logged and the race carries on.
  */
 @Service
 public class DriverVoiceService {
@@ -45,7 +45,12 @@ public class DriverVoiceService {
     private final RoundRepository roundRepository;
     private final Clock clock;
 
+    /** How long the experiment switch is remembered, so a table does not read the settings from the database. */
+    private static final long SWITCH_CACHE_MS = 2_000;
+
     private final Map<Long, DriverCueBuilder> builders = new ConcurrentHashMap<>();
+    private volatile long switchReadAtMs = Long.MIN_VALUE;
+    private volatile boolean switchOn;
     private final Map<Long, Long> eventOfRace = new ConcurrentHashMap<>();
     private final Set<Long> raceOff = ConcurrentHashMap.newKeySet();
 
@@ -69,7 +74,7 @@ public class DriverVoiceService {
     public void onRowsSent(TimingRowsSentEvent event) {
         long raceId = event.raceId();
         try {
-            if (!experiments.isOn(EXPERIMENT_KEY)) {
+            if (!experimentOn()) {
                 builders.remove(raceId);
                 return;
             }
@@ -92,12 +97,14 @@ public class DriverVoiceService {
     public void onRaceStatusChanged(RaceStatusChangedEvent event) {
         if (event.getNewStatus() == RaceStatus.FINISHED) {
             builders.remove(event.getRaceId());
+            eventOfRace.remove(event.getRaceId());
+            raceOff.remove(event.getRaceId());
         }
     }
 
     /** Whether cues are being sent for the race: the experiment is on and the director has not turned it off. */
     public boolean isEnabled(long raceId) {
-        return experiments.isOn(EXPERIMENT_KEY) && !raceOff.contains(raceId);
+        return experimentOn() && !raceOff.contains(raceId);
     }
 
     /**
@@ -113,6 +120,20 @@ public class DriverVoiceService {
         } else {
             raceOff.add(raceId);
         }
+    }
+
+    /**
+     * Whether the experiment is on, read from the settings at most every {@value #SWITCH_CACHE_MS} ms: this runs for
+     * every table on the timing thread, which should not touch the database each time. A switch change takes effect
+     * within that time.
+     */
+    private boolean experimentOn() {
+        long now = clock.millis();
+        if (now - switchReadAtMs >= SWITCH_CACHE_MS) {
+            switchOn = experiments.isOn(EXPERIMENT_KEY);
+            switchReadAtMs = now;
+        }
+        return switchOn;
     }
 
     private long eventIdOf(long raceId) {

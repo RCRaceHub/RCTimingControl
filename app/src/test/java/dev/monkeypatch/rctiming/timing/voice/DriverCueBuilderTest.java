@@ -168,4 +168,46 @@ class DriverCueBuilderTest {
         assertThat(cues).hasSize(1);
         assertThat(cues.get(0).entryId()).isEqualTo(2);
     }
+
+    @Test
+    void aRestartStartsAgainWithoutSpeakingAndThenSpeaksOnTheNextLap() {
+        DriverCueBuilder builder = new DriverCueBuilder();
+        builder.advance(List.of(row(1, "Sam", 1, 5, 12_000L, 12_000L, null)), NOW);
+
+        List<DriverCue> afterRestart = builder.advance(List.of(row(1, "Sam", 1, 0, null, null, null)), NOW);
+        List<DriverCue> nextLap = builder.advance(List.of(row(1, "Sam", 1, 1, 12_500L, 12_500L, null)), NOW);
+
+        assertThat(afterRestart).isEmpty();
+        assertThat(nextLap).hasSize(1);
+    }
+
+    @Test
+    void theGapTrendComparesWithTheCarsLastCountedLapNotTheLastTable() {
+        DriverCueBuilder builder = new DriverCueBuilder();
+        builder.advance(List.of(
+                row(2, "Priya", 1, 2, 12_000L, 12_000L, null),
+                row(1, "Sam", 2, 2, 12_300L, 12_300L, 2_000L)), NOW);
+        // Only the leader crosses: Sam's gap changes in the table but Sam has not counted a lap
+        builder.advance(List.of(
+                row(2, "Priya", 1, 3, 12_000L, 12_000L, null),
+                row(1, "Sam", 2, 2, 12_300L, 12_300L, 1_000L)), NOW);
+
+        List<DriverCue> cues = builder.advance(List.of(
+                row(2, "Priya", 1, 3, 12_000L, 12_000L, null),
+                row(1, "Sam", 2, 3, 12_300L, 12_300L, 1_940L)), NOW);
+
+        Segment ahead = cues.get(0).segments().stream().filter(s -> s.kind().equals("ahead")).findFirst().orElseThrow();
+        assertThat(ahead.text()).isEqualTo("Priya, 1 point 9 ahead");
+    }
+
+    @Test
+    void takingTheFlagDoesNotAlsoCallAChangeOfPlace() {
+        DriverCueBuilder builder = new DriverCueBuilder();
+        builder.advance(List.of(row(1, "Sam", 3, 9, 12_000L, 12_000L, 11_000L, 1_000L, 0, false)), NOW);
+
+        List<DriverCue> cues = builder.advance(
+                List.of(row(1, "Sam", 2, 10, 12_000L, 12_000L, 11_000L, 1_000L, 0, true)), NOW);
+
+        assertThat(texts(cues.get(0))).doesNotContain("up to second").contains("Flag. Finished second");
+    }
 }

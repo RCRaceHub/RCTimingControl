@@ -20,6 +20,7 @@ import java.util.Map;
  * measured at this crossing.
  *
  * <p>The first table only records where everyone is, so a race picked up part-way after a restart does not speak.
+ * A table where a car has fewer laps than before (a restart, or a lap taken off) starts the builder again silently.
  * Not thread-safe: the caller holds the race's send lock, which already serialises its tables.
  */
 public class DriverCueBuilder {
@@ -46,6 +47,11 @@ public class DriverCueBuilder {
      */
     public List<DriverCue> advance(List<LiveTimingRowDto> rows, long nowMs) {
         List<DriverCue> cues = new ArrayList<>();
+        if (lapsWentBack(rows)) {
+            // A restart, or a lap taken off by a marshal: start again from this table without speaking about it
+            memory.clear();
+            seeded = false;
+        }
         Map<Long, Memory> next = new HashMap<>();
         for (int i = 0; i < rows.size(); i++) {
             LiveTimingRowDto row = rows.get(i);
@@ -58,13 +64,25 @@ public class DriverCueBuilder {
                 Memory was = before != null ? before : new Memory(0, 0, null, null, 0, false);
                 cueFor(row, was, ahead, behind, gapAhead, gapBehind, nowMs, cues);
             }
-            next.put(row.entryId(), new Memory(row.lapsCompleted(), row.position(), gapAhead, gapBehind,
+            // The gaps are kept from the car's last counted lap, so "closing" compares one lap with the next and
+            // not whatever the table said when the other car happened to cross
+            boolean lapCounted = before == null || row.lapsCompleted() > before.lapsCompleted();
+            next.put(row.entryId(), new Memory(row.lapsCompleted(), row.position(),
+                    lapCounted ? gapAhead : before.gapAheadMs(), lapCounted ? gapBehind : before.gapBehindMs(),
                     row.timePenaltyMs(), row.finished()));
         }
         memory.clear();
         memory.putAll(next);
         seeded = true;
         return cues;
+    }
+
+    /** Whether any car has fewer laps than when we last looked. */
+    private boolean lapsWentBack(List<LiveTimingRowDto> rows) {
+        return rows.stream().anyMatch(row -> {
+            Memory was = memory.get(row.entryId());
+            return was != null && row.lapsCompleted() < was.lapsCompleted();
+        });
     }
 
     private void cueFor(LiveTimingRowDto row, Memory was, LiveTimingRowDto ahead, LiveTimingRowDto behind,
@@ -79,7 +97,8 @@ public class DriverCueBuilder {
                 segments.add(best);
             }
         }
-        if (lapCounted && was.position() > 0 && row.position() != was.position() && row.lapsCompleted() >= 2) {
+        if (lapCounted && !flagged && was.position() > 0 && row.position() != was.position()
+                && row.lapsCompleted() >= 2) {
             segments.add(Segment.of("position", (row.position() < was.position() ? "up to " : "down to ")
                     + SpokenNumbers.place(row.position())));
         }

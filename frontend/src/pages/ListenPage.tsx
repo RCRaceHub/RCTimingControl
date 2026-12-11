@@ -2,7 +2,6 @@
 // Start, and the phone speaks short calls for every heat and final you are in. Anonymous like the boards; the pick and
 // the settings stay on this phone.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
 
 import { QueryError } from '@/components/QueryError';
@@ -11,17 +10,19 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { speak, speechSupported, useDriverCues, useDriverVoiceDrivers, useWakeLock } from '@/hooks/useDriverVoice';
+import {
+  speak, speechSupported, useDriverCues, useDriverVoiceDrivers, useTodaysMeeting, useWakeLock,
+} from '@/hooks/useDriverVoice';
 import { usePublicExperimentFlag, usePublicExperiments } from '@/hooks/usePublicExperimentFlag';
-import { publicQueryKeys } from '@/hooks/publicQueryKeys';
-import { getNowNext } from '@/lib/boardsApi';
 import {
   DEFAULT_SETTINGS, composeCue, loadDriver, loadSettings, saveDriver, saveSettings,
   type DriverVoiceSettings, type VoiceDetail,
 } from '@/lib/driverVoice';
 import { nameMatches } from '@/hooks/useMyName';
 
-const CALLS: { key: keyof DriverVoiceSettings & ('lap' | 'best' | 'ahead' | 'behind' | 'closing' | 'position' | 'flag' | 'penalty'); label: string }[] = [
+type CallKey = 'lap' | 'best' | 'ahead' | 'behind' | 'closing' | 'position' | 'flag' | 'penalty';
+
+const CALLS: { key: CallKey; label: string }[] = [
   { key: 'lap', label: 'Lap time' },
   { key: 'best', label: 'Personal best / plus-minus' },
   { key: 'ahead', label: 'Gap to car ahead' },
@@ -41,11 +42,7 @@ const DETAILS: { value: VoiceDetail; label: string }[] = [
 export default function ListenPage() {
   const experiments = usePublicExperiments();
   const enabled = usePublicExperimentFlag('driverVoice');
-  const nowNext = useQuery({
-    queryKey: publicQueryKeys.boards.nowNext(null),
-    queryFn: () => getNowNext(null),
-    refetchInterval: 15_000,
-  });
+  const nowNext = useTodaysMeeting();
   const eventId = nowNext.data?.eventId ?? null;
   const drivers = useDriverVoiceDrivers(eventId);
 
@@ -67,10 +64,12 @@ export default function ListenPage() {
     () => drivers.data?.find(d => d.competitorId === competitorId) ?? null,
     [drivers.data, competitorId],
   );
-  const matches = useMemo(
-    () => (drivers.data ?? []).filter(d => search.trim() === '' || nameMatches(search, d.name) || d.name.toLowerCase().includes(search.trim().toLowerCase())),
-    [drivers.data, search],
-  );
+  const matches = useMemo(() => {
+    const typed = search.trim().toLowerCase();
+    return (drivers.data ?? []).filter(d => typed === '' || nameMatches(search, d.name) || d.name.toLowerCase().includes(typed));
+  }, [drivers.data, search]);
+  // A pick that is not in the meeting's list (the meeting changed) is not listening, so the picker shows again
+  const active = listening && driver !== null;
 
   const onCue = (cue: Parameters<typeof composeCue>[0]) => {
     const text = composeCue(cue, settingsRef.current);
@@ -78,8 +77,8 @@ export default function ListenPage() {
     setRecent(list => [text, ...list].slice(0, 5));
     if (!mutedRef.current) speak(text, settingsRef.current.volume, settingsRef.current.voiceUri);
   };
-  const status = useDriverCues(eventId, driver?.entryIds ?? [], listening && driver !== null, onCue);
-  const awake = useWakeLock(listening);
+  const status = useDriverCues(eventId, driver?.entryIds ?? [], active, onCue);
+  const awake = useWakeLock(active);
 
   const update = (patch: Partial<DriverVoiceSettings>) => {
     const next = { ...settings, ...patch };
@@ -95,6 +94,9 @@ export default function ListenPage() {
   if (experiments.isPending || nowNext.isPending) {
     return <p className="p-6 text-muted-foreground">Loading…</p>;
   }
+  if (experiments.isError) {
+    return <QueryError variant="page" message="Could not check whether driver voice is on." onRetry={experiments.refetch} />;
+  }
   if (!enabled) {
     return (
       <div className="mx-auto max-w-md p-6">
@@ -103,7 +105,7 @@ export default function ListenPage() {
       </div>
     );
   }
-  if (nowNext.isError) {
+  if (nowNext.isError && !nowNext.data) {
     return <QueryError variant="page" message="Could not load the meeting." onRetry={nowNext.refetch} />;
   }
   if (eventId === null) {
@@ -192,7 +194,7 @@ export default function ListenPage() {
 
       {drivers.isError && <QueryError message="Could not load the drivers." onRetry={drivers.refetch} />}
 
-      {!listening && (
+      {!active && (
         <section className="space-y-2">
           <p className="text-sm text-muted-foreground">Who are you? Pick once for the whole meeting.</p>
           <Input
@@ -232,7 +234,7 @@ export default function ListenPage() {
         </section>
       )}
 
-      {listening && driver && (
+      {active && driver && (
         <section className="space-y-3">
           <p className="text-lg font-semibold">{driver.name}</p>
           <p className="text-sm text-muted-foreground">

@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getDriverVoiceDrivers } from '@/lib/boardsApi';
+import { getDriverVoiceDrivers, getNowNext } from '@/lib/boardsApi';
 import { subscribeTopic, type StompStatus } from '@/lib/stompConnection';
 import type { DriverCue } from '@/lib/driverVoice';
 import { publicQueryKeys } from './publicQueryKeys';
+
+/** The meeting racing today, polled, for the Listen page (#1007). */
+export function useTodaysMeeting() {
+  return useQuery({
+    queryKey: publicQueryKeys.boards.nowNext(null),
+    queryFn: () => getNowNext(null),
+    refetchInterval: 15_000,
+  });
+}
 
 /** The drivers to pick from at a meeting (#1007). */
 export function useDriverVoiceDrivers(eventId: number | null) {
@@ -59,13 +68,13 @@ export function speechSupported(): boolean {
 }
 
 /**
- * Speaks {@code text} with the phone's voice, cutting off a call still being spoken: a late call is worth less than
- * the next lap's, so a new one replaces it.
+ * Speaks {@code text} with the phone's voice. A call being spoken is finished, but calls still waiting behind it are
+ * dropped: a late call is worth less than the next lap's, so at most one waits.
  */
 export function speak(text: string, volume: number, voiceUri: string): void {
   if (!speechSupported()) return;
   const synth = window.speechSynthesis;
-  synth.cancel();
+  if (synth.pending) synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.volume = volume;
   const voice = voiceUri ? synth.getVoices().find(v => v.voiceURI === voiceUri) : undefined;
@@ -84,14 +93,17 @@ export function useWakeLock(active: boolean): boolean {
     let lock: WakeLockSentinel | null = null;
     let cancelled = false;
     const acquire = () => {
+      if (lock && !lock.released) return;
       navigator.wakeLock.request('screen').then(sentinel => {
-        if (cancelled) {
+        if (cancelled || (lock && !lock.released)) {
           void sentinel.release();
           return;
         }
         lock = sentinel;
         setHeld(true);
-        sentinel.addEventListener('release', () => setHeld(false));
+        sentinel.addEventListener('release', () => {
+          if (lock === sentinel) setHeld(false);
+        });
       }).catch(() => setHeld(false));
     };
     acquire();

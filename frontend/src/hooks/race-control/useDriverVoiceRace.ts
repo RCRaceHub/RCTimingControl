@@ -18,5 +18,5 @@ export function useDriverVoiceRace(raceId: number, active: boolean) {
     onSuccess: data => queryClient.setQueryData(key, data),
     onError: err => toast.error(getApiErrorMessage(err, 'Could not change driver voice for this race.')),
   });
-  return { enabled: status.data?.enabled === true, toggle: toggle.mutate, pending: toggle.isPending };
+  return { enabled: status.data?.enabled === true, loading: status.isPending, toggle: toggle.mutate, pending: toggle.isPending };
 }
