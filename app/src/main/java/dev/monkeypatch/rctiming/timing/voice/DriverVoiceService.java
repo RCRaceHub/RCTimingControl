@@ -49,7 +49,7 @@ public class DriverVoiceService {
     private static final long SWITCH_CACHE_MS = 2_000;
 
     private final Map<Long, DriverCueBuilder> builders = new ConcurrentHashMap<>();
-    private volatile long switchReadAtMs = Long.MIN_VALUE;
+    private volatile long switchReadAtMs = -1;
     private volatile boolean switchOn;
     private final Map<Long, Long> eventOfRace = new ConcurrentHashMap<>();
     private final Set<Long> raceOff = ConcurrentHashMap.newKeySet();
@@ -129,7 +129,7 @@ public class DriverVoiceService {
      */
     private boolean experimentOn() {
         long now = clock.millis();
-        if (now - switchReadAtMs >= SWITCH_CACHE_MS) {
+        if (switchReadAtMs < 0 || now - switchReadAtMs >= SWITCH_CACHE_MS) {
             switchOn = experiments.isOn(EXPERIMENT_KEY);
             switchReadAtMs = now;
         }
