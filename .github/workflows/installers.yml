@@ -75,7 +75,7 @@ jobs:
           curl -sSfL --retry 3 -o nssm.zip https://nssm.cc/release/nssm-2.24.zip
           sha256sum nssm.zip
           echo "727d1e42275c605e0f04aba98095c38a8e1e46def453cdffce42869428aa6743  nssm.zip" | sha256sum -c -
-          unzip -q nssm.zip
+          powershell -NoProfile -Command "Expand-Archive -Path nssm.zip -DestinationPath ."
           echo "RCTIMING_SERVICE_INSTALLER=$(cygpath -w "$PWD/nssm-2.24/win64/nssm.exe")" >> "$GITHUB_ENV"
 
       # The same code at a lower version number stands in for the release being upgraded from
