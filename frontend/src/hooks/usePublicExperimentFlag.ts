@@ -3,7 +3,7 @@ import { getPublicExperiments } from '@/lib/raceControlApi';
 import { publicQueryKeys } from './publicQueryKeys';
 
 /** The experimental switches the spectator pages gate on; the keys match `ExperimentalFeatures.LIVE`. */
-export type PublicExperimentKey = 'phoneNav' | 'findMyName' | 'scheduleToday' | 'landingChooser';
+export type PublicExperimentKey = 'phoneNav' | 'findMyName' | 'scheduleToday' | 'landingChooser' | 'driverVoice';
 
 /**
  * The spectator switches that are on, for pages anyone can open (the official's own read needs a sign-in).

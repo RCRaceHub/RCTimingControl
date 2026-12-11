@@ -34,5 +34,7 @@ export const publicQueryKeys = {
     media: (raceId: number | null) => ['boards', 'media', raceId] as const,
     roundFastest: (raceId: number | null) => ['boards', 'round-fastest', raceId] as const,
     highlights: (raceId: number | null) => ['boards', 'highlights', raceId] as const,
+    driverVoiceStatus: (raceId: number | null) => ['boards', 'driver-voice-status', raceId] as const,
+    driverVoiceDrivers: (eventId: number | null) => ['boards', 'driver-voice-drivers', eventId] as const,
   },
 };

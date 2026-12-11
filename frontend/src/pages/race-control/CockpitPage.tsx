@@ -25,6 +25,7 @@ import { RunOrderPanel, type RaceSpanPlace } from './panels/RunOrderPanel';
 import { GridEditorPanel } from './panels/GridEditorPanel';
 import { LiveTimingPanel } from './panels/LiveTimingPanel';
 import { FeaturedDriverPanel } from './panels/FeaturedDriverPanel';
+import { DriverVoicePanel } from './panels/DriverVoicePanel';
 import { FinishedPanel } from './panels/FinishedPanel';
 import { QualifyingTablePanel } from './panels/QualifyingTablePanel';
 import { FinalsLineupPanel } from './panels/FinalsLineupPanel';
@@ -749,6 +750,7 @@ function CockpitView() {
               />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
+            <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
             {!pinnedWrongHeat && wrongHeatAlert}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
@@ -815,6 +817,7 @@ function CockpitView() {
               />
             )}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
+            <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
             {!pinnedWrongHeat && wrongHeatAlert}
           </div>
         );
