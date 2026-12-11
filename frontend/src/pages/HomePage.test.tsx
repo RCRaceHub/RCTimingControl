@@ -57,6 +57,21 @@ describe('HomePage', () => {
     expect(screen.queryByTestId('home-live')).not.toBeInTheDocument();
   });
 
+  it('offers the driver voice page only while that experiment is on', async () => {
+    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser', 'driverVoice'] });
+    renderHome();
+
+    expect(await screen.findByTestId('home-driver-voice')).toHaveAttribute('href', '/listen');
+  });
+
+  it('leaves out the driver voice button while that experiment is off', async () => {
+    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
+    renderHome();
+
+    await screen.findByTestId('home-spectator');
+    expect(screen.queryByTestId('home-driver-voice')).not.toBeInTheDocument();
+  });
+
   it('links to the live race while one is running', async () => {
     vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
     vi.mocked(getNowNext).mockResolvedValue({
