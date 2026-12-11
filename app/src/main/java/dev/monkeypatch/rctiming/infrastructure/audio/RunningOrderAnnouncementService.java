@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
+import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -182,6 +183,7 @@ public class RunningOrderAnnouncementService {
                 .sorted(Comparator.comparingInt(LiveTimingRowDto::position))
                 .limit(count)
                 .map(this::spokenNameOf)
+                .map(SpokenAbbreviations::expand)
                 .toList();
 
         RunningOrderAnnouncement announcement = new RunningOrderAnnouncement("running-order", positions);
