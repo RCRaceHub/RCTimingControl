@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getPositionHistory } from '@/lib/boardsApi';
 import { livePositionSeries, type PositionSeries } from '@/lib/heatSheet';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
@@ -10,6 +10,9 @@ import { publicQueryKeys } from '@/hooks/publicQueryKeys';
  * lap, so a board opened mid-race has the whole history; it is read again whenever the field's total laps change,
  * which is when a place can change, rather than on a timer. The last answer stays up while the next one loads.
  * Pass `enabled` false where the chart isn't shown, so the page doesn't ask for it.
+ *
+ * The last answer is kept only for the same race: a new heat starts with an empty chart, not the previous heat's laps
+ * (the same cars often run again), and a race restarted to zero laps clears it.
  */
 export function useLivePositionSeries(
   raceId: number | null,
@@ -21,7 +24,8 @@ export function useLivePositionSeries(
     queryKey: publicQueryKeys.boards.positionHistory(raceId, totalLaps),
     queryFn: () => getPositionHistory(raceId!),
     enabled: enabled && raceId !== null && totalLaps > 0,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === raceId ? previous : undefined),
   });
-  return useMemo(() => livePositionSeries(rows, places ?? []), [rows, places]);
+  const shown = totalLaps > 0 ? places : undefined;
+  return useMemo(() => livePositionSeries(rows, shown ?? []), [rows, shown]);
 }
