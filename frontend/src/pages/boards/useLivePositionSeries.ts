@@ -23,6 +23,8 @@ export function useLivePositionSeries(
   const { data: places } = useQuery({
     queryKey: publicQueryKeys.boards.positionHistory(raceId, totalLaps),
     queryFn: () => getPositionHistory(raceId!),
+    // A key is never read again after the field's laps move on, so a restart can't hit an earlier run's answer.
+    gcTime: 0,
     enabled: enabled && raceId !== null && totalLaps > 0,
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === raceId ? previous : undefined),
   });
