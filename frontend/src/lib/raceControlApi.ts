@@ -240,6 +240,12 @@ export async function featureDriver(raceId: number, entryId: number): Promise<vo
   await api.post(`/api/v1/race-control/race/${raceId}/featured-driver`, { entryId });
 }
 
+/** Turns spoken driver cues on or off for one race (driver voice experiment, #1007); the server answers with the state. */
+export async function setDriverVoice(raceId: number, enabled: boolean): Promise<{ enabled: boolean }> {
+  const { data } = await api.put<{ enabled: boolean }>(`/api/v1/race-control/race/${raceId}/driver-voice`, { enabled });
+  return data;
+}
+
 /** Moves a pending final one place earlier or later in the event's run order (only when a final runs in legs). */
 export async function moveFinal(raceId: number, direction: 'UP' | 'DOWN'): Promise<void> {
   await api.post(`/api/v1/race-control/race/${raceId}/move-final`, { direction });

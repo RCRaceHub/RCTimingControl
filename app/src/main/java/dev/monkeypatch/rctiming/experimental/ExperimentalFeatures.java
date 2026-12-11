@@ -103,7 +103,11 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("landingChooser", "Start page with two choices",
                     "The address with no page after it shows a small page with Spectator and Staff sign in "
                             + "buttons, and a Live now link while a race is running, instead of going straight to the "
-                            + "sign-in page."));
+                            + "sign-in page."),
+            new ExperimentalFeature("driverVoice", "Driver voice (earpiece calls)",
+                    "A driver opens the Listen page on their phone, picks their name once for the meeting and hears "
+                            + "short spoken calls in an earpiece: lap time, gaps to the cars ahead and behind, and "
+                            + "whether they are closing. The race director can turn it off for a race."));
 
     private final List<ExperimentalFeature> features;
 

@@ -443,3 +443,18 @@ export async function getOverlayTheme(id: number): Promise<OverlayThemeDto> {
   const { data } = await api.get<OverlayThemeDto>(`/api/v1/boards/overlay-themes/${id}`);
   return data;
 }
+
+/** A driver the Listen page can follow at a meeting: a competitor with each of their entries there (#1007). */
+export type DriverVoiceDriver = { competitorId: number; name: string; entryIds: number[] };
+
+/** The drivers to pick from at a meeting, by name. */
+export async function getDriverVoiceDrivers(eventId: number): Promise<DriverVoiceDriver[]> {
+  const { data } = await api.get<DriverVoiceDriver[]>(`/api/v1/boards/events/${eventId}/driver-voice/drivers`);
+  return data;
+}
+
+/** Whether spoken driver cues are being sent for a race (#1007). */
+export async function getDriverVoiceStatus(raceId: number): Promise<{ enabled: boolean }> {
+  const { data } = await api.get<{ enabled: boolean }>(`/api/v1/boards/races/${raceId}/driver-voice`);
+  return data;
+}
