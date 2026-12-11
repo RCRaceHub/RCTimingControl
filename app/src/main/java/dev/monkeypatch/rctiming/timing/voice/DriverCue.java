@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.timing.voice;
 
+import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +30,11 @@ public record DriverCue(String type, String id, long at, long entryId, String ki
      *                trend words if the driver does not want them
      */
     public record Segment(String kind, String text, Long gapMs, boolean closing) {
+
+        /** Abbreviations in the words are spelled out for the phone's voice. */
+        public Segment {
+            text = SpokenAbbreviations.expand(text);
+        }
 
         /** A segment with no gap. */
         public static Segment of(String kind, String text) {

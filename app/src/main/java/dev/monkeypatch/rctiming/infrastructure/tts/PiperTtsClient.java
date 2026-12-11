@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.infrastructure.tts;
 
+import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,7 +111,7 @@ public class PiperTtsClient {
             Map<String, Object> event = Map.of(
                     "type", "synthesize",
                     "data", Map.of(
-                            "text", text,
+                            "text", SpokenAbbreviations.expand(text),
                             "voice", Map.of("name", effectiveVoice)
                     )
             );
