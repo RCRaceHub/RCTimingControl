@@ -18,6 +18,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -61,7 +62,7 @@ public class SpokenAbbreviationsService {
 
     /** Puts the saved list in use once the app is up; runs on the startup thread. */
     @EventListener(ApplicationReadyEvent.class)
-    public void load() {
+    public void load() { // not through the proxy, so no read transaction; fine at start-up
         SpokenAbbreviations.use(list());
     }
 
@@ -73,7 +74,8 @@ public class SpokenAbbreviationsService {
 
     private List<Entry> parse(String text) {
         try {
-            return json.readValue(text, ENTRIES);
+            List<Entry> read = json.readValue(text, ENTRIES);
+            return read == null ? SpokenAbbreviations.DEFAULTS : read;
         } catch (JacksonException e) {
             log.warn("The saved spoken abbreviations cannot be read; the built-in list is used: {}", e.getMessage());
             return SpokenAbbreviations.DEFAULTS;
@@ -83,7 +85,7 @@ public class SpokenAbbreviationsService {
     /**
      * Saves the list. Blank rows are dropped and a written form given twice (ignoring case) keeps its first row.
      *
-     * @throws IllegalArgumentException (HTTP 400) if a text is longer than {@value #MAX_LENGTH} characters, a spoken
+     * @throws IllegalArgumentException (HTTP 400) if an entry is null, a spoken text holds a written form, a text is longer than {@value #MAX_LENGTH} characters, a spoken
      *                                  text is blank, or there are more than {@value #MAX_ENTRIES} entries
      */
     @Transactional
@@ -101,7 +103,7 @@ public class SpokenAbbreviationsService {
     @Transactional
     public List<Entry> reset(Actor actor) {
         repository.delete();
-        audit.entry(actor, "SPOKEN_ABBREVIATIONS_SAVED")
+        audit.entry(actor, "SPOKEN_ABBREVIATIONS_RESET")
                 .summary("Restored the built-in spoken abbreviations")
                 .record();
         AfterCommit.run(() -> SpokenAbbreviations.use(SpokenAbbreviations.DEFAULTS));
@@ -110,8 +112,11 @@ public class SpokenAbbreviationsService {
 
     static List<Entry> clean(List<Entry> requested) {
         Set<String> seen = new LinkedHashSet<>();
-        List<Entry> kept = new java.util.ArrayList<>();
+        List<Entry> kept = new ArrayList<>();
         for (Entry e : requested) {
+            if (e == null) {
+                throw new IllegalArgumentException("An abbreviation cannot be empty");
+            }
             String written = e.written() == null ? "" : e.written().trim();
             String spoken = e.spoken() == null ? "" : e.spoken().trim();
             if (written.isEmpty() && spoken.isEmpty()) {
@@ -125,6 +130,14 @@ public class SpokenAbbreviationsService {
             }
             if (seen.add(written.toLowerCase(Locale.ROOT))) {
                 kept.add(new Entry(written, spoken));
+            }
+        }
+        for (Entry spokenSide : kept) {
+            for (Entry writtenSide : kept) {
+                if (SpokenAbbreviations.occursIn(writtenSide.written(), spokenSide.spoken())) {
+                    throw new IllegalArgumentException("\"" + spokenSide.spoken() + "\" contains \""
+                            + writtenSide.written() + "\", which is itself an abbreviation, so it would be said twice");
+                }
             }
         }
         if (kept.size() > MAX_ENTRIES) {

@@ -13,7 +13,7 @@ import type { SpokenAbbreviation } from '@/lib/audioApi';
 
 /**
  * The words to say for abbreviations in class and race names, such as 2WD as "two wheel drive" (AUDIO-29). Edits are
- * kept in the card until Save; Play says the spoken form in the club's voice so it can be checked first.
+ * kept in the card until Save; Play says the spoken form so it can be checked first.
  */
 export function SpokenAbbreviationsCard() {
   const { query, save, reset } = useSpokenAbbreviations();
@@ -44,6 +44,7 @@ export function SpokenAbbreviationsCard() {
         setEdits(null);
         toast.success('Built-in abbreviations restored.');
       },
+      onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to restore the built-ins.')),
     });
   };
 
@@ -65,11 +66,13 @@ export function SpokenAbbreviationsCard() {
               <Input
                 className="w-32"
                 aria-label={`Written form ${i + 1}`}
+                maxLength={60}
                 value={row.written}
                 onChange={(e) => change(i, { written: e.target.value })}
               />
               <Input
                 aria-label={`Spoken form ${i + 1}`}
+                maxLength={60}
                 value={row.spoken}
                 onChange={(e) => change(i, { spoken: e.target.value })}
               />

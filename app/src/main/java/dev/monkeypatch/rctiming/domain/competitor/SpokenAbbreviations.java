@@ -1,10 +1,13 @@
 package dev.monkeypatch.rctiming.domain.competitor;
 
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Spells out the abbreviations RC clubs put in class and race names, so the speech engine says "two wheel drive
@@ -18,8 +21,8 @@ import java.util.regex.Pattern;
  * start-up and on each save through {@link #use}; until a club saves one, {@link #DEFAULTS} apply. It is held in a
  * static because the callers are static factories and records; the list is immutable once set and swapped
  * atomically, so any thread (timing, request, STOMP) may call {@link #expand} while it is replaced. Entries match
- * whole words, ignoring case. Motor turns ("17.5T") are always spelled out. Idempotent when no entry's spoken form
- * holds another's written form.
+ * whole words, ignoring case. Motor turns ("17.5T") are always spelled out. The list refuses an entry whose spoken form holds a written form,
+ * so expanding twice, as the layers do, changes nothing more.
  */
 public final class SpokenAbbreviations {
 
@@ -55,31 +58,49 @@ public final class SpokenAbbreviations {
     private static final String START = "(?<![\\p{L}\\p{N}])";
     private static final String END = "(?![\\p{L}\\p{N}])";
 
-    /** Motor turns, "17.5T" or "13.5 T", which the engine would read as "17.5 tea". */
-    private static final Pattern TURNS = Pattern.compile(START + "(\\d{1,2}(?:\\.5)?)\\s?T" + END);
+    /** Motor turns: "17.5T" or "13.5 T", or a whole number with no space as in "12T"; else the engine says "tea". */
+    private static final Pattern TURNS = Pattern.compile(
+            START + "(\\d{1,2}\\.5)\\s?T" + END + "|" + START + "(\\d{1,2})T" + END);
 
-    private record Rule(Pattern pattern, String replacement) {
+    /** All entries in one alternation, so one pass never re-reads its own replacements. */
+    private record Rules(Pattern pattern, Map<String, String> spoken) {
     }
 
-    private static volatile List<Rule> rules = compile(DEFAULTS);
+    private static volatile Rules rules = compile(DEFAULTS);
 
     private SpokenAbbreviations() {
     }
 
-    /** Makes this the list in use, longest written form first so "2 WD" is not caught by a shorter entry. */
+    /** Makes this the list in use. */
     public static void use(List<Entry> entries) {
         rules = compile(entries);
     }
 
-    private static List<Rule> compile(List<Entry> entries) {
-        return entries.stream()
+    /** Whether the written form occurs, as a whole word ignoring case, in the text; used to refuse a loop. */
+    public static boolean occursIn(String written, String text) {
+        return Pattern.compile(START + Pattern.quote(written.trim()) + END,
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).find();
+    }
+
+    private static String key(String written) {
+        return written.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static Rules compile(List<Entry> entries) {
+        Map<String, String> spoken = new LinkedHashMap<>();
+        entries.stream()
                 .filter(e -> e.written() != null && !e.written().isBlank() && e.spoken() != null)
-                .sorted(Comparator.comparingInt((Entry e) -> e.written().length()).reversed())
-                .map(e -> new Rule(
-                        Pattern.compile(START + Pattern.quote(e.written().trim().toLowerCase(Locale.ROOT)) + END,
-                                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
-                        Matcher.quoteReplacement(e.spoken().trim())))
-                .toList();
+                .forEach(e -> spoken.putIfAbsent(key(e.written()), e.spoken().trim()));
+        if (spoken.isEmpty()) {
+            return new Rules(null, spoken);
+        }
+        // Longest first, so "2 WD" is tried before a shorter entry
+        String alternation = spoken.keySet().stream()
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .map(Pattern::quote)
+                .collect(Collectors.joining("|"));
+        return new Rules(Pattern.compile(START + "(?:" + alternation + ")" + END,
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE), spoken);
     }
 
     /** The text with each abbreviation spelled out; null and blank text come back unchanged. */
@@ -87,10 +108,12 @@ public final class SpokenAbbreviations {
         if (text == null || text.isBlank()) {
             return text;
         }
+        Rules current = rules;
         String out = text;
-        for (Rule rule : rules) {
-            out = rule.pattern().matcher(out).replaceAll(rule.replacement());
+        if (current.pattern() != null) {
+            out = current.pattern().matcher(out).replaceAll(
+                    m -> Matcher.quoteReplacement(current.spoken().get(key(m.group()))));
         }
-        return TURNS.matcher(out).replaceAll("$1 turn");
+        return TURNS.matcher(out).replaceAll(m -> (m.group(1) != null ? m.group(1) : m.group(2)) + " turn");
     }
 }

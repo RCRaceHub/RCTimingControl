@@ -46,6 +46,17 @@ class SpokenAbbreviationsTest {
     }
 
     @Test
+    void oneNameIsReadOnceSoAReplacementIsNotExpandedAgain() {
+        try {
+            SpokenAbbreviations.use(java.util.List.of(new SpokenAbbreviations.Entry("A", "B"),
+                    new SpokenAbbreviations.Entry("B", "C")));
+            assertThat(SpokenAbbreviations.expand("A B")).isEqualTo("B C");
+        } finally {
+            SpokenAbbreviations.use(SpokenAbbreviations.DEFAULTS);
+        }
+    }
+
+    @Test
     void nullAndBlankComeBackUnchanged() {
         assertThat(SpokenAbbreviations.expand(null)).isNull();
         assertThat(SpokenAbbreviations.expand(" ")).isEqualTo(" ");
