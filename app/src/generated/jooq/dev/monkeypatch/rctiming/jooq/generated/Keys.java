@@ -34,6 +34,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
@@ -99,6 +100,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventClassesRecord
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventSponsorsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ExperimentalSettingsRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.SpokenAbbreviationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.GoverningBodyAffiliationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.IncidentReportsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.LapSectorsRecord;
@@ -189,6 +191,7 @@ public class Keys {
     public static final UniqueKey<EventSponsorsRecord> EVENT_SPONSORS__PK_EVENT_SPONSORS = Internal.createUniqueKey(EventSponsors.EVENT_SPONSORS, DSL.name("pk_event_sponsors"), new TableField[] { EventSponsors.EVENT_SPONSORS.ID }, true);
     public static final UniqueKey<EventsRecord> EVENTS__PK_EVENTS = Internal.createUniqueKey(Events.EVENTS, DSL.name("pk_events"), new TableField[] { Events.EVENTS.ID }, true);
     public static final UniqueKey<ExperimentalSettingsRecord> EXPERIMENTAL_SETTINGS__PK_EXPERIMENTAL_SETTINGS = Internal.createUniqueKey(ExperimentalSettings.EXPERIMENTAL_SETTINGS, DSL.name("pk_experimental_settings"), new TableField[] { ExperimentalSettings.EXPERIMENTAL_SETTINGS.ID }, true);
+    public static final UniqueKey<SpokenAbbreviationsRecord> SPOKEN_ABBREVIATIONS__PK_SPOKEN_ABBREVIATIONS = Internal.createUniqueKey(SpokenAbbreviations.SPOKEN_ABBREVIATIONS, DSL.name("pk_spoken_abbreviations"), new TableField[] { SpokenAbbreviations.SPOKEN_ABBREVIATIONS.ID }, true);
     public static final UniqueKey<GoverningBodyAffiliationsRecord> GOVERNING_BODY_AFFILIATIONS__GOVERNING_BODY_AFFILIATIONS_CODE_KEY = Internal.createUniqueKey(GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS, DSL.name("governing_body_affiliations_code_key"), new TableField[] { GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS.CODE }, true);
     public static final UniqueKey<GoverningBodyAffiliationsRecord> GOVERNING_BODY_AFFILIATIONS__PK_GOVERNING_BODY_AFFILIATIONS = Internal.createUniqueKey(GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS, DSL.name("pk_governing_body_affiliations"), new TableField[] { GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS.ID }, true);
     public static final UniqueKey<IncidentReportsRecord> INCIDENT_REPORTS__PK_INCIDENT_REPORTS = Internal.createUniqueKey(IncidentReports.INCIDENT_REPORTS, DSL.name("pk_incident_reports"), new TableField[] { IncidentReports.INCIDENT_REPORTS.ID }, true);
