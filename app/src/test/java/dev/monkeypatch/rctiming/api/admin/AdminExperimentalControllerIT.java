@@ -46,7 +46,7 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
                         "driverVoice", "overlayClock");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
                 .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false,
-                        false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
+                        false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
     }
 
     @Test
