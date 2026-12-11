@@ -112,7 +112,9 @@ function CockpitView() {
   const quickFinish = useExperimentFlag('quickFinish');
   const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
   const reportDialog = useExperimentFlag('reportDialog');
-  const pinnedWrongHeat = useExperimentFlag('pinnedWrongHeat');
+  const underResults = useExperimentFlag('wrongHeatUnderResults');
+  // Under the results wins over the pinned-at-the-top switch when both are on
+  const pinnedWrongHeat = useExperimentFlag('pinnedWrongHeat') && !underResults;
   const walkInDrawer = useExperimentFlag('walkInDrawer');
   const swapPopover = useExperimentFlag('swapPopover');
   const [walkInOpen, setWalkInOpen] = useState(false);
@@ -531,7 +533,7 @@ function CockpitView() {
     });
   }
 
-  /** The wrong-heat alert; shown above or below the live table depending on the pinnedWrongHeat switch. */
+  /** The wrong-heat alert; shown above or below the live table depending on the pinnedWrongHeat and wrongHeatUnderResults switches. */
   const wrongHeatAlert = (
     <WrongHeatAlert
       flags={wrongHeat}
@@ -749,9 +751,10 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
+            {underResults && wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && wrongHeatAlert}
+            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>
@@ -816,9 +819,10 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
+            {underResults && wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && wrongHeatAlert}
+            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
           </div>
         );
 

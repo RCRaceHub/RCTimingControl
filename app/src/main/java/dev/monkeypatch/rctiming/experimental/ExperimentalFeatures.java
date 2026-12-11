@@ -41,6 +41,10 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("pinnedWrongHeat", "Wrong-heat alert at the top",
                     "The wrong-heat alert sits straight under the race heading, above the live timing table, so it "
                             + "cannot be missed or pushed off screen by a long field."),
+            new ExperimentalFeature("wrongHeatUnderResults", "Wrong-heat list under the results",
+                    "While a race is running or stopped, the cars seen in the wrong heat are listed straight under "
+                            + "the live results, always open, with their Approve and Disapprove buttons. It takes "
+                            + "over from the alert at the top when both are on."),
             new ExperimentalFeature("startMeetingButton", "One Start meeting button",
                     "A meeting that is not linked to RaceHub gets a Start meeting button on its event page that "
                             + "publishes, opens, closes entries and starts it in one go, without the separate "
