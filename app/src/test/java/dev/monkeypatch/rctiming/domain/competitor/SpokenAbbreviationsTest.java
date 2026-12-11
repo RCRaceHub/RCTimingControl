@@ -36,6 +36,16 @@ class SpokenAbbreviationsTest {
     }
 
     @Test
+    void theClubsOwnListReplacesTheBuiltInOne() {
+        try {
+            SpokenAbbreviations.use(java.util.List.of(new SpokenAbbreviations.Entry("Mod", "modified")));
+            assertThat(SpokenAbbreviations.expand("2WD Mod")).isEqualTo("2WD modified");
+        } finally {
+            SpokenAbbreviations.use(SpokenAbbreviations.DEFAULTS);
+        }
+    }
+
+    @Test
     void nullAndBlankComeBackUnchanged() {
         assertThat(SpokenAbbreviations.expand(null)).isNull();
         assertThat(SpokenAbbreviations.expand(" ")).isEqualTo(" ");

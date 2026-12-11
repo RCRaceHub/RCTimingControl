@@ -196,3 +196,21 @@ export const removeHornSound = (horn: SoundName) =>
 /** A spoken sample from the club's Piper voice, as a WAV; rejects if Piper is off or cannot be reached. */
 export const getPiperTestClip = () =>
   api.get<Blob>('/api/v1/race-control/settings/audio/piper-test', { responseType: 'blob' }).then(r => r.data);
+
+// ── Spoken abbreviations ───────────────────────────────────────────────────
+
+/** One abbreviation and what to say for it, such as 2WD and "two wheel drive". */
+export interface SpokenAbbreviation {
+  written: string;
+  spoken: string;
+}
+
+export const getSpokenAbbreviations = () =>
+  api.get<SpokenAbbreviation[]>('/api/v1/admin/audio/abbreviations').then(r => r.data);
+
+export const saveSpokenAbbreviations = (entries: SpokenAbbreviation[]) =>
+  api.put<SpokenAbbreviation[]>('/api/v1/admin/audio/abbreviations', entries).then(r => r.data);
+
+/** Go back to the built-in list. */
+export const resetSpokenAbbreviations = () =>
+  api.delete<SpokenAbbreviation[]>('/api/v1/admin/audio/abbreviations').then(r => r.data);

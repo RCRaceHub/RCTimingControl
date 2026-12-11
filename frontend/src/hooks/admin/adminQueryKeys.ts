@@ -99,4 +99,5 @@ export const adminQueryKeys = {
     changes: () => ['admin', 'officials', 'changes'] as const,
   },
   voices: () => ['admin', 'voices'] as const,
+  spokenAbbreviations: () => ['admin', 'spoken-abbreviations'] as const,
 };
