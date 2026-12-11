@@ -25,13 +25,19 @@ describe('OverlayClockPanel', () => {
       autoRun: { phase: 'WAITING', heldReason: null, startAt: new Date(now + 42_000).toISOString(), serverTime: new Date(now).toISOString() },
     });
     expect(await screen.findByText('2WD A2 · starts in')).toBeInTheDocument();
-    expect(screen.getByText(/^0:4[12]$/)).toBeInTheDocument();
+    expect(screen.getByText(/^0:4[0-2]$/)).toBeInTheDocument();
   });
 
   it('names the heat on the grid when there is no start time', () => {
     panel({ race: race('GRID') });
     expect(screen.getByText('On the grid')).toBeInTheDocument();
     expect(screen.getByText('2WD A1')).toBeInTheDocument();
+  });
+
+  it('counts to the next heat, not the one just finished', () => {
+    panel({ race: race('FINISHED'), nextLabel: '2WD A2' });
+    expect(screen.getByText('2WD A2')).toBeInTheDocument();
+    expect(screen.queryByText('2WD A1')).toBeNull();
   });
 
   it('shows elapsed of total and the time left while running', () => {

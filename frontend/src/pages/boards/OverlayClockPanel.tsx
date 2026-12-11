@@ -2,7 +2,7 @@ import { formatCountdown, useCountdown } from '@/lib/useCountdown';
 import type { AutoRunBoardDto, BoardRaceDto } from '@/lib/boardsApi';
 import { cn } from '@/lib/utils';
 
-/** What the panel reads from the race clock: {@link useBoardRaceClock}'s answer. */
+/** What the panel reads from the race clock: `useBoardRaceClock`'s answer. */
 export type OverlayClockText = {
   text: string | null;
   overrun: boolean;
@@ -21,6 +21,8 @@ export type OverlayClockText = {
  * @param nextLabel   the next race's label, for the count when nothing is on track
  * @param autoRun     auto run as the Now/Next board gives it, null when it is off
  * @param clock       the clock text from {@code useBoardRaceClock}
+ * @param panelClass  the theme's panel colours
+ * @param mutedClass  the theme's muted text colour
  * @param overrunColour the club's colour for the time-up state, or null for the theme's red
  */
 export function OverlayClockPanel({ race, nextLabel, autoRun, clock, panelClass, mutedClass, overrunColour }: {
@@ -51,7 +53,8 @@ export function OverlayClockPanel({ race, nextLabel, autoRun, clock, panelClass,
       big = clock.text;
     }
   } else {
-    const label = race?.label ?? nextLabel;
+    // The race itself only while it is on the grid or waiting for its clock; a finished or pending one is not "next"
+    const label = race?.status === 'GRID' || live ? race.label : nextLabel;
     if (!label) return null;
     if (left !== null) {
       caption = `${label} · starts in`;
