@@ -30,7 +30,10 @@ vi.mock('@/hooks/race-control/useAnnouncements', () => ({
 const mockReadiness = vi.fn<() => unknown>(() => undefined);
 vi.mock('@/hooks/race-control/usePreRaceReadiness', () => ({ usePreRaceReadiness: () => ({ data: mockReadiness() }) }));
 vi.mock('@/hooks/race-control/usePregeneratedClips', () => ({ usePregeneratedClips: () => undefined }));
-vi.mock('@/lib/audioApi', () => ({ getAudioSettings: vi.fn().mockResolvedValue(null) }));
+vi.mock('@/lib/audioApi', () => ({
+  getAudioSettings: vi.fn().mockResolvedValue(null),
+  voiceOf: () => ({ masterSpeed: 1, speeds: {}, names: {} }),
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./panels/AudioSettingsPanel', () => ({ AudioSettingsPanel: () => null }));
 

@@ -33,7 +33,7 @@ vi.stubGlobal('BroadcastChannel', FakeChannel);
 
 import { adminApi } from '@/lib/adminApi';
 import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
-import { listenForCues, playCueHere, resetPresence, routeCue, setThisOutput, silenceSpeech, speakPreview, speechPieces } from './audioOutput';
+import { listenForCues, playCueHere, resetPresence, routeCue, setThisOutput, setVoiceSpeeds, silenceSpeech, speakPreview, speechPieces } from './audioOutput';
 import { resetDeviceCache, saveOutputDevice } from './audioDevice';
 import { LOCAL_OUTPUT_ID, resetRoutingCache, saveRouting } from './audioRouting';
 
@@ -86,6 +86,17 @@ describe('routeCue', () => {
     routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race started.' });
     expect(speakWithBrowser).toHaveBeenCalledWith('Race started.', 0.5, 1);
     expect(posted).toHaveLength(1);
+  });
+
+  it('speaks a call at its own speed times the master speed while the voice grid is on', () => {
+    setVoiceSpeeds({ master: 1.2, speeds: { raceCalls: 1.5 } });
+    routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race started.' });
+    expect(speakWithBrowser).toHaveBeenLastCalledWith('Race started.', 0.5, 1.8);
+    routeCue('carFinish', 0.5, { kind: 'speech', text: 'Car 3.' });
+    expect(speakWithBrowser).toHaveBeenLastCalledWith('Car 3.', 0.5, 1.2);
+    setVoiceSpeeds(null);
+    routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race stopped.' });
+    expect(speakWithBrowser).toHaveBeenLastCalledWith('Race stopped.', 0.5, 1);
   });
 
   it('plays nothing, and reports no horn, when the sound is ticked nowhere', () => {

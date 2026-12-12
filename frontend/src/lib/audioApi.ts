@@ -50,7 +50,24 @@ export interface AudioTuning {
   lapBeepMs: number;
   /** The grid call and each driver's call in a stagger start say first names only (#482). */
   firstNamesOnly: boolean;
+  /** Each call's speed and name style (experiment voiceGrid); the server fills in the standard when left out. */
+  voice?: AudioVoice;
 }
+
+/** How a call names drivers: the server's NameStyle. */
+export type NameStyle = 'FULL' | 'FIRST' | 'NUMBER' | 'NONE';
+
+/**
+ * Speed and name style per call, keyed by the call's sound route. A speed is 1.0 to 2.0 in steps of 0.1 and
+ * {@code masterSpeed} multiplies them all; a call with none set runs at normal speed and names drivers as before.
+ */
+export interface AudioVoice {
+  masterSpeed: number;
+  speeds: Record<string, number>;
+  names: Record<string, NameStyle>;
+}
+
+export const DEFAULT_VOICE: AudioVoice = { masterSpeed: 1, speeds: {}, names: {} };
 
 export const DEFAULT_TUNING: AudioTuning = {
   runningOrderEarlyPeriodMinutes: 10,
@@ -60,6 +77,7 @@ export const DEFAULT_TUNING: AudioTuning = {
   lapBeepHz: 440,
   lapBeepMs: 200,
   firstNamesOnly: false,
+  voice: DEFAULT_VOICE,
 };
 
 /** The line with each {key} replaced by its value; a key with no value is left as it is. */
@@ -75,6 +93,11 @@ export function wordingOf(settings: AudioSettingsDto | null | undefined, key: ke
 /** The club's timings and tones, or the standard when the settings are not loaded. */
 export function tuningOf(settings: AudioSettingsDto | null | undefined): AudioTuning {
   return { ...DEFAULT_TUNING, ...settings?.tuning };
+}
+
+/** The club's voice settings (speed and name style per call), or the standard when none are saved. */
+export function voiceOf(settings: AudioSettingsDto | null | undefined): AudioVoice {
+  return { ...DEFAULT_VOICE, ...settings?.tuning?.voice };
 }
 
 export interface AudioSettingsDto {

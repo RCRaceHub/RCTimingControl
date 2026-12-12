@@ -46,7 +46,7 @@ export type Cue =
    */
   | { kind: 'speech'; text: string; rate?: number; staleMs?: number; importance?: Importance }
   /** A clip the server made, or the text to say when it can't be played. */
-  | { kind: 'clip'; url: string | null; text: string; importance?: Importance };
+  | { kind: 'clip'; url: string | null; text: string; importance?: Importance; rate?: number };
 
 /** A cue for the output pages named in {@code outputs}. */
 interface Envelope {
@@ -274,8 +274,9 @@ function audioLeftMs(audio: HTMLAudioElement | null): number | null {
 type OutputSide = { deviceId: string | null; pan: number };
 
 /** Plays a pre-made clip as one call of the queue; a clip that cannot play is said as text instead. */
-function startClipCall(url: string, volume: number, side: OutputSide, onFail: () => void): ActiveCall {
+function startClipCall(url: string, volume: number, rate: number, side: OutputSide, onFail: () => void): ActiveCall {
   const audio = new Audio(url);
+  audio.playbackRate = rate;
   let finish: () => void = () => undefined;
   const done = new Promise<void>((resolve) => {
     finish = resolve;
@@ -375,13 +376,13 @@ function enqueueCue(cue: Extract<Cue, { kind: 'speech' | 'clip' }>, volume: numb
   const side: OutputSide = { deviceId: lastDevice, pan: lastPan };
   const staleMs = cue.kind === 'speech' && cue.staleMs !== undefined ? cue.staleMs
     : importance === 'low' ? LOW_STALE_MS : undefined;
-  const rate = cue.kind === 'speech' ? cue.rate ?? 1 : 1;
+  const rate = cue.rate ?? 1;
   announcerQueue.enqueue({
     importance,
     staleMs,
     start: () => {
       if (cue.kind === 'clip' && cue.url) {
-        return startClipCall(cue.url, volume, side, () => enqueueCue({ kind: 'speech', text: cue.text, importance },
+        return startClipCall(cue.url, volume, cue.rate ?? 1, side, () => enqueueCue({ kind: 'speech', text: cue.text, importance, rate: cue.rate },
           volume));
       }
       return startSpeechCall(cue.text, volume, rate, routed, side);
@@ -438,6 +439,25 @@ export function playPreview(audio: HTMLAudioElement, volume: number, onFail: (e?
   playElement(audio, volume, onFail);
 }
 
+// ── Speed per call (experiment voiceGrid) ─────────────────────────────────────────────────────────────────
+
+/** The club's speeds: the master and each call's own, by the sound the call is routed as; null for normal speed. */
+let voiceSpeeds: { master: number; speeds: Record<string, number> } | null = null;
+/** The fastest a call is played, however the master and the call's own speed multiply. */
+const MAX_SPEECH_RATE = 2.5;
+
+/** Sets the speeds race control's calls play at, or null to play them at normal speed. */
+export function setVoiceSpeeds(speeds: { master: number; speeds: Record<string, number> } | null) {
+  voiceSpeeds = speeds;
+}
+
+/** The speed for a call routed as {@code sound}, or undefined when no speed is set (normal). */
+function speedFor(sound: SoundRoute): number | undefined {
+  if (!voiceSpeeds) return undefined;
+  const rate = voiceSpeeds.master * (voiceSpeeds.speeds[sound] ?? 1);
+  return rate === 1 ? undefined : Math.min(MAX_SPEECH_RATE, Math.max(1, Math.round(rate * 100) / 100));
+}
+
 /** Plays a cue on this tab. Returns how long a horn plays, in milliseconds, 0 for anything else. */
 export function playCueHere(cue: Cue, volume: number): number {
   applyOutputTarget();
@@ -467,8 +487,11 @@ export function playCueHere(cue: Cue, volume: number): number {
         enqueueCue(cue, volume);
         return 0;
       }
-      if (cue.url) playElement(new Audio(cue.url), volume, () => speakHere(cue.text, volume));
-      else speakHere(cue.text, volume);
+      if (cue.url) {
+        const audio = new Audio(cue.url);
+        audio.playbackRate = cue.rate ?? 1;
+        playElement(audio, volume, () => speakHere(cue.text, volume, cue.rate));
+      } else speakHere(cue.text, volume, cue.rate);
       return 0;
     default:
       return 0;
@@ -491,7 +514,7 @@ function hornLength(cue: Cue): number {
 export function routeCue(sound: SoundRoute, volume: number, sent: Cue): number {
   // A spoken line or clip carries how much it matters, worked out from the sound it is routed as
   const cue: Cue = sent.kind === 'speech' || sent.kind === 'clip'
-    ? { ...sent, importance: sent.importance ?? importanceOf(sound) } : sent;
+    ? { ...sent, importance: sent.importance ?? importanceOf(sound), rate: sent.rate ?? speedFor(sound) } : sent;
   const routing = loadRouting();
   const outputs = outputsFor(routing, sound);
   getChannel();

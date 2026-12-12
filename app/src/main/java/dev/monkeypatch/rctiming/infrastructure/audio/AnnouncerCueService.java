@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.infrastructure.audio;
 
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
+import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings.NameStyle;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings.Wording;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
@@ -155,11 +156,10 @@ public class AnnouncerCueService {
             if (slot == null) {
                 return;
             }
-            String name = spokenName(slot);
-            String template = settings.wording().carFinish();
-            String text = slot.carNumber() == null && template.contains("{car}")
-                    ? name + "."
-                    : Wording.fill(template, "car", slot.carNumber() == null ? "" : slot.carNumber(), "name", name);
+            List<String> everyone = gridCallsOf(event.raceId()).stream()
+                    .map(AnnouncerCueService::spokenName).toList();
+            NameStyle style = settings.tuning().voice().nameStyle("carFinish", false);
+            String text = carFinishText(settings, style, slot, everyone);
             send(event.raceId(), "carFinish", text, "car-finish-" + event.entryId(), "carFinish", null, null);
         } catch (RuntimeException e) {
             log.warn("Could not announce car {} finishing race {}", event.entryId(), event.raceId(), e);
@@ -228,10 +228,11 @@ public class AnnouncerCueService {
         if (stagger && settings.announceStagger()) {
             long stepMs = Math.max(readiness.staggerIntervalSeconds(), 1) * 1000L;
             List<GridCallSlotDto> slots = readiness.gridCall();
+            NameStyle style = settings.tuning().voice().nameStyle("stagger", settings.tuning().firstNamesOnly());
+            List<String> everyone = slots.stream().map(AnnouncerCueService::spokenName).toList();
             for (int i = 0; i < slots.size(); i++) {
                 GridCallSlotDto slot = slots.get(i);
-                String text = (slot.carNumber() == null ? "" : "Car " + slot.carNumber() + ", ")
-                        + (settings.tuning().firstNamesOnly() ? firstNameOf(slot) : spokenName(slot)) + ".";
+                String text = SpokenNames.numberedCall(style, slot.carNumber(), spokenName(slot), everyone);
                 if (i == 0) {
                     send(raceId, "staggerCall", text, "grid-" + slot.entryId(), "stagger", null, afterHorn);
                 } else {
@@ -355,11 +356,30 @@ public class AnnouncerCueService {
         PreRaceReadinessDto readiness = raceControlService.preRaceReadiness(next.raceId());
         String text = Wording.fill(settings.wording().nextRace(), "race", readiness.raceLabel());
         if (!readiness.marshalDuty().isEmpty()) {
-            String marshals = String.join(", ",
-                    readiness.marshalDuty().stream().map(m -> m.driverName()).toList());
+            NameStyle marshalStyle = settings.tuning().voice().nameStyle("nextRace", false);
+            List<String> everyone = readiness.marshalDuty().stream().map(m -> m.driverName()).toList();
+            String marshals = String.join(", ", everyone.stream()
+                    .map(m -> marshalStyle == NameStyle.FIRST ? SpokenNames.name(marshalStyle, m, everyone) : m)
+                    .toList());
             text += " " + Wording.fill(settings.wording().marshals(), "marshals", marshals);
         }
         send(raceId, "nextRace", text, null, "nextRace", null, null);
+    }
+
+    /**
+     * What is said as a car takes the flag. Whole names use the club's wording as ever; first names put the first
+     * name (and a surname initial where two share one) in the wording's place; number only says "Car 3."
+     */
+    static String carFinishText(ClubAudioSettings settings, NameStyle style, GridCallSlotDto slot,
+                                List<String> everyone) {
+        if (style == NameStyle.NUMBER || style == NameStyle.NONE) {
+            return SpokenNames.numberedCall(NameStyle.NUMBER, slot.carNumber(), spokenName(slot), everyone);
+        }
+        String name = SpokenNames.name(style, spokenName(slot), everyone);
+        String template = settings.wording().carFinish();
+        return slot.carNumber() == null && template.contains("{car}")
+                ? name + "."
+                : Wording.fill(template, "car", slot.carNumber() == null ? "" : slot.carNumber(), "name", name);
     }
 
     private List<GridCallSlotDto> gridCallsOf(long raceId) {

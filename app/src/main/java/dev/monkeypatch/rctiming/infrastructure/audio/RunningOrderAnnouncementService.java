@@ -179,10 +179,13 @@ public class RunningOrderAnnouncementService {
         }
 
         int count = settings.runningOrderCount(rows.size());
+        List<String> everyone = rows.stream().map(this::spokenNameOf).toList();
+        ClubAudioSettings.NameStyle style = settings.tuning().voice().nameStyle("runningOrder", false);
         List<String> positions = rows.stream()
                 .sorted(Comparator.comparingInt(LiveTimingRowDto::position))
                 .limit(count)
                 .map(this::spokenNameOf)
+                .map(name -> style == ClubAudioSettings.NameStyle.FIRST ? SpokenNames.name(style, name, everyone) : name)
                 .map(SpokenAbbreviations::expand)
                 .toList();
 

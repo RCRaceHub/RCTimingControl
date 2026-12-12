@@ -10,6 +10,7 @@ import { LOCAL_OUTPUT_ID } from '@/lib/audioRouting';
 import { AudioDetailFields } from '@/components/audio/AudioDetailFields';
 import { AudioTemplatesBar } from '@/components/audio/AudioTemplatesBar';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useAudioVolume } from '@/hooks/race-control/useAudioVolume';
 import { playCueHere, playPreview, silenceSpeech, speakPreview } from '@/lib/audioOutput';
 import {
@@ -31,6 +32,7 @@ export function AudioSettingsPanel({ recentCalls = [] }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [volume, setVolume] = useAudioVolume();
   const queryClient = useQueryClient();
+  const voiceGrid = useExperimentFlag('voiceGrid');
 
   const { data: settings, isLoading } = useQuery({
     queryKey: raceControlQueryKeys.audioSettings(),
@@ -262,6 +264,7 @@ export function AudioSettingsPanel({ recentCalls = [] }: Props) {
                   onChange={(next) => mutation.mutate(next)}
                   idPrefix="rc"
                   section="wording"
+                  voiceGrid={voiceGrid}
                 />
               </details>
               <details className="rounded-md border px-3 py-2">
