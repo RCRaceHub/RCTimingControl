@@ -226,9 +226,9 @@ public class AutoFinalsSeedingService {
             return 0;
         }
         int bump = 0;
-        if (config instanceof BumpUpConfig bumpUp) {
+        if (config instanceof BumpUpConfig bumpUp && bumpUp.gridSize() > 0) {
             bump = Math.min(bumpUp.bumpSpots(), grid - 1);
-        } else if (config instanceof ShikabaneConfig shikabane) {
+        } else if (config instanceof ShikabaneConfig shikabane && shikabane.mainGridSize() > 0) {
             bump = Math.min(shikabane.promotionSpots(), grid - 1);
         }
         int finals = 1;
