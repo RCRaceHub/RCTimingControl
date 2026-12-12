@@ -14,7 +14,9 @@ const FORCED_CLOSE_POLL_MS = 3000;
  *
  * @param clock       the last race clock answer, undefined until one arrives
  * @param clockReadAt when this device received it, in milliseconds
- * @return {@code text} as m:ss, null before a clock has arrived; {@code overrun} true while counting down the finish
+ * @return {@code text} as m:ss, null before a clock has arrived; {@code overrun} true while counting down the finish;
+ *         {@code elapsedText} the time so far and {@code totalText} the race's length, both m:ss, for a panel that shows
+ *         them side by side (total is null in a race with no length)
  */
 export function useBoardRaceClock(raceId: number | null, clock: RaceClockDto | undefined, clockReadAt: number) {
   const [now, setNow] = useState(() => Date.now());
@@ -32,11 +34,13 @@ export function useBoardRaceClock(raceId: number | null, clock: RaceClockDto | u
     enabled: overrun,
   });
 
-  if (!clock) return { text: null, overrun: false };
+  if (!clock) return { text: null, overrun: false, elapsedText: null, totalText: null };
+  const elapsed = clock.elapsedMs + sinceRead;
+  const elapsedText = fmtClock(elapsed);
+  const totalText = clock.durationMs != null ? fmtClock(clock.durationMs) : null;
   if (overrun) {
     const left = forcedClose?.closesInMs == null ? 0 : forcedClose.closesInMs - Math.max(0, now - forcedCloseReadAt);
-    return { text: fmtClock(left), overrun: true };
+    return { text: fmtClock(left), overrun: true, elapsedText, totalText };
   }
-  const elapsed = clock.elapsedMs + sinceRead;
-  return { text: clock.durationMs != null ? fmtClock(clock.durationMs - elapsed) : fmtClock(elapsed), overrun: false };
+  return { text: clock.durationMs != null ? fmtClock(clock.durationMs - elapsed) : elapsedText, overrun: false, elapsedText, totalText };
 }

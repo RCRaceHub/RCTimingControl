@@ -111,7 +111,11 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("driverVoice", "Driver voice (earpiece calls)",
                     "A driver opens the Listen page on their phone, picks their name once for the meeting and hears "
                             + "short spoken calls in an earpiece: lap time, gaps to the cars ahead and behind, and "
-                            + "whether they are closing. The race director can turn it off for a race."));
+                            + "whether they are closing. The race director can turn it off for a race."),
+            new ExperimentalFeature("overlayClock", "Race clock panel on the overlay",
+                    "The streaming overlay gets a Race clock part you can drop into any zone: the count to the next "
+                            + "heat's start, then time so far, the race length and the time left, then the time to "
+                            + "finish once the time is up. The timing tower no longer shows its own clock."));
 
     private final List<ExperimentalFeature> features;
 

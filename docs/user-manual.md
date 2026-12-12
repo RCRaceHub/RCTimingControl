@@ -192,6 +192,8 @@ To run the races without pressing anything between them, use **Auto run** at the
 
 Spectator boards and a streaming overlay for OBS need no sign-in: `/boards/now-next`, `/boards/live-race`, `/boards/top` (the live qualifying table), `/boards/view/NAME` (screens you build under Admin, Custom views), `/boards/results` and `/boards/overlay` on the laptop's address. An event's sponsors (name and logo) are added on its **Sponsors** tab and show in the overlay's bottom bar; **Admin, Overlay Designer** builds the overlay's address with a live preview and saves looks as named themes (BRCA and Club to start), and a custom view can include a **Driver cards** panel with headshots and driver sponsors for the commentator. Section 10 of the Race Meeting Guide lists what each shows and the options for the overlay; [screens-and-printouts.md](screens-and-printouts.md) covers every screen for the pits and OBS and every printout in one place.
 
+**Race clock panel on the overlay (experiment).** With the experimental switch **Race clock panel on the overlay** on, the streaming overlay gets a **Race clock** part you can drag into any zone in the Overlay Designer (top right by default), and the timing tower no longer shows its own clock. Before a heat it counts down to the start ("2WD A2 · starts in 0:42") using auto run's start time, and without auto run it names the heat on the grid or next. While the race runs it shows the time so far of the race length and the time left ("Elapsed 3:12 of 5:00", "Left 1:48"), or just the time so far in a race with no length. Once the time is up it shows the time left to finish in the overrun colour. Nothing changes with the switch off.
+
 ---
 
 ### Headshots and car photos without the background
