@@ -267,7 +267,7 @@ with 4 cars a final and three finals gives an A final (ranks 1 to 4) and a B fin
 
 A Points Finals format can set **cars per final** and **fill A first**. With fill A first every final above the lowest takes a full
 grid: the A final is ranks 1 to the cars per final, B the next block, and the lowest final
-takes whoever is left, so with 25 drivers and 10 cars each the C final has 5. Nobody bumps up. If the field would not
+takes whoever is left, so with 25 drivers and 10 cars each the C final has 5. Nobody bumps up. A lowest final nobody is left for is removed from the run order, as above: 7 drivers at 4 cars a final over three finals gives A with 4 and B with 3. If the field would not
 fit, the grid grows as above.
 
 Example (bump-up, grid size 10, bump spots 2, two finals, 18 drivers):

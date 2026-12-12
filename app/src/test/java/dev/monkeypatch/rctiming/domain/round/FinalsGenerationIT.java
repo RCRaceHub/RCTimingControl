@@ -711,6 +711,21 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
         assertThat(finalOf(buggyClass, "A").getBumpSlots()).isZero();
     }
 
+    @Test
+    void fillingFromTheTopRemovesALowestFinalTheFieldDoesNotReach() {
+        long buggyClass = addClass("Buggy");
+        List<Long> buggies = addEntries(buggyClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 4, List.of(
+                new ClassFinalsConfig(buggyClass, 3))));
+
+        bumpUpSeedingService.seedFinals(buggyClass, buggies, 3, 4, 0, true);
+
+        assertThat(raceRepository.findByEventClassIdAndRoundType(buggyClass, RoundType.FINAL))
+                .extracting(Race::getFinalLetter).containsExactlyInAnyOrder("A", "B");
+        assertThat(gridOf(finalOf(buggyClass, "A"))).hasSize(4);
+        assertThat(gridOf(finalOf(buggyClass, "B"))).hasSize(3);
+    }
+
     private static final String POINTS_FINALS_LEGS = """
             {"type":"POINTS_FINALS","qualifyingHeats":2,"finalsCount":2,"finalDurationMinutes":5,
              "heatDurationMinutes":5,"qualifyingStartType":"STAGGER","finalsStartType":"GRID",

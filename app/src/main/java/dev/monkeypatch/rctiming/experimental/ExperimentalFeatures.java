@@ -119,7 +119,13 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("publicPractice", "Practice times on drivers' phones",
                     "A Practice page anyone on the venue network can open (/practice) shows the running open practice "
                             + "session as a live table by name, with a find-my-name box that highlights your row. "
-                            + "Transponder numbers and unnamed cars are never shown."));
+                            + "Transponder numbers and unnamed cars are never shown."),
+            new ExperimentalFeature("announcerQueue", "Announcer queue",
+                    "Spoken calls and clips go through one queue, so they never talk over each other. Race control's "
+                            + "calls are high importance: one that arrives cuts in on a lower call with a short fade "
+                            + "(unless that call is nearly finished). Next race and running order wait their turn and "
+                            + "are never dropped. Practice laps and car-by-car finishes are dropped if they wait too "
+                            + "long. Speech ducks under horns and beeps."));
 
     private final List<ExperimentalFeature> features;
 
