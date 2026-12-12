@@ -1,6 +1,6 @@
 # Trying RC Timing Control
 
-> **Early pre-release (v0.1)**: this is a preview build for clubs to evaluate. The features are all there, but the software has not yet been used at a full race meeting. Please report anything that doesn't work.
+> **Pre-release**: this is a preview build for clubs to evaluate. Please report anything that doesn't work. Before you point it at your own decoder, or run it next to the club's current timing system, read [run-alongside.md](run-alongside.md).
 
 This guide sets up a copy of the app with a demo club and a simulated decoder, so you can explore race control with live laps. It takes about five minutes and needs no developer tools.
 
@@ -52,7 +52,7 @@ Open a terminal (Command Prompt on Windows) and run:
 | macOS | `/Applications/RCTimingControl.app/Contents/MacOS/RCTimingControl simulate` |
 | Linux | `/opt/rctimingcontrol/bin/RCTimingControl simulate` |
 
-It sends laps for the demo club's sixteen transponders (101 to 116) on port 5100, where the demo club's decoder settings point. Leave the window open. Press `Ctrl+C` to stop it.
+It sends laps for the demo club's twenty-four transponders (101 to 124) on port 5100, where the demo club's decoder settings point. Leave the window open. Press `Ctrl+C` to stop it.
 
 ## Step 4: Open the app
 
@@ -118,4 +118,4 @@ To stop trying it, stop the simulated decoder with `Ctrl+C`. Then uninstall the 
 
 ## Feedback
 
-This is an early pre-release (v0.1). If something doesn't work or a feature is missing, please tell us. That's what this trial is for.
+This is a pre-release. If something doesn't work or a feature is missing, please tell us. That's what this trial is for.

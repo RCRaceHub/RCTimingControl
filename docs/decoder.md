@@ -8,7 +8,7 @@ In development you use the built-in **fake decoder simulator** in place of hardw
 
 ## Never connect two timing programs to one decoder
 
-**Never connect RCTC and another timing program (such as RCResults) to the same decoder, or the same simulator instance, at the same time.** Both dial out to the decoder's TCP port. The RC-4 text protocol's tolerance for several clients at once is unconfirmed, so one may silently stop receiving PASSING records. Neither program can detect the other. This is operator discipline. The one safe way to share a decoder is the recorder's `--listen-port`: it holds the single connection and passes every record to each program ([recording-the-decoder.md](recording-the-decoder.md#share-one-decoder-between-programs)).
+**Never connect RCTC and another timing program (such as RCResults) to the same decoder, or the same simulator instance, at the same time.** Both dial out to the decoder's TCP port. The RC-4 text protocol's tolerance for several clients at once is unconfirmed, so one may silently stop receiving PASSING records. Neither program can detect the other. This is operator discipline. The one safe way to share a decoder is the recorder's `--listen-port` (the step-by-step setup is [run-alongside.md](run-alongside.md)): it holds the single connection and passes every record to each program ([recording-the-decoder.md](recording-the-decoder.md#share-one-decoder-between-programs)).
 
 ---
 
@@ -30,6 +30,8 @@ RCTC is the only client that connects to the decoder (unless you use the recorde
 ---
 
 ## Step 1 — Start the app
+
+Installed app or Docker: it is already running (see [installing.md](installing.md) or [docker.md](docker.md)). From source, for development only:
 
 ```bash
 make up     # Piper (optional)
@@ -57,7 +59,7 @@ Click **Test Connection**. It shows **Connected** once the decoder is streaming.
 The simulator emulates an AMB decoder on `:5100`. Start it before you test the connection.
 
 ```bash
-# Generative mode: synthetic PASSING records, 16 transponders, ~10–15 s laps with jitter
+# Generative mode: synthetic PASSING records, 24 transponders, ~10–15 s laps with jitter
 make simulator
 
 # Playback mode: replays a captured .dump file
@@ -68,7 +70,7 @@ make simulator-playback DUMP_FILE=path/to/capture.dump
 ```
 
 Generative mode options (pass them with `--args` if you run the module directly):
-- `--transponders=101,102,...`: transponder IDs (default is the demo club's 101–116)
+- `--transponders=101,102,...`: transponder IDs (default is the demo club's 101–124)
 - `--interval-ms=12500`: base lap time in milliseconds
 - `--jitter-ms=2500`: spread of the per-lap noise. Each driver also has a fixed pace up to 5% faster or slower than the base lap, laps vary down to the millisecond (bell-curve noise, clamped to ±`jitterMs`), and about one lap in 15 is a slow lap (a spin or marshal stop) adding up to 2.5 × `jitterMs`. `0` gives steady laps at each driver's pace.
 
@@ -76,7 +78,7 @@ Playback mode options: `--file=capture.dump` (default: a bundled sample), `--spe
 
 The simulator prints each PASSING record to stdout.
 
-**With the installed app** there is no `make`. Run the program's `simulate` command (the paths are in [trial-quickstart.md](trial-quickstart.md#step-3-start-the-simulated-decoder)) with the same flags, for example `RCTimingControl simulate --mode=generative --transponders=101,102,103 --interval-ms=15000`. With no flags it plays the demo club's transponders 101 to 116. Set **Admin → Decoder** to `localhost` while it runs, and back to the real decoder afterwards.
+**With the installed app** there is no `make`. Run the program's `simulate` command (the paths are in [trial-quickstart.md](trial-quickstart.md#step-3-start-the-simulated-decoder)) with the same flags, for example `RCTimingControl simulate --mode=generative --transponders=101,102,103 --interval-ms=15000`. With no flags it plays the demo club's transponders 101 to 124. Set **Admin → Decoder** to `localhost` while it runs, and back to the real decoder afterwards.
 
 ### Using real hardware
 
