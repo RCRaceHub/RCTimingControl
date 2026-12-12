@@ -23,7 +23,7 @@ export default defineConfig({
     {
       name: 'flows',
       testMatch: /flows\/.*\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], actionTimeout: 15_000 },
     },
   ],
 });

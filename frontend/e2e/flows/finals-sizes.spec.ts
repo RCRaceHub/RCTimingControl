@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { Api, signIn } from '../support/api';
+import { Api, runTag, signIn } from '../support/api';
 
 /**
  * Flow: qualifying is done, the race director sets how many cars run in each final, and the finals are filled from
@@ -20,10 +20,12 @@ test.describe('Finals sizes', () => {
     // Seven drivers in one class, two qualifying heats, two finals
     const eventId = await api.createOpenEvent('Flow finals sizes');
     const eventClassId = await api.addClass(eventId, '2WD Buggy');
-    const entries = await api.addEntries(eventId, eventClassId, 7);
+    const entries = await api.addEntries(eventId, eventClassId, 7, `Fs${runTag()}`);
     await api.transition(eventId, 'ENTRIES_CLOSED');
     await api.generateRounds(eventId, { qualifying: 1, maxCars: 10, finals: { [eventClassId]: 1 } });
     await api.transition(eventId, 'IN_PROGRESS');
+
+    const names = (from: number, to: number) => entries.slice(from - 1, to).map((e) => e.name);
 
     // Qualifying: Driver 1 does the most laps and Driver 7 the fewest, so the order is exact
     const laps = Object.fromEntries(entries.map((e, i) => [e.id, entries.length - i]));
@@ -49,15 +51,15 @@ test.describe('Finals sizes', () => {
 
     await calculateWith(4);
     await expect(page.getByRole('region', { name: 'A final', exact: true })).toBeVisible();
-    expect(await finalDrivers(page, 'A')).toEqual(['Driver 1', 'Driver 2', 'Driver 3', 'Driver 4']);
-    expect(await finalDrivers(page, 'B')).toEqual(['Driver 5', 'Driver 6', 'Driver 7']);
+    expect(await finalDrivers(page, 'A')).toEqual(names(1, 4));
+    expect(await finalDrivers(page, 'B')).toEqual(names(5, 7));
 
     await calculateWith(5);
     await expect(page.getByRole('region', { name: 'A final', exact: true }).getByRole('listitem')).toHaveCount(5);
-    expect(await finalDrivers(page, 'B')).toEqual(['Driver 6', 'Driver 7']);
+    expect(await finalDrivers(page, 'B')).toEqual(names(6, 7));
 
     await calculateWith(6);
     await expect(page.getByRole('region', { name: 'A final', exact: true }).getByRole('listitem')).toHaveCount(6);
-    expect(await finalDrivers(page, 'B')).toEqual(['Driver 7']);
+    expect(await finalDrivers(page, 'B')).toEqual(names(7, 7));
   });
 });

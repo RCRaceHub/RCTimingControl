@@ -18,6 +18,11 @@ export async function signIn(page: Page) {
   await page.waitForURL(/\/admin\//);
 }
 
+/** A short tag that is different on every run, for names that must not clash with drivers from earlier runs. */
+export function runTag(): string {
+  return Date.now().toString(36).slice(-5).toUpperCase();
+}
+
 export type Entry = { id: number; name: string; transponder: string };
 
 /** A thin client for the officials' REST API, signed in as the demo admin. */
@@ -75,21 +80,46 @@ export class Api {
     return ec!.id;
   }
 
-  /** Enters `count` drivers called "Driver 1" and so on, with transponders from `firstTransponder`. */
-  async addEntries(eventId: number, eventClassId: number, count: number, firstTransponder = 900): Promise<Entry[]> {
+  /**
+   * Enters drivers numbered `from` to `count`, named "<prefix> 1" and so on, with transponders 900 + their number.
+   * The prefix should be unique to the run (see `runTag`), because drivers are kept for good and a repeated name
+   * would make the walk-in screen ask whether it is the same person.
+   */
+  async addEntries(eventId: number, eventClassId: number, count: number, prefix: string, from = 1): Promise<Entry[]> {
     const entries: Entry[] = [];
-    for (let i = 1; i <= count; i++) {
-      const transponder = String(firstTransponder + i);
+    for (let i = from; i <= count; i++) {
+      const transponder = String(900 + i);
       const created = await this.post<{ entry: { id: number } }>('admin/entries', {
         eventId,
         eventClassId,
-        competitorName: `Driver ${i}`,
+        competitorName: `${prefix} ${i}`,
         primaryTransponder: transponder,
         confirmNewCompetitor: true,
       });
-      entries.push({ id: created!.entry.id, name: `Driver ${i}`, transponder });
+      entries.push({ id: created!.entry.id, name: `${prefix} ${i}`, transponder });
     }
     return entries;
+  }
+
+  /** One marshal lap for an entry; false when the entry is not in that race (it is in another heat). */
+  async marshalLap(raceId: number, entryId: number): Promise<boolean> {
+    const res = await this.request.post(`/api/v1/race-control/race/${raceId}/marshal-adjustment`, {
+      headers: this.headers,
+      data: { entryId, lapDelta: 1 },
+    });
+    if (res.status() === 404) return false;
+    expect(res.ok(), `marshal lap for entry ${entryId}`).toBeTruthy();
+    return true;
+  }
+
+  /** The class's entries, in the order they were entered, with driver names. */
+  async entries(eventId: number, eventClassId: number): Promise<Entry[]> {
+    const rows = await this.get<{ id: number; displayName: string; transponderNumber: string }[]>(
+      `admin/entries/events/${eventId}/classes/${eventClassId}`,
+    );
+    return rows
+      .map((r) => ({ id: r.id, name: r.displayName, transponder: r.transponderNumber }))
+      .sort((a, b) => a.id - b.id);
   }
 
   async transition(eventId: number, targetStatus: string) {
@@ -109,8 +139,12 @@ export class Api {
     });
   }
 
+  async raceStatus(eventId: number, raceId: number): Promise<string | undefined> {
+    return (await this.runOrder(eventId)).find((r) => r.raceId === raceId)?.status;
+  }
+
   async runOrder(eventId: number) {
-    return this.get<{ raceId: number; roundType: string; finalLetter: string | null; heatNumber: number; roundNumber: number; status: string }[]>(
+    return this.get<{ raceId: number; sequenceInEvent: number; roundType: string; finalLetter: string | null; heatNumber: number; roundNumber: number; status: string }[]>(
       `race-control/event/${eventId}/run-order`,
     );
   }
@@ -136,4 +170,9 @@ export class Api {
     }
     await this.post(`race-control/race/${raceId}/finish`);
   }
+}
+
+/** The drivers' marshal laps for a heat: the first entry does the most laps, so the order is the same every time. */
+export function lapsInOrder(entries: Entry[]): Record<number, number> {
+  return Object.fromEntries(entries.map((e, i) => [e.id, entries.length - i]));
 }
