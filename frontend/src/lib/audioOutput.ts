@@ -183,6 +183,9 @@ export function silenceSpeech(tellOtherTabs = true) {
   playingPiper = null;
   if (audio) {
     audio.pause();
+    // A play() still waiting on the sound card change must not start the clip afterwards
+    audio.removeAttribute('src');
+    audio.load();
     audio.dispatchEvent(new Event('ended'));
   }
   cancelBrowserSpeech();
@@ -191,7 +194,10 @@ export function silenceSpeech(tellOtherTabs = true) {
 
 /** Plays one piece with the club's Piper voice at {@code rate} and resolves when it has ended (or could not play). */
 async function playPiper(text: string, volume: number, rate: number): Promise<void> {
+  const generation = speechGeneration;
   const wav = await adminApi.competitors.previewSpeech(text);
+  // Silence was pressed while Piper was making this line: it must not be heard afterwards
+  if (generation !== speechGeneration) return;
   const objectUrl = URL.createObjectURL(wav);
   await new Promise<void>((resolve, reject) => {
     const audio = new Audio(objectUrl);
@@ -205,12 +211,6 @@ async function playPiper(text: string, volume: number, rate: number): Promise<vo
   });
 }
 
-/** The browser's voice, at {@code rate} when one is set (1 is normal). */
-function sayWithBrowser(text: string, volume: number, rate?: number) {
-  if (rate === undefined) speakWithBrowser(text, volume);
-  else speakWithBrowser(text, volume, rate);
-}
-
 /**
  * Says text on this tab, one line after another. The browser's own voice always comes out of the default sound
  * card and cannot be panned, so it is used only where nothing is chosen for this tab; otherwise the club's Piper
@@ -218,12 +218,12 @@ function sayWithBrowser(text: string, volume: number, rate?: number) {
  * {@code staleMs} that has waited longer than that is dropped, and one that was queued before the last
  * {@link silenceSpeech} is never said.
  */
-function speakHere(text: string, volume: number, rate?: number, staleMs?: number) {
+function speakHere(text: string, volume: number, rate = 1, staleMs?: number) {
   const routed = thisOutput !== LOCAL_OUTPUT_ID || lastDevice !== null || lastPan !== 0;
   if (!routed) {
     // The browser queues its own lines: an optional one is dropped when the voice is already busy
     if (staleMs !== undefined && browserVoiceBusy()) return;
-    sayWithBrowser(text, volume, rate);
+    speakWithBrowser(text, volume, rate);
     return;
   }
   // The line plays later, after other sounds may have changed the target: put this one's side back first
@@ -237,10 +237,10 @@ function speakHere(text: string, volume: number, rate?: number, staleMs?: number
       for (const piece of speechPieces(text)) {
         if (generation !== speechGeneration) return;
         setOutputTarget(side);
-        await playPiper(piece, volume, rate ?? 1);
+        await playPiper(piece, volume, rate);
       }
     } catch {
-      if (generation === speechGeneration) sayWithBrowser(text, volume, rate);
+      if (generation === speechGeneration) speakWithBrowser(text, volume, rate);
     }
   });
 }

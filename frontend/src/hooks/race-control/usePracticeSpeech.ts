@@ -27,8 +27,8 @@ function load(): PracticeSpeechPrefs {
  * Open practice's spoken lap times (#482): when a driver completes a lap, says their name and the lap time on the
  * outputs the club ticked for "Lap times in open practice". Off until switched on, and kept per browser, since the
  * speakers belong to the machine. The first view of the loaded table is only noted, so laps already run are not
- * read out; a call that has waited more than a few seconds behind others is dropped rather than said late, and a driver
- * with no name is not called; `ready` is false until the session and its table have been fetched, and the noted view is forgotten
+ * read out; a call that has waited more than a few seconds behind others is dropped rather than said late, and a
+ * driver with no name is not called; `ready` is false until the session and its table have been fetched, and the noted view is forgotten
  * whenever it is false or the session changes, so a table is never compared with another session's.
  */
 export function usePracticeSpeech(sessionId: number, rows: PracticeTimingRowDto[], sessionRunning: boolean,

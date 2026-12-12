@@ -23,10 +23,9 @@ export function lapCallText(row: Pick<PracticeTimingRowDto, 'racerName' | 'isUnk
 /** How long a lap call may wait behind others before it is dropped: a lap time read out late is no use. */
 export const LAP_CALL_STALE_MS = 8000;
 
-/** The speed range for lap calls, and its step; 1 is normal speed. */
+/** The speed range for lap calls, in steps of 0.1; 1 is normal speed. */
 export const SPEECH_RATE_MIN = 1;
 export const SPEECH_RATE_MAX = 2;
-export const SPEECH_RATE_STEP = 0.1;
 
 /** Every speed offered: 1.0 to 2.0 in steps of 0.1. */
 export const SPEECH_RATES: number[] = Array.from({ length: 11 }, (_, i) => 1 + i / 10);

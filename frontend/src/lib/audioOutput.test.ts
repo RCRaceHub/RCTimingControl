@@ -84,7 +84,7 @@ describe('routeCue', () => {
     open('rostrum');
     posted.length = 0;
     routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race started.' });
-    expect(speakWithBrowser).toHaveBeenCalledWith('Race started.', 0.5);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Race started.', 0.5, 1);
     expect(posted).toHaveLength(1);
   });
 
@@ -119,7 +119,7 @@ describe('routeCue', () => {
     saveOutputDevice(LOCAL_OUTPUT_ID, null);
     speakPreview('Test', 1);
     expect(sounds.setOutputTarget).toHaveBeenLastCalledWith({ deviceId: null, pan: 0 });
-    expect(speakWithBrowser).toHaveBeenCalledWith('Test', 1);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Test', 1, 1);
   });
 
   it('says a line as audio, not with the browser voice, when race control has a sound card chosen', () => {
@@ -196,7 +196,7 @@ describe('spoken line queue', () => {
     playCueHere({ kind: 'speech', text: 'Optional', staleMs: 8000 }, 1);
     playCueHere({ kind: 'speech', text: 'Required' }, 1);
     expect(speakWithBrowser).toHaveBeenCalledTimes(1);
-    expect(speakWithBrowser).toHaveBeenCalledWith('Required', 1);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Required', 1, 1);
     vi.mocked(browserVoiceBusy).mockReturnValue(false);
   });
 
@@ -243,6 +243,26 @@ describe('spoken line queue', () => {
     expect(cancelBrowserSpeech).toHaveBeenCalled();
     expect(posted).toContainEqual({ silence: true });
     expect(previewSpeech).not.toHaveBeenCalledWith('Waiting');
+  });
+
+  it('silence while Piper is still making a line keeps that line from being heard', async () => {
+    saveOutputDevice('rostrum', { deviceId: 'card-1', label: 'Card' });
+    setThisOutput('rostrum');
+    let finish: () => void = () => undefined;
+    const previewSpeech = vi.mocked(adminApi.competitors.previewSpeech);
+    previewSpeech.mockReset();
+    previewSpeech.mockImplementation(() => new Promise((resolve) => {
+      finish = () => resolve(new Blob());
+    }));
+    sounds.playElement.mockClear();
+
+    playCueHere({ kind: 'speech', text: 'Slow line' }, 1);
+    await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('Slow line'));
+    silenceSpeech();
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(sounds.playElement).not.toHaveBeenCalled();
   });
 
   it('a silence message from another tab stops this one without echoing it back', () => {

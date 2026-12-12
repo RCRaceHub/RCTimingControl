@@ -28,7 +28,7 @@ describe('useStartCountdown', () => {
     const onDone = vi.fn();
     const { result } = renderHook(() => useStartCountdown({ seconds: 7, volume: 1, onDone, watch: 'a' }));
     act(() => result.current.begin());
-    expect(speak).toHaveBeenCalledWith('Starting in 7 seconds.', 1);
+    expect(speak).toHaveBeenCalledWith('Starting in 7 seconds.', 1, 1);
     expect(result.current.remaining).toBe(7);
     expect(playTick).not.toHaveBeenCalled();
 
@@ -50,7 +50,7 @@ describe('useStartCountdown', () => {
     const onDone = vi.fn();
     const { result } = renderHook(() => useStartCountdown({ seconds: 10, volume: 1, onDone, watch: 'a' }));
     act(() => result.current.leadIn(3));
-    expect(speak).toHaveBeenCalledWith('Starting in 3 seconds.', 1);
+    expect(speak).toHaveBeenCalledWith('Starting in 3 seconds.', 1, 1);
     expect(result.current.remaining).toBe(3);
 
     act(() => { vi.advanceTimersByTime(3000); });
@@ -96,7 +96,7 @@ describe('useStartCountdown', () => {
     const settings = { wording: { startLeadIn: 'Get ready, {seconds} to go.' }, tuning: { finalSeconds: 2 } } as AudioSettingsDto;
     const { result } = renderHook(() => useStartCountdown({ seconds: 4, volume: 1, onDone, watch: 'a', settings }));
     act(() => result.current.begin());
-    expect(speak).toHaveBeenCalledWith('Get ready, 4 to go.', 1);
+    expect(speak).toHaveBeenCalledWith('Get ready, 4 to go.', 1, 1);
 
     act(() => { vi.advanceTimersByTime(2000); });
     expect(playTick).toHaveBeenCalledTimes(1);
