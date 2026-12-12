@@ -49,6 +49,8 @@ class AutoFinalsSeedingServiceTest {
         assertThat(AutoFinalsSeedingService.formatGrid(bumpUp(0, 0))).isZero();
         var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
         assertThat(AutoFinalsSeedingService.formatGrid(points)).isZero();
+        var shikabane = new ShikabaneConfig(5, StartType.GRID, 3, 3, 1, 3, 3, 8, 2, false);
+        assertThat(AutoFinalsSeedingService.formatGrid(shikabane)).isEqualTo(8);
     }
 
     @Test

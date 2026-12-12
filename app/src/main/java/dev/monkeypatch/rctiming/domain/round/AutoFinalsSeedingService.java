@@ -222,7 +222,12 @@ public class AutoFinalsSeedingService {
      * @return the Points Finals cars per final, a bump-up format's grid size or a Shikabane format's main grid size
      */
     public int formatCarsPerFinal(EventClass eventClass) {
-        return formatGrid(raceFormatService.getEffectiveConfig(eventClass));
+        try {
+            return formatGrid(raceFormatService.getEffectiveConfig(eventClass));
+        } catch (RuntimeException e) {
+            // A class whose format override cannot be read must not break the line-up of every other class
+            return 0;
+        }
     }
 
     /** The cars per final a format fixes, or 0 for none. */
