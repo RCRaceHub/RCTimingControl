@@ -27,6 +27,19 @@ describe('PublicTabBar', () => {
     expect(screen.getByRole('link', { name: 'Live' })).toHaveAttribute('href', '/boards/live-race');
   });
 
+  it('adds a Practice tab when the practice switch is on too', async () => {
+    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['phoneNav', 'publicPractice'] });
+    renderAt('/practice');
+    expect(await screen.findByRole('link', { name: 'Practice' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('has no Practice tab with only the phone bar on', async () => {
+    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['phoneNav'] });
+    renderAt('/events');
+    await screen.findByRole('link', { name: 'Schedule' });
+    expect(screen.queryByRole('link', { name: 'Practice' })).not.toBeInTheDocument();
+  });
+
   it('stays on the live race board, with Live marked, but not on other boards', async () => {
     vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['phoneNav'] });
     const { unmount } = renderAt('/boards/live-race');
