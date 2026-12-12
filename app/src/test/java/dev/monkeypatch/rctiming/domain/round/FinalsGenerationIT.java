@@ -319,6 +319,25 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder("A1", "B1", "A2", "B2");
     }
 
+    /** Cars per final smaller than the field adds the finals the class was generated without, not one big A final. */
+    @Test
+    void carsPerFinalAddsFinalsTheClassWasGeneratedWithout() {
+        long roundsClass = addRoundsClass();
+        addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 1))));
+        jdbc.update("update races set status = 'FINISHED' where final_letter is null and round_id in "
+                + "(select id from rounds where event_id = ?)", eventId);
+
+        autoFinalsSeedingService.reseed(Actor.system("test"), eventId, roundsClass, 4);
+
+        // Two finals now, none over the 4 cars asked for, and every driver in one of them
+        int inA = gridOf(finalOf(roundsClass, "A", 1)).size();
+        int inB = gridOf(finalOf(roundsClass, "B", 1)).size();
+        assertThat(inA).isBetween(3, 4);
+        assertThat(inA + inB).isEqualTo(7);
+    }
+
     /** A finals calculation puts a dropped final back in every round of finals (#865). */
     @Test
     void restoresADroppedFinalInEveryRoundOfFinals() {
