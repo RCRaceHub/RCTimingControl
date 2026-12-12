@@ -19,7 +19,7 @@ test.describe('Two classes in one meeting', () => {
     await api.transition(eventId, 'IN_PROGRESS');
 
     // The run order keeps the classes apart
-    const order = await api.runOrder(eventId) as ((Awaited<ReturnType<Api['runOrder']>>)[number] & { eventClassId: number })[];
+    const order = await api.runOrder(eventId);
     const heatsOf = (classId: number) => order.filter((r) => r.eventClassId === classId && r.roundType === 'QUALIFIER');
     expect(heatsOf(twoWd).length).toBeGreaterThanOrEqual(1);
     expect(heatsOf(fourWd).length).toBeGreaterThanOrEqual(1);

@@ -41,25 +41,26 @@ test.describe('Finals sizes', () => {
     const cars = page.getByLabel('Cars per final');
     const calculate = page.getByRole('button', { name: /^(Calculate|Recalculate) finals$/ });
 
+    let calculated = false;
     async function calculateWith(n: number) {
       await cars.fill(String(n));
       await calculate.click();
-      // Recalculating asks first, since it throws hand changes away
-      const again = page.getByRole('button', { name: 'Calculate again' });
-      if (await again.isVisible().catch(() => false)) await again.click();
+      // Recalculating asks first, since it throws hand changes away; the first calculation does not
+      if (calculated) await page.getByRole('button', { name: 'Calculate again' }).click();
+      calculated = true;
     }
 
     await calculateWith(4);
     await expect(page.getByRole('region', { name: 'A final', exact: true })).toBeVisible();
-    expect(await finalDrivers(page, 'A')).toEqual(names(1, 4));
-    expect(await finalDrivers(page, 'B')).toEqual(names(5, 7));
+    await expect.poll(() => finalDrivers(page, 'A')).toEqual(names(1, 4));
+    await expect.poll(() => finalDrivers(page, 'B')).toEqual(names(5, 7));
 
     await calculateWith(5);
     await expect(page.getByRole('region', { name: 'A final', exact: true }).getByRole('listitem')).toHaveCount(5);
-    expect(await finalDrivers(page, 'B')).toEqual(names(6, 7));
+    await expect.poll(() => finalDrivers(page, 'B')).toEqual(names(6, 7));
 
     await calculateWith(6);
     await expect(page.getByRole('region', { name: 'A final', exact: true }).getByRole('listitem')).toHaveCount(6);
-    expect(await finalDrivers(page, 'B')).toEqual(names(7, 7));
+    await expect.poll(() => finalDrivers(page, 'B')).toEqual(names(7, 7));
   });
 });

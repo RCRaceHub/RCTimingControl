@@ -40,12 +40,14 @@ test.describe('Bump-up finals', () => {
     await api.runRace(finalB.raceId, Object.fromEntries(bDrivers.map((e, i) => [e.id, i + 1])));
 
     // The A final's grid now holds the four, then the two who won B, winner first
-    const lineup = await api.get<{ finals: { letter: string; drivers: { driverName: string; gridPosition: number }[] }[] }[]>(
-      `race-control/event/${eventId}/finals-lineup`,
-    );
-    const grid = lineup[0].finals.find((f) => f.letter === 'A')!.drivers
-      .sort((x, y) => x.gridPosition - y.gridPosition)
-      .map((d) => d.driverName);
-    expect(grid).toEqual([...entries.slice(0, 4), entries[9], entries[8]].map((e) => e.name));
+    const gridOfA = async () => {
+      const lineup = await api.get<{ finals: { letter: string; drivers: { driverName: string; gridPosition: number }[] }[] }[]>(
+        `race-control/event/${eventId}/finals-lineup`,
+      );
+      return lineup[0].finals.find((f) => f.letter === 'A')!.drivers
+        .sort((x, y) => x.gridPosition - y.gridPosition)
+        .map((d) => d.driverName);
+    };
+    await expect.poll(gridOfA).toEqual([...entries.slice(0, 4), entries[9], entries[8]].map((e) => e.name));
   });
 });

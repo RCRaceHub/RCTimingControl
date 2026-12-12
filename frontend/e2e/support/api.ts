@@ -20,7 +20,7 @@ export async function signIn(page: Page) {
 
 /** A short tag that is different on every run, for names that must not clash with drivers from earlier runs. */
 export function runTag(): string {
-  return Date.now().toString(36).slice(-5).toUpperCase();
+  return (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 4)).toUpperCase();
 }
 
 export type Entry = { id: number; name: string; transponder: string };
@@ -82,9 +82,9 @@ export class Api {
   }
 
   /** Adds a racing class to the event and answers the event class id. */
-  async addClass(eventId: number, className: string, templateName?: string): Promise<number> {
-    const ids = await this.classId(className);
-    if (templateName) ids.templateId = await this.templateId(templateName);
+  async addClass(eventId: number, className: string, templateName = 'Points Finals, 3 Legs'): Promise<number> {
+    // The template is always named: the class's "last used" template changes with every meeting
+    const ids = { racingClassId: (await this.classId(className)).racingClassId, templateId: await this.templateId(templateName) };
     const ec = await this.post<{ id: number }>(`admin/events/${eventId}/classes`, ids);
     return ec!.id;
   }
@@ -153,7 +153,7 @@ export class Api {
   }
 
   async runOrder(eventId: number) {
-    return this.get<{ raceId: number; sequenceInEvent: number; roundType: string; finalLetter: string | null; heatNumber: number; roundNumber: number; status: string }[]>(
+    return this.get<{ raceId: number; eventClassId: number; sequenceInEvent: number; roundType: string; finalLetter: string | null; heatNumber: number; roundNumber: number; status: string }[]>(
       `race-control/event/${eventId}/run-order`,
     );
   }
@@ -168,13 +168,8 @@ export class Api {
     await this.post(`race-control/race/${raceId}/start`);
     for (const [entryId, count] of Object.entries(laps)) {
       for (let i = 0; i < count; i++) {
-        const res = await this.request.post(`/api/v1/race-control/race/${raceId}/marshal-adjustment`, {
-          headers: this.headers,
-          data: { entryId: Number(entryId), lapDelta: 1 },
-        });
-        // 404 means the driver is in another heat
-        if (res.status() === 404) break;
-        expect(res.ok(), `marshal lap for entry ${entryId}`).toBeTruthy();
+        // false means the driver is in another heat
+        if (!(await this.marshalLap(raceId, Number(entryId)))) break;
       }
     }
     await this.post(`race-control/race/${raceId}/finish`);

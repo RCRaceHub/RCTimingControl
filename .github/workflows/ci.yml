@@ -121,6 +121,7 @@ jobs:
       - name: Run meeting-flow tests (not blocking)
         id: flows
         continue-on-error: true
+        timeout-minutes: 15
         run: |
           start=$(date +%s)
           status=0
@@ -130,13 +131,14 @@ jobs:
         working-directory: frontend
         env:
           BASE_URL: http://localhost:8080
+          PLAYWRIGHT_HTML_REPORT: playwright-report-flows
 
       - name: Warn that the meeting flows failed
         if: steps.flows.outcome == 'failure'
-        run: echo "::warning title=Meeting-flow tests failed::A whole-meeting browser flow failed. This does not block the merge; see the Playwright report."
+        run: echo "::warning title=Meeting-flow tests failed::A whole-meeting browser flow failed (it shows as an error annotation too). This does not block the merge; see the playwright-report-flows artifact."
 
       - name: Show the app log
-        if: failure()
+        if: failure() || steps.flows.outcome == 'failure'
         run: tail -200 "$RUNNER_TEMP/app.log"; tail -20 "$RUNNER_TEMP/simulator.log"
 
       - name: Stop the app and the simulator
@@ -151,5 +153,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: frontend/playwright-report/
+          path: |
+            frontend/playwright-report/
+            frontend/playwright-report-flows/
           retention-days: 14

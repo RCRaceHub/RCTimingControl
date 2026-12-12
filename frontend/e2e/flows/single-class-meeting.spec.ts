@@ -130,8 +130,8 @@ test.describe('Single class meeting', () => {
     await expect(page.getByRole('heading', { name: 'Qualifying is over: set the finals' })).toBeVisible();
     await page.getByRole('button', { name: 'Calculate finals for all classes' }).click();
     await expect(page.getByRole('region', { name: 'A final', exact: true })).toBeVisible();
-    expect(await finalDrivers(page, 'A')).toEqual([1, 2, 3, 4].map(driver));
-    expect(await finalDrivers(page, 'B')).toEqual([5, 6, 7].map(driver));
+    await expect.poll(() => finalDrivers(page, 'A')).toEqual([1, 2, 3, 4].map(driver));
+    await expect.poll(() => finalDrivers(page, 'B')).toEqual([5, 6, 7].map(driver));
     await page.getByRole('button', { name: 'Confirm line-up and go to race control' }).click();
     await expect(page.getByRole('button', { name: 'Call Grid' })).toBeVisible();
 
