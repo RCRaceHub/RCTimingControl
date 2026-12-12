@@ -382,7 +382,7 @@ function enqueueCue(cue: Extract<Cue, { kind: 'speech' | 'clip' }>, volume: numb
     staleMs,
     start: () => {
       if (cue.kind === 'clip' && cue.url) {
-        return startClipCall(cue.url, volume, cue.rate ?? 1, side, () => enqueueCue({ kind: 'speech', text: cue.text, importance },
+        return startClipCall(cue.url, volume, cue.rate ?? 1, side, () => enqueueCue({ kind: 'speech', text: cue.text, importance, rate: cue.rate },
           volume));
       }
       return startSpeechCall(cue.text, volume, rate, routed, side);

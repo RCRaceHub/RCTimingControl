@@ -129,7 +129,7 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("voiceGrid", "Voice settings per call",
                     "Audio Settings gets a Voice section: a master speed and, for each kind of call, its own speed "
                             + "(1.0 to 2.0) and how drivers are named (whole name, first name, or car number only). "
-                            + "Without the switch the calls are said as before."));
+                            + "Without the switch the speeds are not applied; name styles already saved stay in force."));
 
     private final List<ExperimentalFeature> features;
 
