@@ -1,3 +1,4 @@
+import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -241,6 +242,7 @@ function CockpitView() {
   // Audio announcements (AUDIO-02, AUDIO-03, AUDIO-04, AUDIO-05, AUDIO-06, AUDIO-11)
   // Auto run's lead-in cue arrives through the announcements, but the count itself is below
   const leadInRef = useRef<(seconds: number) => void>(() => undefined);
+  useAnnouncerQueueSwitch();
   const { playBeep, setClipMap, recentCalls } = useAnnouncements({
     raceId: selectedRaceId,
     onStartCountdown: (seconds) => leadInRef.current(seconds),

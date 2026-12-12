@@ -159,6 +159,23 @@ sequenceDiagram
     end
 ```
 
+### Announcer queue (experiment `announcerQueue`)
+
+With the switch on, spoken lines and pre-made clips no longer play on their own: `lib/announcerQueue.ts` (`AnnouncerQueue`, pure and unit tested) says one call at a time per tab. `routeCue` gives each call an importance from the sound it is routed as (`importanceOf`): **high** is race control (horn lead-ins, grid, stagger, countdown, stop/resume, finish), **medium** is next race and running order, **low** is car-by-car finishes and practice laps.
+
+```mermaid
+flowchart TD
+    A[routeCue: speech or clip with importance] --> Q[AnnouncerQueue.enqueue]
+    Q -->|nothing playing| P[start call]
+    Q -->|high arrives, lower call playing| C{time left}
+    C -->|low under 0.4 s, medium under 2.5 s, or high playing| W[let it finish; high is next in line]
+    C -->|otherwise| F[fade 150 ms and stop; waiting low calls cleared; a cut medium call is said again after]
+    P --> D[done: next call; low calls past staleMs are dropped]
+    H[horn, tick, lap beep] -->|duck 30 percent for its length| P
+```
+
+Order is high, medium, low, first in first out within each. Silence clears everything and fades the call playing. A Piper line knows its time left only on its last piece; the browser voice never does, so it is faded. With the switch off the older per-tab chain below is used.
+
 ### Spoken line queue
 
 Every spoken line, on race control or an audio output page, goes through one queue per tab in `lib/audioOutput.ts` (`speakHere`), so lines never overlap and one `Silence` can cut them all.

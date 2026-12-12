@@ -1,3 +1,4 @@
+import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
 import { SoundCardPicker } from '@/components/audio/SoundCardPicker';
@@ -25,6 +26,7 @@ function cueSummary(cue: Cue): string {
  * must be open in the same browser as race control. The sound card choice is kept in this browser.
  */
 export default function AudioOutputPage() {
+  useAnnouncerQueueSwitch();
   const { outputId = '' } = useParams();
   const routing = useAudioRouting();
   const output = routing.outputs.find((o) => o.id === outputId);
