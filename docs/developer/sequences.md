@@ -159,6 +159,15 @@ sequenceDiagram
     end
 ```
 
+### Spoken line queue
+
+Every spoken line, on race control or an audio output page, goes through one queue per tab in `lib/audioOutput.ts` (`speakHere`), so lines never overlap and one `Silence` can cut them all.
+
+- **Order.** Lines made by Piper wait for the one before. The browser voice keeps its own queue.
+- **Optional lines.** A speech cue may carry `staleMs`. Open practice's lap calls send 8 seconds. When its turn comes, a line that has waited longer is dropped, and on the browser voice a line is dropped if the voice is already busy. This is what stops a bunch of cars building a backlog that takes minutes to clear. Race calls carry no limit and are always said.
+- **Speed.** A speech cue may carry `rate` (1 to 2). Piper clips play with `playbackRate` (pitch is kept); the browser voice uses the utterance rate.
+- **Silence.** `silenceSpeech()` bumps a generation counter (queued lines of an older generation never play), stops the Piper clip playing, cancels the browser voice, and posts `{silence: true}` on the `BroadcastChannel` so other tabs of the browser do the same. Horns, beeps and pre-made clips are short and are not cut. A tab that receives the message does not send it on.
+
 ## Results export to RaceHub
 
 The export is an outbox, so a finish never waits on the network and a crash loses nothing.

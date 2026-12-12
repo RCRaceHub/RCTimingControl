@@ -8,7 +8,7 @@ import {
   type OutputPan,
   type SoundRoute,
 } from '@/lib/audioRouting';
-import { speakWithBrowser } from '@/lib/speech';
+import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
 import {
   finishHornMs,
   playElement,
@@ -35,7 +35,11 @@ import {
 export type Cue =
   | { kind: 'horn'; horn: 'start' | 'finish' | 'tick' | 'tickLast'; sounds?: HornSounds | null }
   | { kind: 'lapBeep'; pace: LapPace; tone?: BeepTone; sounds?: HornSounds | null }
-  | { kind: 'speech'; text: string }
+  /**
+   * A line to say. {@code rate} is the speed (1 is normal); {@code staleMs} makes the line optional: it is dropped
+   * if it has waited longer than that for the lines before it, or the browser's voice is already busy.
+   */
+  | { kind: 'speech'; text: string; rate?: number; staleMs?: number }
   /** A clip the server made, or the text to say when it can't be played. */
   | { kind: 'clip'; url: string | null; text: string };
 
@@ -49,6 +53,11 @@ interface Envelope {
 /** Sent by an output page every few seconds so race control knows it is open. */
 interface Presence {
   presence: string;
+}
+
+/** Sent to the other tabs of this browser to stop every spoken line at once. */
+interface SilenceMessage {
+  silence: true;
 }
 
 const CHANNEL = 'rc-audio-cues';
@@ -77,8 +86,12 @@ let standInPan: OutputPan | null = null;
 function getChannel(): BroadcastChannel | null {
   if (opened === undefined) {
     opened = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL) : null;
-    opened?.addEventListener('message', (event: MessageEvent<Presence>) => {
-      const id = event.data?.presence;
+    opened?.addEventListener('message', (event: MessageEvent<Presence | SilenceMessage>) => {
+      if ((event.data as SilenceMessage | undefined)?.silence === true) {
+        silenceSpeech(false);
+        return;
+      }
+      const id = (event.data as Presence | undefined)?.presence;
       if (typeof id !== 'string') return;
       lastSeen.set(id, Date.now());
       presenceListeners.forEach((listener) => listener());
@@ -152,41 +165,82 @@ export function speechPieces(text: string, max = MAX_SPEECH_CHARS): string[] {
   return pieces;
 }
 
-/** Plays one piece with the club's Piper voice and resolves when it has ended (or could not play). */
-async function playPiper(text: string, volume: number): Promise<void> {
+/** Spoken lines wait for the one before, as the browser's own voice does. */
+let speaking: Promise<void> = Promise.resolve();
+/** Bumped by {@link silenceSpeech}: a line queued under an older number is dropped when its turn comes. */
+let speechGeneration = 0;
+/** The Piper clip playing now, so silence can stop it. */
+let playingPiper: HTMLAudioElement | null = null;
+
+/**
+ * Stops what is being said on this tab and drops every line waiting, so the next call starts clean. Race control's
+ * Silence button uses it; unless {@code tellOtherTabs} is false it also reaches the other tabs of this browser
+ * (audio output pages), which each stop their own speech. Horns and beeps are short and are not cut.
+ */
+export function silenceSpeech(tellOtherTabs = true) {
+  speechGeneration += 1;
+  const audio = playingPiper;
+  playingPiper = null;
+  if (audio) {
+    audio.pause();
+    // A play() still waiting on the sound card change must not start the clip afterwards
+    audio.removeAttribute('src');
+    audio.load();
+    audio.dispatchEvent(new Event('ended'));
+  }
+  cancelBrowserSpeech();
+  if (tellOtherTabs) getChannel()?.postMessage({ silence: true } satisfies SilenceMessage);
+}
+
+/** Plays one piece with the club's Piper voice at {@code rate} and resolves when it has ended (or could not play). */
+async function playPiper(text: string, volume: number, rate: number): Promise<void> {
+  const generation = speechGeneration;
   const wav = await adminApi.competitors.previewSpeech(text);
+  // Silence was pressed while Piper was making this line: it must not be heard afterwards
+  if (generation !== speechGeneration) return;
   const objectUrl = URL.createObjectURL(wav);
   await new Promise<void>((resolve, reject) => {
     const audio = new Audio(objectUrl);
+    audio.playbackRate = rate;
     audio.addEventListener('ended', () => resolve());
+    playingPiper = audio;
     playElement(audio, volume, reject);
-  }).finally(() => URL.revokeObjectURL(objectUrl));
+  }).finally(() => {
+    playingPiper = null;
+    URL.revokeObjectURL(objectUrl);
+  });
 }
-
-/** Spoken lines wait for the one before, as the browser's own voice does. */
-let speaking: Promise<void> = Promise.resolve();
 
 /**
  * Says text on this tab, one line after another. The browser's own voice always comes out of the default sound
  * card and cannot be panned, so it is used only where nothing is chosen for this tab; otherwise the club's Piper
- * voice is played as audio the tab can route. A line Piper cannot make plays with the browser's voice.
+ * voice is played as audio the tab can route. A line Piper cannot make plays with the browser's voice. A line with
+ * {@code staleMs} that has waited longer than that is dropped, and one that was queued before the last
+ * {@link silenceSpeech} is never said.
  */
-function speakHere(text: string, volume: number) {
+function speakHere(text: string, volume: number, rate = 1, staleMs?: number) {
   const routed = thisOutput !== LOCAL_OUTPUT_ID || lastDevice !== null || lastPan !== 0;
   if (!routed) {
-    speakWithBrowser(text, volume);
+    // The browser queues its own lines: an optional one is dropped when the voice is already busy
+    if (staleMs !== undefined && browserVoiceBusy()) return;
+    speakWithBrowser(text, volume, rate);
     return;
   }
   // The line plays later, after other sounds may have changed the target: put this one's side back first
   const side = { deviceId: lastDevice, pan: lastPan };
+  const generation = speechGeneration;
+  const queuedAt = Date.now();
   speaking = speaking.then(async () => {
+    if (generation !== speechGeneration) return;
+    if (staleMs !== undefined && Date.now() - queuedAt > staleMs) return;
     try {
       for (const piece of speechPieces(text)) {
+        if (generation !== speechGeneration) return;
         setOutputTarget(side);
-        await playPiper(piece, volume);
+        await playPiper(piece, volume, rate);
       }
     } catch {
-      speakWithBrowser(text, volume);
+      if (generation === speechGeneration) speakWithBrowser(text, volume, rate);
     }
   });
 }
@@ -219,7 +273,7 @@ export function playCueHere(cue: Cue, volume: number): number {
       playLapBeep(volume, cue.pace, cue.tone, cue.sounds);
       return 0;
     case 'speech':
-      speakHere(cue.text, volume);
+      speakHere(cue.text, volume, cue.rate, cue.staleMs);
       return 0;
     case 'clip':
       if (cue.url) playElement(new Audio(cue.url), volume, () => speakHere(cue.text, volume));

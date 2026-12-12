@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { PlayCircle, StopCircle, PlusCircle, Printer, ChevronLeft } from 'lucide-react';
+import { PlayCircle, StopCircle, PlusCircle, Printer, ChevronLeft, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -12,6 +12,8 @@ import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { silenceSpeech } from '@/lib/audioOutput';
+import { SPEECH_RATES } from '@/lib/practiceSpeech';
 import {
   getSession,
   startSession,
@@ -171,6 +173,28 @@ export function PracticeSessionPage() {
               />
               <Label htmlFor="speak-first-names" className="text-xs">First names only</Label>
             </div>
+          )}
+          {speech.prefs.on && (
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="speak-rate" className="text-xs">Speed</Label>
+              <select
+                id="speak-rate"
+                className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={speech.prefs.rate}
+                onChange={(e) => speech.update({ rate: Number(e.target.value) })}
+              >
+                {SPEECH_RATES.map((r) => (
+                  <option key={r} value={r}>{r.toFixed(1)}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {speech.prefs.on && (
+            <Button size="sm" variant="outline" onClick={() => silenceSpeech()}
+                    title="Stop what is being said and drop every call waiting">
+              <VolumeX className="mr-1 h-4 w-4" aria-hidden="true" />
+              Silence
+            </Button>
           )}
           {session.status === 'IDLE' && (
             <Button

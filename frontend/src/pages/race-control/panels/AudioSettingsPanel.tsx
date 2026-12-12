@@ -11,7 +11,7 @@ import { AudioDetailFields } from '@/components/audio/AudioDetailFields';
 import { AudioTemplatesBar } from '@/components/audio/AudioTemplatesBar';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAudioVolume } from '@/hooks/race-control/useAudioVolume';
-import { playCueHere, playPreview, speakPreview } from '@/lib/audioOutput';
+import { playCueHere, playPreview, silenceSpeech, speakPreview } from '@/lib/audioOutput';
 import {
   ANNOUNCEMENT_TOGGLES,
   getAudioSettings,
@@ -134,7 +134,13 @@ export function AudioSettingsPanel({ recentCalls = [] }: Props) {
           className="px-4 pb-4 space-y-4"
         >
           <section aria-label="Recent calls" data-testid="recent-calls">
-            <p className="text-xs font-semibold text-muted-foreground">Recent calls</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">Recent calls</p>
+              <Button size="sm" variant="outline" onClick={() => silenceSpeech()}
+                      title="Stop what is being said and drop every call waiting">
+                Silence
+              </Button>
+            </div>
             {recentCalls.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing announced yet for this race.</p>
             ) : (
