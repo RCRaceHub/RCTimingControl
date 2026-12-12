@@ -129,11 +129,16 @@ public class BumpUpSeedingService {
      */
     public int restoreFinals(Long eventClassId, int intendedCount, StartType startType, int legs) {
         List<Race> everyRound = raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.FINAL);
-        int restored = 0;
+        // The fewest finals in any round, so a round with none to restore from cannot leave the caller with a count of
+        // zero for the rounds that have finals
+        int restored = Integer.MAX_VALUE;
         for (List<Race> oneRound : byFinalsRound(everyRound)) {
-            restored = restoreRound(oneRound, eventClassId, intendedCount, startType, legs);
+            int count = restoreRound(oneRound, eventClassId, intendedCount, startType, legs);
+            if (count > 0) {
+                restored = Math.min(restored, count);
+            }
         }
-        return restored;
+        return restored == Integer.MAX_VALUE ? 0 : restored;
     }
 
     /** The finals split by round of finals, first round first; one group for a class with a single round. */

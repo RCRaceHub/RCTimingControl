@@ -115,7 +115,11 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("overlayClock", "Race clock panel on the overlay",
                     "The streaming overlay gets a Race clock part you can drop into any zone: the count to the next "
                             + "heat's start, then time so far, the race length and the time left, then the time to "
-                            + "finish once the time is up. The timing tower no longer shows its own clock."));
+                            + "finish once the time is up. The timing tower no longer shows its own clock."),
+            new ExperimentalFeature("publicPractice", "Practice times on drivers' phones",
+                    "A Practice page anyone on the venue network can open (/practice) shows the running open practice "
+                            + "session as a live table by name, with a find-my-name box that highlights your row. "
+                            + "Transponder numbers and unnamed cars are never shown."));
 
     private final List<ExperimentalFeature> features;
 

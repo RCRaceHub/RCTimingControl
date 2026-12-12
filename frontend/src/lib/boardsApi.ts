@@ -458,3 +458,28 @@ export async function getDriverVoiceStatus(raceId: number): Promise<{ enabled: b
   const { data } = await api.get<{ enabled: boolean }>(`/api/v1/boards/races/${raceId}/driver-voice`);
   return data;
 }
+
+/** One named driver in the public practice table; no transponder number, and times in milliseconds. */
+export interface PublicPracticeRowDto {
+  position: number;
+  name: string;
+  laps: number;
+  bestLapMs: number | null;
+  bestConsecutiveNMs: number | null;
+  lastLapMs: number | null;
+  runs: number;
+}
+
+/** The open practice table for drivers' phones (experiment publicPractice). */
+export interface PublicPracticeDto {
+  /** RUNNING, STOPPED (the latest session, ended) or NONE when no session has run. */
+  status: 'RUNNING' | 'STOPPED' | 'NONE';
+  sessionName: string | null;
+  bestLapN: number | null;
+  rows: PublicPracticeRowDto[];
+}
+
+export async function getPublicPractice(): Promise<PublicPracticeDto> {
+  const { data } = await api.get<PublicPracticeDto>('/api/v1/boards/practice');
+  return data;
+}
