@@ -80,7 +80,7 @@ A decoder may accept only one connection at a time, and the limit on port 5100 i
 RCTimingControl record --host=192.168.1.50 --listen-port=5101 --out=capture.dump
 ```
 
-Then point RCTimingControl, RCResults or another recorder at the **recorder's computer, port 5101**, instead of at the decoder.
+`--listen-port` is off unless you give it; 5101 is only an example. Then point RCTimingControl, RCResults or another recorder at the **recorder's computer, on the port you chose**, instead of at the decoder.
 
 Some programs only accept the decoder's own port. Use `--listen-port=5100` and give them the recorder's computer on port 5100; it does not clash with the decoder because the decoder is a different device. It needs 5100 to be free on the recorder's computer (stop the simulator or another recorder there) and, on Windows, inbound 5100 allowed through the firewall.
 
@@ -105,7 +105,7 @@ docker build -f docker/Dockerfile.recorder -t rctc-recorder .
 docker run -it --rm -v "$PWD/captures:/captures" rctc-recorder --host=192.168.1.50 --out=/captures/capture.dump
 ```
 
-Add `-p 5101:5101` and `--listen-port=5101` to share the decoder. `Ctrl+C` (with `-it`) or `docker stop` stops it cleanly.
+The ready-made race day setup ([race-day-docker.md](race-day-docker.md)) shares on the decoder's own port, 5100. Add `-p 5101:5101` and `--listen-port=5101` to share the decoder. `Ctrl+C` (with `-it`) or `docker stop` stops it cleanly.
 
 ## Troubleshooting
 

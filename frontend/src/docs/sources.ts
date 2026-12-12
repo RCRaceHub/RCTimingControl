@@ -24,6 +24,7 @@ export const DOC_SOURCES = import.meta.glob(
     '../../../docs/docker.md',
     '../../../docs/provisioning.md',
     '../../../docs/decoder.md',
+    '../../../docs/run-alongside.md',
     '../../../docs/race-day-docker.md',
     '../../../docs/recording-the-decoder.md',
     '../../../docs/live-testing.md',
