@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.api.boards;
 
-import dev.monkeypatch.rctiming.practice.dto.PublicPracticeDto;
 import dev.monkeypatch.rctiming.practice.PublicPracticeService;
+import dev.monkeypatch.rctiming.practice.dto.PublicPracticeDto;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;

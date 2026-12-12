@@ -118,8 +118,8 @@ public class ExperimentalFeatures {
                             + "finish once the time is up. The timing tower no longer shows its own clock."),
             new ExperimentalFeature("publicPractice", "Practice times on drivers' phones",
                     "A Practice page anyone on the venue network can open (/practice) shows the running open practice "
-                            + "session as a live table by name, with a find-my-name box that highlights your row, and "
-                            + "a tap for your own laps. Transponder numbers and unnamed cars are never shown."));
+                            + "session as a live table by name, with a find-my-name box that highlights your row. "
+                            + "Transponder numbers and unnamed cars are never shown."));
 
     private final List<ExperimentalFeature> features;
 

@@ -6,17 +6,25 @@ import { Loader2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { QueryError } from '@/components/QueryError';
-import { usePublicExperimentFlag } from '@/hooks/usePublicExperimentFlag';
+import { usePublicExperiments } from '@/hooks/usePublicExperimentFlag';
 import { usePublicPractice } from '@/hooks/usePublicPractice';
 import { nameMatches } from '@/hooks/useMyName';
 import { fmtMs } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export default function PublicPracticePage() {
-  const on = usePublicExperimentFlag('publicPractice');
+  const experiments = usePublicExperiments();
+  const on = experiments.data?.on.includes('publicPractice') === true;
   const { data, isPending, isError, refetch } = usePublicPractice(on);
   const [typed, setTyped] = useState('');
 
+  if (experiments.isPending) {
+    return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+  if (experiments.isError) {
+    return <QueryError variant="page" message="Could not check whether practice times are on."
+                       onRetry={experiments.refetch} />;
+  }
   if (!on) {
     return <p className="p-6 text-center text-muted-foreground">Practice times are not switched on at this club.</p>;
   }

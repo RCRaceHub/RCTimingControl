@@ -43,6 +43,13 @@ describe('PublicPracticePage', () => {
     expect(screen.getByText('Sam Lee').closest('tr')).not.toHaveClass('font-semibold');
   });
 
+  it('does not say the page is off when the switch cannot be read', async () => {
+    api.getPublicExperiments.mockRejectedValue(new Error('down'));
+    show();
+    expect(await screen.findByText(/could not check/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not switched on/i)).not.toBeInTheDocument();
+  });
+
   it('shows a note when no practice has run', async () => {
     api.getPublicExperiments.mockResolvedValue({ on: ['publicPractice'] });
     api.getPublicPractice.mockResolvedValue({ status: 'NONE', sessionName: null, bestLapN: null, rows: [] });
