@@ -73,9 +73,18 @@ export class Api {
     return { racingClassId: found!.id, templateId: found!.lastTemplateId };
   }
 
+  /** The id of a race format template, such as "Bump-up Finals, 6 per final". */
+  async templateId(name: string): Promise<number> {
+    const templates = await this.get<{ id: number; name: string }[]>('admin/formats');
+    const found = templates.find((t) => t.name === name);
+    expect(found, `the demo club has a format called ${name}`).toBeTruthy();
+    return found!.id;
+  }
+
   /** Adds a racing class to the event and answers the event class id. */
-  async addClass(eventId: number, className: string): Promise<number> {
+  async addClass(eventId: number, className: string, templateName?: string): Promise<number> {
     const ids = await this.classId(className);
+    if (templateName) ids.templateId = await this.templateId(templateName);
     const ec = await this.post<{ id: number }>(`admin/events/${eventId}/classes`, ids);
     return ec!.id;
   }
