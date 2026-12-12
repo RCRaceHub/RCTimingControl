@@ -211,8 +211,8 @@ public class BumpUpSeedingService {
 
     /**
      * As {@link #seedFinals(Long, List, int, int, int)}, but with {@code fillTopFirst} every final above the lowest
-     * takes a full {@code carsPerFinal} (the layout has no bump spots, so {@code bumpCount} is ignored), and unused
-     * lowest finals are kept rather than dropped.
+     * takes a full {@code carsPerFinal} (the layout has no bump spots, so {@code bumpCount} is ignored), and the lowest
+     * finals the field does not reach are dropped from the run order as in the other layouts (#1023).
      */
     public void seedFinals(Long eventClassId,
                            List<Long> qualifyingStandings,
@@ -270,30 +270,28 @@ public class BumpUpSeedingService {
         }
         // A field too small for every final leaves the lowest finals empty, not one in the middle: B between a full A
         // and C would be skipped over. Only as many finals as the field needs are used, counting from the top.
-        if (!fillTopFirst) {
-            int needed = finalsNeeded(qualifyingStandings.size(), carsPerFinal, bumpCount);
-            while (finals.size() > needed) {
-                Race unused = finals.remove(0);
-                // Every leg of the unused final goes together, so none is left behind with an empty grid
-                List<Race> legs = everyLeg.stream()
-                        .filter(f -> Objects.equals(f.getRoundId(), unused.getRoundId())
-                                && Objects.equals(f.getFinalLetter(), unused.getFinalLetter()))
-                        .toList();
-                legs.forEach(leg -> raceEntryRepository.deleteAll(
-                        raceEntryRepository.findByRaceIdOrderByGridPosition(leg.getId())));
-                if (legs.stream().anyMatch(leg -> raceRepository.hasRecordsAgainstRace(leg.getId()))) {
-                    // A penalty or incident was raised against it early: keep the race rather than lose the record
-                    legs.forEach(leg -> {
-                        leg.setBumpSlots(0);
-                        raceRepository.save(leg);
-                    });
-                } else {
-                    Long roundId = unused.getRoundId();
-                    roundRepository.findById(roundId).ifPresent(r -> raceRepository.clearRunRanks(r.getEventId()));
-                    legs.forEach(raceRepository::delete);
-                    if (raceRepository.findByRoundIdOrderBySequenceInRound(roundId).isEmpty()) {
-                        roundRepository.deleteById(roundId);
-                    }
+        int needed = finalsNeeded(qualifyingStandings.size(), carsPerFinal, bumpCount);
+        while (finals.size() > needed) {
+            Race unused = finals.remove(0);
+            // Every leg of the unused final goes together, so none is left behind with an empty grid
+            List<Race> legs = everyLeg.stream()
+                    .filter(f -> Objects.equals(f.getRoundId(), unused.getRoundId())
+                            && Objects.equals(f.getFinalLetter(), unused.getFinalLetter()))
+                    .toList();
+            legs.forEach(leg -> raceEntryRepository.deleteAll(
+                    raceEntryRepository.findByRaceIdOrderByGridPosition(leg.getId())));
+            if (legs.stream().anyMatch(leg -> raceRepository.hasRecordsAgainstRace(leg.getId()))) {
+                // A penalty or incident was raised against it early: keep the race rather than lose the record
+                legs.forEach(leg -> {
+                    leg.setBumpSlots(0);
+                    raceRepository.save(leg);
+                });
+            } else {
+                Long roundId = unused.getRoundId();
+                roundRepository.findById(roundId).ifPresent(r -> raceRepository.clearRunRanks(r.getEventId()));
+                legs.forEach(raceRepository::delete);
+                if (raceRepository.findByRoundIdOrderBySequenceInRound(roundId).isEmpty()) {
+                    roundRepository.deleteById(roundId);
                 }
             }
         }
