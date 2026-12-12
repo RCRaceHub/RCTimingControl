@@ -65,7 +65,11 @@ export class AnnouncerQueue {
   private duckUntil = 0;
   private duckTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly now: () => number = () => Date.now()) {}
+  private readonly now: () => number;
+
+  constructor(now: () => number = () => Date.now()) {
+    this.now = now;
+  }
 
   /** Adds a call; a high one may cut in on what is playing. */
   enqueue(call: QueuedCall) {
