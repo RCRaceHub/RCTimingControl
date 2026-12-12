@@ -11,7 +11,11 @@ const sounds = vi.hoisted(() => ({
   finishHornMs: vi.fn(() => 1800),
 }));
 vi.mock('@/lib/sounds', () => sounds);
-vi.mock('@/lib/speech', () => ({ speakWithBrowser: vi.fn() }));
+vi.mock('@/lib/speech', () => ({
+  speakWithBrowser: vi.fn(),
+  browserVoiceBusy: vi.fn(() => false),
+  cancelBrowserSpeech: vi.fn(),
+}));
 vi.mock('@/lib/adminApi', () => ({ adminApi: { competitors: { previewSpeech: vi.fn() } } }));
 
 const posted: unknown[] = [];
@@ -27,8 +31,9 @@ class FakeChannel {
 }
 vi.stubGlobal('BroadcastChannel', FakeChannel);
 
-import { speakWithBrowser } from '@/lib/speech';
-import { listenForCues, playCueHere, resetPresence, routeCue, setThisOutput, speakPreview, speechPieces } from './audioOutput';
+import { adminApi } from '@/lib/adminApi';
+import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
+import { listenForCues, playCueHere, resetPresence, routeCue, setThisOutput, silenceSpeech, speakPreview, speechPieces } from './audioOutput';
 import { resetDeviceCache, saveOutputDevice } from './audioDevice';
 import { LOCAL_OUTPUT_ID, resetRoutingCache, saveRouting } from './audioRouting';
 
@@ -165,5 +170,85 @@ describe('routeCue', () => {
     emit({ outputs: ['rostrum'], volume: 0.4, cue });
     expect(heard).toHaveBeenCalledOnce();
     expect(heard).toHaveBeenCalledWith(cue, 0.4);
+  });
+});
+
+describe('spoken line queue', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetDeviceCache();
+    resetRoutingCache();
+    posted.length = 0;
+    resetPresence();
+    vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('says a line at the speed it was sent with on the browser voice', () => {
+    setThisOutput(LOCAL_OUTPUT_ID);
+    playCueHere({ kind: 'speech', text: 'Alex, 12.34', rate: 1.4 }, 1);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Alex, 12.34', 1, 1.4);
+  });
+
+  it('drops an optional line when the browser voice is already busy, but not a required one', () => {
+    setThisOutput(LOCAL_OUTPUT_ID);
+    vi.mocked(browserVoiceBusy).mockReturnValue(true);
+    playCueHere({ kind: 'speech', text: 'Optional', staleMs: 8000 }, 1);
+    playCueHere({ kind: 'speech', text: 'Required' }, 1);
+    expect(speakWithBrowser).toHaveBeenCalledTimes(1);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Required', 1);
+    vi.mocked(browserVoiceBusy).mockReturnValue(false);
+  });
+
+  it('drops a line that waited past its limit behind slower ones, and says the one that did not', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    saveOutputDevice('rostrum', { deviceId: 'card-1', label: 'Card' });
+    setThisOutput('rostrum');
+    let finishFirst: () => void = () => undefined;
+    const previewSpeech = vi.mocked(adminApi.competitors.previewSpeech);
+    previewSpeech.mockImplementationOnce(() => new Promise((resolve) => {
+      finishFirst = () => resolve(new Blob());
+    }));
+    previewSpeech.mockResolvedValue(new Blob());
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    sounds.playElement.mockImplementation((audio: HTMLAudioElement) => {
+      queueMicrotask(() => audio.dispatchEvent(new Event('ended')));
+    });
+
+    playCueHere({ kind: 'speech', text: 'First' }, 1);
+    playCueHere({ kind: 'speech', text: 'Stale', staleMs: 8000 }, 1);
+    playCueHere({ kind: 'speech', text: 'Fresh', staleMs: 60000 }, 1);
+    vi.setSystemTime(20000);
+    await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('First'));
+    finishFirst();
+
+    await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('Fresh'));
+    expect(previewSpeech).toHaveBeenCalledWith('First');
+    expect(previewSpeech).not.toHaveBeenCalledWith('Stale');
+  });
+
+  it('silence stops the browser voice, forgets queued lines and tells the other tabs', async () => {
+    saveOutputDevice('rostrum', { deviceId: 'card-1', label: 'Card' });
+    setThisOutput('rostrum');
+    const previewSpeech = vi.mocked(adminApi.competitors.previewSpeech);
+    previewSpeech.mockReset();
+    previewSpeech.mockImplementation(() => new Promise(() => undefined));
+
+    playCueHere({ kind: 'speech', text: 'Playing' }, 1);
+    playCueHere({ kind: 'speech', text: 'Waiting' }, 1);
+    silenceSpeech();
+
+    expect(cancelBrowserSpeech).toHaveBeenCalled();
+    expect(posted).toContainEqual({ silence: true });
+    expect(previewSpeech).not.toHaveBeenCalledWith('Waiting');
+  });
+
+  it('a silence message from another tab stops this one without echoing it back', () => {
+    posted.length = 0;
+    emit({ silence: true });
+    expect(cancelBrowserSpeech).toHaveBeenCalled();
+    expect(posted).toEqual([]);
   });
 });

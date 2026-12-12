@@ -40,7 +40,9 @@ describe('usePracticeSpeech', () => {
     rerender({ rows: [row(6, 11000)] });
 
     expect(routeCue).toHaveBeenCalledTimes(1);
-    expect(routeCue).toHaveBeenCalledWith('practiceLaps', 1, { kind: 'speech', text: 'Alex, 11.00' });
+    expect(routeCue).toHaveBeenCalledWith('practiceLaps', 1, {
+      kind: 'speech', text: 'Alex, 11.00', rate: 1, staleMs: 8000,
+    });
   });
 
   it('keeps quiet while the table is still loading', () => {
@@ -82,6 +84,19 @@ describe('usePracticeSpeech', () => {
 
     act(() => result.current.update({ on: true }));
 
-    expect(JSON.parse(localStorage.getItem('rc-practice-speech')!)).toEqual({ on: true, firstNames: false });
+    expect(JSON.parse(localStorage.getItem('rc-practice-speech')!)).toEqual({ on: true, firstNames: false, rate: 1 });
+  });
+
+  it('keeps the chosen speed, to one decimal place within 1 and 2, and sends it with each call', () => {
+    localStorage.setItem('rc-practice-speech', JSON.stringify({ on: true, firstNames: false, rate: 1.5 }));
+    const { result, rerender } = renderHook(({ rows }) => usePracticeSpeech(1, rows, true, true), {
+      initialProps: { rows: [row(5)] },
+    });
+
+    act(() => result.current.update({ rate: 7 }));
+    rerender({ rows: [row(6, 11000)] });
+
+    expect(result.current.prefs.rate).toBe(2);
+    expect(routeCue).toHaveBeenCalledWith('practiceLaps', 1, expect.objectContaining({ rate: 2 }));
   });
 });

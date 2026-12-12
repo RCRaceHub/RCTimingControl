@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lapCallText, newLapCalls, spokenLapTime } from './practiceSpeech';
+import { clampSpeechRate, lapCallText, newLapCalls, spokenLapTime } from './practiceSpeech';
 import { firstNameOf } from './speechNames';
 import type { PracticeTimingRowDto } from './practiceApi';
 
@@ -23,11 +23,11 @@ describe('practice speech', () => {
     expect(firstNameOf('Zoe')).toBe('Zoe');
   });
 
-  it('calls the whole name or the first name, and an unknown transponder just that', () => {
+  it('calls the whole name or the first name, and nothing for an unknown transponder', () => {
     expect(lapCallText(row({}), 12340, false)).toBe('Alex Rowe, 12.34');
     expect(lapCallText(row({}), 12340, true)).toBe('Alex, 12.34');
-    expect(lapCallText(row({ isUnknown: true, racerName: '1001' }), 12340, true)).toBe('Unknown, 12.34');
-    expect(lapCallText(row({ racerName: '  ' }), 12340, false)).toBe('Unknown, 12.34');
+    expect(lapCallText(row({ isUnknown: true, racerName: '1001' }), 12340, true)).toBeNull();
+    expect(lapCallText(row({ racerName: '  ' }), 12340, false)).toBeNull();
   });
 
   it('calls only the drivers whose lap count went up', () => {
@@ -39,5 +39,18 @@ describe('practice speech', () => {
     ];
 
     expect(newLapCalls(before, rows, true)).toEqual(['Alex, 11.00', 'Sam, 15.00']);
+  });
+
+  it('leaves an unnamed driver out of the calls', () => {
+    const rows = [row({ transponderNumber: '1005', isUnknown: true, racerName: '1005', laps: 2 })];
+
+    expect(newLapCalls(new Map(), rows, false)).toEqual([]);
+  });
+
+  it('keeps the speech rate to one decimal place between 1 and 2', () => {
+    expect(clampSpeechRate(1.34)).toBe(1.3);
+    expect(clampSpeechRate(0.5)).toBe(1);
+    expect(clampSpeechRate(3)).toBe(2);
+    expect(clampSpeechRate('x')).toBe(1);
   });
 });
