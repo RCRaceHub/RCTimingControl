@@ -44,6 +44,14 @@ class AutoFinalsSeedingServiceTest {
     }
 
     @Test
+    void formatGrid_isTheFormatsOwnCarsPerFinalOrZero() {
+        assertThat(AutoFinalsSeedingService.formatGrid(bumpUp(6, 2))).isEqualTo(6);
+        assertThat(AutoFinalsSeedingService.formatGrid(bumpUp(0, 0))).isZero();
+        var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
+        assertThat(AutoFinalsSeedingService.formatGrid(points)).isZero();
+    }
+
+    @Test
     void otherFormats_splitTheFieldEvenlyWithNoBumps() {
         var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
         assertThat(AutoFinalsSeedingService.layout(points, 17, 2, null)).containsExactly(9, 0);

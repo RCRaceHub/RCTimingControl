@@ -27,7 +27,7 @@ test.describe('Triple A main', () => {
     // The line-up screen shows five in each final
     await signIn(page);
     await page.goto(`/race-control/event/${eventId}`);
-    await page.getByLabel('Cars per final').fill('5');
+    await expect(page.getByLabel('Cars per final')).toHaveValue('5');
     await page.getByRole('button', { name: 'Calculate finals for all classes' }).click();
     await expect(page.getByRole('region', { name: 'A final', exact: true })).toContainText('5 drivers');
     await expect(page.getByRole('region', { name: 'B final', exact: true })).toContainText('5 drivers');

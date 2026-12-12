@@ -23,8 +23,8 @@ test.describe('Bump-up finals', () => {
     // The finals line-up: A has four of its own and two places to fill, B has the other six
     await signIn(page);
     await page.goto(`/race-control/event/${eventId}`);
-    // The format is 6 a final including the two bump-up places; the box is set to match, as an official would
-    await page.getByLabel('Cars per final').fill('6');
+    // The box starts at the format's 6 a final, including the two bump-up places
+    await expect(page.getByLabel('Cars per final')).toHaveValue('6');
     await page.getByRole('button', { name: 'Calculate finals for all classes' }).click();
     const a = page.getByRole('region', { name: 'A final', exact: true });
     await expect(a).toContainText('4 drivers + 2 to bump up');

@@ -134,7 +134,10 @@ public class FinalsLineupService {
                     .thenComparing(Race::getFinalLetter, Comparator.nullsLast(Comparator.<String>naturalOrder())));
             List<Race> qualifiers = raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.QUALIFIER);
             List<Long> standings = qualifyingStandingsService.standingsFor(eventClass.getId());
-            int defaultCars = qualifiers.stream()
+            // The format's own cars per final when it sets one, so the screen starts where the manual says; otherwise
+            // the largest qualifying heat
+            int formatCars = autoFinalsSeedingService.formatCarsPerFinal(eventClass);
+            int defaultCars = formatCars > 0 ? formatCars : qualifiers.stream()
                     .mapToInt(q -> raceEntryRepository.findByRaceIdOrderByGridPosition(q.getId()).size())
                     .max().orElse(0);
             List<FinalsLineupDto.Final> lineup = new ArrayList<>();

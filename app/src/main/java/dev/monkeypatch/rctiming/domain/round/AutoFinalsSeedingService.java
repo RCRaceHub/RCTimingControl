@@ -215,6 +215,31 @@ public class AutoFinalsSeedingService {
     }
 
     /**
+     * The cars per final the class's format fixes, for the finals screen to start its "Cars per final" box at (the
+     * manual says the box starts at the format's setting). Zero when the format sets none, and the screen then falls
+     * back to the largest qualifying heat.
+     *
+     * @return the Points Finals cars per final, a bump-up format's grid size or a Shikabane format's main grid size
+     */
+    public int formatCarsPerFinal(EventClass eventClass) {
+        return formatGrid(raceFormatService.getEffectiveConfig(eventClass));
+    }
+
+    /** The cars per final a format fixes, or 0 for none. */
+    static int formatGrid(RaceFormatConfig config) {
+        if (config instanceof PointsFinalsConfig points) {
+            return Math.max(0, points.carsPerFinal());
+        }
+        if (config instanceof BumpUpConfig bumpUp) {
+            return Math.max(0, bumpUp.gridSize());
+        }
+        if (config instanceof ShikabaneConfig shikabane) {
+            return Math.max(0, shikabane.mainGridSize());
+        }
+        return 0;
+    }
+
+    /**
      * How many finals a field needs at the cars per final that apply: the official's {@code cars}, else a Points
      * Finals format's own. A bump-up or Shikabane format counts its bump spots, since each final above the lowest
      * gives some of its places to the one below. Zero when no grid size is fixed, so the class keeps its count.
