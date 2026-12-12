@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledFuture;
@@ -73,6 +74,11 @@ public class AnnouncerCueService {
     private final Map<Long, List<GridCallSlotDto>> gridCalls = new ConcurrentHashMap<>();
     /** The timed cues waiting to fire for each race, cancelled when it stops or finishes. */
     private final Map<Long, List<ScheduledFuture<?>>> pending = new ConcurrentHashMap<>();
+    /**
+     * The timed races whose horn has already sounded at the end of their time, so the finish does not sound it again:
+     * one horn for the end of a heat, not one at zero and another when the last car crosses.
+     */
+    private final Set<Long> timeUpHornSounded = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public AnnouncerCueService(ClubProfileService clubProfileService, LiveTimingHub liveTimingHub,
@@ -254,6 +260,9 @@ public class AnnouncerCueService {
             return;
         }
         long remainingMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).remainingMs();
+        if (remainingMs > 0) {
+            timeUpHornSounded.remove(raceId);
+        }
         if (settings.announceCountdown()) {
             for (int secs : settings.countdownIntervals()) {
                 long delay = remainingMs - secs * 1000L;
@@ -273,14 +282,28 @@ public class AnnouncerCueService {
                 }
             }
         }
-        if (settings.announceCountdown() && remainingMs > 0) {
-            later(raceId, Duration.ofMillis(remainingMs), () ->
-                    send(raceId, "timeUp", clubProfileService.audioSettings().timeUpText(), null, "countdown",
-                            null, null));
+        if (remainingMs > 0 && (settings.finishHorn() || settings.announceCountdown())) {
+            later(raceId, Duration.ofMillis(remainingMs), () -> timeUp(raceId));
         }
     }
 
-    /** The finish: the horn and the chequered-flag line, or the abandon line, then the next race a moment later. */
+    /**
+     * The end of a timed race's time: the horn, once, then "time" spoken after it. The finish does not sound the horn
+     * again. Runs on a scheduler thread, so it reads the club's settings as they are now.
+     */
+    private void timeUp(long raceId) {
+        ClubAudioSettings now = clubProfileService.audioSettings();
+        if (now.finishHorn()) {
+            timeUpHornSounded.add(raceId);
+            send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
+        }
+        if (now.announceCountdown()) {
+            send(raceId, "timeUp", now.timeUpText(), null, "countdown", null, now.finishHorn() ? "finish" : null);
+        }
+    }
+
+    /**
+     * The finish: the horn (unless it already sounded when the time ran out) and the chequered-flag line, or the abandon line, then the next race a moment later. */
     private void onFinish(long raceId, ClubAudioSettings settings) {
         Race race = raceRepository.findById(raceId).orElse(null);
         boolean abandoned = race != null && race.getAbandonedAt() != null;
@@ -289,12 +312,14 @@ public class AnnouncerCueService {
                 send(raceId, "abandon", settings.wording().abandon(), null, "raceCalls", null, null);
             }
         } else {
-            if (settings.finishHorn()) {
+            boolean alreadySounded = timeUpHornSounded.remove(raceId);
+            boolean horn = settings.finishHorn() && !alreadySounded;
+            if (horn) {
                 send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
             }
             if (settings.announceFinish()) {
                 send(raceId, "raceFinished", settings.wording().raceFinished(), "finish", "raceFinished", null,
-                        settings.finishHorn() ? "finish" : null);
+                        horn ? "finish" : null);
             }
         }
         if (settings.announceNextRace() && !abandoned) {
