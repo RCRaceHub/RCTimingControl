@@ -160,6 +160,26 @@ class AnnouncerCueServiceTest {
     }
 
     @Test
+    void aTimedRaceFinishedByHandBeforeItsTimeStillSoundsTheHornAtTheFinish() {
+        when(raceControl.preRaceReadiness(RACE)).thenReturn(readiness("GRID", 1, slot(1, "1", "Ann")));
+        when(clockService.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, 0)));
+        when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
+                .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, true));
+        when(raceRepository.findById(RACE)).thenReturn(Optional.of(newRace()));
+        scheduling();
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.RUNNING));
+
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(hub, org.mockito.Mockito.atLeastOnce()).broadcastAudioCue(eq(RACE), captor.capture());
+        List<AnnouncerCue> sent = captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
+        assertThat(sent).filteredOn(c -> "finishHorn".equals(c.kind())).hasSize(1);
+        assertThat(sent).filteredOn(c -> "raceFinished".equals(c.kind())).singleElement()
+                .satisfies(c -> assertThat(c.afterHorn()).isEqualTo("finish"));
+    }
+
+    @Test
     void aStopSaysSoAndAFinishAfterItSoundsTheHornThenTheLine() {
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.STOPPED));
         when(raceRepository.findById(RACE)).thenReturn(Optional.of(newRace()));

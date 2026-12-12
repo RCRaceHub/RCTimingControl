@@ -79,6 +79,8 @@ public class AnnouncerCueService {
      * one horn for the end of a heat, not one at zero and another when the last car crosses.
      */
     private final Set<Long> timeUpHornSounded = ConcurrentHashMap.newKeySet();
+    /** Held while deciding whether the end-of-time horn has sounded, so a finish and the time-up cannot both sound it. */
+    private final Object hornLock = new Object();
 
     @Autowired
     public AnnouncerCueService(ClubProfileService clubProfileService, LiveTimingHub liveTimingHub,
@@ -252,7 +254,7 @@ public class AnnouncerCueService {
 
     /**
      * The calls that count down to the end of a timed race, from the race clock's remaining time: the club's call
-     * times, the beeps for its last seconds if on, and "time" at zero. Nothing for a race with no length.
+     * times, the beeps for its last seconds if on, and at zero the finish horn and "time" ({@link #timeUp}). Nothing for a race with no length.
      */
     private void scheduleEndOfRace(long raceId, ClubAudioSettings settings) {
         RaceClockService.RacePlan plan = raceClockService.planOf(raceId).orElse(RaceClockService.RacePlan.NONE);
@@ -293,17 +295,25 @@ public class AnnouncerCueService {
      */
     private void timeUp(long raceId) {
         ClubAudioSettings now = clubProfileService.audioSettings();
-        if (now.finishHorn()) {
-            timeUpHornSounded.add(raceId);
-            send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
-        }
-        if (now.announceCountdown()) {
-            send(raceId, "timeUp", now.timeUpText(), null, "countdown", null, now.finishHorn() ? "finish" : null);
+        synchronized (hornLock) {
+            // A finish that got in first has already sounded the horn (and cancelling cannot stop a cue already running)
+            if (lastStatus.get(raceId) != RaceStatus.RUNNING) {
+                return;
+            }
+            if (now.finishHorn()) {
+                timeUpHornSounded.add(raceId);
+                send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
+            }
+            if (now.announceCountdown()) {
+                send(raceId, "timeUp", now.timeUpText(), null, "countdown", null, now.finishHorn() ? "finish" : null);
+            }
         }
     }
 
     /**
-     * The finish: the horn (unless it already sounded when the time ran out) and the chequered-flag line, or the abandon line, then the next race a moment later. */
+     * The finish: the horn (unless it already sounded when the time ran out, which this consumes) and the
+     * chequered-flag line, or the abandon line, then the next race a moment later.
+     */
     private void onFinish(long raceId, ClubAudioSettings settings) {
         Race race = raceRepository.findById(raceId).orElse(null);
         boolean abandoned = race != null && race.getAbandonedAt() != null;
@@ -312,10 +322,13 @@ public class AnnouncerCueService {
                 send(raceId, "abandon", settings.wording().abandon(), null, "raceCalls", null, null);
             }
         } else {
-            boolean alreadySounded = timeUpHornSounded.remove(raceId);
-            boolean horn = settings.finishHorn() && !alreadySounded;
-            if (horn) {
-                send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
+            boolean horn;
+            synchronized (hornLock) {
+                boolean alreadySounded = timeUpHornSounded.remove(raceId);
+                horn = settings.finishHorn() && !alreadySounded;
+                if (horn) {
+                    send(raceId, "finishHorn", null, null, "finishHorn", "finish", null);
+                }
             }
             if (settings.announceFinish()) {
                 send(raceId, "raceFinished", settings.wording().raceFinished(), "finish", "raceFinished", null,
