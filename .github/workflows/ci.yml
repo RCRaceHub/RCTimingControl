@@ -116,6 +116,25 @@ jobs:
         env:
           BASE_URL: http://localhost:8080
 
+      # Whole meeting flows: slower than the page checks above, so they report but do not block a merge. A failure
+      # shows as a warning on the run; the step's time is in the job summary.
+      - name: Run meeting-flow tests (not blocking)
+        id: flows
+        continue-on-error: true
+        run: |
+          start=$(date +%s)
+          status=0
+          npm run test:flows || status=$?
+          echo "Meeting-flow tests took $(( $(date +%s) - start )) seconds (exit $status)" >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:8080
+
+      - name: Warn that the meeting flows failed
+        if: steps.flows.outcome == 'failure'
+        run: echo "::warning title=Meeting-flow tests failed::A whole-meeting browser flow failed. This does not block the merge; see the Playwright report."
+
       - name: Show the app log
         if: failure()
         run: tail -200 "$RUNNER_TEMP/app.log"; tail -20 "$RUNNER_TEMP/simulator.log"
