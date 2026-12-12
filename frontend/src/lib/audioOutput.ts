@@ -10,6 +10,11 @@ import {
 } from '@/lib/audioRouting';
 import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
 import {
+  AnnouncerQueue,
+  type ActiveCall,
+  type Importance,
+} from '@/lib/announcerQueue';
+import {
   finishHornMs,
   playElement,
   playFinishHorn,
@@ -39,9 +44,9 @@ export type Cue =
    * A line to say. {@code rate} is the speed (1 is normal); {@code staleMs} makes the line optional: it is dropped
    * if it has waited longer than that for the lines before it, or the browser's voice is already busy.
    */
-  | { kind: 'speech'; text: string; rate?: number; staleMs?: number }
+  | { kind: 'speech'; text: string; rate?: number; staleMs?: number; importance?: Importance }
   /** A clip the server made, or the text to say when it can't be played. */
-  | { kind: 'clip'; url: string | null; text: string };
+  | { kind: 'clip'; url: string | null; text: string; importance?: Importance };
 
 /** A cue for the output pages named in {@code outputs}. */
 interface Envelope {
@@ -178,6 +183,7 @@ let playingPiper: HTMLAudioElement | null = null;
  * (audio output pages), which each stop their own speech. Horns and beeps are short and are not cut.
  */
 export function silenceSpeech(tellOtherTabs = true) {
+  announcerQueue.clear();
   speechGeneration += 1;
   const audio = playingPiper;
   playingPiper = null;
@@ -208,6 +214,178 @@ async function playPiper(text: string, volume: number, rate: number): Promise<vo
   }).finally(() => {
     playingPiper = null;
     URL.revokeObjectURL(objectUrl);
+  });
+}
+
+// ── The announcer queue (experiment announcerQueue) ─────────────────────────────────────────────────────────
+
+/** Whether spoken calls go through {@link AnnouncerQueue}; set from the experiment switch by each audio page. */
+let queueEnabled = false;
+const announcerQueue = new AnnouncerQueue();
+/** How long a low importance call may wait before it is dropped, when the cue sets no limit of its own. */
+const LOW_STALE_MS = 8000;
+/** How long a tick or a beep ducks speech for, when its own length is not known. */
+const SHORT_SOUND_MS = 300;
+
+/** Turns the announcer queue on or off for this tab. */
+export function setAnnouncerQueueEnabled(on: boolean) {
+  queueEnabled = on;
+}
+
+const HIGH_SOUNDS: SoundRoute[] = ['startHorn', 'finishHorn', 'tick', 'startLeadIn', 'raceCalls', 'stagger',
+  'countdown', 'raceFinished'];
+const MEDIUM_SOUNDS: SoundRoute[] = ['nextRace', 'runningOrder'];
+
+/** How much a call matters, from the sound it is routed as: race control's calls are high, the rest follow. */
+export function importanceOf(sound: SoundRoute): Importance {
+  if (HIGH_SOUNDS.includes(sound)) return 'high';
+  return MEDIUM_SOUNDS.includes(sound) ? 'medium' : 'low';
+}
+
+/** Fades an audio element out over {@code ms}, then ends it as if it had finished, so whoever waits on it moves on. */
+function fadeAndStop(audio: HTMLAudioElement | null, ms: number, finish: () => void) {
+  if (!audio) {
+    finish();
+    return;
+  }
+  const from = audio.volume;
+  const steps = Math.max(1, Math.round(ms / 15));
+  let step = 0;
+  const timer = setInterval(() => {
+    step += 1;
+    audio.volume = Math.max(0, from * (1 - step / steps));
+    if (step >= steps) {
+      clearInterval(timer);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      audio.dispatchEvent(new Event('ended'));
+      finish();
+    }
+  }, 15);
+}
+
+/** The time an audio element has left, in milliseconds, or null while its length is not known. */
+function audioLeftMs(audio: HTMLAudioElement | null): number | null {
+  if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return null;
+  return Math.max(0, ((audio.duration - audio.currentTime) * 1000) / (audio.playbackRate || 1));
+}
+
+type OutputSide = { deviceId: string | null; pan: number };
+
+/** Plays a pre-made clip as one call of the queue; a clip that cannot play is said as text instead. */
+function startClipCall(url: string, volume: number, side: OutputSide, onFail: () => void): ActiveCall {
+  const audio = new Audio(url);
+  let finish: () => void = () => undefined;
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  audio.addEventListener('ended', () => finish());
+  setOutputTarget(side);
+  playElement(audio, volume, () => {
+    finish();
+    onFail();
+  });
+  return {
+    done,
+    remainingMs: () => audioLeftMs(audio),
+    duck: (level) => {
+      audio.volume = Math.min(1, Math.max(0, volume * level));
+    },
+    stop: (ms) => fadeAndStop(audio, ms, finish),
+  };
+}
+
+/**
+ * Says text as one call of the queue: with Piper, one piece after another, where this tab is routed to a sound
+ * card or side, otherwise with the browser's own voice. A piece Piper cannot make is said by the browser's voice.
+ */
+function startSpeechCall(text: string, volume: number, rate: number, routed: boolean, side: OutputSide): ActiveCall {
+  let finish: () => void = () => undefined;
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  if (!routed) {
+    speakWithBrowser(text, volume, rate, finish);
+    return {
+      done,
+      remainingMs: () => null,
+      stop: () => {
+        cancelBrowserSpeech();
+        finish();
+      },
+    };
+  }
+  const pieces = speechPieces(text);
+  let cancelled = false;
+  let current: HTMLAudioElement | null = null;
+  let index = 0;
+  let level = 1;
+  void (async () => {
+    try {
+      for (; index < pieces.length && !cancelled; index++) {
+        const wav = await adminApi.competitors.previewSpeech(pieces[index]);
+        if (cancelled) break;
+        const objectUrl = URL.createObjectURL(wav);
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const audio = new Audio(objectUrl);
+            audio.playbackRate = rate;
+            audio.addEventListener('ended', () => resolve());
+            current = audio;
+            setOutputTarget(side);
+            playElement(audio, volume * level, reject);
+          });
+        } finally {
+          current = null;
+          URL.revokeObjectURL(objectUrl);
+        }
+      }
+    } catch {
+      // Piper could not make or play a piece: the browser's voice says the whole line, and the call ends with it
+      if (!cancelled) {
+        speakWithBrowser(text, volume, rate, finish);
+        return;
+      }
+    }
+    finish();
+  })();
+  return {
+    done,
+    // Only the last piece has a known end; before that a cut-in simply fades the call
+    remainingMs: () => (index === pieces.length - 1 ? audioLeftMs(current) : null),
+    duck: (to) => {
+      level = to;
+      const playing: HTMLAudioElement | null = current;
+      if (playing) playing.volume = Math.min(1, Math.max(0, volume * level));
+    },
+    stop: (ms) => {
+      cancelled = true;
+      // Settle now, so a cut-in does not wait for a Piper request that is still being answered
+      fadeAndStop(current, ms, finish);
+    },
+  };
+}
+
+/** Puts a spoken line or a clip in the announcer queue, with the importance it was routed with. */
+function enqueueCue(cue: Extract<Cue, { kind: 'speech' | 'clip' }>, volume: number) {
+  const importance = cue.importance ?? 'low';
+  const routed = thisOutput !== LOCAL_OUTPUT_ID || lastDevice !== null || lastPan !== 0;
+  // The call starts later, after other sounds may have changed the target: put this one's side back first
+  const side: OutputSide = { deviceId: lastDevice, pan: lastPan };
+  const staleMs = cue.kind === 'speech' && cue.staleMs !== undefined ? cue.staleMs
+    : importance === 'low' ? LOW_STALE_MS : undefined;
+  const rate = cue.kind === 'speech' ? cue.rate ?? 1 : 1;
+  announcerQueue.enqueue({
+    importance,
+    staleMs,
+    start: () => {
+      if (cue.kind === 'clip' && cue.url) {
+        return startClipCall(cue.url, volume, side, () => enqueueCue({ kind: 'speech', text: cue.text, importance },
+          volume));
+      }
+      return startSpeechCall(cue.text, volume, rate, routed, side);
+    },
   });
 }
 
@@ -265,17 +443,30 @@ export function playCueHere(cue: Cue, volume: number): number {
   applyOutputTarget();
   switch (cue.kind) {
     case 'horn':
-      if (cue.horn === 'start') return playStartHorn(volume, cue.sounds);
-      if (cue.horn === 'finish') return playFinishHorn(volume, cue.sounds);
+      if (cue.horn === 'start') {
+        if (queueEnabled) announcerQueue.duck(startHornMs(cue.sounds));
+        return playStartHorn(volume, cue.sounds);
+      }
+      if (cue.horn === 'finish') {
+        if (queueEnabled) announcerQueue.duck(finishHornMs(cue.sounds));
+        return playFinishHorn(volume, cue.sounds);
+      }
+      if (queueEnabled) announcerQueue.duck(SHORT_SOUND_MS);
       playTick(volume, cue.horn === 'tickLast', cue.sounds);
       return 0;
     case 'lapBeep':
+      if (queueEnabled) announcerQueue.duck((cue.tone?.ms ?? SHORT_SOUND_MS) + 100);
       playLapBeep(volume, cue.pace, cue.tone, cue.sounds);
       return 0;
     case 'speech':
-      speakHere(cue.text, volume, cue.rate, cue.staleMs);
+      if (queueEnabled) enqueueCue(cue, volume);
+      else speakHere(cue.text, volume, cue.rate, cue.staleMs);
       return 0;
     case 'clip':
+      if (queueEnabled) {
+        enqueueCue(cue, volume);
+        return 0;
+      }
       if (cue.url) playElement(new Audio(cue.url), volume, () => speakHere(cue.text, volume));
       else speakHere(cue.text, volume);
       return 0;
@@ -297,7 +488,10 @@ function hornLength(cue: Cue): number {
  * share plays here instead of being lost. Returns how long a horn plays so a spoken line can follow it, 0 when
  * the sound plays nowhere.
  */
-export function routeCue(sound: SoundRoute, volume: number, cue: Cue): number {
+export function routeCue(sound: SoundRoute, volume: number, sent: Cue): number {
+  // A spoken line or clip carries how much it matters, worked out from the sound it is routed as
+  const cue: Cue = sent.kind === 'speech' || sent.kind === 'clip'
+    ? { ...sent, importance: sent.importance ?? importanceOf(sound) } : sent;
   const routing = loadRouting();
   const outputs = outputsFor(routing, sound);
   getChannel();

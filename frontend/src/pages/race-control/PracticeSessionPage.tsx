@@ -9,6 +9,7 @@ import { PracticeLiveTable } from './panels/PracticeLiveTable';
 import { PracticeCreateDialog } from './dialogs/PracticeCreateDialog';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
+import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -71,6 +72,7 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
+  useAnnouncerQueueSwitch();
   const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
 
   const startMutation = useMutation({

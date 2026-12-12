@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sounds = vi.hoisted(() => ({
   playStartHorn: vi.fn(() => 1200),
@@ -270,5 +270,74 @@ describe('spoken line queue', () => {
     emit({ silence: true });
     expect(cancelBrowserSpeech).toHaveBeenCalled();
     expect(posted).toEqual([]);
+  });
+});
+
+describe('announcer queue in use', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    resetDeviceCache();
+    resetRoutingCache();
+    posted.length = 0;
+    resetPresence();
+    vi.clearAllMocks();
+    setThisOutput(LOCAL_OUTPUT_ID);
+    const { setAnnouncerQueueEnabled } = await import('./audioOutput');
+    setAnnouncerQueueEnabled(true);
+  });
+
+  afterEach(async () => {
+    const { setAnnouncerQueueEnabled, silenceSpeech: silence } = await import('./audioOutput');
+    silence(false);
+    setAnnouncerQueueEnabled(false);
+  });
+
+  it('routes a race call as high importance and a car finish as low, and says the first at once', async () => {
+    const { importanceOf } = await import('./audioOutput');
+    expect(importanceOf('raceCalls')).toBe('high');
+    expect(importanceOf('countdown')).toBe('high');
+    expect(importanceOf('nextRace')).toBe('medium');
+    expect(importanceOf('carFinish')).toBe('low');
+    expect(importanceOf('practiceLaps')).toBe('low');
+  });
+
+  it('says a line through the browser voice and holds the next until the first has ended', () => {
+    let ended: () => void = () => undefined;
+    vi.mocked(speakWithBrowser).mockImplementationOnce((_t, _v, _r, onEnd) => {
+      ended = onEnd ?? (() => undefined);
+    });
+    routeCue('raceCalls', 1, { kind: 'speech', text: 'Grid called' });
+    routeCue('raceCalls', 1, { kind: 'speech', text: 'Start in ten' });
+    expect(speakWithBrowser).toHaveBeenCalledTimes(1);
+    ended();
+    return vi.waitFor(() => expect(speakWithBrowser).toHaveBeenCalledTimes(2));
+  });
+
+  it('a race call clears waiting car finish calls and is said next', async () => {
+    const said: string[] = [];
+    const ends: Array<() => void> = [];
+    vi.mocked(speakWithBrowser).mockImplementation((text, _v, _r, onEnd) => {
+      said.push(text);
+      ends.push(onEnd ?? (() => undefined));
+    });
+    routeCue('raceFinished', 1, { kind: 'speech', text: 'Race finished' });
+    routeCue('carFinish', 1, { kind: 'speech', text: 'Car one, Alex' });
+    routeCue('carFinish', 1, { kind: 'speech', text: 'Car two, Sam' });
+    routeCue('countdown', 1, { kind: 'speech', text: 'Time' });
+    expect(said).toEqual(['Race finished']);
+    ends[0]();
+    await vi.waitFor(() => expect(said).toEqual(['Race finished', 'Time']));
+    ends[1]();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(said).toEqual(['Race finished', 'Time']);
+  });
+
+  it.each([
+    ['startHorn', 'high'], ['finishHorn', 'high'], ['tick', 'high'], ['startLeadIn', 'high'], ['raceCalls', 'high'],
+    ['stagger', 'high'], ['countdown', 'high'], ['raceFinished', 'high'], ['nextRace', 'medium'],
+    ['runningOrder', 'medium'], ['carFinish', 'low'], ['practiceLaps', 'low'],
+  ] as const)('%s is %s importance', async (sound, expected) => {
+    const { importanceOf } = await import('./audioOutput');
+    expect(importanceOf(sound)).toBe(expected);
   });
 });
