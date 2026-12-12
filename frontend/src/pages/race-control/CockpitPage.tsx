@@ -1,4 +1,3 @@
-import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,6 +5,7 @@ import { toast } from 'sonner';
 import { useHelpContent } from '@/context/HelpContext';
 import { RaceControlHelp } from '@/help/RaceControlHelp';
 import { useRunOrder } from '@/hooks/race-control/useRunOrder';
+import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutations';
 import { useStomp } from '@/hooks/race-control/useStomp';
 import { useLiveTiming } from '@/hooks/race-control/useLiveTiming';

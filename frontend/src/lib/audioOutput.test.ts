@@ -313,15 +313,31 @@ describe('announcer queue in use', () => {
     return vi.waitFor(() => expect(speakWithBrowser).toHaveBeenCalledTimes(2));
   });
 
-  it('a race call cuts a waiting car finish call out of the queue', async () => {
+  it('a race call clears waiting car finish calls and is said next', async () => {
     const said: string[] = [];
-    vi.mocked(speakWithBrowser).mockImplementation((text) => {
+    const ends: Array<() => void> = [];
+    vi.mocked(speakWithBrowser).mockImplementation((text, _v, _r, onEnd) => {
       said.push(text);
+      ends.push(onEnd ?? (() => undefined));
     });
     routeCue('raceFinished', 1, { kind: 'speech', text: 'Race finished' });
     routeCue('carFinish', 1, { kind: 'speech', text: 'Car one, Alex' });
     routeCue('carFinish', 1, { kind: 'speech', text: 'Car two, Sam' });
     routeCue('countdown', 1, { kind: 'speech', text: 'Time' });
     expect(said).toEqual(['Race finished']);
+    ends[0]();
+    await vi.waitFor(() => expect(said).toEqual(['Race finished', 'Time']));
+    ends[1]();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(said).toEqual(['Race finished', 'Time']);
+  });
+
+  it.each([
+    ['startHorn', 'high'], ['finishHorn', 'high'], ['tick', 'high'], ['startLeadIn', 'high'], ['raceCalls', 'high'],
+    ['stagger', 'high'], ['countdown', 'high'], ['raceFinished', 'high'], ['nextRace', 'medium'],
+    ['runningOrder', 'medium'], ['carFinish', 'low'], ['practiceLaps', 'low'],
+  ] as const)('%s is %s importance', async (sound, expected) => {
+    const { importanceOf } = await import('./audioOutput');
+    expect(importanceOf(sound)).toBe(expected);
   });
 });

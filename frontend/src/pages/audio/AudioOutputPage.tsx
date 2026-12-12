@@ -1,6 +1,6 @@
-import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
+import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { SoundCardPicker } from '@/components/audio/SoundCardPicker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {

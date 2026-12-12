@@ -159,4 +159,71 @@ describe('AnnouncerQueue', () => {
       vi.useRealTimers();
     }
   });
+
+  it('does not re-queue a medium call twice when two high calls arrive while it fades', async () => {
+    const log: string[] = [];
+    const q = new AnnouncerQueue();
+    q.enqueue(call('next race', 'medium', log, { left: 9000 }));
+    q.enqueue(call('grid', 'high', log));
+    q.enqueue(call('time', 'high', log));
+    await tick();
+    expect(log.filter((l) => l === 'stop next race')).toHaveLength(1);
+    expect(q.waitingCount).toBe(2);
+  });
+
+  it('a short beep under a long horn does not end the duck early', () => {
+    vi.useFakeTimers();
+    try {
+      const log: string[] = [];
+      const q = new AnnouncerQueue();
+      q.enqueue(call('lap', 'low', log));
+      q.duck(1200);
+      q.duck(300);
+      vi.advanceTimersByTime(500);
+      expect(log).not.toContain('duck lap 1');
+      vi.advanceTimersByTime(800);
+      expect(log).toContain('duck lap 1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a call that starts during a duck starts ducked', async () => {
+    const log: string[] = [];
+    const q = new AnnouncerQueue();
+    q.duck(5000);
+    q.enqueue(call('lap', 'low', log));
+    expect(log).toEqual(['start lap', 'duck lap 0.3']);
+  });
+
+  it('moves on without a stopped call that never settles', () => {
+    vi.useFakeTimers();
+    try {
+      const log: string[] = [];
+      const q = new AnnouncerQueue();
+      const stuck: QueuedCall = {
+        importance: 'low',
+        start: () => ({ done: new Promise<void>(() => undefined), remainingMs: () => null, stop: () => undefined }),
+      };
+      q.enqueue(stuck);
+      q.enqueue(call('time', 'high', log));
+      expect(log).toEqual([]);
+      vi.advanceTimersByTime(1200);
+      expect(log).toEqual(['start time']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('skips a call that throws when it starts', async () => {
+    const log: string[] = [];
+    const q = new AnnouncerQueue();
+    const first = call('first', 'high', log);
+    q.enqueue(first);
+    q.enqueue({ importance: 'medium', start: () => { throw new Error('no audio'); } });
+    q.enqueue(call('after', 'medium', log));
+    first.end();
+    await tick();
+    expect(log).toEqual(['start first', 'start after']);
+  });
 });

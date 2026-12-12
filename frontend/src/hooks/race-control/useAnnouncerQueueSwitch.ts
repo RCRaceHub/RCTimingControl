@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
-import { setAnnouncerQueueEnabled } from '@/lib/audioOutput';
+import { setAnnouncerQueueEnabled, silenceSpeech } from '@/lib/audioOutput';
 
 /**
  * Turns this tab's announcer queue on or off with the {@code announcerQueue} experiment switch. Used by every page
@@ -11,6 +11,9 @@ export function useAnnouncerQueueSwitch() {
   const on = useExperimentFlag('announcerQueue');
   useEffect(() => {
     setAnnouncerQueueEnabled(on);
-    return () => setAnnouncerQueueEnabled(false);
+    return () => {
+      silenceSpeech(false);
+      setAnnouncerQueueEnabled(false);
+    };
   }, [on]);
 }

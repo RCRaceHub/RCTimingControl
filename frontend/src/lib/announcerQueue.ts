@@ -40,6 +40,8 @@ export const LET_FINISH_LOW_MS = 400;
 export const LET_FINISH_MEDIUM_MS = 2500;
 /** The share of its volume speech keeps while a horn or beep plays over it. */
 export const DUCK_LEVEL = 0.3;
+/** How long a call that was told to stop may take to settle before the queue moves on without it. */
+export const STOP_GRACE_MS = 1000;
 /** How long a call fades out when cut in on or silenced. */
 export const FADE_MS = 150;
 
@@ -53,6 +55,8 @@ interface Waiting {
 interface Playing {
   call: QueuedCall;
   handle: ActiveCall;
+  /** Told to stop already: a second high call must not stop or re-queue it again. */
+  stopping: boolean;
 }
 
 export class AnnouncerQueue {
@@ -65,6 +69,8 @@ export class AnnouncerQueue {
 
   /** Adds a call; a high one may cut in on what is playing. */
   enqueue(call: QueuedCall) {
+    // A high call is for the moment: no low call waiting is worth saying after it
+    if (call.importance === 'high') this.waiting = this.waiting.filter((w) => w.call.importance !== 'low');
     this.insert({ call, queuedAt: this.now() });
     if (this.playing === null) {
       this.pump();
@@ -76,7 +82,7 @@ export class AnnouncerQueue {
   /** Stops what is being said and forgets every call waiting, for the Silence button. */
   clear() {
     this.waiting = [];
-    this.playing?.handle.stop(FADE_MS);
+    if (this.playing) this.stopPlaying(this.playing);
   }
 
   /**
@@ -84,15 +90,17 @@ export class AnnouncerQueue {
    * brings it back. A second duck before the first ends extends it.
    */
   duck(ms: number) {
+    const until = this.now() + ms;
+    this.duckUntil = Math.max(this.duckUntil, until);
     const target = this.playing;
     if (target === null || !target.handle.duck) return;
     target.handle.duck(DUCK_LEVEL);
-    this.duckUntil = Math.max(this.duckUntil, this.now() + ms);
     if (this.duckTimer !== null) clearTimeout(this.duckTimer);
+    // Until the longest duck so far ends, so a short beep under a long horn does not end it early
     this.duckTimer = setTimeout(() => {
       this.duckTimer = null;
       if (this.playing === target) target.handle.duck?.(1);
-    }, ms);
+    }, this.duckUntil - this.now());
   }
 
   /** How many calls are waiting, for tests. */
@@ -117,15 +125,28 @@ export class AnnouncerQueue {
   private cutIn() {
     const current = this.playing;
     if (current === null || current.call.importance === 'high') return;
-    // A high call has arrived: no low call waiting is worth saying after it
-    this.waiting = this.waiting.filter((w) => w.call.importance !== 'low');
+    // Already fading out for an earlier call: nothing more to do, and a medium call must not be queued twice
+    if (current.stopping) return;
     const left = current.handle.remainingMs();
     const letFinish = current.call.importance === 'low' ? LET_FINISH_LOW_MS : LET_FINISH_MEDIUM_MS;
     if (left !== null && left < letFinish) return;
     if (current.call.importance === 'medium') {
       this.insert({ call: current.call, queuedAt: this.now() }, true);
     }
+    this.stopPlaying(current);
+  }
+
+  /** Tells the playing call to stop, and moves on without it if it has not settled a moment later. */
+  private stopPlaying(current: Playing) {
+    if (current.stopping) return;
+    current.stopping = true;
     current.handle.stop(FADE_MS);
+    setTimeout(() => {
+      if (this.playing === current) {
+        this.playing = null;
+        this.pump();
+      }
+    }, FADE_MS + STOP_GRACE_MS);
   }
 
   private pump() {
@@ -133,9 +154,15 @@ export class AnnouncerQueue {
       const next = this.waiting.shift()!;
       const { call } = next;
       if (call.staleMs !== undefined && this.now() - next.queuedAt > call.staleMs) continue;
-      const handle = call.start();
+      let handle: ActiveCall;
+      try {
+        handle = call.start();
+      } catch (error) {
+        console.warn('A call could not start:', error);
+        continue;
+      }
       if (this.now() < this.duckUntil) handle.duck?.(DUCK_LEVEL);
-      const playing: Playing = { call, handle };
+      const playing: Playing = { call, handle, stopping: false };
       this.playing = playing;
       void handle.done.catch(() => undefined).then(() => {
         if (this.playing === playing) {

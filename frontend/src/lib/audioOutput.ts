@@ -320,6 +320,7 @@ function startSpeechCall(text: string, volume: number, rate: number, routed: boo
   let cancelled = false;
   let current: HTMLAudioElement | null = null;
   let index = 0;
+  let level = 1;
   void (async () => {
     try {
       for (; index < pieces.length && !cancelled; index++) {
@@ -333,7 +334,7 @@ function startSpeechCall(text: string, volume: number, rate: number, routed: boo
             audio.addEventListener('ended', () => resolve());
             current = audio;
             setOutputTarget(side);
-            playElement(audio, volume, reject);
+            playElement(audio, volume * level, reject);
           });
         } finally {
           current = null;
@@ -341,21 +342,27 @@ function startSpeechCall(text: string, volume: number, rate: number, routed: boo
         }
       }
     } catch {
-      if (!cancelled) speakWithBrowser(text, volume, rate);
-    } finally {
-      finish();
+      // Piper could not make or play a piece: the browser's voice says the whole line, and the call ends with it
+      if (!cancelled) {
+        speakWithBrowser(text, volume, rate, finish);
+        return;
+      }
     }
+    finish();
   })();
   return {
     done,
     // Only the last piece has a known end; before that a cut-in simply fades the call
     remainingMs: () => (index === pieces.length - 1 ? audioLeftMs(current) : null),
-    duck: (level) => {
-      if (current) (current as HTMLAudioElement).volume = Math.min(1, Math.max(0, volume * level));
+    duck: (to) => {
+      level = to;
+      const playing: HTMLAudioElement | null = current;
+      if (playing) playing.volume = Math.min(1, Math.max(0, volume * level));
     },
     stop: (ms) => {
       cancelled = true;
-      fadeAndStop(current, ms, () => undefined);
+      // Settle now, so a cut-in does not wait for a Piper request that is still being answered
+      fadeAndStop(current, ms, finish);
     },
   };
 }
