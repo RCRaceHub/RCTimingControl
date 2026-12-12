@@ -34,9 +34,9 @@ test.describe('Two classes in one meeting', () => {
       .locator('xpath=ancestor::*[@aria-label="Finals line-up"][1]');
     const twoCard = card('2WD Buggy');
     const fourCard = card('4WD Buggy');
-    // Both formats are "4 per final": the number is set on each class's card, then everything is calculated at once
-    await twoCard.getByLabel('Cars per final').fill('4');
-    await fourCard.getByLabel('Cars per final').fill('4');
+    // Both formats are "4 per final", and each card's box starts there
+    await expect(twoCard.getByLabel('Cars per final')).toHaveValue('4');
+    await expect(fourCard.getByLabel('Cars per final')).toHaveValue('4');
     await page.getByRole('button', { name: 'Calculate finals for all classes' }).click();
     await expect(twoCard.getByRole('region', { name: 'A final', exact: true })).toContainText('4 drivers');
     await expect(twoCard.getByRole('region', { name: 'B final', exact: true })).toContainText('1 driver');

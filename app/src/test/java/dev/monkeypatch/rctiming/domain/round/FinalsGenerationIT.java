@@ -894,6 +894,18 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void lineupOffersTheFormatsCarsPerFinalAsTheDefault() {
+        long bumpClass = addClass("Bump",
+                "{\"type\":\"BUMP_UP\",\"gridSize\":6,\"bumpSpots\":2}");
+        addEntries(bumpClass, 10);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(bumpClass, 2))));
+
+        // The heat holds ten, but the box starts at the format's six a final
+        assertThat(finalsLineupService.forEvent(eventId).get(0).defaultCarsPerFinal()).isEqualTo(6);
+    }
+
+    @Test
     void finalsAreCalculatedOnRequestThenEditedByMovesAndSwapsUntilAFinalIsCalled() {
         long buggyClass = addClass("Buggy");
         List<Long> buggies = addEntries(buggyClass, 20);
