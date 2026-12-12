@@ -137,8 +137,8 @@ test.describe('Single class meeting', () => {
 
     // 7. Run the finals, the lowest (B) first, as race control does
     const finals = (await api.runOrder(eventId)).filter((r) => r.roundType === 'FINAL');
-    // Seven drivers at four a final need only A and B: a lower final with nobody in it must not be left in the run order
-    expect.soft(finals.map((f) => f.finalLetter).sort(), 'finals left in the run order').toEqual(['A', 'B']);
+    // Seven drivers at four a final need only A and B: a lower final with nobody in it must not be left in the run order  (issue 1023)
+    expect(finals.map((f) => f.finalLetter).sort(), 'finals left in the run order').toEqual(['A', 'B']);
     const b = finals.find((r) => r.finalLetter === 'B')!;
     const a = finals.find((r) => r.finalLetter === 'A')!;
     expect(b.sequenceInEvent).toBeLessThan(a.sequenceInEvent);

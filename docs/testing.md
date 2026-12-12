@@ -57,7 +57,7 @@ They use `http://localhost:8080` unless `BASE_URL` says otherwise. Delete `/tmp/
 | Flow | What it guards |
 |------|----------------|
 | `finals-sizes.spec.ts` | Cars per final fills the finals from the top, the lowest final is smallest, and finals are added when a class has fewer than the cars need |
-| `single-class-meeting.spec.ts` | One class from creating the meeting on the admin screens, through the day planner, a qualifier run in the cockpit, the finals line-up, the finals, to the public results. Reports an empty lowest final left in the run order (#1023) |
+| `single-class-meeting.spec.ts` | One class from creating the meeting on the admin screens, through the day planner, a qualifier run in the cockpit, the finals line-up, the finals, to the public results. Checks that an unused lowest final is not left in the run order |
 | `bump-up-finals.spec.ts` | Bump-up format: A starts with places held, and the B winners fill them, winner first |
 | `triple-a-main.spec.ts` | The A final as three legs: leg points, best two counted, final order |
 | `two-classes.spec.ts` | Two classes in one meeting keep their own heats and finals |
