@@ -43,7 +43,7 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
                         "plannerPrefill", "copyMeeting", "entryQuickAdd", "entryPaste", "entryInlineTransponder",
                         "meetingChecklist", "dayWrapUp", "printPage", "backupDownload", "menuGroups", "phoneNav",
                         "findMyName", "scheduleToday", "restoreGuide", "autoRunAsk", "rotateHeats", "firstsTieBreak", "landingChooser",
-                        "driverVoice", "overlayClock");
+                        "driverVoice", "overlayClock", "publicPractice");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
                 .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false,
                         false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);

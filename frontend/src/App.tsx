@@ -79,6 +79,7 @@ const LiveRaceBoard = lazy(() => import('@/pages/boards/LiveRaceBoard'));
 const LiveTopBoard = lazy(() => import('@/pages/boards/LiveTopBoard'));
 const BoardViewPage = lazy(() => import('@/pages/boards/BoardViewPage'));
 const ListenPage = lazy(() => import('@/pages/ListenPage'));
+const PublicPracticePage = lazy(() => import('@/pages/PublicPracticePage'));
 
 function RootLayout() {
   // Times are shown to hundredths or thousandths of a second as the club chooses. The page waits for the answer
@@ -249,6 +250,7 @@ const router = createBrowserRouter([
       { path: '/boards/view/:slug', element: <BoardViewPage /> },
       { path: '/boards/overlay', element: <OverlayBoard /> },
       { path: '/listen', element: <ListenPage /> },
+      { path: '/practice', element: <PublicPracticePage /> },
       { path: '/unauthorized', element: <UnauthorizedPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
