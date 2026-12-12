@@ -681,3 +681,17 @@ sequenceDiagram
     O-->>UI: shown span by span
     UI->>C: POST /generate or /regenerate on confirm
 ```
+
+### Voice speed and name styles (experiment `voiceGrid`)
+
+`ClubAudioSettings.Tuning.voice` holds a master speed, a speed per sound route and a name style per route (`NameStyle`: FULL, FIRST, NUMBER, NONE). Names are applied on the server when a call is worded: `AnnouncerCueService` (stagger, car finish, marshals), `RunningOrderAnnouncementService` and `AudioPreGenerationService` (pre-made clips) all go through `SpokenNames`, so a clip and a live call agree. A changed name style changes the clip set (`clipsDifferFrom`); a changed speed does not. Speeds are applied in the browser: `useVoiceSpeeds` gives `audioOutput.setVoiceSpeeds` the settings, and `routeCue` stamps `rate` (master times the route's speed) on each speech or clip cue, which the announcer queue plays with `playbackRate` or the speech rate.
+
+```mermaid
+flowchart LR
+  S[Audio settings voice] -->|name style| W[Server words the call / makes the clip]
+  S -->|speeds| H[useVoiceSpeeds]
+  H --> R[routeCue sets rate]
+  W --> C[cue over /audio]
+  C --> R
+  R --> Q[Announcer queue plays at rate]
+```

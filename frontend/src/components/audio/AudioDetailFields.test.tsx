@@ -36,6 +36,22 @@ describe('AudioDetailFields', () => {
     expect(onChange.mock.calls[0][0].tuning.finalSeconds).toBe(5);
   });
 
+  it('shows the voice grid only with its switch and saves a call speed and name style', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" />);
+    expect(screen.queryByLabelText('All announcements')).toBeNull();
+
+    rerender(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" voiceGrid />);
+    fireEvent.change(screen.getByLabelText('Speed: Car finish calls'), { target: { value: '1.5' } });
+    expect(onChange.mock.calls[0][0].tuning.voice.speeds).toEqual({ carFinish: 1.5 });
+
+    fireEvent.change(screen.getByLabelText('Names: Car finish calls'), { target: { value: 'NUMBER' } });
+    expect(onChange.mock.calls[1][0].tuning.voice.names).toEqual({ carFinish: 'NUMBER' });
+
+    fireEvent.change(screen.getByLabelText('All announcements'), { target: { value: '1.3' } });
+    expect(onChange.mock.calls[2][0].tuning.voice.masterSpeed).toBe(1.3);
+  });
+
   it('saves a reworded line when the box loses focus', () => {
     const onChange = vi.fn();
     render(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" />);
