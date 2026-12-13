@@ -19,8 +19,7 @@ function pathOf(directory: string, name: string): string {
 
 /**
  * The three commands to restore one backup with the installed app (docs/installing.md): stop the service, run the
- * restore on the backup's real path, start the service again. Shown on the Backups page (experimental switch
- * restoreGuide); the screen never runs them, since a restore replaces every result and needs the app stopped.
+ * restore on the backup's real path, start the service again. Shown on the Backups page; the screen never runs them, since a restore replaces every result and needs the app stopped.
  */
 export function restoreSteps(system: RestoreSystem, directory: string, name: string): RestoreSteps {
   const file = pathOf(directory, name);

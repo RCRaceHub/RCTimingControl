@@ -23,7 +23,6 @@ import {
   listVoices,
   type AudioSettingsDto,
 } from '@/lib/audioApi';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { AudioDetailFields } from '@/components/audio/AudioDetailFields';
 import { AudioTemplatesBar } from '@/components/audio/AudioTemplatesBar';
 import { HornSoundsCard } from './HornSoundsCard';
@@ -38,7 +37,6 @@ const AUDIO_TABS = ['announcements','wording','timings','outputs','sounds','abbr
 export default function AdminAudioSettingsPage() {
   const [tab, setTab] = useTabParam(AUDIO_TABS, 'announcements');
   const queryClient = useQueryClient();
-  const voiceGrid = useExperimentFlag('voiceGrid');
   const [localSettings, setLocalSettings] = useState<AudioSettingsDto | null>(null);
 
   const { data: settings, isLoading: settingsLoading, isError: settingsError, refetch: refetchSettings } = useQuery({
@@ -212,7 +210,6 @@ export default function AdminAudioSettingsPage() {
                     onChange={setLocalSettings}
                     idPrefix="admin"
                     section="wording"
-                    voiceGrid={voiceGrid}
                   />
                 </CardContent>
               </Card>

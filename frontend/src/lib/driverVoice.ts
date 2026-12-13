@@ -1,4 +1,4 @@
-// The driver voice experiment (#1007): what a driver's phone does with the cues the server sends. The server decides
+// Driver voice (#1007): what a driver's phone does with the cues the server sends. The server decides
 // what is worth saying and words it; this only drops the parts the driver switched off, joins the rest and keeps the
 // driver's choices on the phone.
 

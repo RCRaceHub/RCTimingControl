@@ -86,15 +86,13 @@ interface AudioDetailFieldsProps {
    * both one after the other (race control's panel). The admin page puts each group on its own tab.
    */
   section?: 'wording' | 'timings' | 'all';
-  /** Shows the voice grid (speed and name style per call) in place of the single first-names switch (experiment voiceGrid). */
-  voiceGrid?: boolean;
 }
 
 /**
  * The wording of each spoken line, the countdown call times and the other timings and tones (#299). Each box
  * saves when it loses focus; an empty wording box goes back to the standard wording.
  */
-export function AudioDetailFields({ settings, onChange, idPrefix, section = 'all', voiceGrid = false }: AudioDetailFieldsProps) {
+export function AudioDetailFields({ settings, onChange, idPrefix, section = 'all' }: AudioDetailFieldsProps) {
   const wording = { ...DEFAULT_WORDING, ...settings.wording };
   const tuning = tuningOf(settings);
   const intervals = settings.countdownIntervals ?? [600, 300, 120, 60, 30];
@@ -151,7 +149,7 @@ export function AudioDetailFields({ settings, onChange, idPrefix, section = 'all
             <p className="text-xs text-muted-foreground">Seconds, separated by commas (600 is 10 minutes).</p>
           </div>
 
-          {voiceGrid && <VoiceFields settings={settings} onChange={onChange} idPrefix={idPrefix} />}
+          <VoiceFields settings={settings} onChange={onChange} idPrefix={idPrefix} />
 
           <p className="text-xs font-semibold text-muted-foreground pt-2">Names</p>
           <div className="flex items-center gap-2">
@@ -160,7 +158,7 @@ export function AudioDetailFields({ settings, onChange, idPrefix, section = 'all
               checked={tuning.firstNamesOnly}
               onCheckedChange={(checked) => onChange({ ...settings, tuning: { ...tuning, firstNamesOnly: checked } })}
             />
-            <Label htmlFor={`${idPrefix}-first-names`}>{voiceGrid ? 'Say first names only at a stagger start (used when its name style below is not set)' : 'Say first names only when calling drivers to start'}</Label>
+            <Label htmlFor={`${idPrefix}-first-names`}>Say first names only at a stagger start (used when its name style below is not set)</Label>
           </div>
         </>
       )}
@@ -205,7 +203,7 @@ interface VoiceFieldsProps {
 }
 
 /**
- * The voice grid (experiment voiceGrid): a master speed, then a speed and a name style for each spoken call. "Normal"
+ * The voice grid: a master speed, then a speed and a name style for each spoken call. "Normal"
  * leaves a call as it was. Speeds are 1.0 to 2.0 in steps of 0.1 and multiply with the master.
  */
 function VoiceFields({ settings, onChange, idPrefix }: VoiceFieldsProps) {

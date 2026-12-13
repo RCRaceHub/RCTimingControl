@@ -1,9 +1,3 @@
-/** Whether the browser's own voice is still saying or holding lines, for a caller that would rather drop a call than queue it. */
-export function browserVoiceBusy(): boolean {
-  return typeof window !== 'undefined' && !!window.speechSynthesis
-    && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
-}
-
 /** Stops the browser's own voice and forgets every line it was holding. */
 export function cancelBrowserSpeech() {
   if (typeof window !== 'undefined') window.speechSynthesis?.cancel();

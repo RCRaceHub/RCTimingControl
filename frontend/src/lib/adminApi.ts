@@ -1709,7 +1709,7 @@ export const adminApi = {
       api.get<BackupsDto>('/api/v1/admin/backups').then(r => r.data),
     create: () =>
       api.post<BackupFileDto>('/api/v1/admin/backups').then(r => r.data),
-    /** One backup file, to keep a copy off the laptop (experimental switch backupDownload) */
+    /** One backup file, to keep a copy off the laptop */
     download: (name: string) =>
       api
         .get<Blob>(`/api/v1/admin/backups/${encodeURIComponent(name)}/download`, { responseType: 'blob' })

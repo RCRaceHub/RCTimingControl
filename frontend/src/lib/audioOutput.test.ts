@@ -13,7 +13,6 @@ const sounds = vi.hoisted(() => ({
 vi.mock('@/lib/sounds', () => sounds);
 vi.mock('@/lib/speech', () => ({
   speakWithBrowser: vi.fn(),
-  browserVoiceBusy: vi.fn(() => false),
   cancelBrowserSpeech: vi.fn(),
 }));
 vi.mock('@/lib/adminApi', () => ({ adminApi: { competitors: { previewSpeech: vi.fn() } } }));
@@ -32,7 +31,7 @@ class FakeChannel {
 vi.stubGlobal('BroadcastChannel', FakeChannel);
 
 import { adminApi } from '@/lib/adminApi';
-import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
+import { cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
 import { listenForCues, playCueHere, resetPresence, routeCue, setThisOutput, setVoiceSpeeds, silenceSpeech, speakPreview, speechPieces } from './audioOutput';
 import { resetDeviceCache, saveOutputDevice } from './audioDevice';
 import { LOCAL_OUTPUT_ID, resetRoutingCache, saveRouting } from './audioRouting';
@@ -60,6 +59,8 @@ describe('routeCue', () => {
     setThisOutput(LOCAL_OUTPUT_ID);
   });
 
+  afterEach(() => silenceSpeech(false));
+
   it('plays here and tells no one when the sound is not routed', () => {
     const ms = routeCue('startHorn', 0.8, { kind: 'horn', horn: 'start' });
     expect(sounds.playStartHorn).toHaveBeenCalledOnce();
@@ -84,19 +85,20 @@ describe('routeCue', () => {
     open('rostrum');
     posted.length = 0;
     routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race started.' });
-    expect(speakWithBrowser).toHaveBeenCalledWith('Race started.', 0.5, 1);
+    expect(speakWithBrowser).toHaveBeenCalledWith('Race started.', 0.5, 1, expect.any(Function));
     expect(posted).toHaveLength(1);
   });
 
-  it('speaks a call at its own speed times the master speed while the voice grid is on', () => {
+  it('speaks a call at its own speed times the master speed', async () => {
+    vi.mocked(speakWithBrowser).mockImplementation((_t, _v, _r, onEnd) => onEnd?.());
     setVoiceSpeeds({ master: 1.2, speeds: { raceCalls: 1.5 } });
     routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race started.' });
-    expect(speakWithBrowser).toHaveBeenLastCalledWith('Race started.', 0.5, 1.8);
+    expect(speakWithBrowser).toHaveBeenLastCalledWith('Race started.', 0.5, 1.8, expect.any(Function));
     routeCue('carFinish', 0.5, { kind: 'speech', text: 'Car 3.' });
-    expect(speakWithBrowser).toHaveBeenLastCalledWith('Car 3.', 0.5, 1.2);
+    await vi.waitFor(() => expect(speakWithBrowser).toHaveBeenLastCalledWith('Car 3.', 0.5, 1.2, expect.any(Function)));
     setVoiceSpeeds(null);
     routeCue('raceCalls', 0.5, { kind: 'speech', text: 'Race stopped.' });
-    expect(speakWithBrowser).toHaveBeenLastCalledWith('Race stopped.', 0.5, 1);
+    await vi.waitFor(() => expect(speakWithBrowser).toHaveBeenLastCalledWith('Race stopped.', 0.5, 1, expect.any(Function)));
   });
 
   it('plays nothing, and reports no horn, when the sound is ticked nowhere', () => {
@@ -195,49 +197,12 @@ describe('spoken line queue', () => {
     vi.useRealTimers();
   });
 
+  afterEach(() => silenceSpeech(false));
+
   it('says a line at the speed it was sent with on the browser voice', () => {
     setThisOutput(LOCAL_OUTPUT_ID);
     playCueHere({ kind: 'speech', text: 'Alex, 12.34', rate: 1.4 }, 1);
-    expect(speakWithBrowser).toHaveBeenCalledWith('Alex, 12.34', 1, 1.4);
-  });
-
-  it('drops an optional line when the browser voice is already busy, but not a required one', () => {
-    setThisOutput(LOCAL_OUTPUT_ID);
-    vi.mocked(browserVoiceBusy).mockReturnValue(true);
-    playCueHere({ kind: 'speech', text: 'Optional', staleMs: 8000 }, 1);
-    playCueHere({ kind: 'speech', text: 'Required' }, 1);
-    expect(speakWithBrowser).toHaveBeenCalledTimes(1);
-    expect(speakWithBrowser).toHaveBeenCalledWith('Required', 1, 1);
-    vi.mocked(browserVoiceBusy).mockReturnValue(false);
-  });
-
-  it('drops a line that waited past its limit behind slower ones, and says the one that did not', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(0);
-    saveOutputDevice('rostrum', { deviceId: 'card-1', label: 'Card' });
-    setThisOutput('rostrum');
-    let finishFirst: () => void = () => undefined;
-    const previewSpeech = vi.mocked(adminApi.competitors.previewSpeech);
-    previewSpeech.mockImplementationOnce(() => new Promise((resolve) => {
-      finishFirst = () => resolve(new Blob());
-    }));
-    previewSpeech.mockResolvedValue(new Blob());
-    URL.createObjectURL = vi.fn(() => 'blob:x');
-    URL.revokeObjectURL = vi.fn();
-    sounds.playElement.mockImplementation((audio: HTMLAudioElement) => {
-      queueMicrotask(() => audio.dispatchEvent(new Event('ended')));
-    });
-
-    playCueHere({ kind: 'speech', text: 'First' }, 1);
-    playCueHere({ kind: 'speech', text: 'Stale', staleMs: 8000 }, 1);
-    playCueHere({ kind: 'speech', text: 'Fresh', staleMs: 60000 }, 1);
-    vi.setSystemTime(20000);
-    await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('First'));
-    finishFirst();
-
-    await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('Fresh'));
-    expect(previewSpeech).toHaveBeenCalledWith('First');
-    expect(previewSpeech).not.toHaveBeenCalledWith('Stale');
+    expect(speakWithBrowser).toHaveBeenCalledWith('Alex, 12.34', 1, 1.4, expect.any(Function));
   });
 
   it('silence stops the browser voice, forgets queued lines and tells the other tabs', async () => {
@@ -284,7 +249,7 @@ describe('spoken line queue', () => {
   });
 });
 
-describe('announcer queue in use', () => {
+describe('announcer queue', () => {
   beforeEach(async () => {
     localStorage.clear();
     resetDeviceCache();
@@ -293,14 +258,10 @@ describe('announcer queue in use', () => {
     resetPresence();
     vi.clearAllMocks();
     setThisOutput(LOCAL_OUTPUT_ID);
-    const { setAnnouncerQueueEnabled } = await import('./audioOutput');
-    setAnnouncerQueueEnabled(true);
   });
 
   afterEach(async () => {
-    const { setAnnouncerQueueEnabled, silenceSpeech: silence } = await import('./audioOutput');
-    silence(false);
-    setAnnouncerQueueEnabled(false);
+    silenceSpeech(false);
   });
 
   it('routes a race call as high importance and a car finish as low, and says the first at once', async () => {

@@ -13,7 +13,6 @@ vi.mock('@/lib/audioOutput', () => ({
   setThisOutput: () => () => undefined,
 }));
 
-vi.mock('@/hooks/race-control/useAnnouncerQueueSwitch', () => ({ useAnnouncerQueueSwitch: vi.fn() }));
 
 function renderPage() {
   render(

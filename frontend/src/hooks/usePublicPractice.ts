@@ -6,15 +6,13 @@ import { publicQueryKeys } from './publicQueryKeys';
 const REFRESH_MS = 4000;
 
 /**
- * The open practice table for drivers' phones (experiment publicPractice), refreshed every few seconds. {@code enabled}
- * is false until the page knows the switch is on, so a club with it off is never asked.
+ * The open practice table for drivers' phones, refreshed every few seconds.
  */
-export function usePublicPractice(enabled: boolean) {
+export function usePublicPractice() {
   return useQuery({
     queryKey: publicQueryKeys.boards.practice(),
     queryFn: getPublicPractice,
     refetchInterval: REFRESH_MS,
-    enabled,
     retry: false,
   });
 }

@@ -21,7 +21,7 @@ const sounds = vi.hoisted(() => {
   };
 });
 vi.mock('@/lib/sounds', () => sounds);
-vi.mock('@/lib/speech', () => ({ speakWithBrowser: vi.fn() }));
+vi.mock('@/lib/speech', () => ({ speakWithBrowser: vi.fn(), cancelBrowserSpeech: vi.fn() }));
 const previewSpeech = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/adminApi', () => ({ adminApi: { competitors: { previewSpeech } } }));
 
@@ -39,7 +39,7 @@ class FakeChannel {
 vi.stubGlobal('BroadcastChannel', FakeChannel);
 
 import { speakWithBrowser } from '@/lib/speech';
-import { playCueHere, resetPresence, routeCue, setThisOutput } from './audioOutput';
+import { playCueHere, resetPresence, routeCue, setThisOutput, silenceSpeech } from './audioOutput';
 import { resetDeviceCache, saveOutputDevice } from './audioDevice';
 import { LOCAL_OUTPUT_ID, resetRoutingCache, saveRouting, type AudioRouting } from './audioRouting';
 
@@ -71,10 +71,12 @@ describe('audio routing scenarios from the user manual', () => {
     routeCue('tick', 1, { kind: 'horn', horn: 'tick' });
     routeCue('lapBeep', 1, { kind: 'lapBeep', pace: 'faster' });
     routeCue('raceCalls', 1, { kind: 'clip', url: '/clip.wav', text: 'Race started.' });
-    routeCue('raceCalls', 1, { kind: 'speech', text: 'Race started.' });
 
     expect(heard.map((h) => h.what)).toEqual(['startHorn', 'finishHorn', 'tick', 'lapBeep', 'clip']);
     for (const sound of heard) expect(sound).toMatchObject({ deviceId: 'card-one', pan: -1 });
+    // The clip never ends here, so clear it before the spoken line
+    silenceSpeech(false);
+    routeCue('raceCalls', 1, { kind: 'speech', text: 'Race started.' });
     // A spoken line is made by Piper, never the browser voice, so it can follow the card and side
     await vi.waitFor(() => expect(previewSpeech).toHaveBeenCalledWith('Race started.'));
   });

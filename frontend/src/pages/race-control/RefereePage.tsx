@@ -9,10 +9,7 @@ import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutation
 import { useJumpStarts } from '@/hooks/race-control/useJumpStarts';
 import { useRaceClock } from '@/hooks/race-control/useRaceClock';
 import { LiveTimingPanel } from './panels/LiveTimingPanel';
-import { IncidentDialog } from './dialogs/IncidentDialog';
 import { ReportDialog } from './dialogs/ReportDialog';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
-import { PenaltyDialog } from './dialogs/PenaltyDialog';
 import { RunOrderPanel } from './panels/RunOrderPanel';
 import { RaceHistoryPanel } from './panels/RaceHistoryPanel';
 import { RaceClockDisplay } from './panels/RaceClockDisplay';
@@ -26,7 +23,6 @@ import { JumpStartAlert } from './referee/JumpStartAlert';
 import { WrongHeatAlert } from './panels/WrongHeatAlert';
 import { useWrongHeat } from '@/hooks/race-control/useWrongHeat';
 import { getRaceEntries } from '@/lib/raceControlApi';
-import type { IncidentReportRequest, PenaltyRequest } from '@/lib/raceControlApi';
 import { getApiErrorMessage } from '@/lib/errors';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
@@ -45,24 +41,17 @@ export default function RefereePage() {
   const [pinnedRaceId, setPinnedRaceId] = useState<number | null>(null);
   // The race being followed; stays on the last one between races so the screen does not go blank
   const [followedRaceId, setFollowedRaceId] = useState<number | null>(null);
-  // Experiment: one Report dialog in place of the separate Incident and Penalty dialogs
-  const reportDialog = useExperimentFlag('reportDialog');
   const [reportOpen, setReportOpen] = useState(false);
+  // The driver the Report dialog opens on, when it was opened from a row or a jump start alert
   const [reportEntryId, setReportEntryId] = useState<number | undefined>(undefined);
-  const [incidentOpen, setIncidentOpen] = useState(false);
-  const [penaltyOpen, setPenaltyOpen] = useState(false);
-  // The driver the penalty form opens on, when it was opened from a jump start alert
-  const [penaltyEntryId, setPenaltyEntryId] = useState<number | undefined>(undefined);
-  // The driver the incident form opens on, when it was opened from a row
-  const [incidentEntryId, setIncidentEntryId] = useState<number | undefined>(undefined);
 
   // Follow the race in progress as the run order moves on (adjusting state while rendering rather than
   // in an effect). Before any race is live, open on the first race not yet finished. The followed race
-  // holds still while a dialog is open, so a half-written penalty or incident is never moved to another race.
+  // holds still while the Report dialog is open, so a half-written report is never moved to another race.
   const live = runOrder.find((r) => r.status === 'RUNNING' || r.status === 'STOPPED');
   const firstOpen = runOrder.find((r) => r.status !== 'FINISHED') ?? runOrder[0];
   const next = live ?? (followedRaceId === null ? firstOpen : undefined);
-  if (next && next.raceId !== followedRaceId && !incidentOpen && !penaltyOpen) {
+  if (next && next.raceId !== followedRaceId && !reportOpen) {
     setFollowedRaceId(next.raceId);
   }
   // A pin on a race that has left the run order (rounds regenerated) no longer holds
@@ -116,27 +105,6 @@ export default function RefereePage() {
     });
   }
 
-  function onIncident(req: IncidentReportRequest) {
-    mutations.incident.mutate(req, {
-      onSuccess: () => { toast.success('Incident report raised'); setIncidentOpen(false); },
-      onError: (e) => toast.error(getApiErrorMessage(e, 'The incident report could not be raised. Try again.')),
-    });
-  }
-
-  function onPenalty(req: PenaltyRequest) {
-    mutations.penalty.mutate(req, {
-      onSuccess: () => {
-        toast.success(
-          selectedRace?.status === 'FINISHED'
-            ? 'Penalty applied; the result will be recalculated'
-            : 'Penalty applied',
-        );
-        setPenaltyOpen(false);
-      },
-      onError: (e) => toast.error(getApiErrorMessage(e, 'The penalty could not be applied. Try again.')),
-    });
-  }
-
   return (
     <div className="flex h-full">
       <aside className="w-56 shrink-0 border-r overflow-y-auto">
@@ -177,35 +145,14 @@ export default function RefereePage() {
             </Button>
           )}
           <div className="ml-auto flex gap-2">
-            {reportDialog ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { setReportEntryId(undefined); setReportOpen(true); }}
-                disabled={!selectedRaceId}
-              >
-                Report a driver
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { setIncidentEntryId(undefined); setIncidentOpen(true); }}
-                  disabled={!selectedRaceId}
-                >
-                  Raise Incident
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { setPenaltyEntryId(undefined); setPenaltyOpen(true); }}
-                  disabled={!selectedRaceId}
-                >
-                  Apply Penalty
-                </Button>
-              </>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setReportEntryId(undefined); setReportOpen(true); }}
+              disabled={!selectedRaceId}
+            >
+              Report a driver
+            </Button>
           </div>
         </div>
 
@@ -216,8 +163,8 @@ export default function RefereePage() {
             <JumpStartAlert
               jumpStarts={jumpStarts}
               onPenalty={(entryId) => {
-                if (reportDialog) { setReportEntryId(entryId); setReportOpen(true); return; }
-                setPenaltyEntryId(entryId); setPenaltyOpen(true);
+                setReportEntryId(entryId);
+                setReportOpen(true);
               }}
               onDismiss={onDismissJumpStart}
             />
@@ -233,7 +180,7 @@ export default function RefereePage() {
               status={selectedRace?.status ?? 'PENDING'}
               highlightEntryIds={highlightEntryIds}
               jumpStartEntryIds={jumpStartEntryIds}
-              rowActions={(row) => reportDialog ? (
+              rowActions={(row) => (
                 <div className="flex justify-end gap-1">
                   <Button
                     variant="outline"
@@ -244,25 +191,6 @@ export default function RefereePage() {
                     Report
                   </Button>
                 </div>
-              ) : (
-                <div className="flex justify-end gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Raise an incident for ${row.driverName}`}
-                    onClick={() => { setIncidentEntryId(row.entryId); setIncidentOpen(true); }}
-                  >
-                    Incident
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Apply a penalty to ${row.driverName}`}
-                    onClick={() => { setPenaltyEntryId(row.entryId); setPenaltyOpen(true); }}
-                  >
-                    Penalty
-                  </Button>
-                </div>
               )}
             />
             <RaceHistoryPanel raceId={selectedRaceId} status={selectedRace?.status ?? 'PENDING'} />
@@ -270,7 +198,7 @@ export default function RefereePage() {
         )}
       </main>
 
-      {reportDialog && selectedRaceId != null && (
+      {selectedRaceId != null && (
         <ReportDialog
           open={reportOpen}
           onOpenChange={setReportOpen}
@@ -281,23 +209,6 @@ export default function RefereePage() {
           raceFinished={selectedRace?.status === 'FINISHED'}
         />
       )}
-      <IncidentDialog
-        open={incidentOpen}
-        onOpenChange={setIncidentOpen}
-        onSubmit={onIncident}
-        isPending={mutations.incident.isPending}
-        drivers={drivers}
-        defaultEntryId={incidentEntryId}
-      />
-      <PenaltyDialog
-        open={penaltyOpen}
-        onOpenChange={setPenaltyOpen}
-        onSubmit={onPenalty}
-        isPending={mutations.penalty.isPending}
-        drivers={drivers}
-        defaultEntryId={penaltyEntryId}
-        defaultReason={penaltyEntryId && jumpStartEntryIds.has(penaltyEntryId) ? 'Jump start' : undefined}
-      />
     </div>
   );
 }

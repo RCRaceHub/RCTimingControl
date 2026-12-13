@@ -52,7 +52,7 @@ export function useCreateWalkInEntry(eventId: number, classId: number) {
 }
 
 /**
- * Changes an entry's primary transponder from the Entries tab (experimental switch entryInlineTransponder): the same
+ * Changes an entry's primary transponder from the Entries tab: the same
  * audit-logged swap as race control, refused by the server during the driver's race. Refreshes this class's entries
  * and the race control lists that show the number.
  */

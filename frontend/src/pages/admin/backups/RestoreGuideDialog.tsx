@@ -1,4 +1,4 @@
-// Guided steps for restoring one backup (experimental switch restoreGuide): the exact commands for the chosen
+// Guided steps for restoring one backup: the exact commands for the chosen
 // backup, to copy one at a time. The page never runs them: a restore replaces everything and needs the app stopped.
 import { useState } from 'react';
 import { Copy } from 'lucide-react';

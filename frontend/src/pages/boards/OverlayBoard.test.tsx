@@ -296,8 +296,8 @@ describe('OverlayBoard', () => {
     vi.mocked(getForcedClose).mockResolvedValue({ closesInMs: 42_000 });
     renderOverlay();
 
-    const left = await screen.findByLabelText('Time left to finish');
-    await waitFor(() => expect(left).toHaveTextContent('0:42'));
+    expect(await screen.findByText('Time up · finish within')).toBeInTheDocument();
+    const left = await screen.findByText('0:42');
     expect(left).toHaveClass('text-destructive');
   });
 
@@ -307,8 +307,7 @@ describe('OverlayBoard', () => {
     vi.mocked(getForcedClose).mockResolvedValue({ closesInMs: 42_000 });
     renderOverlay('/boards/overlay?overrun=ff8800');
 
-    const left = await screen.findByLabelText('Time left to finish');
-    expect(left).toHaveStyle({ color: '#ff8800' });
+    expect(await screen.findByText('0:42')).toHaveStyle({ color: '#ff8800' });
   });
 
   it('keeps the clock neutral past the race time when the race is not running', async () => {
@@ -326,7 +325,7 @@ describe('OverlayBoard', () => {
     vi.mocked(getForcedClose).mockResolvedValue({ closesInMs: 42_000 });
     renderOverlay('/boards/overlay?overrun=red');
 
-    expect(await screen.findByLabelText('Time left to finish')).toHaveClass('text-destructive');
+    expect(await screen.findByText('0:42')).toHaveClass('text-destructive');
   });
 
   it('counts up for a race with no set length', async () => {

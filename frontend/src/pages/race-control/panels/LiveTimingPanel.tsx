@@ -1,4 +1,3 @@
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { MarshalLapStepper } from './MarshalLapStepper';
 import { RowIconsProvider } from '@/components/RowIconsContext';
 import { OperatorTimingControls } from '@/components/OperatorTimingControls';
@@ -79,8 +78,8 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
   const operatorIcons = useOperatorRowIcons(settings.hiddenRowIcons);
   // DNS is for a car that never ran: the button shows only while it has no lap
   const canMarkDns = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
-  // Experiment: marshal lap +/- beside the laps of a car while the race is live
-  const marshalLaps = useExperimentFlag('marshalLaps') && canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
+  // Marshal lap +/- beside the laps of a car while the race is live
+  const marshalLaps = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
   const canMark = elim.shikabane && (status === 'RUNNING' || status === 'STOPPED');
 
   return (

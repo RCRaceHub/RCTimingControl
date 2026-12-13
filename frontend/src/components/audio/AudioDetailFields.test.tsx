@@ -30,18 +30,15 @@ describe('AudioDetailFields', () => {
     const onChange = vi.fn();
     render(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" />);
 
-    fireEvent.click(screen.getByLabelText('Say first names only when calling drivers to start'));
+    fireEvent.click(screen.getByLabelText('Say first names only at a stagger start (used when its name style below is not set)'));
 
     expect(onChange.mock.calls[0][0].tuning.firstNamesOnly).toBe(true);
     expect(onChange.mock.calls[0][0].tuning.finalSeconds).toBe(5);
   });
 
-  it('shows the voice grid only with its switch and saves a call speed and name style', () => {
+  it('saves a call speed and name style from the voice grid', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" />);
-    expect(screen.queryByLabelText('All announcements')).toBeNull();
-
-    rerender(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" voiceGrid />);
+    render(<AudioDetailFields settings={settings} onChange={onChange} idPrefix="t" />);
     fireEvent.change(screen.getByLabelText('Speed: Car finish calls'), { target: { value: '1.5' } });
     expect(onChange.mock.calls[0][0].tuning.voice.speeds).toEqual({ carFinish: 1.5 });
 

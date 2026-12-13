@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The race director's off switch for the driver voice experiment on one race (#1007), under
+ * The race director's off switch for driver voice on one race (#1007), under
  * {@code /api/v1/race-control/race/{raceId}/driver-voice}. ADMIN or RACE_DIRECTOR. The state is kept in memory, so a
  * restart turns voice back on.
  */

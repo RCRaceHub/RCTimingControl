@@ -82,11 +82,9 @@ RCTC runs fully without RaceHub, so none of this needs a connection to it.
 - Watch the DECODER badge. If the link drops it goes amber, then green by itself. Note the time of any drop.
 - Things worth trying along the way: the warm-up column on the grid, a marshal lap, a transponder swap, an unknown transponder, a restart of RCTC between races.
 
-### Experimental features worth a look
+### Worth a look
 
-These sit under **Admin → Experimental** and are off until you switch them on (see the [user manual](user-manual.md#experimental-features)):
-
-- **Announcer queue:** spoken calls never talk over each other, race calls always win, and stale practice calls are dropped.
+- **Announcer queue:** spoken calls never talk over each other, race calls always win, and stale practice calls are dropped (see the [user manual](user-manual.md#8-run-the-races)).
 - **Practice times on drivers' phones:** drivers open `/practice` and see the live practice table.
 
 ## After the day

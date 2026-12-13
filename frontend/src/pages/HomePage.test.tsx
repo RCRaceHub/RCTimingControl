@@ -6,10 +6,8 @@ import HomePage from './HomePage';
 
 const auth = vi.hoisted(() => ({ value: { user: null as unknown, isLoading: false } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth.value }));
-vi.mock('@/lib/raceControlApi', () => ({ getPublicExperiments: vi.fn() }));
 vi.mock('@/lib/boardsApi', () => ({ getNowNext: vi.fn() }));
 
-import { getPublicExperiments } from '@/lib/raceControlApi';
 import { getNowNext } from '@/lib/boardsApi';
 
 function renderHome() {
@@ -34,22 +32,7 @@ describe('HomePage', () => {
     });
   });
 
-  it('goes to sign in while the switch is off', async () => {
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: [] });
-    renderHome();
-
-    expect(await screen.findByText('login page')).toBeInTheDocument();
-  });
-
-  it('goes to sign in when the switch cannot be read', async () => {
-    vi.mocked(getPublicExperiments).mockRejectedValue(new Error('down'));
-    renderHome();
-
-    expect(await screen.findByText('login page')).toBeInTheDocument();
-  });
-
-  it('offers spectator and staff buttons while the switch is on', async () => {
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
+  it('offers spectator and staff buttons', async () => {
     renderHome();
 
     expect(await screen.findByTestId('home-spectator')).toHaveAttribute('href', '/events');
@@ -57,23 +40,13 @@ describe('HomePage', () => {
     expect(screen.queryByTestId('home-live')).not.toBeInTheDocument();
   });
 
-  it('offers the driver voice page only while that experiment is on', async () => {
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser', 'driverVoice'] });
+  it('offers the driver voice page', async () => {
     renderHome();
 
     expect(await screen.findByTestId('home-driver-voice')).toHaveAttribute('href', '/listen');
   });
 
-  it('leaves out the driver voice button while that experiment is off', async () => {
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
-    renderHome();
-
-    await screen.findByTestId('home-spectator');
-    expect(screen.queryByTestId('home-driver-voice')).not.toBeInTheDocument();
-  });
-
   it('links to the live race while one is running', async () => {
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
     vi.mocked(getNowNext).mockResolvedValue({
       eventId: 1, eventName: 'Meeting', nextRace: null, lastCompletedRace: null,
       currentRace: { raceId: 4, label: 'Heat 2' } as never,
@@ -86,7 +59,6 @@ describe('HomePage', () => {
 
   it('sends a signed-in official to where they land today', async () => {
     auth.value = { user: { id: '1' }, isLoading: false };
-    vi.mocked(getPublicExperiments).mockResolvedValue({ on: ['landingChooser'] });
     renderHome();
 
     expect(await screen.findByText('login page')).toBeInTheDocument();

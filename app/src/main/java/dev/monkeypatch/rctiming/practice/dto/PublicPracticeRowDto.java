@@ -1,7 +1,7 @@
 package dev.monkeypatch.rctiming.practice.dto;
 
 /**
- * One named driver in the public practice table (the {@code publicPractice} experiment). Unlike the officials' row it
+ * One named driver in the public practice table. Unlike the officials' row it
  * has no transponder number and no user id. Times are milliseconds; a time is null until the driver has one.
  */
 public record PublicPracticeRowDto(

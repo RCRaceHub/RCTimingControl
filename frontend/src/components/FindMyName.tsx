@@ -1,4 +1,4 @@
-// "Find my name" for spectators (experimental switch findMyName): one box, remembered on this phone only, that
+// "Find my name" for spectators: one box, remembered on this phone only, that
 // highlights the person's rows in every results list.
 import { X } from 'lucide-react';
 
@@ -6,8 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useMyName } from '@/hooks/useMyName';
 
 export function FindMyName() {
-  const { enabled, name, setName } = useMyName();
-  if (!enabled) return null;
+  const { name, setName } = useMyName();
   return (
     <div className="mb-4 flex items-center gap-2 print:hidden">
       <Input

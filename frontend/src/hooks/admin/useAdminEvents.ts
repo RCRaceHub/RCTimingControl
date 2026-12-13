@@ -50,7 +50,7 @@ export function useTransitionEvent(id: number) {
 }
 
 /**
- * Creates a meeting as a copy of a previous one (experimental switch copyMeeting): the new event, then the previous
+ * Creates a meeting as a copy of a previous one: the new event, then the previous
  * meeting's classes and its day plan with every class's race format, moved to the new date. Entries and results are
  * not copied. Each step is its own request: a class that cannot be added is counted in {@code skippedClasses} and
  * the rest carry on, and a plan that cannot be saved is reported in {@code planSaved}. A class whose format came from

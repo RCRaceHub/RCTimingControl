@@ -11,7 +11,6 @@ import { PracticeEventSelect } from './panels/PracticeEventSelect';
 import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
-import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -74,7 +73,6 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
-  useAnnouncerQueueSwitch();
   const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
 
   const eventMutation = useSetPracticeEvent(id);

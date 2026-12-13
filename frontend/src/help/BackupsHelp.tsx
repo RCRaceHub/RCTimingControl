@@ -14,7 +14,8 @@ export function BackupsHelp() {
         <li><span className="font-semibold">Back up now:</span> Click &quot;Back up now&quot; before a big change, such as a new import or at the end of a meeting. The new copy appears at the top of the list.</li>
         <li><span className="font-semibold">Why each copy was taken:</span> Each row says whether it was taken by hand, nightly, or when an event was completed (shown as race day closed), and how big it is.</li>
         <li><span className="font-semibold">Backup folder:</span> The page shows where the copies are kept. Copy that folder to a USB stick now and then so a lost or broken laptop doesn&apos;t take the club&apos;s results with it.</li>
-        <li><span className="font-semibold">Restoring:</span> This is done on the timing laptop with the service stopped, not from this page. The command for each system is in the installation guide, under &quot;Restoring a backup&quot;.</li>
+        <li><span className="font-semibold">Download:</span> Each row has a Download button to take a copy off the laptop in one click. The copy is the whole database, including officials&apos; sign-in details and the RaceHub key, so keep it safe. Who downloaded it is recorded in the audit log.</li>
+        <li><span className="font-semibold">Restoring:</span> Restore… on a row shows the exact stop, restore and start commands for that backup on your system, to copy one at a time. Nothing runs from this page: a restore is done on the timing laptop with the service stopped. The commands are also in the installation guide, under &quot;Restoring a backup&quot;.</li>
       </ul>
 
       <div className="mt-4 rounded-md bg-muted p-3 text-sm">

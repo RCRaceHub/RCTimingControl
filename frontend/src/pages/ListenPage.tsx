@@ -1,4 +1,4 @@
-// The driver's earpiece page (experimental switch driverVoice, #1007): pick your name once for the meeting, tap
+// The driver's earpiece page (driver voice, #1007): pick your name once for the meeting, tap
 // Start, and the phone speaks short calls for every heat and final you are in. Anonymous like the boards; the pick and
 // the settings stay on this phone.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +13,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   speak, speechSupported, useDriverCues, useDriverVoiceDrivers, useTodaysMeeting, useWakeLock,
 } from '@/hooks/useDriverVoice';
-import { usePublicExperimentFlag, usePublicExperiments } from '@/hooks/usePublicExperimentFlag';
 import {
   DEFAULT_SETTINGS, composeCue, loadDriver, loadSettings, saveDriver, saveSettings,
   type DriverVoiceSettings, type VoiceDetail,
@@ -40,8 +39,6 @@ const DETAILS: { value: VoiceDetail; label: string }[] = [
 ];
 
 export default function ListenPage() {
-  const experiments = usePublicExperiments();
-  const enabled = usePublicExperimentFlag('driverVoice');
   const nowNext = useTodaysMeeting();
   const eventId = nowNext.data?.eventId ?? null;
   const drivers = useDriverVoiceDrivers(eventId);
@@ -91,19 +88,8 @@ export default function ListenPage() {
     setListening(false);
   };
 
-  if (experiments.isPending || nowNext.isPending) {
+  if (nowNext.isPending) {
     return <p className="p-6 text-muted-foreground">Loading…</p>;
-  }
-  if (experiments.isError) {
-    return <QueryError variant="page" message="Could not check whether driver voice is on." onRetry={experiments.refetch} />;
-  }
-  if (!enabled) {
-    return (
-      <div className="mx-auto max-w-md p-6">
-        <h1 className="text-xl font-semibold">Driver voice</h1>
-        <p className="mt-2 text-muted-foreground">Driver voice is not switched on at this club.</p>
-      </div>
-    );
   }
   if (nowNext.isError && !nowNext.data) {
     return <QueryError variant="page" message="Could not load the meeting." onRetry={nowNext.refetch} />;
@@ -121,7 +107,7 @@ export default function ListenPage() {
     <div className="mx-auto max-w-md space-y-4 p-4">
       <header className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Driver voice <span className="text-sm font-normal text-muted-foreground">(experimental)</span></h1>
+          <h1 className="text-xl font-semibold">Driver voice</h1>
           <p className="text-sm text-muted-foreground">{nowNext.data?.eventName ?? 'Today\'s meeting'}</p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Settings" onClick={() => setShowSettings(s => !s)}>

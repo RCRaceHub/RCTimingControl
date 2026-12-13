@@ -6,7 +6,6 @@ import { useHelpContent } from '@/context/HelpContext';
 import { RaceControlHelp } from '@/help/RaceControlHelp';
 import { useRunOrder } from '@/hooks/race-control/useRunOrder';
 import { useVoiceSpeeds } from '@/hooks/race-control/useVoiceSpeeds';
-import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutations';
 import { useStomp } from '@/hooks/race-control/useStomp';
 import { useLiveTiming } from '@/hooks/race-control/useLiveTiming';
@@ -107,18 +106,7 @@ function commandFailed(command: string) {
 
 function CockpitView() {
   const { confirm, dialog: confirmDialog } = useConfirm();
-  // Experiments, each with its own switch: next-heat button, key shortcuts, finish without a question, wrong-heat clean-up
-  const nextHeatButton = useExperimentFlag('nextHeatButton');
-  const raceKeys = useExperimentFlag('raceKeys');
   const autoRunAsk = useExperimentFlag('autoRunAsk');
-  const quickFinish = useExperimentFlag('quickFinish');
-  const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
-  const reportDialog = useExperimentFlag('reportDialog');
-  const underResults = useExperimentFlag('wrongHeatUnderResults');
-  // Under the results wins over the pinned-at-the-top switch when both are on
-  const pinnedWrongHeat = useExperimentFlag('pinnedWrongHeat') && !underResults;
-  const walkInDrawer = useExperimentFlag('walkInDrawer');
-  const swapPopover = useExperimentFlag('swapPopover');
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [reportEntryId, setReportEntryId] = useState<number | null>(null);
@@ -249,7 +237,6 @@ function CockpitView() {
   // Audio announcements (AUDIO-02, AUDIO-03, AUDIO-04, AUDIO-05, AUDIO-06, AUDIO-11)
   // Auto run's lead-in cue arrives through the announcements, but the count itself is below
   const leadInRef = useRef<(seconds: number) => void>(() => undefined);
-  useAnnouncerQueueSwitch();
   useVoiceSpeeds(audioSettings);
   const { playBeep, setClipMap, recentCalls } = useAnnouncements({
     raceId: selectedRaceId,
@@ -413,9 +400,9 @@ function CockpitView() {
   }
 
   async function onFinish() {
-    // Experiment: when every car has taken the flag the race is already ending itself, so there is nothing to ask
-    const allHaveFlag = quickFinish && liveRows.length > 0 && liveRows.every((r) => r.finished === true);
-    const behind = quickFinish ? liveRows.filter((r) => r.finished !== true).length : 0;
+    // When every car has taken the flag the race is already ending itself, so there is nothing to ask
+    const allHaveFlag = liveRows.length > 0 && liveRows.every((r) => r.finished === true);
+    const behind = liveRows.filter((r) => r.finished !== true).length;
     if (!allHaveFlag) {
       const confirmed = await confirm({
         title: 'Finish this race?',
@@ -459,7 +446,7 @@ function CockpitView() {
   const lastSpaceAt = useRef(0);
   const keyActionRef = useRef<(key: string) => boolean>(() => false);
   const keyAction = (key: string) => {
-    if (!raceKeys || !canControlRace || !selectedRace) return false;
+    if (!canControlRace || !selectedRace) return false;
     const status = selectedRace.status;
     // Another race is on the grid or track: Space and N never act on a waiting race meanwhile
     const otherActive = runOrder.some((r) => r.raceId !== selectedRace.raceId && ['GRID', 'RUNNING', 'STOPPED'].includes(r.status));
@@ -473,7 +460,7 @@ function CockpitView() {
       else if (status === 'GRID' && startCountdown.remaining == null && !finalBlocked && !mutations.start.isPending) startCountdown.begin();
       else if (status === 'RUNNING' && !mutations.finish.isPending) void onFinish();
       else if (status === 'STOPPED' && !mutations.start.isPending) onStart();
-      else if (status === 'FINISHED' && nextItem && nextHeatButton && !nextBlocked) openNextAndCallGrid();
+      else if (status === 'FINISHED' && nextItem && !nextBlocked) openNextAndCallGrid();
       else return false;
       return true;
     }
@@ -493,7 +480,6 @@ function CockpitView() {
   };
   useEffect(() => { keyActionRef.current = keyAction; });
   useEffect(() => {
-    if (!raceKeys) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -503,7 +489,7 @@ function CockpitView() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [raceKeys]);
+  }, []);
 
   async function onAbandon() {
     const confirmed = await confirm({
@@ -543,15 +529,14 @@ function CockpitView() {
     });
   }
 
-  /** The wrong-heat alert; above, directly under or further below the live table, by the pinnedWrongHeat and
-   *  wrongHeatUnderResults switches. */
+  /** The wrong-heat alert, listed straight under the live results while a race is running or stopped. */
   const wrongHeatAlert = (
     <WrongHeatAlert
       flags={wrongHeat}
       onApprove={(n) => decideWrongHeat('approve', n)}
       onDisapprove={(n) => decideWrongHeat('disapprove', n)}
       busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-      onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
+      onDisapproveAll={disapproveAllWrongHeat}
     />
   );
   /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
@@ -744,13 +729,12 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
-            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
-                rowActions={reportDialog && canControlRace ? (row) => (
+                rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
                     size="sm"
@@ -762,10 +746,9 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
-            {underResults && wrongHeatAlert}
+            {wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>
@@ -812,13 +795,12 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
-            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
-                rowActions={reportDialog && canControlRace ? (row) => (
+                rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
                     size="sm"
@@ -830,17 +812,16 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
-            {underResults && wrongHeatAlert}
+            {wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
           </div>
         );
 
       case 'FINISHED':
         return (
           <div className="flex flex-col gap-4">
-            {nextHeatButton && canControlRace && (
+            {canControlRace && (
               <NextHeatBanner
                 next={nextItem ?? null}
                 blocked={nextBlocked}
@@ -926,14 +907,14 @@ function CockpitView() {
           </div>
         )}
 
-        {((canControlRace && walkInDrawer) || (isOfficial && swapPopover)) && (
+        {(canControlRace || isOfficial) && (
           <div className="flex gap-2 px-3 pb-3">
-            {canControlRace && walkInDrawer && (
+            {canControlRace && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setWalkInOpen(true)}>
                 Add walk-in
               </Button>
             )}
-            {isOfficial && swapPopover && (
+            {isOfficial && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setSwapOpen(true)}>
                 Swap transponder
               </Button>
@@ -1014,7 +995,7 @@ function CockpitView() {
         onOpenChange={setLinkDialogOpen}
         onLinked={handleLinked}
       />
-      {reportDialog && canControlRace && selectedRace && (
+      {canControlRace && selectedRace && (
         <ReportDialog
           key={selectedRace.raceId}
           open={reportEntryId !== null}
@@ -1025,10 +1006,10 @@ function CockpitView() {
           defaultEntryId={reportEntryId ?? undefined}
         />
       )}
-      {walkInDrawer && canControlRace && (
+      {canControlRace && (
         <WalkInDrawer eventId={eventId} open={walkInOpen} onOpenChange={setWalkInOpen} />
       )}
-      {swapPopover && isOfficial && (
+      {isOfficial && (
         <SwapTransponderDialog eventId={eventId} open={swapOpen} onOpenChange={setSwapOpen} />
       )}
       {confirmDialog}

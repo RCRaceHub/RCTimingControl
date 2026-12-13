@@ -1,4 +1,4 @@
-// Edits an entry's primary transponder in its table row (experimental switch entryInlineTransponder), the same
+// Edits an entry's primary transponder in its table row, the same
 // audit-logged swap the Transponders page makes, so no trip to race control is needed before the event is running.
 import { useState } from 'react';
 import { toast } from 'sonner';

@@ -1,4 +1,4 @@
-// The Results tab of an event that has started (experimental switch dayWrapUp): the end of the day as one checklist
+// The Results tab of an event that has started: the end of the day as one checklist
 // instead of a toast. It reaches the print centre and the other end-of-day jobs even after the event is completed,
 // when race control no longer lists it.
 import { Link } from 'react-router-dom';

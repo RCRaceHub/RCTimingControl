@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { useAdminBackups, useBackupNow, useDownloadBackup, useRetentionPolicy } from '@/hooks/admin/useAdminBackups';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { RestoreGuideDialog } from './RestoreGuideDialog';
 import { useHelpContent } from '@/context/HelpContext';
 import { BackupsHelp } from '@/help/BackupsHelp';
@@ -36,8 +35,6 @@ export default function BackupsPage() {
   const backupNow = useBackupNow();
   const retention = useRetentionPolicy();
   const downloadBackup = useDownloadBackup();
-  const canDownload = useExperimentFlag('backupDownload');
-  const restoreGuide = useExperimentFlag('restoreGuide');
   const [restoreTarget, setRestoreTarget] = useState<BackupFileDto | null>(null);
 
   // Read once when the page opens: the prompt does not need to expire while the page is up
@@ -127,18 +124,14 @@ export default function BackupsPage() {
               <span className="text-xs text-muted-foreground text-right shrink-0">
                 {[REASONS[b.reason] ?? b.reason, formatSize(b.sizeBytes)].join(' · ')}
               </span>
-              {restoreGuide && (
-                <Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => setRestoreTarget(b)}>
-                  Restore…
-                </Button>
-              )}
-              {canDownload && (
-                <Button size="sm" variant="outline" aria-label={`Download ${b.name}`} disabled={downloadBackup.isPending}
-                  onClick={() => downloadBackup.mutate(b.name, { onError: err => toast.error(getApiErrorMessage(err, 'Could not download the backup.')) })}>
-                  <Download className="h-4 w-4 mr-1" aria-hidden="true" />
-                  Download
-                </Button>
-              )}
+              <Button size="sm" variant="outline" aria-label={`Restore ${b.name}`} onClick={() => setRestoreTarget(b)}>
+                Restore…
+              </Button>
+              <Button size="sm" variant="outline" aria-label={`Download ${b.name}`} disabled={downloadBackup.isPending}
+                onClick={() => downloadBackup.mutate(b.name, { onError: err => toast.error(getApiErrorMessage(err, 'Could not download the backup.')) })}>
+                <Download className="h-4 w-4 mr-1" aria-hidden="true" />
+                Download
+              </Button>
             </li>
           ))}
         </ul>

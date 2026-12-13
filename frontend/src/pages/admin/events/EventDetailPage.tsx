@@ -37,7 +37,6 @@ import { useTracksList } from '@/hooks/admin/useAdminTracks';
 import { useEntryFeed } from '@/hooks/admin/useEntryFeed';
 import { EntryFeedNote } from '@/components/EntryFeedNote';
 import type { EventStatus } from '@/lib/adminApi';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useRoles } from '@/hooks/useRoles';
 import { useHelpContent } from '@/context/HelpContext';
 import { EventManagementHelp } from '@/help/EventManagementHelp';
@@ -129,9 +128,6 @@ export default function EventDetailPage() {
   const transitionMutation = useTransitionEvent(id);
   const { data: tracks = [] } = useTracksList();
   const { isAdmin, canRunEvent } = useRoles();
-  const startMeetingButton = useExperimentFlag('startMeetingButton');
-  const meetingChecklist = useExperimentFlag('meetingChecklist');
-  const dayWrapUp = useExperimentFlag('dayWrapUp');
   const [tab, setTab] = useState(startTab);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
@@ -182,7 +178,7 @@ export default function EventDetailPage() {
     }
   }
 
-  /** Experimental one-click start: publishes, opens, closes entries and starts, stopping at the first refusal. */
+  /** One-click start: publishes, opens, closes entries and starts, stopping at the first refusal. */
   async function startMeetingNow(path: EventStatus[]) {
     if (startingRef.current) return;
     startingRef.current = true;
@@ -240,13 +236,12 @@ export default function EventDetailPage() {
   }
 
   const validNextStatuses = offeredTransitions(data);
-  const quickStartPath = startMeetingButton && canRunEvent ? startMeetingPath(data) : [];
+  const quickStartPath = canRunEvent ? startMeetingPath(data) : [];
   const confirmCopy = transitionTarget ? confirmCopyFor(transitionTarget) : null;
   const canEditDetails = data.status === 'DRAFT';
   // The track can still be picked once the meeting has started: only a completed event is closed to it
   const canEditTrack = data.status !== 'COMPLETED';
   const hasResults = data.status === 'IN_PROGRESS' || data.status === 'COMPLETED';
-  const showResultsTab = dayWrapUp && hasResults;
   const trackName = tracks.find(t => t.id === data.trackId)?.name ?? null;
 
   return (
@@ -311,17 +306,17 @@ export default function EventDetailPage() {
         </div>
       </div>
 
-      <Tabs value={tab === 'results' && !showResultsTab ? 'overview' : tab} onValueChange={setTab}>
+      <Tabs value={tab === 'results' && !hasResults ? 'overview' : tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="classes">Classes ({data.classes.length})</TabsTrigger>
           <TabsTrigger value="entries">Entries</TabsTrigger>
           <TabsTrigger value="sponsors">Sponsors</TabsTrigger>
-          {showResultsTab && <TabsTrigger value="results">Results</TabsTrigger>}
+          {hasResults && <TabsTrigger value="results">Results</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
-          {meetingChecklist && data.status !== 'COMPLETED' && (
+          {data.status !== 'COMPLETED' && (
             <MeetingChecklist event={data} onOpenTab={setTab} />
           )}
           <form onSubmit={handleSubmit(onEditSubmit)} className="space-y-4 max-w-md">
