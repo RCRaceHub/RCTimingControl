@@ -3,7 +3,9 @@ package dev.monkeypatch.rctiming.livefeed;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.TestAuth;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.track.TrackRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -65,6 +67,8 @@ class LiveFeedIT extends AbstractIntegrationTest {
     @Autowired RaceRepository raceRepository;
     @Autowired RoundRepository roundRepository;
     @Autowired EventClassRepository eventClassRepository;
+    @Autowired EventRepository eventRepository;
+    @Autowired TrackRepository trackRepository;
     @Autowired RaceFormatService raceFormatService;
 
     private final HttpClient client = HttpClient.newHttpClient();
@@ -109,7 +113,7 @@ class LiveFeedIT extends AbstractIntegrationTest {
         passing(state, ada, "1" + run, start + 40_000_000L);
 
         raceClocks = new RaceClockService(raceRepository, roundRepository, eventClassRepository, raceFormatService,
-                clock);
+                eventRepository, trackRepository, clock);
         relay = new LiveFeedTestRelay(0, RELAY_KEY);
         int port = relay.start();
         publisher = publisher(new LiveFeedProperties(URI.create("ws://127.0.0.1:" + port + "/publish"), RELAY_KEY));

@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
+import type { JumpStartRule, RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
 import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
@@ -44,23 +44,23 @@ export function hasClassSettings(type: RaceFormatConfig['type']): boolean {
  */
 const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[]>> = {
   TIMED: {
-    qualifying: ['durationMinutes', 'staggerIntervalSeconds', 'startType', 'qualifyingType'],
+    qualifying: ['durationMinutes', 'staggerIntervalSeconds', 'jumpStartRule', 'startType', 'qualifyingType'],
     finals: ['durationMinutes', 'finalsStartType'],
   },
   BUMP_UP: {
-    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'bestHeatsCount', 'staggerIntervalSeconds',
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'bestHeatsCount', 'staggerIntervalSeconds', 'jumpStartRule',
       'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
       'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies', 'finalsStartType'],
   },
   POINTS_FINALS: {
-    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'jumpStartRule', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
       'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
       'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
   },
   SHIKABANE: {
-    qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'startType', 'falseStartPenaltyPoints',
+    qualifying: ['heatLaps', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'staggerIntervalSeconds', 'jumpStartRule', 'startType', 'falseStartPenaltyPoints',
       'zombieBonusPoints'],
     finals: ['finalsGapSeconds', 'finalsStartType', 'mains', 'mainGridSize', 'promotionSpots', 'zombieRound'],
   },
@@ -155,6 +155,51 @@ function StartTypeField({
           {START_TYPES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
         </SelectContent>
       </Select>
+    </div>
+  );
+}
+
+/** Whether any of the format's starts is a stagger, so the jump start rule matters. */
+function staggers(config: RaceFormatConfig): boolean {
+  switch (config.type) {
+    case 'TIMED': return config.startType === 'STAGGER' || config.finalsStartType === 'STAGGER';
+    case 'SHIKABANE': return config.startType === 'STAGGER' || config.finalsStartType === 'STAGGER';
+    default: return config.qualifyingStartType === 'STAGGER' || config.finalsStartType === 'STAGGER';
+  }
+}
+
+const JUMP_START_RULES: { value: JumpStartRule; label: string; help: string }[] = [
+  {
+    value: 'LOSE_EARLY_LAP',
+    label: "Lose the early lap; the car's own time starts at its next crossing",
+    help: "The early crossing is flagged but not counted. The car's own time runs from its next crossing, so its window ends later than the others'.",
+  },
+  {
+    value: 'KEEP_SLOT_WINDOW',
+    label: 'Keep the slot window',
+    help: "The early crossing is not counted, but the car's window ends at its slot plus the race length, like a car that started on time. The heat ends with the others.",
+  },
+  {
+    value: 'COUNT_AND_PENALISE',
+    label: 'Count it and penalise',
+    help: "The early crossing counts as the car's start and the window follows the slot. The referee applies a time or lap penalty from the flag.",
+  },
+];
+
+/** The jump start rule of a stagger start (#1038): what happens to a car that crosses the line before its turn. */
+function JumpStartRuleField({ value, onChange }: { value: JumpStartRule | undefined; onChange: (v: JumpStartRule) => void }) {
+  const rule = value ?? 'LOSE_EARLY_LAP';
+  const selected = JUMP_START_RULES.find(r => r.value === rule);
+  return (
+    <div className="col-span-2 space-y-1">
+      <Label className="text-xs">If a car jump-starts (stagger start)</Label>
+      <Select value={rule} onValueChange={v => onChange(v as JumpStartRule)}>
+        <SelectTrigger className="h-8" aria-label="If a car jump-starts"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {JUMP_START_RULES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">{selected?.help}</p>
     </div>
   );
 }
@@ -398,6 +443,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
         <div className="grid grid-cols-2 gap-3 animate-in fade-in duration-200">
           {show('durationMinutes') && <NumField label="Duration (min)" value={value.durationMinutes} onChange={v => patch('durationMinutes', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
           {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
@@ -418,6 +464,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('gridSize') && <NumField label="Grid Size" value={value.gridSize} onChange={v => patch('gridSize', v)} />}
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
           {show('finalsRounds') && <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds ?? 1} onChange={v => {
             // Rounds counted can never exceed the rounds run, which the server refuses
             // 0 is allowed while typing (the server reads it as once)
@@ -453,6 +500,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('heatDurationMinutes') && <NumField label="Heat Duration (min)" value={value.heatDurationMinutes} onChange={v => patch('heatDurationMinutes', v)} />}
           {show('maxCarsPerHeat') && <NumField label="Max cars per heat" value={value.maxCarsPerHeat ?? 6} onChange={v => patch('maxCarsPerHeat', Math.min(64, v))} />}
           {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
+          {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
           {rotateField}
           {firstsField}
           {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
@@ -486,6 +534,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('qualifyingGapSeconds') && <MinutesField label="Gap between qualifying races (min)" seconds={value.qualifyingGapSeconds ?? 120} onChange={v => patch('qualifyingGapSeconds', v)} />}
           {show('finalsGapSeconds') && <MinutesField label="Gap between finals (min)" seconds={value.finalsGapSeconds ?? 120} onChange={v => patch('finalsGapSeconds', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
+          {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
           {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Mains Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
           {show('falseStartPenaltyPoints') && <NumField label="False Start Penalty (points)" value={value.falseStartPenaltyPoints} onChange={v => patch('falseStartPenaltyPoints', v)} />}

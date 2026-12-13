@@ -19,6 +19,7 @@ import dev.monkeypatch.rctiming.timing.LapTimingService;
 import dev.monkeypatch.rctiming.timing.LiveRaceState;
 import dev.monkeypatch.rctiming.timing.UnknownTransponderLinkAudit;
 import dev.monkeypatch.rctiming.timing.UnknownTransponderLinkAuditRepository;
+import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -134,6 +135,134 @@ public class TransponderLinkService {
 
         AfterCommit.run(() -> lapTimingService.linkTransponder(raceId, transponderNumber, entryId));
         return lapsCredited;
+    }
+
+    /**
+     * Moves a number linked in this race to another entry, taking its laps with it, or, with a null {@code entryId},
+     * unlinks it so the number is unknown again (#1034). The first driver loses the laps this number gave them and the
+     * second gets them; positions and the position chart are recalculated. Where the number was saved on the first
+     * driver's entry it is taken off a secondary, third or fourth slot (a primary number stays, and is corrected on
+     * the Transponders page after the race), and it is saved on the new entry as {@link #link} does. Refused when
+     * {@link LiveRaceState#relinkRefusal} says the laps can't be separated. The audit row is written first and the live
+     * timing changes only once it commits, as for {@link #link}.
+     *
+     * @return how many laps moved
+     * @throws StateConflictException   if the race is not running or stopped, the number is not linked in this race,
+     *                                  or its laps can't be separated
+     * @throws IllegalArgumentException if the new entry is not in the race
+     */
+    public int relink(long raceId, String transponderNumber, Long entryId, long userId) {
+        Race race = raceRepository.getOrThrow(raceId);
+        if (race.getStatus() != RaceStatus.RUNNING && race.getStatus() != RaceStatus.STOPPED) {
+            throw new StateConflictException("Transponders can only be changed while the race is running or stopped");
+        }
+        if (entryId != null && raceEntryRepository.findByRaceIdOrderByGridPosition(raceId).stream()
+                .noneMatch(raceEntry -> raceEntry.getEntryId() == entryId.longValue())) {
+            throw new IllegalArgumentException("That entry is not in this race");
+        }
+        LiveRaceState state = lapTimingService.stateFor(raceId);
+        String refusal = state.relinkRefusal(transponderNumber, entryId);
+        if (refusal != null) {
+            throw new StateConflictException(refusal);
+        }
+        long from = state.getRuntimeLink(transponderNumber);
+        int lapsMoved = Math.max(0, lapTimingService.countPassingsForTransponder(raceId, transponderNumber) - 1);
+        Long eventId = labels.eventOf(raceId);
+
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("transponderNumber", transponderNumber);
+        before.put("entryId", from);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("transponderNumber", transponderNumber);
+        after.put("entryId", entryId);
+        after.put("lapsMoved", lapsMoved);
+        audit.entry(Actor.official(userId), "TRANSPONDER_LINK_CHANGED")
+                .entity("race", raceId).race(raceId).event(eventId)
+                .summary((entryId == null ? "Unlinked transponder " + transponderNumber + " from "
+                        + labels.driver(from) : "Moved transponder " + transponderNumber + " from "
+                        + labels.driver(from) + " to " + labels.driver(entryId)) + " in " + labels.race(raceId)
+                        + ", moving " + lapsMoved + " laps")
+                .before(before).after(after).record();
+
+        removeFromEntry(eventId, transponderNumber, from, userId);
+        if (entryId != null) {
+            saveOnEntry(raceId, eventId, transponderNumber, entryId, userId);
+        }
+        AfterCommit.run(() -> lapTimingService.relinkTransponder(raceId, transponderNumber, entryId));
+        return lapsMoved;
+    }
+
+    /**
+     * Swaps the laps of two drivers whose cars carried each other's transponders (#1034): each gets the laps the other
+     * number made, and later crossings follow. The numbers saved on their entries are not changed (a swap there needs
+     * the Transponders page after the race). The audit row is written first and the live timing changes only once it
+     * commits.
+     *
+     * @throws StateConflictException   if the race is not running or stopped, or the laps can't be separated
+     * @throws IllegalArgumentException if either entry is not in the race
+     */
+    public void swapDrivers(long raceId, long entryA, long entryB, long userId) {
+        Race race = raceRepository.getOrThrow(raceId);
+        if (race.getStatus() != RaceStatus.RUNNING && race.getStatus() != RaceStatus.STOPPED) {
+            throw new StateConflictException("Transponders can only be changed while the race is running or stopped");
+        }
+        List<RaceEntry> inRace = raceEntryRepository.findByRaceIdOrderByGridPosition(raceId);
+        for (long entryId : new long[] {entryA, entryB}) {
+            if (inRace.stream().noneMatch(raceEntry -> raceEntry.getEntryId() == entryId)) {
+                throw new IllegalArgumentException("That entry is not in this race");
+            }
+        }
+        LiveRaceState state = lapTimingService.stateFor(raceId);
+        String refusal = state.swapRefusal(entryA, entryB);
+        if (refusal != null) {
+            throw new StateConflictException(refusal);
+        }
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("transponderNumberA", state.numberOf(entryA));
+        before.put("transponderNumberB", state.numberOf(entryB));
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("entryIdA", entryA);
+        after.put("entryIdB", entryB);
+        audit.entry(Actor.official(userId), "TRANSPONDERS_SWAPPED")
+                .entity("race", raceId).race(raceId).event(labels.eventOf(raceId))
+                .summary("Swapped the laps of " + labels.driver(entryA) + " and " + labels.driver(entryB) + " in "
+                        + labels.race(raceId) + ": their cars carried each other's transponders")
+                .before(before).after(after).record();
+        AfterCommit.run(() -> lapTimingService.swapTransponders(raceId, entryA, entryB));
+    }
+
+    /** The numbers linked in this race so far, for the list that offers Change, Unlink and Swap (#1034). */
+    @Transactional(readOnly = true)
+    public List<LinkedTransponderDto> linkedTransponders(long raceId) {
+        raceRepository.getOrThrow(raceId);
+        return lapTimingService.stateFor(raceId).linkedTransponders();
+    }
+
+    /** The secondary, third or fourth slot that holds the number, or null (a primary number is never removed). */
+    private static TransponderSlot nonPrimarySlotOf(Entry entry, String number) {
+        if (number.equals(entry.getSecondaryTransponderNumber())) {
+            return TransponderSlot.SECONDARY;
+        }
+        if (number.equals(entry.getThirdTransponderNumber())) {
+            return TransponderSlot.THIRD;
+        }
+        return number.equals(entry.getFourthTransponderNumber()) ? TransponderSlot.FOURTH : null;
+    }
+
+    /** Takes the number off the entry's secondary, third or fourth slot, if it is there. A primary number stays. */
+    private void removeFromEntry(Long eventId, String transponderNumber, long entryId, long userId) {
+        Entry entry = entryRepository.findById(entryId).orElse(null);
+        if (eventId == null || entry == null) {
+            return;
+        }
+        TransponderSlot slot = nonPrimarySlotOf(entry, transponderNumber);
+        if (slot != null) {
+            SwapResult result = swapService.saveLinkedNumber(eventId, entryId, slot, "", userId);
+            if (!(result instanceof SwapResult.Success)) {
+                log.info("Transponder {} not taken off entry {}: {}", transponderNumber, entryId,
+                        result.getClass().getSimpleName());
+            }
+        }
     }
 
     /**

@@ -149,6 +149,8 @@ export type LiveTimingDerivedDto = {
   close: boolean;
   /** The gap to the car ahead where the car could count as close (same lap, not the leader), else null; a board compares it with its own close gap. */
   closeGapMs: number | null;
+  /** In a stagger start, when this car's own window ends on the race clock, in milliseconds; null otherwise (#1038). */
+  windowEndsMs?: number | null;
 };
 
 export type RaceStateChangeDto = {
@@ -307,6 +309,9 @@ export type LapReviewLapDto = {
   suggestedFirstPartMs: number | null;
   medianMs: number | null;
   canSplit: boolean;
+  /** Much shorter than the car's usual lap and, with the next lap, one normal lap: probably counted twice (#1037). */
+  shortLap: boolean;
+  combinedMs: number | null;
 };
 
 export type LapReviewCarDto = {
@@ -325,6 +330,7 @@ export type LapReviewDto = {
   raceLabel: string;
   roundLocked: boolean;
   candidateCount: number;
+  shortLapCount: number;
   cars: LapReviewCarDto[];
 };
 
@@ -489,6 +495,38 @@ export async function linkUnknownTransponder(
     { transponderNumber, entryId },
   );
   return data;
+}
+
+/** A number linked to an entry in this race, for the Linked this race list (#1034). */
+export type LinkedTransponderDto = {
+  transponderNumber: string;
+  entryId: number;
+  driverName: string | null;
+  carNumber: string | null;
+  laps: number;
+};
+
+export async function getLinkedTransponders(raceId: number): Promise<LinkedTransponderDto[]> {
+  const { data } = await api.get<LinkedTransponderDto[]>(`/api/v1/race-control/race/${raceId}/transponders/linked`);
+  return data;
+}
+
+/** Moves a linked number to another entry with its laps, or unlinks it when `entryId` is null. */
+export async function relinkTransponder(
+  raceId: number,
+  transponderNumber: string,
+  entryId: number | null,
+): Promise<{ lapsMoved: number }> {
+  const { data } = await api.post<{ lapsMoved: number }>(
+    `/api/v1/race-control/race/${raceId}/transponders/relink`,
+    { transponderNumber, entryId },
+  );
+  return data;
+}
+
+/** Swaps the laps of two drivers whose cars carried each other's transponders. */
+export async function swapTransponderDrivers(raceId: number, entryIdA: number, entryIdB: number): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/transponders/swap`, { entryIdA, entryIdB });
 }
 
 // ── Public (no-auth) API functions ───────────────────────────────────────────

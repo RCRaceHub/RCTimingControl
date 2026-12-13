@@ -41,6 +41,10 @@ const trackSchema = z.object({
   trackLength: z
     .union([z.literal(''), z.null(), z.coerce.number().positive('Track length must be more than 0')])
     .transform((v) => (v === '' || v === null ? null : v)),
+  // Blank means 0: the timing loop is at the start line (#1038)
+  startLineToLoopSeconds: z
+    .union([z.literal(''), z.null(), z.coerce.number().min(0, 'Must be 0 or more').max(60, 'Must be 60 seconds or less')])
+    .transform((v) => (v === '' || v === null ? 0 : v)),
   minLapSeconds: optionalSeconds('The shortest lap must be more than 0'),
   maxLastLapSeconds: optionalSeconds('The longest wait must be more than 0'),
 }).refine((v) => v.maxLastLapSeconds === null || v.minLapSeconds !== null, {
@@ -80,6 +84,7 @@ function TrackFormDialog({
       name: initialValue?.name ?? '',
       venueNotes: initialValue?.venueNotes ?? '',
       trackLength: initialValue?.trackLength ?? null,
+      startLineToLoopSeconds: initialValue?.startLineToLoopSeconds ?? 0,
       minLapSeconds: limits ? limits.minLapMs / 1000 : null,
       maxLastLapSeconds: limits?.maxLastLapMs ? limits.maxLastLapMs / 1000 : null,
     },
@@ -104,6 +109,15 @@ function TrackFormDialog({
             <Label htmlFor="track-length">Track Length (m)</Label>
             <Input id="track-length" type="number" step="0.01" {...register('trackLength')} />
             {errors.trackLength && <p className="text-xs text-destructive">{errors.trackLength.message}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="start-line-to-loop">Start line to loop (seconds)</Label>
+            <Input id="start-line-to-loop" type="number" step="any" min="0" {...register('startLineToLoopSeconds')} placeholder="0" />
+            <p className="text-xs text-muted-foreground">
+              How long a car takes from its start line to the timing loop. In a stagger start a crossing is a jump start
+              only if it is earlier than the car&apos;s slot plus this time, minus the grace. Leave at 0 if the loop is at the line.
+            </p>
+            {errors.startLineToLoopSeconds && <p className="text-xs text-destructive">{errors.startLineToLoopSeconds.message}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="min-lap-seconds">Shortest lap (seconds)</Label>
@@ -156,6 +170,7 @@ export default function TracksPage() {
         name: values.name,
         venueNotes: values.venueNotes || null,
         trackLength: values.trackLength,
+        startLineToLoopSeconds: values.startLineToLoopSeconds,
         defaultLimits: limitsOf(values),
       });
       toast.success('Track created');
@@ -174,6 +189,7 @@ export default function TracksPage() {
           name: values.name,
           venueNotes: values.venueNotes || null,
           trackLength: values.trackLength,
+          startLineToLoopSeconds: values.startLineToLoopSeconds,
         },
         defaultLimits: limitsOf(values),
         existingLimitsId: defaultLimitsOf(editTarget)?.id,

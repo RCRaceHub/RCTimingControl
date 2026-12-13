@@ -27,10 +27,17 @@ const row = (entryId: number, position: number, driverName: string) => ({
 });
 
 let sectors: SectorBoard = NO_SECTORS;
+let windowEnds: Record<number, number | null> = {};
 
 vi.mock('@/hooks/race-control/useLiveTiming', () => ({
   useLiveTiming: () => ({
-    rows: [row(1, 1, 'Ann Racer'), row(2, 2, 'Bob Racer')],
+    rows: [row(1, 1, 'Ann Racer'), row(2, 2, 'Bob Racer')].map(r => ({
+      ...r,
+      derived: windowEnds[r.entryId] === undefined ? null : {
+        pace: null, lapState: null, lapElapsedMs: null, signalLost: false, predictedLaps: null, placesGained: null,
+        close: false, closeGapMs: null, windowEndsMs: windowEnds[r.entryId],
+      },
+    })),
     wsStatus: 'connected',
     snapshotFailed: false,
   }),
@@ -78,5 +85,22 @@ describe('LiveTimingPanel sector columns', () => {
     const bobRow = screen.getByText('Bob Racer').closest('tr')!;
     expect(bobRow.querySelectorAll('td')).toHaveLength(screen.getByText('Ann Racer').closest('tr')!.querySelectorAll('td').length);
     expect(bobRow.textContent).toContain('—');
+  });
+});
+
+describe('LiveTimingPanel stagger windows', () => {
+  it('shows when each car\'s own window ends in a stagger start and nothing otherwise', () => {
+    windowEnds = { 1: 300_000, 2: 319_000 };
+    renderPanel();
+
+    expect(screen.getByText('window ends 5:00')).toBeInTheDocument();
+    expect(screen.getByText('window ends 5:19')).toBeInTheDocument();
+  });
+
+  it('shows no window label when the race is not staggered', () => {
+    windowEnds = {};
+    renderPanel();
+
+    expect(screen.queryByText(/window ends/)).not.toBeInTheDocument();
   });
 });

@@ -60,7 +60,7 @@ public class TrackController {
     @ResponseStatus(HttpStatus.CREATED)
     public TrackDto createTrack(@RequestBody @Valid CreateTrackRequest request) {
         return TrackDto.from(trackService.create(CurrentOfficial.actor(),
-                request.name(), request.venueNotes(), request.trackLength()));
+                request.name(), request.venueNotes(), request.trackLength(), request.startLineToLoopSeconds()));
     }
 
     /** Changes a track's name, notes and length. {@code PUT /{id}}; ADMIN. Audited. */
@@ -69,7 +69,7 @@ public class TrackController {
     @AdminOnly
     public TrackDto updateTrack(@PathVariable Long id, @RequestBody @Valid CreateTrackRequest request) {
         return TrackDto.from(trackService.update(CurrentOfficial.actor(), id,
-                request.name(), request.venueNotes(), request.trackLength()));
+                request.name(), request.venueNotes(), request.trackLength(), request.startLineToLoopSeconds()));
     }
 
     /**

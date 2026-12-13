@@ -72,4 +72,48 @@ class LapSplitSuggesterTest {
 
         assertThat(LapSplitSuggester.suggest(input)).containsOnlyKeys(4L);
     }
+
+    /** Kevin's heat (#1037): laps of about 13 s with lap 3 split into 8.8 s and 4.4 s by a hand tap and the decoder. */
+    private static List<TimedLap> kevinsLaps() {
+        List<TimedLap> laps = new ArrayList<>();
+        long[] times = {13_000, 13_100, 8_766, 4_413, 13_200, 12_900, 13_000};
+        for (int i = 0; i < times.length; i++) {
+            laps.add(new TimedLap(i + 1, times[i]));
+        }
+        return laps;
+    }
+
+    @Test
+    void flagsAShortLapThatWithTheNextMakesOneNormalLap() {
+        Map<Long, Map<Integer, LapSplitSuggester.ShortLap>> result =
+                LapSplitSuggester.suggestShort(Map.of(6L, kevinsLaps()));
+
+        assertThat(result.get(6L)).containsOnlyKeys(3);
+        assertThat(result.get(6L).get(3).combinedMs()).isEqualTo(13_179);
+        assertThat(result.get(6L).get(3).medianMs()).isEqualTo(13_000);
+    }
+
+    @Test
+    void doesNotFlagAShortLapWhenOtherCarsWereQuickOnItToo() {
+        Map<Long, List<TimedLap>> input = Map.of(6L, kevinsLaps(), 1L, kevinsLaps(), 2L, kevinsLaps());
+
+        assertThat(LapSplitSuggester.suggestShort(input)).isEmpty();
+    }
+
+    @Test
+    void doesNotFlagAShortLapFollowedByALongOneOrACarWithTooFewLaps() {
+        List<TimedLap> shortThenLong = List.of(new TimedLap(1, 13_000), new TimedLap(2, 13_000), new TimedLap(3, 5_000),
+                new TimedLap(4, 20_000), new TimedLap(5, 13_000));
+        assertThat(LapSplitSuggester.suggestShort(Map.of(6L, shortThenLong))).isEmpty();
+        assertThat(LapSplitSuggester.suggestShort(Map.of(6L, kevinsLaps().subList(2, 4)))).isEmpty();
+    }
+
+    @Test
+    void doesNotFlagAShortLapWhoseNextLapIsNotTheFollowingLapNumber() {
+        List<TimedLap> gap = List.of(new TimedLap(1, 13_000), new TimedLap(2, 13_000), new TimedLap(3, 8_766),
+                new TimedLap(5, 4_413), new TimedLap(6, 13_000));
+
+        // Lap 3 is not paired with lap 5, which is not the next lap
+        assertThat(LapSplitSuggester.suggestShort(Map.of(6L, gap)).getOrDefault(6L, Map.of())).doesNotContainKey(3);
+    }
 }

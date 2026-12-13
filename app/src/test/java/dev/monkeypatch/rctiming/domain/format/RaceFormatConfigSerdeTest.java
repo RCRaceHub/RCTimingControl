@@ -37,6 +37,24 @@ class RaceFormatConfigSerdeTest {
     }
 
     @Test
+    void jumpStartRule_roundTripsOnEveryFormatKindAndDefaultsWhenAbsent() throws JacksonException {
+        RaceFormatConfig timed = new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3, null,
+                JumpStartRule.COUNT_AND_PENALISE);
+        RaceFormatConfig bump = new BumpUpConfig(3, 5, 0, 10, 2, StartType.STAGGER, StartType.GRID, QualifyingType.FTQ,
+                2, 5, 1, 0, new Pacing(6, null, null, false, false, false, JumpStartRule.KEEP_SLOT_WINDOW));
+
+        assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(timed), RaceFormatConfig.class).jumpStartRule())
+                .isEqualTo(JumpStartRule.COUNT_AND_PENALISE);
+        assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(bump), RaceFormatConfig.class).jumpStartRule())
+                .isEqualTo(JumpStartRule.KEEP_SLOT_WINDOW);
+
+        String saved = "{\"type\":\"TIMED\",\"durationMinutes\":5,\"startType\":\"STAGGER\","
+                + "\"qualifyingType\":\"FTQ\",\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":3}";
+        assertThat(jsonMapper.readValue(saved, RaceFormatConfig.class).jumpStartRule())
+                .isEqualTo(JumpStartRule.LOSE_EARLY_LAP);
+    }
+
+    @Test
     void shikabaneConfig_roundTrips_throughJson() throws JacksonException {
         ShikabaneConfig original = new ShikabaneConfig(5, StartType.GRID, 3, 3, 1, 0, 0, 0, 0, false);
 

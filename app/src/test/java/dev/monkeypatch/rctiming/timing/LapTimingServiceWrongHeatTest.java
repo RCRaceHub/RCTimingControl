@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -61,7 +62,7 @@ class LapTimingServiceWrongHeatTest {
         assertThat(service.wrongHeatsOf(7L).get(0).passings()).isEqualTo(2);
         assertThat(service.wrongHeatsOf(7L).get(0).status()).isEqualTo(WrongHeatDto.Status.OPEN);
         verify(hub).broadcastWrongHeat(eq(7L), any());
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), anyString());
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), anyString(), anyInt(), anyLong());
         verify(finder).find(7L, "2002");
     }
 
@@ -71,7 +72,7 @@ class LapTimingServiceWrongHeatTest {
 
         service.onLapPassing(new LapPassingEvent(7L, "3003", 1_000_000L));
 
-        verify(hub).broadcastUnknownTransponder(7L, "3003");
+        verify(hub).broadcastUnknownTransponder(eq(7L), eq("3003"), anyInt(), anyLong());
         verify(hub, never()).broadcastWrongHeat(anyLong(), any());
         assertThat(service.wrongHeatsOf(7L)).isEmpty();
     }
@@ -82,7 +83,7 @@ class LapTimingServiceWrongHeatTest {
 
         service.onLapPassing(new LapPassingEvent(7L, "2002", 1_000_000L));
 
-        verify(hub).broadcastUnknownTransponder(7L, "2002");
+        verify(hub).broadcastUnknownTransponder(eq(7L), eq("2002"), anyInt(), anyLong());
     }
 
     @Test

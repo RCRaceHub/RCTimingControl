@@ -327,6 +327,18 @@ public class RaceFormatService {
     }
 
     /**
+     * The class's rule for a car that crosses the line before its turn in a stagger start (#1038), from its format.
+     * {@link JumpStartRule#LOSE_EARLY_LAP} when the class has no format.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS)
+    public JumpStartRule jumpStartRule(EventClass eventClass) {
+        if (eventClass == null || eventClass.getConfigSnapshot() == null) {
+            return JumpStartRule.LOSE_EARLY_LAP;
+        }
+        return JumpStartRule.orDefault(getEffectiveConfig(eventClass).jumpStartRule());
+    }
+
+    /**
      * Creates a new EventClass with a deep copy of the template's config as the
      * configSnapshot. The template reference is stored for audit purposes (FORMAT-06).
      * Template edits do not affect the snapshot after assignment.

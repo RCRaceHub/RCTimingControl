@@ -23,7 +23,7 @@ import { DidNotStartButton } from './DidNotStartButton';
 import { useDidNotStart } from '@/hooks/race-control/useDidNotStart';
 import { useRoles } from '@/hooks/useRoles';
 import { cn } from '@/lib/utils';
-import { fmtMs, gapLabel } from '@/lib/format';
+import { fmtClock, fmtMs, gapLabel } from '@/lib/format';
 import { FinishedFlag } from '@/components/FinishedFlag';
 import { LapProgressBar } from '@/components/LapProgressBar';
 import { PaceIcon } from '@/components/PaceIcon';
@@ -184,6 +184,11 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                       <Badge variant="outline" className="ml-2 shrink-0 text-[10px] px-1 py-0 border-destructive text-destructive">
                         JUMP START
                       </Badge>
+                    )}
+                    {row.derived?.windowEndsMs != null && !row.finished && (
+                      <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                        window ends {fmtClock(row.derived.windowEndsMs)}
+                      </span>
                     )}
                     {lappedEntryIds.has(row.entryId) && (
                       <Badge variant="outline" className="ml-2 shrink-0 text-[10px] px-1 py-0 border-chart-3 text-chart-3">

@@ -64,6 +64,7 @@ import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useRoles } from '@/hooks/useRoles';
+import { LinkedTransponderPanel } from './panels/LinkedTransponderPanel';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
 /** Statuses of a race that has results worth reading. */
@@ -196,9 +197,14 @@ function CockpitView() {
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkTransponderNumber, setLinkTransponderNumber] = useState<string>('');
   // Unknown transponders seen in the selected race
-  const [unknown, setUnknown] = useState<{ raceId: number | null; numbers: string[] }>({
+  const [unknown, setUnknown] = useState<{
+    raceId: number | null;
+    numbers: string[];
+    seen: Record<string, UnknownSighting>;
+  }>({
     raceId: null,
     numbers: [],
+    seen: {},
   });
 
   // Auto-select first non-FINISHED race on load (adjusting state while rendering rather than in an effect)
@@ -287,19 +293,33 @@ function CockpitView() {
     selectedRace?.status === 'RUNNING'
       ? `/topic/race/${selectedRace.raceId}/unknown-transponder`
       : null;
-  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string }>(unknownTopic);
+  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string; passings?: number; seenAtMs?: number }>(
+    unknownTopic,
+  );
 
   // Clear unknown transponders when the race changes, then add each new one reported. Both adjust state while
   // rendering rather than in an effect.
   if (unknown.raceId !== selectedRaceId) {
-    setUnknown({ raceId: selectedRaceId, numbers: [] });
+    setUnknown({ raceId: selectedRaceId, numbers: [], seen: {} });
   }
   const [seenUnknownEvent, setSeenUnknownEvent] = useState(unknownTransponderEvent);
   if (unknownTransponderEvent !== seenUnknownEvent) {
     setSeenUnknownEvent(unknownTransponderEvent);
     const number = unknownTransponderEvent?.transponderNumber;
     if (number) {
-      setUnknown((prev) => (prev.numbers.includes(number) ? prev : { ...prev, numbers: [...prev.numbers, number] }));
+      // Every crossing of an unknown number arrives (#1035): the box flashes; boxes keep their order so a Link button never moves under the cursor
+      setUnknown((prev) => ({
+        ...prev,
+        numbers: prev.numbers.includes(number) ? prev.numbers : [...prev.numbers, number],
+        seen: {
+          ...prev.seen,
+          [number]: {
+            passings: unknownTransponderEvent.passings ?? (prev.seen[number]?.passings ?? 0) + 1,
+            seenAtMs: unknownTransponderEvent.seenAtMs ?? 0,
+            flash: (prev.seen[number]?.flash ?? 0) + 1,
+          },
+        },
+      }));
     }
   }
   const unknownTransponders = unknown.raceId === selectedRaceId ? unknown.numbers : [];
@@ -751,6 +771,7 @@ function CockpitView() {
             {wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
+            {canControlRace && <LinkedTransponderPanel raceId={selectedRace.raceId} />}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>
@@ -758,9 +779,22 @@ function CockpitView() {
                   {unknownTransponders.map((t) => (
                     <div
                       key={t}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-destructive/10 border border-destructive/20"
+                      className="relative flex items-center gap-2 px-3 py-1.5 pointer-coarse:py-3 rounded-md bg-destructive/10 border border-destructive/20"
                     >
+                      {unknown.seen[t] && (
+                        <span
+                          key={unknown.seen[t].flash}
+                          aria-hidden="true"
+                          className="unknown-flash pointer-events-none absolute inset-0 rounded-md bg-destructive/50 ring-2 ring-destructive"
+                        />
+                      )}
                       <span className="font-mono text-sm">{t}</span>
+                      {unknown.seen[t] && (
+                        <span className="text-xs text-muted-foreground">
+                          seen {unknown.seen[t].passings} {unknown.seen[t].passings === 1 ? 'time' : 'times'}
+                          {unknown.seen[t].seenAtMs > 0 && `, last ${new Date(unknown.seen[t].seenAtMs).toLocaleTimeString()}`}
+                        </span>
+                      )}
                       <UnknownTransponderHintText raceId={selectedRace.raceId} transponderNumber={t} />
                       <Button
                         variant="ghost"
@@ -996,6 +1030,7 @@ function CockpitView() {
         open={linkDialogOpen}
         onOpenChange={setLinkDialogOpen}
         onLinked={handleLinked}
+        crossedEntryIds={liveRows.filter((row) => row.lastPassingTimeMs).map((row) => row.entryId)}
       />
       {canControlRace && selectedRace && (
         <ReportDialog
@@ -1028,6 +1063,13 @@ function CockpitView() {
       )}
     </div>
   );
+}
+
+/** What race control has seen of an unknown transponder number: crossings, when last, and a counter that restarts its flash. */
+interface UnknownSighting {
+  passings: number;
+  seenAtMs: number;
+  flash: number;
 }
 
 /**

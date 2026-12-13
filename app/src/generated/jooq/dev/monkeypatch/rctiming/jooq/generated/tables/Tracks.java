@@ -90,6 +90,11 @@ public class Tracks extends TableImpl<TracksRecord> {
      */
     public final TableField<TracksRecord, Instant> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("CAST(unixepoch('subsec') * 1000000 AS INTEGER)"), SQLDataType.BIGINT)), this, "", new InstantMicrosConverter());
 
+    /**
+     * The column <code>tracks.start_line_to_loop_seconds</code>.
+     */
+    public final TableField<TracksRecord, Double> START_LINE_TO_LOOP_SECONDS = createField(DSL.name("start_line_to_loop_seconds"), SQLDataType.DOUBLE.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.DOUBLE)), this, "");
+
     private Tracks(Name alias, Table<TracksRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

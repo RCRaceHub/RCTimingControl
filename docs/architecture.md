@@ -103,7 +103,7 @@ The AMB/MyLaps decoder client runs on a dedicated background thread (Netty 4.1, 
 | `/topic/race/{raceId}/battles` | Cars running close together, and whether each gap is closing or growing (#505) |
 | `/topic/race/{raceId}/state` | Race lifecycle changes |
 | `/topic/race/{raceId}/marshal` | Marshal lap adjustments |
-| `/topic/race/{raceId}/unknown-transponder` | A transponder that matched no entry, for the referee |
+| `/topic/race/{raceId}/unknown-transponder` | Every crossing of a transponder that matched no entry, with its running count (`passings`) and server time (`seenAtMs`); the first raises the referee's box, later ones make it flash (#1035) |
 | `/topic/race/{raceId}/wrong-heat` | Drivers seen in a heat they are not in, and what was decided on each |
 | `/topic/race/{raceId}/jump-start` | Cars that crossed the line before their turn in a stagger start, for the referee |
 | `/topic/race/{raceId}/audio` | Announcer cues (`AnnouncerCueService`), running orders and auto run's start cues for the announcer's browser (from `LiveTimingHub`) |

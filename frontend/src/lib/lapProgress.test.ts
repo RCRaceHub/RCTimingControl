@@ -6,7 +6,7 @@ type Derived = NonNullable<LiveTimingRowDto['derived']>;
 
 const derived = (over: Partial<Derived> = {}): Derived => ({
   pace: 'on', lapState: 'under', lapElapsedMs: 4_000, signalLost: false, predictedLaps: 8, placesGained: 2,
-  close: false, closeGapMs: 800, ...over,
+  close: false, closeGapMs: 800, windowEndsMs: null, ...over,
 });
 
 const row = (over: Partial<LiveTimingRowDto> = {}): LiveTimingRowDto => ({
