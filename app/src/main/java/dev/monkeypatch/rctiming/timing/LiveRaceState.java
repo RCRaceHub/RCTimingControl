@@ -251,7 +251,7 @@ public class LiveRaceState {
     /**
      * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
      * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
-     * {@code maxLateMs}). A crossing early (see {@link #isEarly}) is a jump start, which the referee is told of
+     * {@code maxLateMs}). A crossing early (see {@code isEarly}) is a jump start, which the referee is told of
      * separately; what it does to the car's start depends on the {@link JumpStartRule}. {@code LOSE_EARLY_LAP} leaves
      * the start open for the next crossing, {@code COUNT_AND_PENALISE} settles it at the slot with this crossing, and
      * {@code KEEP_SLOT_WINDOW} leaves it open for the next crossing but then keeps the slot. A crossing within the
@@ -272,9 +272,12 @@ public class LiveRaceState {
             }
             return false;
         }
-        if (!crossedStart.add(entryId)
-                || (jumpStartRule == JumpStartRule.KEEP_SLOT_WINDOW && jumpStartEarlyMs.containsKey(entryId))
-                || elapsedMs <= slot + startLineToLoopMs) {
+        if (!crossedStart.add(entryId)) {
+            return false;
+        }
+        // A jump-started car keeps its slot under KEEP_SLOT_WINDOW however late its next crossing is
+        boolean keepsSlot = jumpStartRule == JumpStartRule.KEEP_SLOT_WINDOW && jumpStartEarlyMs.containsKey(entryId);
+        if (keepsSlot || elapsedMs <= slot + startLineToLoopMs) {
             return false;
         }
         // The car left its line startLineToLoopMs before the crossing
@@ -284,7 +287,7 @@ public class LiveRaceState {
         return start != slot;
     }
 
-    /** Whether a crossing at {@code elapsedMs} is before the car's turn: earlier than slot plus loop time, less the grace. */
+    /** Whether a crossing is before the car's turn: earlier than the slot plus the loop time, less the grace. */
     private boolean isEarly(long slot, long elapsedMs) {
         return elapsedMs < slot + startLineToLoopMs - LapTimingService.JUMP_START_GRACE_MS;
     }
@@ -300,9 +303,9 @@ public class LiveRaceState {
     }
 
     /**
-     * Whether a crossing at {@code elapsedMs} is a jump start whose lap is not counted in a stagger start: the entry has
-     * a slot, has not yet had its start settled and crossed early (see {@link #onStaggerCrossing}). Such a crossing does
-     * not count towards the car's laps, so its first lap starts at its next crossing. Under
+     * Whether a crossing at {@code elapsedMs} is a jump start whose lap is not counted in a stagger start: the entry
+     * has a slot, has not yet had its start settled and crossed early (see {@link #onStaggerCrossing}). Such a
+     * crossing does not count towards the car's laps, so its first lap starts at its next crossing. Under
      * {@link JumpStartRule#COUNT_AND_PENALISE} no crossing is left out: the early one is the car's start.
      */
     public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {

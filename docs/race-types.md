@@ -118,7 +118,7 @@ has its own rule, and a format saved before the setting existed keeps the first 
 | Rule | The early crossing | The car's own window |
 |---|---|---|
 | **Lose the early lap** (default) | Flagged, not counted | Starts at its next crossing, so it ends later than the others' |
-| **Keep the slot window** | Flagged, not counted | Ends at its slot plus the race length, like a car that started on time; the heat ends with the others. A car that is late but did not jump the start still starts at its first crossing |
+| **Keep the slot window** | Flagged, not counted | Ends at its slot plus the race length, like a car that started on time; the heat ends with the others. The max race window's cap on a late start does not apply to a car that jumped. A car that is late but did not jump the start still starts at its first crossing |
 | **Count it and penalise** | Flagged and counted as the car's start | Follows the slot; the referee applies any time or lap penalty from the flag, as today |
 
 Race control shows **window ends m:ss** on each car's row in a stagger start: the race-clock time its own window ends

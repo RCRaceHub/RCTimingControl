@@ -511,8 +511,8 @@ public class LapTimingService {
     /**
      * In a stagger start a car's own time starts when it first crosses the line, if that is after its slot, so a
      * late car still gets its full race time. A crossing before the slot is a jump start (see
-     * {@link #checkJumpStart}) and does not start the car's time; the next crossing does. How late is limited by the format's max race window (see
-     * {@link RaceClockService.RacePlan#maxLateStartMs()}). Called for each passing that resolves to an entry, after
+     * {@link #checkJumpStart}) and does not start the car's time; the next crossing does. How late is limited by
+     * the format's max race window (see {@link RaceClockService.RacePlan#maxLateStartMs()}). Called for each passing that resolves to an entry, after
      * the jump start check, which judges the crossing against the slot. Does nothing for other starts. Timing thread.
      */
     private void settleStaggerStart(long raceId, LiveRaceState state, long entryId, long elapsedMs) {
@@ -761,8 +761,9 @@ public class LapTimingService {
                 // A state built before the grid was final may have no stagger slots; settled starts are kept
                 if (!state.isStaggered()) {
                     state.putStartOffsets(startOffsets(event.getRaceId()));
-                    putStaggerRules(state, event.getRaceId());
                 }
+                // The format or track may have been edited since the state was made
+                putStaggerRules(state, event.getRaceId());
             }
         }
     }

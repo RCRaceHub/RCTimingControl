@@ -182,7 +182,7 @@ const JUMP_START_RULES: { value: JumpStartRule; label: string; help: string }[] 
   {
     value: 'COUNT_AND_PENALISE',
     label: 'Count it and penalise',
-    help: 'The early crossing counts as the car\'s start and the window follows the slot. The referee applies a time or lap penalty from the flag.',
+    help: "The early crossing counts as the car's start and the window follows the slot. The referee applies a time or lap penalty from the flag.",
   },
 ];
 

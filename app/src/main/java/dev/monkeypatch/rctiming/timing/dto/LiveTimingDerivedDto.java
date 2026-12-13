@@ -27,7 +27,8 @@ package dev.monkeypatch.rctiming.timing.dto;
  *                      with it, so every board agrees on which cars may be close
  * @param windowEndsMs  in a stagger start, when this car's own window ends on the race clock, in milliseconds: its
  *                      start (its slot, or its first crossing if it was late) plus the race length; null for any
- *                      other start, a race with no length or a car with no slot (#1038)
+ *                      other start, a race with no length or a car with no slot (#1038); a car yet to cross shows its slot's end, which moves
+ *                      if it starts late
  */
 public record LiveTimingDerivedDto(
         String pace,
@@ -43,6 +44,7 @@ public record LiveTimingDerivedDto(
 
     /** The same values with the lap's elapsed time set to {@code null}, to tell whether anything but time moved on. */
     public LiveTimingDerivedDto withoutElapsed() {
-        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close, closeGapMs, windowEndsMs);
+        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close,
+                closeGapMs, windowEndsMs);
     }
 }

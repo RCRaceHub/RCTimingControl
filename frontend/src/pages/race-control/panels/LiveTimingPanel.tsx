@@ -186,7 +186,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                         JUMP START
                       </Badge>
                     )}
-                    {row.derived?.windowEndsMs != null && (
+                    {row.derived?.windowEndsMs != null && !row.finished && (
                       <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
                         window ends {fmtClock(row.derived.windowEndsMs)}
                       </span>

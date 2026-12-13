@@ -13,7 +13,8 @@ public enum JumpStartRule {
     LOSE_EARLY_LAP,
     /**
      * The early crossing is flagged and not counted, but the car's window still ends at its slot plus the race
-     * length, like a car that started on time: the car loses the time it spent before its next crossing.
+     * length, like a car that started on time: the car loses the time it spent before its next crossing, however late that is
+     * (the max race window's cap on a late start does not apply).
      */
     KEEP_SLOT_WINDOW,
     /**
