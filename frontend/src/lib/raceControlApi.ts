@@ -746,6 +746,14 @@ export type DayProgressDto = {
   spans: DayProgressSpanDto[];
   /** Every span of every day with its races, in plan order. */
   raceSpans: DayProgressRaceSpanDto[];
+  /** When the plan starts the day, minutes after midnight; null without a plan. */
+  plannedStartMinute: number | null;
+  /** When the first race actually started; null before it does. */
+  actualStartMinute: number | null;
+  /** Minutes after the planned start the first race started; negative when early. */
+  startOffsetMinutes: number | null;
+  /** How the estimated end was worked out: PLAN, RUN_ORDER (no plan) or NONE (no estimate to show). */
+  estimateBasis: 'PLAN' | 'RUN_ORDER' | 'NONE';
 };
 
 export async function getDayProgress(eventId: number): Promise<DayProgressDto> {

@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react';
 import { Outlet, Link, useParams, useMatches } from 'react-router-dom';
 import { Moon, Sun, BookOpen, Flag, Shield, LogOut, ChevronLeft, Dumbbell, HelpCircle, ArrowLeftRight, UserPlus, Printer } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { DayTimingLine } from '@/components/DayTimingLine';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -87,6 +88,7 @@ export default function RaceControlLayout() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
+          {eventId && <DayTimingLine eventId={Number(eventId)} className="hidden lg:block" />}
           <BoardsMenu eventId={eventId} />
           <Button
             variant="ghost"
