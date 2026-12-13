@@ -312,10 +312,10 @@ function CockpitView() {
     setSeenUnknownEvent(unknownTransponderEvent);
     const number = unknownTransponderEvent?.transponderNumber;
     if (number) {
-      // Every crossing of an unknown number arrives (#1035): the box flashes and the most recently seen goes first
+      // Every crossing of an unknown number arrives (#1035): the box flashes; boxes keep their order so a Link button never moves under the cursor
       setUnknown((prev) => ({
         ...prev,
-        numbers: [number, ...prev.numbers.filter((n) => n !== number)],
+        numbers: prev.numbers.includes(number) ? prev.numbers : [...prev.numbers, number],
         seen: {
           ...prev.seen,
           [number]: {
@@ -1075,11 +1075,6 @@ function CockpitView() {
   );
 }
 
-/**
- * The cockpit, except between the end of qualifying and the confirmed finals line-up: then race directors see the
- * dedicated line-up screen instead, so the finals are set before Call Grid is on offer. Referees keep the cockpit,
- * and a failed check shows the cockpit rather than lock anyone out of it.
- */
 /** What race control has seen of an unknown transponder number: crossings, when last, and a counter that restarts its flash. */
 interface UnknownSighting {
   passings: number;
@@ -1087,6 +1082,11 @@ interface UnknownSighting {
   flash: number;
 }
 
+/**
+ * The cockpit, except between the end of qualifying and the confirmed finals line-up: then race directors see the
+ * dedicated line-up screen instead, so the finals are set before Call Grid is on offer. Referees keep the cockpit,
+ * and a failed check shows the cockpit rather than lock anyone out of it.
+ */
 export default function CockpitPage() {
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);

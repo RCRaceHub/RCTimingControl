@@ -12,12 +12,12 @@ import { raceControlQueryKeys } from './raceControlQueryKeys';
  * The numbers linked in a race, with Change, Unlink and Swap (#1034), for a race director or admin. The list is read
  * once on opening and again after each change; live timing itself arrives over the race's own topics.
  */
-export function useLinkedTransponders(raceId: number, enabled: boolean) {
+export function useLinkedTransponders(raceId: number) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: raceControlQueryKeys.linkedTransponders(raceId),
     queryFn: () => getLinkedTransponders(raceId),
-    enabled: enabled && raceId > 0,
+    enabled: raceId > 0,
     refetchInterval: 10_000,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.linkedTransponders(raceId) });

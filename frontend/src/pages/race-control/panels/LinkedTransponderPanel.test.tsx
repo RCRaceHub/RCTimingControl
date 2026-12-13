@@ -28,11 +28,12 @@ describe('LinkedTransponderPanel', () => {
     mockRelink.mockResolvedValue({ lapsMoved: 3 });
   });
 
-  it('shows nothing until a number is linked', async () => {
+  it('offers Swap even when no number has been linked', async () => {
     mockGetLinked.mockResolvedValue([]);
     renderPanel();
     await waitFor(() => expect(mockGetLinked).toHaveBeenCalled());
-    expect(screen.queryByTestId('linked-transponders')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /swap two drivers/i })).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('lists a link and unlinks it after confirming', async () => {

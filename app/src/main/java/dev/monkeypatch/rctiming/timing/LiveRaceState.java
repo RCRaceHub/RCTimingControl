@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
 import dev.monkeypatch.rctiming.timing.battle.BattleTracker;
 import dev.monkeypatch.rctiming.query.boards.RaceHighlights;
+import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -52,6 +54,14 @@ public class LiveRaceState {
     final Map<String, Long> runtimeLinks = new HashMap<>();
     /** The transponder numbers that have credited a lap or a first passing to each entry, for {@link #relinkRefusal}. */
     private final Map<Long, Set<String>> creditedNumbers = new HashMap<>();
+    /** Entries whose lap count a marshal has adjusted, which a relink or swap would lose (#1034). */
+    private final Set<Long> adjustedLaps = new HashSet<>();
+    /** Crossings kept in the history but never counted (a jump start), which a replay must skip. */
+    private final Set<LapPassingEvent> ignoredPassings = new HashSet<>();
+    /** How many crossings of each transponder number the race has seen, so a count is not a scan of the history. */
+    private final Map<String, Integer> passingCounts = new HashMap<>();
+    /** Share of a car's typical lap within which a hand tap and a decoder crossing are taken as one crossing. */
+    static final double DUPLICATE_WINDOW_LAP_SHARE = 0.4;
     /** Entry display names: entryId → "First Last", populated by LapTimingService on state creation. */
     final Map<Long, String> entryNames = new HashMap<>();
     /** Entry car numbers for this race: entryId → car number; an entry with none recorded has no key. */
@@ -247,6 +257,8 @@ public class LiveRaceState {
     /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */
     public synchronized void recordIgnoredPassing(LapPassingEvent event, long nowMs) {
         lapHistory.add(event);
+        ignoredPassings.add(event);
+        passingCounts.merge(event.transponderNumber(), 1, Integer::sum);
         lastPassingNowMs = nowMs;
     }
 
@@ -392,6 +404,7 @@ public class LiveRaceState {
     public synchronized boolean applyLapPassing(LapPassingEvent event, Long entryId, long nowMs,
                                                 boolean windowEnded) {
         lapHistory.add(event);
+        passingCounts.merge(event.transponderNumber(), 1, Integer::sum);
         lastPassingNowMs = nowMs;
         long passingTimeMs = event.rtcTimeMicros() / 1000L;
 
@@ -590,9 +603,6 @@ public class LiveRaceState {
     private boolean isWithin(LiveRacePosition pos, long tapMs, long earlierMs) {
         return earlierMs > 0 && Math.abs(tapMs - earlierMs) < duplicateWindowMs(pos);
     }
-
-    /** Share of a car's typical lap within which a hand tap and a decoder crossing are taken as one crossing. */
-    static final double DUPLICATE_WINDOW_LAP_SHARE = 0.4;
 
     /**
      * How close a hand tap and a decoder crossing of the same car must be to count as one crossing (#1037): the
@@ -834,6 +844,7 @@ public class LiveRaceState {
             return p;
         });
         pos.setLapsCompleted(Math.max(0, pos.getLapsCompleted() + lapDelta));
+        adjustedLaps.add(entryId);
     }
 
     /** Laps the entry has completed in live timing, zero for a car with no passings yet. Synchronized. */
@@ -1054,12 +1065,14 @@ public class LiveRaceState {
         if (from.equals(newEntryId)) {
             return "Transponder " + transponderNumber + " is already linked to that entry";
         }
+        if (adjustedLaps.contains(from) || flagged.contains(from)) {
+            return LAPS_CANT_BE_SEPARATED;
+        }
         Set<String> numbers = creditedNumbers.getOrDefault(from, Set.of());
         LiveRacePosition pos = positions.get(from);
         if (numbers.stream().anyMatch(n -> !n.equals(transponderNumber))
                 || (pos != null && (pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()))) {
-            return "That driver also has laps from another transponder or counted by hand, so the laps of this"
-                    + " number can't be separated. Adjust their laps with a marshal lap instead";
+            return LAPS_CANT_BE_SEPARATED;
         }
         if (newEntryId != null && isBeingTimed(newEntryId)) {
             return "The other driver is already being timed in this race, so the number can't be added to them";
@@ -1075,6 +1088,10 @@ public class LiveRaceState {
      * @return the new running order
      */
     public synchronized List<LiveTimingRowDto> relinkTransponder(String transponderNumber, Long newEntryId) {
+        // The caller checked before its transaction committed; a crossing may have changed things since
+        if (relinkRefusal(transponderNumber, newEntryId) != null) {
+            return calculatePositions();
+        }
         Long from = runtimeLinks.get(transponderNumber);
         if (from != null) {
             positions.remove(from);
@@ -1087,27 +1104,36 @@ public class LiveRaceState {
             seenUnknownTransponders.add(transponderNumber);
         } else {
             for (LapPassingEvent event : lapHistory) {
-                if (transponderNumber.equals(event.transponderNumber())) {
+                if (transponderNumber.equals(event.transponderNumber()) && !ignoredPassings.contains(event)) {
                     applyPositionUpdate(event, newEntryId);
                 }
             }
             runtimeLinks.put(transponderNumber, newEntryId);
         }
         overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
-                .filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
+                .filter(Objects::nonNull).min(Long::compare).orElse(null);
         return calculatePositions();
     }
 
+    private static final String LAPS_CANT_BE_SEPARATED = "A driver has laps from more than one transponder, counted by"
+            + " hand or adjusted by a marshal, or has taken the flag, so their laps can't be moved. Adjust their"
+            + " laps with a marshal lap instead";
+
     /** The numbers linked in this race and who they are linked to, by number (#1034). */
-    public synchronized List<dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto> linkedTransponders() {
+    public synchronized List<LinkedTransponderDto> linkedTransponders() {
         return runtimeLinks.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(link -> {
                     LiveRacePosition pos = positions.get(link.getValue());
-                    return new dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto(link.getKey(), link.getValue(),
+                    return new LinkedTransponderDto(link.getKey(), link.getValue(),
                             entryNames.get(link.getValue()), entryCarNumbers.get(link.getValue()),
                             pos == null ? 0 : pos.getLapsCompleted());
                 }).toList();
+    }
+
+    /** The one transponder number that has credited this entry, or null. For the audit row of a swap. */
+    public synchronized String numberOf(long entryId) {
+        return soleNumber(entryId);
     }
 
     /** The one transponder number that has credited this entry, or null when it has none or more than one. */
@@ -1129,9 +1155,9 @@ public class LiveRaceState {
             if (pos == null || pos.getLastPassingTimeMs() <= 0) {
                 return "Both drivers must have crossed the line. For a driver who hasn't, move the number with Change instead";
             }
-            if (soleNumber(entryId) == null || pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()) {
-                return "A driver has laps from more than one transponder or counted by hand, so their laps can't be"
-                        + " swapped. Adjust their laps with a marshal lap instead";
+            if (soleNumber(entryId) == null || pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()
+                    || adjustedLaps.contains(entryId) || flagged.contains(entryId)) {
+                return LAPS_CANT_BE_SEPARATED;
             }
         }
         return null;
@@ -1145,6 +1171,9 @@ public class LiveRaceState {
      * @return the new running order
      */
     public synchronized List<LiveTimingRowDto> swapTransponders(long entryA, long entryB) {
+        if (swapRefusal(entryA, entryB) != null) {
+            return calculatePositions();
+        }
         String numberA = soleNumber(entryA);
         String numberB = soleNumber(entryB);
         for (long entryId : new long[] {entryA, entryB}) {
@@ -1156,6 +1185,9 @@ public class LiveRaceState {
         runtimeLinks.put(numberA, entryB);
         runtimeLinks.put(numberB, entryA);
         for (LapPassingEvent event : lapHistory) {
+            if (ignoredPassings.contains(event)) {
+                continue;
+            }
             if (numberA.equals(event.transponderNumber())) {
                 applyPositionUpdate(event, entryB);
             } else if (numberB.equals(event.transponderNumber())) {
@@ -1163,7 +1195,7 @@ public class LiveRaceState {
             }
         }
         overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
-                .filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
+                .filter(Objects::nonNull).min(Long::compare).orElse(null);
         return calculatePositions();
     }
 
@@ -1172,9 +1204,7 @@ public class LiveRaceState {
      * Used by TransponderLinkService to report lapsCredited before linking.
      */
     public synchronized int countPassingsForTransponder(String transponderNumber) {
-        return (int) lapHistory.stream()
-                .filter(e -> transponderNumber.equals(e.transponderNumber()))
-                .count();
+        return passingCounts.getOrDefault(transponderNumber, 0);
     }
 
     /**

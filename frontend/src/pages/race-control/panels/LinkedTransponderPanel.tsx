@@ -25,10 +25,10 @@ type Picker = { kind: 'change'; link: LinkedTransponderDto } | { kind: 'swap' } 
 /**
  * "Linked this race" (#1034): the numbers linked to drivers during the race, each with Change (move the number and its
  * laps to the right driver) and Unlink (back to unknown), and Swap for two drivers who carried each other's
- * transponders. Shown to a race director or admin while the race is running or stopped; empty until a number is linked.
+ * transponders. Shown to a race director or admin while the race is running; the list is empty until a number is linked, but Swap is always offered because two cars may carry each other's own numbers.
  */
 export function LinkedTransponderPanel({ raceId }: Props) {
-  const { data: links = [], isError, refetch, relink, swap } = useLinkedTransponders(raceId, true);
+  const { data: links = [], isError, refetch, relink, swap } = useLinkedTransponders(raceId);
   const { confirm, dialog } = useConfirm();
   const [picker, setPicker] = useState<Picker>(null);
   const [first, setFirst] = useState('');
@@ -41,8 +41,6 @@ export function LinkedTransponderPanel({ raceId }: Props) {
   });
 
   if (isError) return <QueryError message="Could not load the linked transponders." variant="inline" onRetry={() => refetch()} />;
-  if (links.length === 0) return null;
-
   function close() {
     setPicker(null);
     setFirst('');
@@ -70,7 +68,7 @@ export function LinkedTransponderPanel({ raceId }: Props) {
           Swap two drivers…
         </Button>
       </div>
-      <ul className="space-y-1">
+      {links.length > 0 && <ul className="space-y-1">
         {links.map((link) => (
           <li
             key={link.transponderNumber}
@@ -91,7 +89,7 @@ export function LinkedTransponderPanel({ raceId }: Props) {
             </span>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       <Dialog open={picker?.kind === 'change'} onOpenChange={(open) => !open && close()}>
         <DialogContent className="sm:max-w-md">

@@ -217,6 +217,9 @@ public class TransponderLinkService {
         if (refusal != null) {
             throw new StateConflictException(refusal);
         }
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("transponderNumberA", state.numberOf(entryA));
+        before.put("transponderNumberB", state.numberOf(entryB));
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("entryIdA", entryA);
         after.put("entryIdB", entryB);
@@ -224,7 +227,7 @@ public class TransponderLinkService {
                 .entity("race", raceId).race(raceId).event(labels.eventOf(raceId))
                 .summary("Swapped the laps of " + labels.driver(entryA) + " and " + labels.driver(entryB) + " in "
                         + labels.race(raceId) + ": their cars carried each other's transponders")
-                .after(after).record();
+                .before(before).after(after).record();
         AfterCommit.run(() -> lapTimingService.swapTransponders(raceId, entryA, entryB));
     }
 
@@ -235,17 +238,30 @@ public class TransponderLinkService {
         return lapTimingService.stateFor(raceId).linkedTransponders();
     }
 
+    /** The secondary, third or fourth slot that holds the number, or null (a primary number is never removed). */
+    private static TransponderSlot nonPrimarySlotOf(Entry entry, String number) {
+        if (number.equals(entry.getSecondaryTransponderNumber())) {
+            return TransponderSlot.SECONDARY;
+        }
+        if (number.equals(entry.getThirdTransponderNumber())) {
+            return TransponderSlot.THIRD;
+        }
+        return number.equals(entry.getFourthTransponderNumber()) ? TransponderSlot.FOURTH : null;
+    }
+
     /** Takes the number off the entry's secondary, third or fourth slot, if it is there. A primary number stays. */
     private void removeFromEntry(Long eventId, String transponderNumber, long entryId, long userId) {
         Entry entry = entryRepository.findById(entryId).orElse(null);
         if (eventId == null || entry == null) {
             return;
         }
-        TransponderSlot slot = transponderNumber.equals(entry.getSecondaryTransponderNumber()) ? TransponderSlot.SECONDARY
-                : transponderNumber.equals(entry.getThirdTransponderNumber()) ? TransponderSlot.THIRD
-                : transponderNumber.equals(entry.getFourthTransponderNumber()) ? TransponderSlot.FOURTH : null;
+        TransponderSlot slot = nonPrimarySlotOf(entry, transponderNumber);
         if (slot != null) {
-            swapService.saveLinkedNumber(eventId, entryId, slot, "", userId);
+            SwapResult result = swapService.saveLinkedNumber(eventId, entryId, slot, "", userId);
+            if (!(result instanceof SwapResult.Success)) {
+                log.info("Transponder {} not taken off entry {}: {}", transponderNumber, entryId,
+                        result.getClass().getSimpleName());
+            }
         }
     }
 

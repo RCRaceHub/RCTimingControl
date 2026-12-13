@@ -67,7 +67,7 @@ class LiveRaceStateRelinkTest {
     void movingIsRefusedWhenTheDriverAlsoHasLapsFromAnotherNumber() {
         state.applyLapPassing(new LapPassingEvent(1L, "OTHER", 45_000_000L), 1L);
 
-        assertThat(state.relinkRefusal("U1", 2L)).contains("another transponder");
+        assertThat(state.relinkRefusal("U1", 2L)).contains("more than one transponder");
     }
 
     @Test
@@ -103,5 +103,33 @@ class LiveRaceStateRelinkTest {
     @Test
     void swapIsRefusedForTheSameDriverTwice() {
         assertThat(state.swapRefusal(1L, 1L)).contains("two different");
+    }
+
+    @Test
+    void movingAndSwappingAreRefusedForADriverWhoseLapsAMarshalAdjusted() {
+        state.applyLapDelta(1L, 1);
+
+        assertThat(state.relinkRefusal("U1", 2L)).contains("adjusted by a marshal");
+        assertThat(state.swapRefusal(1L, 3L)).contains("adjusted by a marshal");
+    }
+
+    @Test
+    void aJumpStartCrossingIsNotCountedWhenALinkIsMoved() {
+        state.recordIgnoredPassing(new LapPassingEvent(1L, "U1", 5_000_000L), 1L);
+
+        List<LiveTimingRowDto> rows = state.relinkTransponder("U1", 2L);
+
+        assertThat(row(rows, 2L).lapsCompleted()).isEqualTo(3);
+    }
+
+    @Test
+    void aRelinkThatIsNoLongerAllowedWhenItRunsChangesNothing() {
+        // The driver took another number's laps after the caller checked
+        state.applyLapPassing(new LapPassingEvent(1L, "OTHER", 45_000_000L), 1L);
+
+        List<LiveTimingRowDto> rows = state.relinkTransponder("U1", 2L);
+
+        assertThat(row(rows, 1L)).isNotNull();
+        assertThat(row(rows, 2L)).isNull();
     }
 }

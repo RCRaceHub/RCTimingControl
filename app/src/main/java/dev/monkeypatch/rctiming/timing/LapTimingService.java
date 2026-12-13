@@ -427,6 +427,7 @@ public class LapTimingService {
             }
         }
 
+        long seenAtMs = System.currentTimeMillis();
         boolean firstUnknown = false;
         if (early) {
             // A jump start is flagged but not counted: the car's first lap starts at its next crossing, after its slot
@@ -444,12 +445,12 @@ public class LapTimingService {
                 liveTimingHub.broadcastWrongHeat(raceId, state.wrongHeats());
             } else {
                 liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
-                        state.countPassingsForTransponder(transponderNumber), System.currentTimeMillis());
+                        state.countPassingsForTransponder(transponderNumber), seenAtMs);
             }
         } else if (entryId == null && state.wrongHeatOf(transponderNumber).isEmpty()) {
             // A later crossing of a number already raised: the screen flashes its box (#1035)
             liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
-                    state.countPassingsForTransponder(transponderNumber), System.currentTimeMillis());
+                    state.countPassingsForTransponder(transponderNumber), seenAtMs);
         }
 
         broadcastTiming(raceId, state);
