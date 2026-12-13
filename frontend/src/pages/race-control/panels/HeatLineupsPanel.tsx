@@ -3,7 +3,7 @@ import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { getRaceEntries, moveEntryToHeat, type RunOrderItemDto } from '@/lib/raceControlApi';
+import { getRaceEntries, moveEntryToHeat, moveGridPosition, type RunOrderItemDto } from '@/lib/raceControlApi';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { roundName } from '@/lib/format';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -25,7 +25,8 @@ type Props = {
  * can be moved to another such heat to balance them (the heats need not stay the same size), either in this round
  * only or in every round where both heats are still waiting, which is how qualifying is evened up after practice.
  * The heat names select that heat. A driver can also be dragged onto another heat that has not been called, which
- * is the same move as the Move to… list.
+ * is the same move as the Move to… list. Within a heat that has not been called, ↑ and ↓ (or dropping a driver on
+ * another driver of the same heat) change the driver's grid place; the server then renumbers the cars to match.
  */
 export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: Props) {
   const queryClient = useQueryClient();
@@ -40,6 +41,16 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
       queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.all });
     },
     onError: (err) => toast.error(getApiErrorMessage(err, 'The driver could not be moved')),
+  });
+
+  const reorder = useMutation({
+    mutationFn: (v: { raceId: number; entryId: number; targetPosition: number }) =>
+      moveGridPosition(v.raceId, { entryId: v.entryId, targetPosition: v.targetPosition, allRounds }),
+    onSuccess: () => {
+      toast.success('Grid place changed');
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.all });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, 'The grid place could not be changed')),
   });
 
   const heats = runOrder
@@ -130,7 +141,7 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                     {drivers.length} {drivers.length === 1 ? 'driver' : 'drivers'}
                   </span>
                   <ol className="space-y-0.5 text-sm">
-                    {drivers.map((d) => (
+                    {drivers.map((d, i) => (
                       <li
                         key={d.entryId}
                         className={`flex items-center justify-between gap-2 ${movable ? 'cursor-grab' : ''}`}
@@ -140,12 +151,47 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                           startEntryDrag(ev, { raceId: h.raceId, entryId: d.entryId });
                         }}
                         onDragEnd={() => setDropTarget(null)}
+                        onDragOver={movable ? (ev) => { if (isEntryDrag(ev)) ev.preventDefault(); } : undefined}
+                        onDrop={movable ? (ev) => {
+                          // Dropped on a driver of the same heat: the dragged driver takes that grid place
+                          const dragged = readEntryDrag(ev);
+                          if (!dragged || dragged.raceId !== h.raceId || dragged.entryId === d.entryId) return;
+                          ev.preventDefault();
+                          ev.stopPropagation();
+                          setDropTarget(null);
+                          if (!reorder.isPending) {
+                            reorder.mutate({ raceId: h.raceId, entryId: dragged.entryId, targetPosition: i + 1 });
+                          }
+                        } : undefined}
                       >
                         <span>
                           {d.racerName}
                           {d.carNumber && <span className="ml-1 text-muted-foreground">#{d.carNumber}</span>}
                         </span>
                         {canMove && h.status === 'PENDING' && (
+                          <span className="flex items-center gap-1">
+                          {drivers.every((x) => x.gridPosition != null) && (
+                            <>
+                              <button
+                                type="button"
+                                className="rounded border px-1.5 text-xs disabled:opacity-40"
+                                aria-label={`Move ${d.racerName} up`}
+                                disabled={i === 0 || reorder.isPending}
+                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: i })}
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                className="rounded border px-1.5 text-xs disabled:opacity-40"
+                                aria-label={`Move ${d.racerName} down`}
+                                disabled={i === drivers.length - 1 || reorder.isPending}
+                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: i + 2 })}
+                              >
+                                ↓
+                              </button>
+                            </>
+                          )}
                           <select
                             aria-label={`Move ${d.racerName} to`}
                             className="rounded border bg-background px-1 py-0.5 text-xs"
@@ -162,6 +208,7 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                               <option key={o.raceId} value={o.raceId}>Heat {o.heatNumber}</option>
                             ))}
                           </select>
+                          </span>
                         )}
                       </li>
                     ))}

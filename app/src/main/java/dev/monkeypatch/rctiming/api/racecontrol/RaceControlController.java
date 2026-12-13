@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.api.racecontrol.dto.AddEntryToHeatRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.FeaturedDriverRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MarshalAdjustmentRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveEntryRequest;
+import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveGridRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveFinalRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveHeatLaterRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.SkipToRaceRequest;
@@ -277,6 +278,21 @@ public class RaceControlController {
     public ResponseEntity<Void> moveEntry(@PathVariable long raceId, @Valid @RequestBody MoveEntryRequest request) {
         heatMoveService.moveEntry(CurrentOfficial.actor(), raceId, request.entryId(), request.targetRaceId(),
                 request.allRounds());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Moves a driver to another place on the same pending heat's grid and renumbers the heat, so car numbers follow
+     * the grid places. With {@code allRounds} the same move is made in every other round where the heat is still
+     * pending. {@code POST /race/{raceId}/move-grid}; 204 on success. 400 if the race is a final or has no grid
+     * places; 404 if the driver is not in the heat; 409 if the heat has been called or started. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/race/{raceId}/move-grid")
+    public ResponseEntity<Void> moveGridPosition(@PathVariable long raceId,
+                                                 @Valid @RequestBody MoveGridRequest request) {
+        heatMoveService.moveGridPosition(CurrentOfficial.actor(), raceId, request.entryId(),
+                request.targetPosition(), request.allRounds());
         return ResponseEntity.noContent().build();
     }
 

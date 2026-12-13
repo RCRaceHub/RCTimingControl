@@ -6,9 +6,11 @@ import type { RunOrderItemDto } from '@/lib/raceControlApi';
 
 const mockEntries = vi.fn();
 const mockMove = vi.fn();
+const mockGrid = vi.fn();
 vi.mock('@/lib/raceControlApi', () => ({
   getRaceEntries: (...args: unknown[]) => mockEntries(...args),
   moveEntryToHeat: (...args: unknown[]) => mockMove(...args),
+  moveGridPosition: (...args: unknown[]) => mockGrid(...args),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -32,6 +34,7 @@ describe('HeatLineupsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockMove.mockResolvedValue(undefined);
+    mockGrid.mockResolvedValue(undefined);
     mockEntries.mockImplementation(async (raceId: number) => [
       { entryId: raceId * 10, racerName: `Driver ${raceId}`, carNumber: '1' },
     ]);
@@ -124,6 +127,50 @@ describe('HeatLineupsPanel', () => {
     foreign.setData('application/x-rctc-entry', JSON.stringify({ raceId: 999, entryId: 10 }));
     fireEvent.drop(screen.getByRole('region', { name: 'Heat 2' }), { dataTransfer: foreign });
     expect(mockMove).not.toHaveBeenCalled();
+  });
+
+  describe('moving a driver up and down the grid', () => {
+    const gridEntries = [
+      { entryId: 11, racerName: 'Alice', carNumber: '1', gridPosition: 1 },
+      { entryId: 12, racerName: 'Bob', carNumber: '2', gridPosition: 2 },
+      { entryId: 13, racerName: 'Cara', carNumber: '3', gridPosition: 3 },
+    ];
+
+    it('moves a driver up one place for every round where the heat is waiting', async () => {
+      mockEntries.mockImplementation(async (raceId: number) => (raceId === 1 ? gridEntries : []));
+      renderPanel([heat(1, 1), heat(2, 2)], vi.fn(), true);
+      openMoveTab();
+      fireEvent.click(await screen.findByLabelText('Move Cara up'));
+      await waitFor(() => expect(mockGrid).toHaveBeenCalledWith(1, { entryId: 13, targetPosition: 2, allRounds: true }));
+    });
+
+    it('moves a driver down one place, and cannot move the first up or the last down', async () => {
+      mockEntries.mockImplementation(async (raceId: number) => (raceId === 1 ? gridEntries : []));
+      renderPanel([heat(1, 1), heat(2, 2)], vi.fn(), true);
+      openMoveTab();
+      expect(await screen.findByLabelText('Move Alice up')).toBeDisabled();
+      expect(screen.getByLabelText('Move Cara down')).toBeDisabled();
+      fireEvent.click(screen.getByLabelText('Move Alice down'));
+      await waitFor(() => expect(mockGrid).toHaveBeenCalledWith(1, { entryId: 11, targetPosition: 2, allRounds: true }));
+    });
+
+    it('takes a dragged driver to the grid place of the driver it is dropped on', async () => {
+      mockEntries.mockImplementation(async (raceId: number) => (raceId === 1 ? gridEntries : []));
+      renderPanel([heat(1, 1), heat(2, 2)], vi.fn(), true);
+      openMoveTab();
+      const transfer = fakeTransfer();
+      fireEvent.dragStart((await screen.findByText('Cara')).closest('li')!, { dataTransfer: transfer });
+      fireEvent.drop(screen.getByText('Alice').closest('li')!, { dataTransfer: transfer });
+      await waitFor(() => expect(mockGrid).toHaveBeenCalledWith(1, { entryId: 13, targetPosition: 1, allRounds: true }));
+    });
+
+    it('offers no arrows for a heat that has been called', async () => {
+      mockEntries.mockImplementation(async () => gridEntries);
+      renderPanel([{ ...heat(1, 1), status: 'GRID' }, heat(2, 2)], vi.fn(), true);
+      openMoveTab();
+      await screen.findAllByText('Alice');
+      expect(screen.getAllByLabelText('Move Alice up')).toHaveLength(1);
+    });
   });
 
   it('offers no moves without permission', async () => {

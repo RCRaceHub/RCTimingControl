@@ -443,6 +443,14 @@ export async function moveEntryToHeat(
   await api.post(`/api/v1/race-control/race/${raceId}/move-entry`, req);
 }
 
+/** Puts a driver at a grid place in a pending heat; the heat's car numbers are renumbered to match. */
+export async function moveGridPosition(
+  raceId: number,
+  req: { entryId: number; targetPosition: number; allRounds: boolean },
+): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/move-grid`, req);
+}
+
 /** Adds an entry that is in no heat yet to the back of a pending heat (and, with allRounds, later pending rounds). */
 export async function addEntryToHeat(
   raceId: number,

@@ -939,12 +939,22 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
         assertThat(gridOf(a)).extracting(RaceEntry::getGridPosition)
                 .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, gridOf(a).size()).boxed().toList());
         assertThat(gridOf(b)).extracting(RaceEntry::getEntryId).doesNotContain(topB);
+        // Car numbers follow the grid places, in the final that gained the driver and in the one that lost them
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
+        assertThat(gridOf(b)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
+
+        // Moving a driver within their own final puts them at the place asked for and renumbers the cars
+        long lastA = gridOf(a).get(gridOf(a).size() - 1).getEntryId();
+        finalsLineupService.moveDriver(Actor.system("test"), a.getId(), lastA, a.getId(), 2);
+        assertThat(gridOf(a)).extracting(RaceEntry::getEntryId).element(1).isEqualTo(lastA);
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
 
         // A swap across finals exchanges the two drivers and their places
         long lastB = gridOf(b).get(gridOf(b).size() - 1).getEntryId();
         finalsLineupService.swapDrivers(Actor.system("test"), a.getId(), topA, b.getId(), lastB);
         assertThat(gridOf(a)).extracting(RaceEntry::getEntryId).contains(lastB).doesNotContain(topA);
         assertThat(gridOf(b)).extracting(RaceEntry::getEntryId).contains(topA).doesNotContain(lastB);
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
 
         // Once a final is called, its line-up is locked
         jdbc.update("update races set status = 'GRID' where id = ?", a.getId());
