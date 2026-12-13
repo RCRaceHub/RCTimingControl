@@ -6,6 +6,7 @@ import { useHelpContent } from '@/context/HelpContext';
 import { RaceControlHelp } from '@/help/RaceControlHelp';
 import { useRunOrder } from '@/hooks/race-control/useRunOrder';
 import { useVoiceSpeeds } from '@/hooks/race-control/useVoiceSpeeds';
+import { useSilenceOnLeave } from '@/hooks/race-control/useSilenceOnLeave';
 import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutations';
 import { useStomp } from '@/hooks/race-control/useStomp';
 import { useLiveTiming } from '@/hooks/race-control/useLiveTiming';
@@ -238,6 +239,7 @@ function CockpitView() {
   // Auto run's lead-in cue arrives through the announcements, but the count itself is below
   const leadInRef = useRef<(seconds: number) => void>(() => undefined);
   useVoiceSpeeds(audioSettings);
+  useSilenceOnLeave();
   const { playBeep, setClipMap, recentCalls } = useAnnouncements({
     raceId: selectedRaceId,
     onStartCountdown: (seconds) => leadInRef.current(seconds),

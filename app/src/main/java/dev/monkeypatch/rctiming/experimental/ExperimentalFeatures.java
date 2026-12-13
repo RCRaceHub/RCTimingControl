@@ -8,8 +8,8 @@ import java.util.List;
  * The features currently in test behind an admin switch (#886). Add an {@link ExperimentalFeature} to {@link #LIVE}
  * when a new feature ships behind a switch, gate it with {@link ExperimentalSettingsService#isOn}, and remove the
  * entry when the feature becomes the normal way (the day planner, #869, did on 2026-11-30, and so did the usability,
- * voice, audio and overlay experiments on 2026-12-13). While the list is empty
- * the Experimental menu entry and page are hidden, so a club with nothing in test sees nothing about it.
+ * voice, audio and overlay experiments on 2026-12-13). While the list is empty the Experimental menu entry and
+ * page are hidden, so a club with nothing in test sees nothing about it.
  */
 @Component
 public class ExperimentalFeatures {

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Works out what each car's earpiece should hear (the driver voice experiment, #1007) by comparing each new live
+ * Works out what each car's earpiece should hear (driver voice, #1007) by comparing each new live
  * timing table with the one before. One builder belongs to one race. It is plain Java with no Spring and no clock, so
  * it is tested by feeding it tables.
  *

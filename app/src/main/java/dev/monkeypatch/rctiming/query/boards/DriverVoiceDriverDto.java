@@ -3,7 +3,7 @@ package dev.monkeypatch.rctiming.query.boards;
 import java.util.List;
 
 /**
- * One driver a phone can listen for at a meeting (the driver voice experiment, #1007): a competitor with every one of
+ * One driver a phone can listen for at a meeting (driver voice, #1007): a competitor with every one of
  * their entries there, because a driver in two classes has two entries and the cues name the entry.
  *
  * @param competitorId the competitor

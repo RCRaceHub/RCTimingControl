@@ -6,7 +6,8 @@ function isoDay(date: Date): string {
 }
 
 /**
- * The schedule with today's and coming meetings first, soonest at the top, then past meetings newest first Dates are compared as plain days, so a meeting today is never "past".
+ * The schedule with today's and coming meetings first, soonest at the top, then past meetings newest first.
+ * Dates are compared as plain days, so a meeting today is never "past".
  */
 export function todayFirst<T extends { eventDate: string }>(events: T[], now: Date): T[] {
   const today = isoDay(now);

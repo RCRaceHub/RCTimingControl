@@ -12,7 +12,6 @@ const TABS = [
   { to: '/practice', label: 'Practice', Icon: Timer, active: (p: string) => p.startsWith('/practice') },
 ];
 
-
 /** Shown only on the schedule, results and standings pages, on phone-width screens. */
 export function PublicTabBar() {
   const { pathname } = useLocation();

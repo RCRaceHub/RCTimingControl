@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSilenceOnLeave } from '@/hooks/race-control/useSilenceOnLeave';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PlayCircle, StopCircle, PlusCircle, Printer, ChevronLeft, VolumeX } from 'lucide-react';
@@ -43,6 +44,7 @@ function formatPause(seconds: number): string {
 }
 
 export function PracticeSessionPage() {
+  useSilenceOnLeave();
   const { sessionId } = useParams<{ sessionId: string }>();
   const id = parseInt(sessionId!, 10);
   const queryClient = useQueryClient();
