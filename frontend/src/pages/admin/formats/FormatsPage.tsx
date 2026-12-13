@@ -10,6 +10,7 @@ import { Form } from '@/components/ui/form';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -27,10 +28,11 @@ import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import {
   useFormatsList,
   useCreateFormat,
+  useFormatUsage,
   useUpdateFormat,
   useDeleteFormat,
 } from '@/hooks/admin/useAdminFormats';
-import type { RaceFormatConfig, RaceFormatTemplateDto } from '@/lib/adminApi';
+import type { FormatUsageDto, RaceFormatConfig, RaceFormatTemplateDto } from '@/lib/adminApi';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { TextField } from '@/components/TextField';
 import { QueryError } from '@/components/QueryError';
@@ -50,6 +52,7 @@ function FormatDialog({
   initialConfig,
   onSubmit,
   title,
+  note,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -57,6 +60,8 @@ function FormatDialog({
   initialConfig?: RaceFormatConfig;
   onSubmit: (name: string, config: RaceFormatConfig) => Promise<void>;
   title: string;
+  /** A line under the title, such as where the template is used. */
+  note?: string;
 }) {
   const initialValues = { name: initialName ?? '', config: initialConfig as RaceFormatConfig };
   const form = useForm<FormatFormValues>({ resolver: zodResolver(formatSchema), defaultValues: initialValues });
@@ -69,7 +74,10 @@ function FormatDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpen}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {note && <DialogDescription>{note}</DialogDescription>}
+        </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(values => onSubmit(values.name, values.config))} className="space-y-4">
             <TextField
@@ -95,6 +103,16 @@ function FormatDialog({
   );
 }
 
+/** Where a template is used, for the edit dialog (#1029); nothing until the usage has loaded. */
+function usageNote(usage: FormatUsageDto | undefined): string | undefined {
+  if (!usage) return undefined;
+  if (usage.classes === 0) return 'No event uses this template yet.';
+  const events = `${usage.events} ${usage.events === 1 ? 'event' : 'events'}`;
+  const classes = `${usage.classes} ${usage.classes === 1 ? 'class' : 'classes'}`;
+  return `Used by ${events} (${classes}); ${usage.updatableClasses} can still be updated from it. `
+    + 'Saving does not change any of them.';
+}
+
 export default function FormatsPage() {
   const { data: formats, isLoading, isError, refetch } = useFormatsList();
   const createMutation = useCreateFormat();
@@ -108,6 +126,7 @@ export default function FormatsPage() {
   // A new key after each save, so the next new template starts from an empty form
   const [createKey, setCreateKey] = useState(0);
   const [editTarget, setEditTarget] = useState<RaceFormatTemplateDto | null>(null);
+  const { data: usage } = useFormatUsage(editTarget?.id ?? null);
 
   async function handleCreate(name: string, config: RaceFormatConfig) {
     try {
@@ -124,7 +143,7 @@ export default function FormatsPage() {
     if (!editTarget) return;
     try {
       await updateMutation.mutateAsync({ id: editTarget.id, body: { name, config } });
-      toast.success('Format template updated');
+      toast.success('Format template updated. Events already using it keep their own copy.');
       setEditTarget(null);
     } catch (err) {
       // The server's reason (a number out of range, an unknown scoring system) says what to change
@@ -157,6 +176,11 @@ export default function FormatsPage() {
           Create Template
         </Button>
       </div>
+
+      <p className="text-sm text-muted-foreground mb-4">
+        Events keep their own copy of a format. Editing a template here does not change events already using it;
+        update a class from its template on the event's Classes tab.
+      </p>
 
       {isError && (
         <QueryError variant="banner" message="Failed to load format templates." onRetry={refetch} />
@@ -236,6 +260,7 @@ export default function FormatsPage() {
         initialConfig={editTarget?.config}
         onSubmit={handleUpdate}
         title="Edit Format Template"
+        note={usageNote(usage)}
       />
       {confirmDialog}
     </div>

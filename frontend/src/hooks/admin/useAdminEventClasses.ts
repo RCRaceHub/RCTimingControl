@@ -30,12 +30,31 @@ export function useRemoveEventClass(eventId: number) {
   });
 }
 
-export function useUpdateEventClassOverrides(eventId: number) {
+/** Refreshes the event and its day plan, which reads each class's format, after a class's format changes. */
+function useRefreshAfterFormatChange(eventId: number) {
   const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) }),
+      qc.invalidateQueries({ queryKey: adminQueryKeys.dayPlan.forEvent(eventId) }),
+    ]);
+}
+
+export function useUpdateEventClassOverrides(eventId: number) {
+  const refresh = useRefreshAfterFormatChange(eventId);
   return useMutation({
     mutationFn: (args: { classId: number; override: Record<string, unknown> }) =>
       adminApi.updateOverrides(eventId, args.classId, args.override),
-    onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) }),
+    onSuccess: refresh,
+  });
+}
+
+export function useUpdateEventClassFromTemplate(eventId: number) {
+  const refresh = useRefreshAfterFormatChange(eventId);
+  return useMutation({
+    mutationFn: (args: { classId: number; keepOverrides: boolean }) =>
+      adminApi.updateEventClassFromTemplate(eventId, args.classId, args.keepOverrides),
+    onSuccess: refresh,
   });
 }
 
@@ -48,10 +67,10 @@ export function useCombineClasses(eventId: number) {
 }
 
 export function useChangeEventClassFormat(eventId: number) {
-  const qc = useQueryClient();
+  const refresh = useRefreshAfterFormatChange(eventId);
   return useMutation({
     mutationFn: (args: { classId: number; templateId: number }) =>
       adminApi.changeEventClassFormat(eventId, args.classId, { templateId: args.templateId }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.events.detail(eventId) }),
+    onSuccess: refresh,
   });
 }

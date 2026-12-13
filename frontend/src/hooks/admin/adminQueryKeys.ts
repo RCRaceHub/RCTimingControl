@@ -52,6 +52,7 @@ export const adminQueryKeys = {
   formats: {
     all: () => ['admin', 'formats'] as const,
     defaults: () => ['admin', 'formats', 'defaults'] as const,
+    usage: (id: number) => ['admin', 'formats', id, 'usage'] as const,
   },
   scoringSystems: {
     all: () => ['admin', 'scoring-systems'] as const,

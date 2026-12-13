@@ -32,6 +32,7 @@ import {
   useChangeEventClassFormat,
   useCombineClasses,
   useRemoveEventClass,
+  useUpdateEventClassFromTemplate,
   useUpdateEventClassOverrides,
   useRacingClasses,
 } from '@/hooks/admin/useAdminEventClasses';
@@ -404,6 +405,62 @@ function ChangeFormatDialog({
   );
 }
 
+function UpdateFromTemplateDialog({
+  eventId,
+  target,
+  onClose,
+}: {
+  eventId: number;
+  target: { id: number; name: string; templateName: string | null; hasOverride: boolean } | null;
+  onClose: () => void;
+}) {
+  const update = useUpdateEventClassFromTemplate(eventId);
+  const [keepOverrides, setKeepOverrides] = useState(true);
+
+  async function handleUpdate() {
+    if (!target) return;
+    try {
+      await update.mutateAsync({ classId: target.id, keepOverrides });
+      toast.success('Format updated from the template');
+      onClose();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Could not update the format'));
+    }
+  }
+
+  return (
+    <Dialog open={target !== null} onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Update {target?.name} from template?</DialogTitle>
+          <DialogDescription>
+            The class takes a fresh copy of {target?.templateName ?? 'its template'} as it is saved now. This is only
+            possible before races have been generated for the class.
+          </DialogDescription>
+        </DialogHeader>
+        {target?.hasOverride && (
+          <div className="space-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={keepOverrides} onChange={() => setKeepOverrides(true)} />
+              Keep this class's overrides
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={!keepOverrides} onChange={() => setKeepOverrides(false)} />
+              Clear this class's overrides
+            </label>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleUpdate} disabled={update.isPending}>
+            {update.isPending ? 'Updating…' : 'Update'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface EventClassSectionProps {
   eventId: number;
   classes: EventClassDto[];
@@ -418,6 +475,12 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [combineOpen, setCombineOpen] = useState(false);
   const [formatTarget, setFormatTarget] = useState<{ id: number; name: string; templateId: number | null } | null>(null);
+  const [updateTarget, setUpdateTarget] = useState<{
+    id: number;
+    name: string;
+    templateName: string | null;
+    hasOverride: boolean;
+  } | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{ id: number; name: string } | null>(null);
   const [overrideState, setOverrideState] = useState<{
     open: boolean;
@@ -539,6 +602,12 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
                     Overrides applied
                   </Badge>
                 )}
+                {cls.templateName && (
+                  <span className="text-xs text-muted-foreground">Format: {cls.templateName}</span>
+                )}
+                {cls.differsFromTemplate && (
+                  <Badge className="bg-warning/15 text-warning text-xs">Differs from template</Badge>
+                )}
                 {cls.combinedRaceGroup !== null && (
                   <Badge variant="secondary" className="text-xs">
                     Combined: group {cls.combinedRaceGroup}
@@ -558,6 +627,28 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
                 >
                   Remove
                 </Button>
+                {cls.templateName && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={cls.hasRaces || !cls.differsFromTemplate}
+                    title={
+                      cls.hasRaces
+                        ? 'Races have been generated for this class. Delete the run order first.'
+                        : cls.differsFromTemplate ? undefined : 'Already matches the template'
+                    }
+                    onClick={() =>
+                      setUpdateTarget({
+                        id: cls.id,
+                        name: resolveClassName(cls.racingClassId),
+                        templateName: cls.templateName ?? null,
+                        hasOverride: !!cls.configOverride && Object.keys(cls.configOverride).length > 0,
+                      })
+                    }
+                  >
+                    Update from template
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -601,6 +692,9 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
         open={overrideState.open}
         onOpenChange={open => setOverrideState(s => ({ ...s, open }))}
       />
+
+      <UpdateFromTemplateDialog key={updateTarget?.id ?? 0} eventId={eventId} target={updateTarget}
+        onClose={() => setUpdateTarget(null)} />
 
       <ChangeFormatDialog eventId={eventId} target={formatTarget} onClose={() => setFormatTarget(null)} />
 
