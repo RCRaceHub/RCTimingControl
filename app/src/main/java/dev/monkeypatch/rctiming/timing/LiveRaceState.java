@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
@@ -112,6 +113,10 @@ public class LiveRaceState {
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
     final Set<Long> crossedStart = new HashSet<>();
+    /** What a stagger start does with a car that crosses before its turn (#1038). */
+    private JumpStartRule jumpStartRule = JumpStartRule.LOSE_EARLY_LAP;
+    /** How long a car takes from the start line to the timing loop, in milliseconds (#1038). */
+    private long startLineToLoopMs;
     /** Whether the race starts staggered, so a car's total time and its rank run from its own first crossing. */
     private boolean staggered;
     /** Whether the finish has been asked for, so it is asked for once. */
@@ -205,6 +210,28 @@ public class LiveRaceState {
     }
 
     /**
+     * Sets the format's jump start rule and the track's start line to loop time for a stagger start (#1038). Called
+     * with {@link #putStartOffsets} when the state is made.
+     */
+    public synchronized void putStaggerRules(JumpStartRule rule, long startLineToLoopMs) {
+        this.jumpStartRule = JumpStartRule.orDefault(rule);
+        this.startLineToLoopMs = Math.max(0, startLineToLoopMs);
+    }
+
+    /**
+     * Each car's window end on the race clock in a stagger start: its start offset plus the race length. Empty when
+     * the race is not staggered or has no length (#1038).
+     */
+    public synchronized Map<Long, Long> windowEndsMs(Long durationMs) {
+        if (!staggered || durationMs == null) {
+            return Map.of();
+        }
+        Map<Long, Long> ends = new HashMap<>();
+        startOffsetMs.forEach((entryId, start) -> ends.put(entryId, start + durationMs));
+        return ends;
+    }
+
+    /**
      * Whether the race is a stagger start, so each car is timed from its own start (its first counted crossing)
      * and not from the race start.
      */
@@ -224,9 +251,11 @@ public class LiveRaceState {
     /**
      * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
      * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
-     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early,
-     * is a jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
-     * crossing. Only the first crossing at or after the slot counts. Does nothing for an entry with no slot.
+     * {@code maxLateMs}). A crossing early (see {@link #isEarly}) is a jump start, which the referee is told of
+     * separately; what it does to the car's start depends on the {@link JumpStartRule}. {@code LOSE_EARLY_LAP} leaves
+     * the start open for the next crossing, {@code COUNT_AND_PENALISE} settles it at the slot with this crossing, and
+     * {@code KEEP_SLOT_WINDOW} leaves it open for the next crossing but then keeps the slot. A crossing within the
+     * start line to loop time after the slot is on time. Does nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
      * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
@@ -234,24 +263,52 @@ public class LiveRaceState {
      */
     public synchronized boolean onStaggerCrossing(long entryId, long elapsedMs, Long maxLateMs) {
         Long slot = startOffsetMs.get(entryId);
-        if (slot == null || elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS || !crossedStart.add(entryId)
-                || elapsedMs <= slot) {
+        if (slot == null) {
             return false;
         }
-        long start = maxLateMs == null ? elapsedMs : Math.min(elapsedMs, slot + maxLateMs);
+        if (isEarly(slot, elapsedMs)) {
+            if (jumpStartRule == JumpStartRule.COUNT_AND_PENALISE) {
+                crossedStart.add(entryId);
+            }
+            return false;
+        }
+        if (!crossedStart.add(entryId)
+                || (jumpStartRule == JumpStartRule.KEEP_SLOT_WINDOW && jumpStartEarlyMs.containsKey(entryId))
+                || elapsedMs <= slot + startLineToLoopMs) {
+            return false;
+        }
+        // The car left its line startLineToLoopMs before the crossing
+        long start = elapsedMs - startLineToLoopMs;
+        start = maxLateMs == null ? start : Math.min(start, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
     }
 
+    /** Whether a crossing at {@code elapsedMs} is before the car's turn: earlier than slot plus loop time, less the grace. */
+    private boolean isEarly(long slot, long elapsedMs) {
+        return elapsedMs < slot + startLineToLoopMs - LapTimingService.JUMP_START_GRACE_MS;
+    }
+
     /**
-     * Whether a crossing at {@code elapsedMs} is a jump start in a stagger start: the entry has a slot, has not yet
-     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot.
-     * Such a crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
+     * When a crossing at {@code elapsedMs} by an entry is a jump start, how early it was in milliseconds, or 0 if it is
+     * on time or the entry has no slot. Used for the referee's flag (#1038: the measure includes the start line to loop
+     * time).
+     */
+    public synchronized long earlyByMs(long entryId, long elapsedMs) {
+        Long slot = startOffsetMs.get(entryId);
+        return slot == null ? 0 : Math.max(0, slot + startLineToLoopMs - elapsedMs);
+    }
+
+    /**
+     * Whether a crossing at {@code elapsedMs} is a jump start whose lap is not counted in a stagger start: the entry has
+     * a slot, has not yet had its start settled and crossed early (see {@link #onStaggerCrossing}). Such a crossing does
+     * not count towards the car's laps, so its first lap starts at its next crossing. Under
+     * {@link JumpStartRule#COUNT_AND_PENALISE} no crossing is left out: the early one is the car's start.
      */
     public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {
         Long slot = startOffsetMs.get(entryId);
-        return slot != null && !crossedStart.contains(entryId)
-                && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
+        return jumpStartRule != JumpStartRule.COUNT_AND_PENALISE && slot != null && !crossedStart.contains(entryId)
+                && isEarly(slot, elapsedMs);
     }
 
     /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */

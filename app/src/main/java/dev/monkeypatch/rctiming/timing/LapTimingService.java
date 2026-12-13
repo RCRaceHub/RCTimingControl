@@ -179,6 +179,7 @@ public class LapTimingService {
             loadEntryNames(id, state);
             state.putMinLaps(lapThresholdQuery.minimumLapsForRace(id));
             state.putStartOffsets(startOffsets(id));
+            putStaggerRules(state, id);
             raceClockService.startOf(id).ifPresent(start -> state.putRaceStart(start.startedAtMs(), start.rolling()));
             return state;
         });
@@ -347,8 +348,10 @@ public class LapTimingService {
         }
         LiveTimingSettings settings = clubProfileService == null ? LiveTimingSettings.defaults()
                 : clubProfileService.liveTimingSettings();
+        Map<Long, Long> windowEnds = peek(raceId).map(state -> state.windowEndsMs(plan.durationMs()))
+                .orElse(Map.of());
         return LiveTimingDerived.apply(rows, new LiveTimingDerived.Context(clock.millis(), runningSince, remaining,
-                settings.lateMarginMs(), settings.closeGapMs()));
+                settings.lateMarginMs(), settings.closeGapMs(), windowEnds));
     }
 
     /** The race's battles as of the last update; empty for a race with no live timing. */
@@ -479,8 +482,10 @@ public class LapTimingService {
 
     /**
      * Tells the referee when a car crosses the line before its turn in a stagger start. The car's turn is its start
-     * offset on the race clock, less {@link #JUMP_START_GRACE_MS} for the delay between the clock and the decoder.
-     * The passing is still timed as usual: whether it is a penalty is the referee's decision. The jump start is also
+     * offset on the race clock plus the track's start line to loop time, less {@link #JUMP_START_GRACE_MS} for the
+     * delay between the clock and the decoder. Whether the early crossing counts, and what it does to the car's
+     * window, is the format's {@link dev.monkeypatch.rctiming.domain.format.JumpStartRule}; the penalty is always the
+     * referee's decision. The jump start is also
      * published as a {@link JumpStartDetectedEvent} for the audit log. Does nothing for any
      * other start. Runs on the timing thread.
      */
@@ -490,7 +495,7 @@ public class LapTimingService {
         if (plan.staggerIntervalMs() <= 0 || !state.hasStartOffset(entryId)) {
             return;
         }
-        long earlyMs = state.startOffsetMs(entryId) - elapsedMs;
+        long earlyMs = state.earlyByMs(entryId, elapsedMs);
         if (earlyMs > JUMP_START_GRACE_MS && state.recordJumpStart(entryId, earlyMs)) {
             log.info("Race {}: entry {} crossed the line {} ms before its start", raceId, entryId, earlyMs);
             liveTimingHub.broadcastJumpStarts(raceId, state.jumpStarts());
@@ -584,6 +589,12 @@ public class LapTimingService {
 
     private RaceClockService.RacePlan planOf(long raceId) {
         return plans.computeIfAbsent(raceId, id -> raceClockService.planOf(id).orElse(RaceClockService.RacePlan.NONE));
+    }
+
+    /** Gives a new state the race's jump start rule and the track's start line to loop time (#1038). */
+    private void putStaggerRules(LiveRaceState state, long raceId) {
+        RaceClockService.RacePlan plan = planOf(raceId);
+        state.putStaggerRules(plan.jumpStartRule(), plan.startLineToLoopMs());
     }
 
     /** When each of the race's entries starts, in grid order, for a stagger start; none for any other start. */
@@ -750,6 +761,7 @@ public class LapTimingService {
                 // A state built before the grid was final may have no stagger slots; settled starts are kept
                 if (!state.isStaggered()) {
                     state.putStartOffsets(startOffsets(event.getRaceId()));
+                    putStaggerRules(state, event.getRaceId());
                 }
             }
         }
