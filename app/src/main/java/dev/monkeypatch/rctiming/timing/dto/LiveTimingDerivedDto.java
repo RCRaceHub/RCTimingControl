@@ -25,6 +25,10 @@ package dev.monkeypatch.rctiming.timing.dto;
  * @param closeGapMs    the gap to the car ahead where the car could count as close (not the leader, on the same lap,
  *                      not finished, a lap counted), else null; a board that sets its own close gap compares this
  *                      with it, so every board agrees on which cars may be close
+ * @param windowEndsMs  in a stagger start, when this car's own window ends on the race clock, in milliseconds: its
+ *                      start (its slot, or its first crossing if it was late) plus the race length; null for any
+ *                      other start, a race with no length or a car with no slot (#1038); a car yet to cross shows its slot's end, which moves
+ *                      if it starts late
  */
 public record LiveTimingDerivedDto(
         String pace,
@@ -34,11 +38,13 @@ public record LiveTimingDerivedDto(
         Integer predictedLaps,
         Integer placesGained,
         boolean close,
-        Long closeGapMs
+        Long closeGapMs,
+        Long windowEndsMs
 ) {
 
     /** The same values with the lap's elapsed time set to {@code null}, to tell whether anything but time moved on. */
     public LiveTimingDerivedDto withoutElapsed() {
-        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close, closeGapMs);
+        return new LiveTimingDerivedDto(pace, lapState, null, signalLost, predictedLaps, placesGained, close,
+                closeGapMs, windowEndsMs);
     }
 }

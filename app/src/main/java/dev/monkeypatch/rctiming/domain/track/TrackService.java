@@ -52,11 +52,13 @@ public class TrackService {
     }
 
     /** Adds a track and records {@code TRACK_CREATED}. */
-    public Track create(Actor actor, String name, String venueNotes, Double trackLength) {
+    public Track create(Actor actor, String name, String venueNotes, Double trackLength,
+                        Double startLineToLoopSeconds) {
         Track track = new Track();
         track.setName(name);
         track.setVenueNotes(venueNotes);
         track.setTrackLength(trackLength);
+        track.setStartLineToLoopSeconds(startLineToLoopSeconds == null ? 0 : startLineToLoopSeconds);
         Track saved = trackRepository.save(track);
         audit.entry(actor, "TRACK_CREATED").entity("track", saved.getId())
                 .summary("Added the track " + saved.getName())
@@ -64,13 +66,20 @@ public class TrackService {
         return saved;
     }
 
-    /** Changes a track's own details and records {@code TRACK_UPDATED}; a 404 if there is none. */
-    public Track update(Actor actor, Long id, String name, String venueNotes, Double trackLength) {
+    /**
+     * Changes a track's own details and records {@code TRACK_UPDATED}; a 404 if there is none. A null start line to
+     * loop time keeps the track's current one.
+     */
+    public Track update(Actor actor, Long id, String name, String venueNotes, Double trackLength,
+                        Double startLineToLoopSeconds) {
         Track track = trackRepository.getOrThrow(id);
         Map<String, Object> before = trackValues(track);
         track.setName(name);
         track.setVenueNotes(venueNotes);
         track.setTrackLength(trackLength);
+        if (startLineToLoopSeconds != null) {
+            track.setStartLineToLoopSeconds(startLineToLoopSeconds);
+        }
         Track saved = trackRepository.save(track);
         audit.entry(actor, "TRACK_UPDATED").entity("track", id)
                 .summary("Changed the track " + saved.getName())
@@ -197,6 +206,7 @@ public class TrackService {
         m.put("name", t.getName());
         m.put("venueNotes", t.getVenueNotes());
         m.put("trackLength", t.getTrackLength());
+        m.put("startLineToLoopSeconds", t.getStartLineToLoopSeconds());
         return m;
     }
 

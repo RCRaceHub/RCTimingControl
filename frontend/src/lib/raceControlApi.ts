@@ -149,6 +149,8 @@ export type LiveTimingDerivedDto = {
   close: boolean;
   /** The gap to the car ahead where the car could count as close (same lap, not the leader), else null; a board compares it with its own close gap. */
   closeGapMs: number | null;
+  /** In a stagger start, when this car's own window ends on the race clock, in milliseconds; null otherwise (#1038). */
+  windowEndsMs?: number | null;
 };
 
 export type RaceStateChangeDto = {

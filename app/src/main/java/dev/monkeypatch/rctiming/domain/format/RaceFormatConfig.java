@@ -60,6 +60,11 @@ public sealed interface RaceFormatConfig
         return pacing().heatsOnly();
     }
 
+    /** What a stagger start does with a car that crosses the line early (#1038); see {@link JumpStartRule}. */
+    default JumpStartRule jumpStartRule() {
+        return pacing().jumpStartRule();
+    }
+
     /** The pause between races in qualifying and practice, in seconds. */
     default int qualifyingGapSeconds() {
         return pacing().qualifyingGapSeconds();
