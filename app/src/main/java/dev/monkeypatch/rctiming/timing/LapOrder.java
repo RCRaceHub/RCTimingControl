@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * Who held which place at the end of each lap, worked out from the order the cars crossed the line. It serves the
  * stored lap history of a finished race ({@code ResultSnapshotService}) and the live position chart of a race on
- * track ({@code BoardController}), so both draw the same lines. It is a plain value built from copies of the
+ * track ({@code BoardController}). The stored history lists only the laps each car completed ({@link #placesAfterLap});
+ * the live chart ({@link #places()}) also keeps a stopped or lapped car on the chart, ranked behind the leader. It is a plain value built from copies of the
  * rows and lap times; it holds no lock and changes nothing. Times are milliseconds (UTC for passings).
  */
 public final class LapOrder {
@@ -139,8 +140,9 @@ public final class LapOrder {
      */
     public List<Place> places() {
         List<Place> places = new ArrayList<>(startPlaces());
+        Map<Long, long[]> crossings = orderUsable ? crossingTimes() : Map.of();
         for (int lap = 1; lap <= leaderLaps(); lap++) {
-            Map<Long, Integer> atLap = placesWhenLeaderCompleted(lap);
+            Map<Long, Integer> atLap = placesWhenLeaderCompleted(lap, crossings);
             for (LiveTimingRowDto row : rows) {
                 Integer place = atLap.get(row.entryId());
                 if (place != null) {
@@ -151,46 +153,61 @@ public final class LapOrder {
         return places;
     }
 
+    /** When each car with laps crossed to complete each of them (index 0 is lap 1), built once per car in one pass. */
+    private Map<Long, long[]> crossingTimes() {
+        Map<Long, long[]> crossings = new HashMap<>();
+        for (LiveTimingRowDto row : rows) {
+            LapClock clock = orderClocks.get(row.entryId());
+            if (row.lapsCompleted() > 0 && clock != null) {
+                long[] times = new long[row.lapsCompleted()];
+                long at = clock.lastPassingTimeMs();
+                for (int i = times.length - 1; i >= 0; i--) {
+                    times[i] = at;
+                    at -= clock.lapTimes().get(i);
+                }
+                crossings.put(row.entryId(), times);
+            }
+        }
+        return crossings;
+    }
+
     /**
      * Ranks every car that has completed at least one lap at the moment the first car completed {@code lap}: by laps
      * completed by then (most first), then by when each crossed the line for its last of them, so a car a lap down
      * is behind however recently it passed. A car that had not completed a lap by then follows, in the order it
      * first does. When the crossing order can't be worked out every car holds its current position.
      */
-    private Map<Long, Integer> placesWhenLeaderCompleted(int lap) {
+    private Map<Long, Integer> placesWhenLeaderCompleted(int lap, Map<Long, long[]> crossings) {
         List<LiveTimingRowDto> cars = rows.stream().filter(r -> r.lapsCompleted() > 0).toList();
         Map<Long, Integer> places = new HashMap<>();
         if (!orderUsable) {
             cars.forEach(r -> places.put(r.entryId(), r.position()));
             return places;
         }
+        // The leader's crossing of this lap: at least one car has completed it, as lap <= leaderLaps()
         long moment = cars.stream().filter(r -> r.lapsCompleted() >= lap)
-                .mapToLong(r -> orderClocks.get(r.entryId()).completedLapAtMs(lap)).min().orElse(Long.MAX_VALUE);
+                .mapToLong(r -> crossings.get(r.entryId())[lap - 1]).min().orElseThrow();
+        Map<Long, Integer> lapsByMoment = new HashMap<>();
+        Map<Long, Long> lastCrossing = new HashMap<>();
+        for (LiveTimingRowDto car : cars) {
+            long[] times = crossings.get(car.entryId());
+            int laps = 0;
+            while (laps < times.length && times[laps] <= moment) {
+                laps++;
+            }
+            lapsByMoment.put(car.entryId(), laps);
+            // A car with no lap yet is ordered by when it first crosses
+            lastCrossing.put(car.entryId(), times[Math.max(laps, 1) - 1]);
+        }
         List<LiveTimingRowDto> ranked = new ArrayList<>(cars);
         ranked.sort(Comparator
-                .comparingInt((LiveTimingRowDto r) -> -lapsBy(r, moment))
-                .thenComparingLong(r -> lastCrossingBy(r, moment))
+                .comparingInt((LiveTimingRowDto r) -> -lapsByMoment.get(r.entryId()))
+                .thenComparingLong(r -> lastCrossing.get(r.entryId()))
                 .thenComparingInt(LiveTimingRowDto::position));
         for (int i = 0; i < ranked.size(); i++) {
             places.put(ranked.get(i).entryId(), i + 1);
         }
         return places;
-    }
-
-    /** Laps the car had completed by {@code moment}. */
-    private int lapsBy(LiveTimingRowDto row, long moment) {
-        LapClock clock = orderClocks.get(row.entryId());
-        int laps = 0;
-        while (laps < row.lapsCompleted() && clock.completedLapAtMs(laps + 1) <= moment) {
-            laps++;
-        }
-        return laps;
-    }
-
-    /** When the car crossed to complete its last lap by {@code moment}, or its first crossing if it had none yet. */
-    private long lastCrossingBy(LiveTimingRowDto row, long moment) {
-        int laps = lapsBy(row, moment);
-        return orderClocks.get(row.entryId()).completedLapAtMs(Math.max(laps, 1));
     }
 
     /**
