@@ -931,6 +931,7 @@ POST /practice-sessions                       (ADMIN, RACE_DIRECTOR)
 GET  /practice-sessions                       (any official)
 GET  /practice-sessions/day                   (any official)
 GET  /practice-sessions/{id}                  (any official)
+PUT  /practice-sessions/{id}/event            (ADMIN, RACE_DIRECTOR)  body {eventId|null}; 409 for a day-plan span session
 POST /practice-sessions/{id}/start            (ADMIN, RACE_DIRECTOR)
 POST /practice-sessions/{id}/stop             (ADMIN, RACE_DIRECTOR)
 GET  /practice-sessions/{id}/snapshot         (any official)

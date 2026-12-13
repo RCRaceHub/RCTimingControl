@@ -23,6 +23,10 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSession, type PracticeSessionDto } from '@/lib/practiceApi';
 import { toast } from 'sonner';
+import { useState } from 'react';
+import { Label } from '@/components/ui/label';
+import { PracticeEventSelect } from '../panels/PracticeEventSelect';
+import { usePracticeEventChoices } from '@/hooks/race-control/usePracticeEventChoices';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
 const createSchema = z.object({
@@ -47,6 +51,8 @@ interface PracticeCreateDialogProps {
   onCreated: (session: PracticeSessionDto) => void;
   /** The event the session belongs to, so its entries' transponders show by name */
   eventId?: number;
+  /** Preselected in the event picker, shown only when no `eventId` is given; falls back to today's one event */
+  defaultEventId?: number | null;
 }
 
 export function PracticeCreateDialog({
@@ -54,8 +60,13 @@ export function PracticeCreateDialog({
   onOpenChange,
   onCreated,
   eventId,
+  defaultEventId,
 }: PracticeCreateDialogProps) {
   const queryClient = useQueryClient();
+  // undefined until the official picks, so the default can arrive after the events load
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
+  const { defaultEventId: todaysEventId } = usePracticeEventChoices();
+  const chosenEventId = eventId ?? (picked !== undefined ? picked : (defaultEventId ?? todaysEventId));
 
   const form = useForm<CreateFormInput, unknown, CreateForm>({
     resolver: zodResolver(createSchema),
@@ -70,7 +81,7 @@ export function PracticeCreateDialog({
     mutationFn: (values: CreateForm) =>
       createSession({
         name: values.name,
-        eventId,
+        eventId: chosenEventId ?? undefined,
         bestLapN: values.bestLapN,
         pauseSeconds: Math.round(values.pauseMinutes * 60),
       }),
@@ -78,6 +89,7 @@ export function PracticeCreateDialog({
       queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.practice.sessions() });
       toast.success(`Practice session "${session.name}" created.`);
       form.reset();
+      setPicked(undefined);
       onOpenChange(false);
       onCreated(session);
     },
@@ -118,6 +130,18 @@ export function PracticeCreateDialog({
                 </FormItem>
               )}
             />
+
+            {eventId === undefined && (
+              <div className="space-y-2">
+                <Label htmlFor="practice-event">Event</Label>
+                <PracticeEventSelect id="practice-event" value={chosenEventId} onChange={setPicked} />
+                <p className="text-xs text-muted-foreground">
+                  {chosenEventId === null
+                    ? 'No event chosen, so entries are not matched: every car shows as unknown until you name it.'
+                    : "The event's entries name the cars by their transponders."}
+                </p>
+              </div>
+            )}
 
             <FormField
               control={form.control}

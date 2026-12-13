@@ -226,6 +226,28 @@ class PracticeTimingServiceTest {
     }
 
     @Test
+    void refreshNames_afterTheEventIsSet_namesUnknownCarsAndKeepsNamesAlreadyGiven() {
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        Competitor ada = new Competitor();
+        ada.setDisplayName("Ada Lovelace");
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T9", 1_000_000_000L));
+        service.onLapPassing(new LapPassingEvent(0L, "T8", 1_000_000_000L));
+        service.nameTransponder(42L, "T8", "Named by hand");
+        assertThat(service.getSnapshot(42L)).filteredOn(PracticeTimingRowDto::isUnknown).hasSize(1);
+
+        runningSession.setEventId(7L);
+        when(entryRepository.findByEventId(7L)).thenReturn(List.of(
+                entry(2L, 200L, "P1", "T9", EntryStatus.CONFIRMED), entry(3L, 300L, "T8", null, EntryStatus.CONFIRMED)));
+        when(competitorRepository.findById(200L)).thenReturn(Optional.of(ada));
+        service.refreshNames(runningSession);
+
+        assertThat(service.getSnapshot(42L)).extracting(PracticeTimingRowDto::racerName)
+                .containsExactlyInAnyOrder("Ada Lovelace", "Named by hand");
+        verify(timingHub).broadcastUnknownTransponders(42L, java.util.Set.of());
+    }
+
+    @Test
     void getSnapshot_afterStop_stillNamesTheCompetitorFromTheEventEntries() {
         runningSession.setEventId(7L);
         PracticeLap lap = new PracticeLap();
