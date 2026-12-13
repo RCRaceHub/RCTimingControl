@@ -89,6 +89,74 @@ public final class LapSplitSuggester {
         return others >= 2 && slow * 2 >= others;
     }
 
+    /** A lap under this share of the car's median is a short-lap candidate (#1037). */
+    static final double SHORT_RATIO = 0.75;
+    /** A short lap and the lap after it must add up to between these shares of the median to look like one lap counted twice. */
+    static final double COMBINED_MIN_RATIO = 0.75;
+    static final double COMBINED_MAX_RATIO = 1.35;
+
+    /** A short lap: the car's median lap and how long it and the next lap are together. */
+    public record ShortLap(long medianMs, long combinedMs) {}
+
+    /**
+     * Spots laps much shorter than the car's usual lap that, with the lap after them, make one normal lap: a crossing
+     * counted twice, such as a hand tap and the decoder (#1037). The lap and the one after it are both short; the
+     * result names the first. Not flagged when at least half of the other cars (and two or more) were also short on
+     * that lap number, or for a car with fewer than {@value #MIN_LAPS} laps. Pure.
+     *
+     * @return for each car, the short laps by lap number
+     */
+    public static Map<Long, Map<Integer, ShortLap>> suggestShort(Map<Long, List<TimedLap>> lapsByEntry) {
+        Map<Long, Long> medians = new HashMap<>();
+        lapsByEntry.forEach((entryId, laps) -> {
+            if (laps.size() >= MIN_LAPS) {
+                medians.put(entryId, median(laps));
+            }
+        });
+        Map<Long, Map<Integer, ShortLap>> result = new HashMap<>();
+        lapsByEntry.forEach((entryId, laps) -> {
+            Long median = medians.get(entryId);
+            if (median == null) {
+                return;
+            }
+            for (int i = 0; i + 1 < laps.size(); i++) {
+                TimedLap lap = laps.get(i);
+                TimedLap next = laps.get(i + 1);
+                long combined = lap.timeMs() + next.timeMs();
+                if ((double) lap.timeMs() / median < SHORT_RATIO
+                        && combined >= COMBINED_MIN_RATIO * median && combined <= COMBINED_MAX_RATIO * median
+                        && !everyoneShort(entryId, lap.lapNumber(), lapsByEntry, medians)) {
+                    result.computeIfAbsent(entryId, k -> new HashMap<>())
+                            .put(lap.lapNumber(), new ShortLap(median, combined));
+                }
+            }
+        });
+        return result;
+    }
+
+    /** Whether at least half of the other cars with a median (two or more) were also short on that lap number. */
+    private static boolean everyoneShort(long entryId, int lapNumber, Map<Long, List<TimedLap>> lapsByEntry,
+                                         Map<Long, Long> medians) {
+        int others = 0;
+        int quick = 0;
+        for (Map.Entry<Long, List<TimedLap>> other : lapsByEntry.entrySet()) {
+            Long median = medians.get(other.getKey());
+            if (other.getKey() == entryId || median == null) {
+                continue;
+            }
+            for (TimedLap lap : other.getValue()) {
+                if (lap.lapNumber() == lapNumber) {
+                    others++;
+                    if ((double) lap.timeMs() / median < SHORT_RATIO) {
+                        quick++;
+                    }
+                    break;
+                }
+            }
+        }
+        return others >= 2 && quick * 2 >= others;
+    }
+
     private static long median(List<TimedLap> laps) {
         List<Long> times = new ArrayList<>(laps.size());
         laps.forEach(l -> times.add(l.timeMs()));

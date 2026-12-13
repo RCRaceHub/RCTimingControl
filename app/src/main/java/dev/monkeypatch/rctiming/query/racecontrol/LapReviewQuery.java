@@ -67,6 +67,7 @@ public class LapReviewQuery {
                 .forEach(l -> timed.computeIfAbsent(l.entryId(), k -> new ArrayList<>())
                         .add(new TimedLap(l.lapNumber(), l.lapTimeMs())));
         Map<Long, Map<Integer, Suggestion>> suggestions = LapSplitSuggester.suggest(timed);
+        Map<Long, Map<Integer, LapSplitSuggester.ShortLap>> shortLaps = LapSplitSuggester.suggestShort(timed);
 
         Map<Long, Map<Integer, LapSplit>> splits = new HashMap<>();
         for (LapSplit split : lapSplitRepository.findByRaceIdOrderBySplitAt(raceId)) {
@@ -74,6 +75,7 @@ public class LapReviewQuery {
         }
 
         int candidates = 0;
+        int shorts = 0;
         List<LapReview.Car> cars = new ArrayList<>();
         for (ResultSnapshotDto.ResultRow row : result.positions()) {
             List<TimedLap> laps = timed.getOrDefault(row.entryId(), List.of());
@@ -86,22 +88,27 @@ public class LapReviewQuery {
                 LapSplit split = splits.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
                 if (split != null) {
                     lines.add(new LapReview.Lap(++number, lap.lapNumber(), split.getFirstPartMs(), true, 1,
-                            false, null, null, false));
+                            false, null, null, false, false, null));
                     lines.add(new LapReview.Lap(++number, lap.lapNumber(), lap.timeMs() - split.getFirstPartMs(),
-                            true, 2, false, null, null, false));
+                            true, 2, false, null, null, false, false, null));
                     continue;
                 }
                 Suggestion suggestion = suggestions.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
                 if (suggestion != null) {
                     candidates++;
                 }
+                LapSplitSuggester.ShortLap shortLap = shortLaps.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
+                if (shortLap != null) {
+                    shorts++;
+                }
                 lines.add(new LapReview.Lap(++number, lap.lapNumber(), lap.timeMs(), false, 0, suggestion != null,
                         suggestion == null ? null : suggestion.firstPartMs(),
-                        suggestion == null ? null : suggestion.medianMs(), lap.timeMs() > 1));
+                        suggestion == null ? (shortLap == null ? null : shortLap.medianMs()) : suggestion.medianMs(),
+                        lap.timeMs() > 1, shortLap != null, shortLap == null ? null : shortLap.combinedMs()));
             }
             cars.add(new LapReview.Car(row.entryId(), row.driverName(), row.carNumber(), number, row.bestLapMs(),
                     marshalLaps.getOrDefault(row.entryId(), 0), lines));
         }
-        return new LapReview(raceId, result.raceLabel(), locked, candidates, cars);
+        return new LapReview(raceId, result.raceLabel(), locked, candidates, shorts, cars);
     }
 }

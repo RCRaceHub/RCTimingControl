@@ -307,6 +307,9 @@ export type LapReviewLapDto = {
   suggestedFirstPartMs: number | null;
   medianMs: number | null;
   canSplit: boolean;
+  /** Much shorter than the car's usual lap and, with the next lap, one normal lap: probably counted twice (#1037). */
+  shortLap: boolean;
+  combinedMs: number | null;
 };
 
 export type LapReviewCarDto = {
@@ -325,6 +328,7 @@ export type LapReviewDto = {
   raceLabel: string;
   roundLocked: boolean;
   candidateCount: number;
+  shortLapCount: number;
   cars: LapReviewCarDto[];
 };
 

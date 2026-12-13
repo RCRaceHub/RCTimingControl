@@ -12,6 +12,7 @@ import { fmtMs } from '@/lib/format';
 import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import type { LapReviewCarDto, LapReviewLapDto } from '@/lib/raceControlApi';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { SplitLapDialog } from './dialogs/SplitLapDialog';
 
 /**
@@ -24,6 +25,7 @@ export default function LapReviewPage() {
   const raceId = Number(raceIdParam);
   const { isAdmin } = useRoles();
   const review = useLapReview(raceId);
+  const { confirm, dialog } = useConfirm();
   const [target, setTarget] = useState<{ car: LapReviewCarDto; lap: LapReviewLapDto } | null>(null);
 
   if (review.isError) {
@@ -34,7 +36,22 @@ export default function LapReviewPage() {
   }
   const data = review.data;
   // Cars with a lap to look at come first, so the official does not scroll for them
-  const cars = [...data.cars].sort((a, b) => Number(b.laps.some((l) => l.flagged)) - Number(a.laps.some((l) => l.flagged)));
+  const needsLook = (car: LapReviewCarDto) => car.laps.some((l) => l.flagged || l.shortLap);
+  const cars = [...data.cars].sort((a, b) => Number(needsLook(b)) - Number(needsLook(a)));
+
+  async function takeOffLap(car: LapReviewCarDto) {
+    const ok = await confirm({
+      title: `Take one lap off ${car.driverName}?`,
+      description: 'Their total time stays the same. It is logged as a marshal lap of -1 and the result is worked out again.',
+      confirmLabel: 'Take off a lap',
+      destructive: true,
+    });
+    if (!ok) return;
+    review.takeOffLap.mutate(car.entryId, {
+      onSuccess: () => toast.success('A lap was taken off. The result has been worked out again.'),
+      onError: (err) => toast.error(getApiErrorMessage(err, 'Could not take the lap off, try again.')),
+    });
+  }
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
@@ -66,6 +83,16 @@ export default function LapReviewPage() {
         </div>
       )}
 
+      {data.shortLapCount > 0 && (
+        <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+          <strong>
+            {data.shortLapCount === 1 ? '1 lap is much shorter than usual.' : `${data.shortLapCount} laps are much shorter than usual.`}
+          </strong>{' '}
+          A short lap and the one after it that together make a normal lap are probably one crossing counted twice, for
+          example a hand tap and the decoder. Press Take off a lap on it to remove the extra lap.
+        </div>
+      )}
+
       {cars.map((car) => (
         <Card key={car.entryId} className="p-4">
           <h2 className="mb-2 text-base font-semibold">
@@ -83,18 +110,34 @@ export default function LapReviewPage() {
             </TableHeader>
             <TableBody>
               {car.laps.map((lap) => (
-                <TableRow key={lap.displayNumber} className={cn(lap.flagged && 'bg-warning/15')}>
+                <TableRow key={lap.displayNumber} className={cn((lap.flagged || lap.shortLap) && 'bg-warning/15')}>
                   <TableCell className="font-medium">{lap.displayNumber}</TableCell>
-                  <TableCell className={cn(lap.flagged && 'font-semibold')}>{fmtMs(lap.timeMs)}</TableCell>
+                  <TableCell className={cn((lap.flagged || lap.shortLap) && 'font-semibold')}>{fmtMs(lap.timeMs)}</TableCell>
                   <TableCell className="text-sm">
                     {lap.flagged && lap.suggestedFirstPartMs != null && (
                       <span className="text-warning">
                         Likely missed lap · usual lap {fmtMs(lap.medianMs)} · suggest splitting at {fmtMs(lap.suggestedFirstPartMs)}
                       </span>
                     )}
+                    {lap.shortLap && (
+                      <span className="text-warning">
+                        Much shorter than usual ({fmtMs(lap.medianMs)}). With the next lap it makes {fmtMs(lap.combinedMs)}:
+                        probably one lap counted twice.
+                      </span>
+                    )}
                     {lap.estimated && <Badge variant="outline">Split, part {lap.part}: estimated time</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
+                    {lap.shortLap && (
+                      <Button
+                        size="sm"
+                        className="mr-1"
+                        disabled={review.takeOffLap.isPending || (data.roundLocked && !isAdmin)}
+                        onClick={() => takeOffLap(car)}
+                      >
+                        Take off a lap
+                      </Button>
+                    )}
                     {lap.canSplit && (
                       <Button size="sm" variant={lap.flagged ? 'default' : 'outline'} onClick={() => setTarget({ car, lap })}>
                         Split…
@@ -126,6 +169,7 @@ export default function LapReviewPage() {
           })
         }
       />
+      {dialog}
     </div>
   );
 }
