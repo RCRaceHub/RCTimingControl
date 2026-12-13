@@ -12,6 +12,7 @@ import dev.monkeypatch.rctiming.api.admin.dto.UpdateEventRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventService;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassService;
 import dev.monkeypatch.rctiming.query.event.AdminEventListDto;
 import dev.monkeypatch.rctiming.query.event.AdminEventQueryService;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Events under {@code /api/v1/admin/events}: the list and detail, creating and editing, moving an event through its
@@ -74,9 +76,11 @@ public class EventController {
     @GetMapping("/{id}")
     public EventDetailDto getEvent(@PathVariable Long id) {
         Event event = eventService.findByIdOrThrow(id);
+        List<EventClass> classes = eventClassService.listClassesForEvent(id);
+        Map<Long, EventClassService.TemplateStatus> status = eventClassService.templateStatuses(classes);
         return EventDetailDto.from(
             event,
-            eventClassService.listClassesForEvent(id).stream().map(EventClassDto::from).toList(),
+            classes.stream().map(ec -> EventClassDto.from(ec, status.get(ec.getId()))).toList(),
             eventService.allowedMoves(event)
         );
     }

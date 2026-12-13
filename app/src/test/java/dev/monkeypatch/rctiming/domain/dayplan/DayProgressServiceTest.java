@@ -2,6 +2,10 @@ package dev.monkeypatch.rctiming.domain.dayplan;
 
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
+import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
@@ -17,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
@@ -30,6 +35,8 @@ class DayProgressServiceTest {
     private final DayPlanService dayPlans = mock(DayPlanService.class);
     private final DayProgressQuery races = mock(DayProgressQuery.class);
     private final ClubProfileService club = mock(ClubProfileService.class);
+    private final EventClassRepository eventClasses = mock(EventClassRepository.class);
+    private final RaceFormatService raceFormats = mock(RaceFormatService.class);
 
     @BeforeEach
     void setUp() {
@@ -67,7 +74,76 @@ class DayProgressServiceTest {
     private DayProgressService serviceAt(int hour, int minute) {
         Clock clock = Clock.fixed(Instant.parse("2026-11-29T00:00:00Z").plusSeconds(hour * 3600L + minute * 60L),
                 ZoneOffset.UTC);
-        return new DayProgressService(dayPlans, races, club, clock);
+        return new DayProgressService(dayPlans, races, club, eventClasses, raceFormats, clock);
+    }
+
+    @Test
+    void reportsWhenTheFirstRaceStartedAgainstThePlannedStart() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 1, 0, 9, List.of())));
+        when(races.firstStartBySpan(EVENT)).thenReturn(Map.of(1L, Instant.parse("2026-11-29T09:12:30Z")));
+
+        var progress = serviceAt(9, 20).progress(EVENT);
+
+        assertThat(progress.plannedStartMinute()).isEqualTo(9 * 60);
+        assertThat(progress.actualStartMinute()).isEqualTo(9 * 60 + 12);
+        assertThat(progress.startOffsetMinutes()).isEqualTo(12);
+        assertThat(progress.basis()).isEqualTo("PLAN");
+    }
+
+    @Test
+    void reportsAnEarlyStartAsNegative() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 1, 0, 9, List.of())));
+        when(races.firstStartBySpan(EVENT)).thenReturn(Map.of(1L, Instant.parse("2026-11-29T08:55:00Z")));
+
+        assertThat(serviceAt(9, 0).progress(EVENT).startOffsetMinutes()).isEqualTo(-5);
+    }
+
+    @Test
+    void hasNoStartOffsetBeforeAnyRaceStarts() {
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 0, 0, 10, List.of())));
+
+        var progress = serviceAt(8, 0).progress(EVENT);
+
+        assertThat(progress.actualStartMinute()).isNull();
+        assertThat(progress.startOffsetMinutes()).isNull();
+        // Before the first race the estimate is the plan's end
+        assertThat(progress.estimatedEndMinute()).isEqualTo(progress.plannedEndMinute());
+    }
+
+    @Test
+    void movesTheEstimateFromNowWhenTodaysDayHasNotStartedAndIsAlreadyLate() {
+        DayPlan plan = new DayPlan();
+        plan.setDayNumber(1);
+        plan.setStartMinute(540);
+        plan.setPlanDate("2026-11-29");
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of(new DayPlanView.Day(plan, List.of(
+                span(1, SpanType.QUALIFYING, "Qualifying", 50, true, true))))));
+        when(races.racesBySpan(EVENT)).thenReturn(Map.of(1L, new SpanRaces(10, 0, 0, 10, List.of())));
+
+        var progress = serviceAt(9, 20).progress(EVENT);
+
+        assertThat(progress.behindMinutes()).isEqualTo(20);
+        assertThat(progress.estimatedEndMinute()).isEqualTo(progress.plannedEndMinute() + 20);
+    }
+
+    @Test
+    void estimatesAnUnplannedEventFromTheRacesStillToRun() {
+        when(dayPlans.get(EVENT)).thenReturn(new DayPlanView(EVENT, List.of()));
+        when(races.remainingRaces(EVENT)).thenReturn(List.of(
+                new DayProgressQuery.RemainingRace(1L, "QUALIFIER"), new DayProgressQuery.RemainingRace(1L, "FINAL")));
+        EventClass ec = new EventClass();
+        ec.setId(1L);
+        ec.setConfigSnapshot(RULES);
+        when(eventClasses.findByEventId(EVENT)).thenReturn(List.of(ec));
+        when(raceFormats.raceDurationMs(any(EventClass.class), any(RoundType.class))).thenReturn(5 * 60_000L);
+        when(raceFormats.getEffectiveConfig(any())).thenReturn(RULES);
+
+        var progress = serviceAt(10, 0).progress(EVENT);
+
+        assertThat(progress.planned()).isFalse();
+        assertThat(progress.basis()).isEqualTo("RUN_ORDER");
+        // Two 5-minute races, each followed by the default 2-minute gap, from 10:00
+        assertThat(progress.estimatedEndMinute()).isEqualTo(10 * 60 + 14);
     }
 
     @Test

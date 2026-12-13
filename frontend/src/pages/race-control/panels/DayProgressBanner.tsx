@@ -5,7 +5,7 @@ import { QueryError } from '@/components/QueryError';
 import { useDayProgress, useSkipDaySpan, useStartDayPractice } from '@/hooks/race-control/useDayProgress';
 import type { DayProgressDto } from '@/lib/raceControlApi';
 import { useMinuteOfDay } from '@/hooks/useMinuteOfDay';
-import { behindText, clockText } from '@/lib/dayClock';
+import { behindText, clockText, startText } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
 
 function tone(progress: DayProgressDto): string {
@@ -29,6 +29,7 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
   if (isError) return <QueryError message="Could not load the day progress." onRetry={refetch} variant="banner" />;
   if (!progress?.planned) return null;
 
+  const start = startText(progress.plannedStartMinute, progress.actualStartMinute, progress.startOffsetMinutes);
   const currentIndex = progress.spans.findIndex((s) => s.state === 'CURRENT');
   const current = currentIndex >= 0 ? progress.spans[currentIndex] : null;
   const next = currentIndex >= 0 ? progress.spans.slice(currentIndex + 1).find((s) => s.type !== 'BREAK') ?? null : null;
@@ -101,6 +102,7 @@ export function DayProgressBanner({ eventId, autoRunning, canControl }: { eventI
           Skip rest of {current.name}
         </Button>
       )}
+      {start && <p className="text-muted-foreground" data-testid="day-progress-start">{start}</p>}
       <p className={cn('font-semibold', tone(progress))} data-testid="day-progress-behind">
         {behindText(progress.behindMinutes, progress.started)}
       </p>

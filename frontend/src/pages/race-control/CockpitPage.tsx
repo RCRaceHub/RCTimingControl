@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useHelpContent } from '@/context/HelpContext';
@@ -124,13 +124,19 @@ function CockpitView() {
   const [reportEntryId, setReportEntryId] = useState<number | null>(null);
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);
+  const navigate = useNavigate();
 
   useHelpContent(RaceControlHelp);
 
   const autoRun = useAutoRun(eventId || null);
   const autoRunArmed = autoRun.state?.armed === true;
   const sections = useCockpitSections();
-  const { data: dayProgress } = useDayProgress(eventId || null, autoRunArmed);
+  const { data: dayProgress, isLoading: dayProgressLoading } = useDayProgress(eventId || null, autoRunArmed);
+  // A planned event builds its run order from the day plan, so Generate and Regenerate open the planner's review
+  // (#1030) instead of the flat wizard, which would replace the plan's structure with a different one
+  const planned = dayProgress?.planned === true;
+  const openGenerator = (regenerate: boolean) =>
+    planned ? navigate(`/admin/events/${eventId}/planner?review=1`) : (regenerate ? setRegenerateOpen(true) : setGeneratorOpen(true));
   // Which day plan span each race belongs to, so the run order can group its heats under the span's name
   const spanOfRace = useMemo(() => {
     const map = new Map<number, RaceSpanPlace>();
@@ -601,8 +607,8 @@ function CockpitView() {
               : 'A race director or admin needs to generate the rounds for this event first.'}
           </p>
           {canControlRace && (
-            <Button onClick={() => setGeneratorOpen(true)} className="w-fit">
-              Generate Rounds
+            <Button onClick={() => openGenerator(false)} disabled={dayProgressLoading} className="w-fit">
+              {planned ? 'Generate from the plan' : 'Generate Rounds'}
             </Button>
           )}
         </div>
@@ -914,8 +920,8 @@ function CockpitView() {
 
         {canControlRace && !isLoading && runOrder.length > 0 && runOrder.every((r) => r.status === 'PENDING') && (
           <div className="px-3 pb-3">
-            <Button size="sm" variant="outline" className="w-full text-xs" onClick={() => setRegenerateOpen(true)}>
-              Regenerate rounds
+            <Button size="sm" variant="outline" className="w-full text-xs" disabled={dayProgressLoading} onClick={() => openGenerator(true)}>
+              {planned ? 'Regenerate from plan' : 'Regenerate rounds'}
             </Button>
           </div>
         )}

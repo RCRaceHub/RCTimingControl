@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
+import { DayTimingLine } from '@/components/DayTimingLine';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
@@ -270,6 +271,7 @@ export default function EventDetailPage() {
             {formatEventDate(data.eventDate, 'long')}
             {trackName && <span> · {trackName}</span>}
           </p>
+          {data.status === 'IN_PROGRESS' && <DayTimingLine eventId={id} />}
           <div className="mt-1">
             <EntryFeedNote eventId={data.id} feed={entryFeed} />
           </div>

@@ -203,6 +203,13 @@ export function RoundGeneratorWizard({ open, onOpenChange, eventId, regenerate =
             {numberField('maxCarsPerHeat', 'Max cars/heat', 1, 64)}
             {numberField('minCarsPerHeat', 'Min cars/heat', 1, 64)}
           </div>
+          {suggestion && (
+            <ul className="text-xs text-muted-foreground list-disc pl-4">
+              {suggestion.practiceRoundsSource && <li>Practice rounds: {suggestion.practiceRoundsSource}.</li>}
+              {suggestion.qualifyingRoundsSource && <li>Qualifying rounds: {suggestion.qualifyingRoundsSource}.</li>}
+              {suggestion.maxCarsPerHeatSource && <li>Max cars/heat: {suggestion.maxCarsPerHeatSource}.</li>}
+            </ul>
+          )}
           <p className="text-xs text-muted-foreground">
             A class with at least twice the minimum is split into two or more heats, so drivers can marshal each other.
           </p>

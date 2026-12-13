@@ -84,6 +84,8 @@ describe('CockpitPage with no races', () => {
     renderCockpit();
 
     expect(screen.getByText('No races yet')).toBeInTheDocument();
+    // The button waits until it is known whether the event has a day plan (#1030)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Generate Rounds' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Generate Rounds' }));
 
     await screen.findByText('13.5 Touring');

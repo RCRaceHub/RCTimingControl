@@ -204,6 +204,17 @@ export interface EventClassDto {
   configSnapshot: RaceFormatConfig;
   configOverride: Record<string, unknown> | null;
   combinedRaceGroup: number | null;
+  /** The template the copy came from, and whether the copy now differs from it; only on an event's class list. */
+  templateName?: string | null;
+  differsFromTemplate?: boolean;
+  /** Whether races exist for the class, which stops it being updated from its template. */
+  hasRaces?: boolean;
+}
+
+export interface FormatUsageDto {
+  events: number;
+  classes: number;
+  updatableClasses: number;
 }
 
 export interface EventDetailDto {
@@ -1052,6 +1063,10 @@ export interface RoundDefaultsDto {
   maxCarsPerHeat: number;
   minCarsPerHeat: number;
   classes: { eventClassId: number; finalsCount: number; staggerIntervalSeconds: number }[];
+  /** Where each starting number came from, in words (#1030). */
+  practiceRoundsSource?: string;
+  qualifyingRoundsSource?: string;
+  maxCarsPerHeatSource?: string;
 }
 
 export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';
@@ -1376,6 +1391,11 @@ export const adminApi = {
       .put<EventClassDto>(`/api/v1/admin/events/${eventId}/classes/${classId}/format`, body)
       .then(r => r.data),
 
+  updateEventClassFromTemplate: (eventId: number, classId: number, keepOverrides: boolean) =>
+    api
+      .post<EventClassDto>(`/api/v1/admin/events/${eventId}/classes/${classId}/update-from-template`, { keepOverrides })
+      .then(r => r.data),
+
   updateOverrides: (eventId: number, classId: number, override: Record<string, unknown>) =>
     api
       .put<EventClassDto>(
@@ -1552,6 +1572,8 @@ export const adminApi = {
       api.get<RaceFormatTemplateDto>(`/api/v1/admin/formats/${id}`).then(r => r.data),
     create: (body: { name: string; config: RaceFormatConfig }) =>
       api.post<RaceFormatTemplateDto>('/api/v1/admin/formats', body).then(r => r.data),
+    usage: (id: number) =>
+      api.get<FormatUsageDto>(`/api/v1/admin/formats/${id}/usage`).then(r => r.data),
     update: (id: number, body: { name: string; config: RaceFormatConfig }) =>
       api.put<RaceFormatTemplateDto>(`/api/v1/admin/formats/${id}`, body).then(r => r.data),
     delete: (id: number) =>

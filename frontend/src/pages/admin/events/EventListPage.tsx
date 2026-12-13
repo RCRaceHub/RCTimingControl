@@ -22,6 +22,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { DayTimingLine } from '@/components/DayTimingLine';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -132,9 +133,12 @@ export default function EventListPage() {
       cell: info => {
         const status = info.getValue();
         return (
-          <Badge className={eventStatusColor[status]}>
-            {eventStatusLabel[status]}
-          </Badge>
+          <div className="space-y-1">
+            <Badge className={eventStatusColor[status]}>
+              {eventStatusLabel[status]}
+            </Badge>
+            {status === 'IN_PROGRESS' && <div><DayTimingLine eventId={info.row.original.id} /></div>}
+          </div>
         );
       },
     }),

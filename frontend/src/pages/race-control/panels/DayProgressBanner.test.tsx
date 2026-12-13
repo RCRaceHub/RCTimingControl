@@ -19,6 +19,10 @@ const base: DayProgressDto = {
   plannedEndMinute: 16 * 60,
   estimatedEndMinute: 16 * 60 + 12,
   raceSpans: [],
+  plannedStartMinute: 540,
+  actualStartMinute: 552,
+  startOffsetMinutes: 12,
+  estimateBasis: 'PLAN',
   spans: [
     { id: 1, name: 'Qualifying', type: 'QUALIFYING', plannedStart: 540, plannedEnd: 600, racesTotal: 10, racesFinished: 4,
       racesPending: 5, raceIds: [1, 2],
@@ -58,6 +62,7 @@ describe('DayProgressBanner', () => {
     expect(screen.getByTestId('day-progress-next')).toHaveTextContent('waits for you to confirm');
     expect(screen.getByTestId('day-progress-behind')).toHaveTextContent('12 min behind');
     expect(screen.getByTestId('day-progress-end')).toHaveTextContent('Estimated end 16:12 (plan 16:00)');
+    expect(screen.getByTestId('day-progress-start')).toHaveTextContent('Started 09:12 (planned 09:00, +12 min)');
   });
 
   it('shows nothing when the event has no day plan', async () => {
