@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getLapReview, splitLap, type LapSplitRequest } from '@/lib/raceControlApi';
+import { getLapReview, marshalAdjustment, splitLap, type LapSplitRequest } from '@/lib/raceControlApi';
 import { raceControlQueryKeys } from './raceControlQueryKeys';
 
 /**
- * The laps of a finished heat with the possible missed laps flagged, and the action that splits one (#956). A split
+ * The laps of a finished heat with the possible missed laps flagged, and the actions that split one (#956) or take a lap off a car counted twice (#1037). A split
  * changes the stored result, the history and the lap review, so all three are refetched.
  */
 export function useLapReview(raceId: number, options: { enabled?: boolean } = {}) {
@@ -24,5 +24,16 @@ export function useLapReview(raceId: number, options: { enabled?: boolean } = {}
     },
   });
 
-  return { ...query, split };
+  // Taking a lap off a car that was counted twice (#1037) is a marshal lap of -1 after the finish
+  const takeOffLap = useMutation({
+    mutationFn: (entryId: number) => marshalAdjustment(raceId, { entryId, lapDelta: -1 }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.lapReview(raceId) });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.resultSnapshot(raceId) });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.raceHistory(raceId) });
+      queryClient.invalidateQueries({ queryKey: raceControlQueryKeys.raceResult(raceId) });
+    },
+  });
+
+  return { ...query, split, takeOffLap };
 }
