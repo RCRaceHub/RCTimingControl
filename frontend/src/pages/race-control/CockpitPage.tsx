@@ -64,6 +64,7 @@ import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useRoles } from '@/hooks/useRoles';
+import { LinkedTransponderPanel } from './panels/LinkedTransponderPanel';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
 /** Statuses of a race that has results worth reading. */
@@ -779,6 +780,7 @@ function CockpitView() {
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
             {!pinnedWrongHeat && !underResults && wrongHeatAlert}
+            {canControlRace && <LinkedTransponderPanel raceId={selectedRace.raceId} />}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>

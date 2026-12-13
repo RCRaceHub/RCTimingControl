@@ -19,6 +19,7 @@ import dev.monkeypatch.rctiming.timing.LapTimingService;
 import dev.monkeypatch.rctiming.timing.LiveRaceState;
 import dev.monkeypatch.rctiming.timing.UnknownTransponderLinkAudit;
 import dev.monkeypatch.rctiming.timing.UnknownTransponderLinkAuditRepository;
+import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -225,6 +226,13 @@ public class TransponderLinkService {
                         + labels.race(raceId) + ": their cars carried each other's transponders")
                 .after(after).record();
         AfterCommit.run(() -> lapTimingService.swapTransponders(raceId, entryA, entryB));
+    }
+
+    /** The numbers linked in this race so far, for the list that offers Change, Unlink and Swap (#1034). */
+    @Transactional(readOnly = true)
+    public List<LinkedTransponderDto> linkedTransponders(long raceId) {
+        raceRepository.getOrThrow(raceId);
+        return lapTimingService.stateFor(raceId).linkedTransponders();
     }
 
     /** Takes the number off the entry's secondary, third or fourth slot, if it is there. A primary number stays. */

@@ -1098,6 +1098,18 @@ public class LiveRaceState {
         return calculatePositions();
     }
 
+    /** The numbers linked in this race and who they are linked to, by number (#1034). */
+    public synchronized List<dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto> linkedTransponders() {
+        return runtimeLinks.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(link -> {
+                    LiveRacePosition pos = positions.get(link.getValue());
+                    return new dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto(link.getKey(), link.getValue(),
+                            entryNames.get(link.getValue()), entryCarNumbers.get(link.getValue()),
+                            pos == null ? 0 : pos.getLapsCompleted());
+                }).toList();
+    }
+
     /** The one transponder number that has credited this entry, or null when it has none or more than one. */
     private String soleNumber(long entryId) {
         Set<String> numbers = creditedNumbers.getOrDefault(entryId, Set.of());

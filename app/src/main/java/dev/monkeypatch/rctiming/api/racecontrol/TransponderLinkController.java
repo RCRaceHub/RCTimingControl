@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.timing.dto.LinkTransponderRequestDto;
+import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.RelinkTransponderRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.SwapDriversRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDecisionRequestDto;
@@ -82,6 +83,16 @@ public class TransponderLinkController {
         int lapsCredited = transponderLinkService.link(
                 raceId, request.transponderNumber(), request.entryId(), CurrentOfficial.id());
         return ResponseEntity.ok(Map.of("lapsCredited", lapsCredited));
+    }
+
+    /**
+     * The numbers linked in this race, with the driver and laps each gives, for the list that offers Change, Unlink
+     * and Swap. {@code GET /transponders/linked}; RACE_DIRECTOR or ADMIN. 404 if the race does not exist. Read only.
+     */
+    @GetMapping("/transponders/linked")
+    @DirectorOrAdmin
+    public List<LinkedTransponderDto> getLinked(@PathVariable Long raceId) {
+        return transponderLinkService.linkedTransponders(raceId);
     }
 
     /**
