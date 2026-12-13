@@ -443,8 +443,13 @@ public class LapTimingService {
                         raceId, transponderNumber, wrongHeat.get().entryId());
                 liveTimingHub.broadcastWrongHeat(raceId, state.wrongHeats());
             } else {
-                liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber);
+                liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
+                        state.countPassingsForTransponder(transponderNumber), System.currentTimeMillis());
             }
+        } else if (entryId == null && state.wrongHeatOf(transponderNumber).isEmpty()) {
+            // A later crossing of a number already raised: the screen flashes its box (#1035)
+            liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
+                    state.countPassingsForTransponder(transponderNumber), System.currentTimeMillis());
         }
 
         broadcastTiming(raceId, state);

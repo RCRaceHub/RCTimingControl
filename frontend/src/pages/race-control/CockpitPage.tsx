@@ -201,9 +201,14 @@ function CockpitView() {
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkTransponderNumber, setLinkTransponderNumber] = useState<string>('');
   // Unknown transponders seen in the selected race
-  const [unknown, setUnknown] = useState<{ raceId: number | null; numbers: string[] }>({
+  const [unknown, setUnknown] = useState<{
+    raceId: number | null;
+    numbers: string[];
+    seen: Record<string, UnknownSighting>;
+  }>({
     raceId: null,
     numbers: [],
+    seen: {},
   });
 
   // Auto-select first non-FINISHED race on load (adjusting state while rendering rather than in an effect)
@@ -292,19 +297,33 @@ function CockpitView() {
     selectedRace?.status === 'RUNNING'
       ? `/topic/race/${selectedRace.raceId}/unknown-transponder`
       : null;
-  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string }>(unknownTopic);
+  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string; passings?: number; seenAtMs?: number }>(
+    unknownTopic,
+  );
 
   // Clear unknown transponders when the race changes, then add each new one reported. Both adjust state while
   // rendering rather than in an effect.
   if (unknown.raceId !== selectedRaceId) {
-    setUnknown({ raceId: selectedRaceId, numbers: [] });
+    setUnknown({ raceId: selectedRaceId, numbers: [], seen: {} });
   }
   const [seenUnknownEvent, setSeenUnknownEvent] = useState(unknownTransponderEvent);
   if (unknownTransponderEvent !== seenUnknownEvent) {
     setSeenUnknownEvent(unknownTransponderEvent);
     const number = unknownTransponderEvent?.transponderNumber;
     if (number) {
-      setUnknown((prev) => (prev.numbers.includes(number) ? prev : { ...prev, numbers: [...prev.numbers, number] }));
+      // Every crossing of an unknown number arrives (#1035): the box flashes and the most recently seen goes first
+      setUnknown((prev) => ({
+        ...prev,
+        numbers: [number, ...prev.numbers.filter((n) => n !== number)],
+        seen: {
+          ...prev.seen,
+          [number]: {
+            passings: unknownTransponderEvent.passings ?? (prev.seen[number]?.passings ?? 0) + 1,
+            seenAtMs: unknownTransponderEvent.seenAtMs ?? 0,
+            flash: (prev.seen[number]?.flash ?? 0) + 1,
+          },
+        },
+      }));
     }
   }
   const unknownTransponders = unknown.raceId === selectedRaceId ? unknown.numbers : [];
@@ -767,9 +786,22 @@ function CockpitView() {
                   {unknownTransponders.map((t) => (
                     <div
                       key={t}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-destructive/10 border border-destructive/20"
+                      className="relative flex items-center gap-2 px-3 py-1.5 pointer-coarse:py-3 rounded-md bg-destructive/10 border border-destructive/20"
                     >
+                      {unknown.seen[t] && (
+                        <span
+                          key={unknown.seen[t].flash}
+                          aria-hidden="true"
+                          className="unknown-flash pointer-events-none absolute inset-0 rounded-md bg-destructive/50 ring-2 ring-destructive"
+                        />
+                      )}
                       <span className="font-mono text-sm">{t}</span>
+                      {unknown.seen[t] && (
+                        <span className="text-xs text-muted-foreground">
+                          seen {unknown.seen[t].passings} {unknown.seen[t].passings === 1 ? 'time' : 'times'}
+                          {unknown.seen[t].seenAtMs > 0 && `, last ${new Date(unknown.seen[t].seenAtMs).toLocaleTimeString()}`}
+                        </span>
+                      )}
                       <UnknownTransponderHintText raceId={selectedRace.raceId} transponderNumber={t} />
                       <Button
                         variant="ghost"
@@ -1046,6 +1078,13 @@ function CockpitView() {
  * dedicated line-up screen instead, so the finals are set before Call Grid is on offer. Referees keep the cockpit,
  * and a failed check shows the cockpit rather than lock anyone out of it.
  */
+/** What race control has seen of an unknown transponder number: crossings, when last, and a counter that restarts its flash. */
+interface UnknownSighting {
+  passings: number;
+  seenAtMs: number;
+  flash: number;
+}
+
 export default function CockpitPage() {
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);

@@ -162,6 +162,44 @@ describe('CockpitPage with a running race', () => {
   });
 });
 
+describe('CockpitPage unknown transponder boxes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadiness.mockReturnValue(undefined);
+    mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
+    mockRunOrder.mockReturnValue({
+      data: [{ raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
+      isLoading: false,
+      isError: false,
+    });
+  });
+
+  it('shows how often a number was seen and flashes the box on each crossing', () => {
+    // One object per crossing, so the page sees a new message only when a new crossing arrives
+    const crossings = [1, 2].map((passings) => ({
+      data: { transponderNumber: '5595666', passings, seenAtMs: 1_700_000_000_000 + passings },
+      status: 'connected',
+    }));
+    const sighting = (passings: number) => crossings[passings - 1];
+    mockUseStomp.mockImplementation((topic) =>
+      topic?.endsWith('/unknown-transponder') ? sighting(1) : { data: null, status: 'connected' });
+    const { rerenderCockpit } = renderCockpit();
+
+    expect(screen.getByText('5595666')).toBeInTheDocument();
+    expect(screen.getByText(/seen 1 time\b/)).toBeInTheDocument();
+    const firstFlash = document.querySelector('.unknown-flash');
+    expect(firstFlash).not.toBeNull();
+
+    mockUseStomp.mockImplementation((topic) =>
+      topic?.endsWith('/unknown-transponder') ? sighting(2) : { data: null, status: 'connected' });
+    rerenderCockpit();
+    expect(screen.getByText(/seen 2 times/)).toBeInTheDocument();
+    // The flash is replayed by a new element, not by the old one
+    expect(document.querySelector('.unknown-flash')).not.toBe(firstFlash);
+    mockUseStomp.mockImplementation(() => ({ data: null, status: 'connected' }));
+  });
+});
+
 describe('CockpitPage jump to a race', () => {
   beforeEach(() => {
     vi.clearAllMocks();

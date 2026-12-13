@@ -98,13 +98,17 @@ public class LiveTimingHub {
 
     /**
      * Prompts the referee to link a transponder that matched no entry, or more than one, in the running race.
-     * Sent once per number per race, from the timing thread.
+     * Sent for every crossing of the number, from the timing thread (#1035): the first one raises the prompt and later
+     * ones make its box flash on race control, so the official can match the box to the car that just crossed.
+     * {@code passings} is how many crossings of the number the race has seen, and {@code seenAtMs} the server time
+     * of this one in epoch milliseconds. A crossing never credits anyone.
      */
-    public void broadcastUnknownTransponder(long raceId, String transponderNumber) {
+    public void broadcastUnknownTransponder(long raceId, String transponderNumber, int passings, long seenAtMs) {
         // (Object) picks convertAndSend(destination, payload): Spring Framework 7 also has
         // convertAndSend(payload, headers), which a Map argument would match too.
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/unknown-transponder",
-                (Object) Map.of("raceId", raceId, "transponderNumber", transponderNumber));
+                (Object) Map.of("raceId", raceId, "transponderNumber", transponderNumber,
+                        "passings", passings, "seenAtMs", seenAtMs));
     }
 
     /**

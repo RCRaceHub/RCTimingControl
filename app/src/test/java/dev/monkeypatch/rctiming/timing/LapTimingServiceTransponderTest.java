@@ -34,7 +34,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -98,7 +100,7 @@ class LapTimingServiceTransponderTest {
 
         assertThatThrownBy(() -> lap(1L, "1001", 1_000)).isInstanceOf(IllegalStateException.class);
 
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("1001"));
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("1001"), anyInt(), anyLong());
     }
 
     @Test
@@ -131,7 +133,7 @@ class LapTimingServiceTransponderTest {
         lap(1L, "2002", 31_000);
 
         assertThat(lapsFor(1L, 10L)).isEqualTo(1);
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("2002"));
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("2002"), anyInt(), anyLong());
     }
 
     @Test
@@ -145,8 +147,8 @@ class LapTimingServiceTransponderTest {
         lap(1L, "4004", 61_000);
 
         assertThat(lapsFor(1L, 10L)).isEqualTo(2);
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("3003"));
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("4004"));
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("3003"), anyInt(), anyLong());
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("4004"), anyInt(), anyLong());
     }
 
     @Test
@@ -162,7 +164,7 @@ class LapTimingServiceTransponderTest {
 
         assertThat(lapsFor(1L, 10L)).isEqualTo(1);
         assertThat(lapsFor(2L, 20L)).isEqualTo(1);
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("5555"));
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("5555"), anyInt(), anyLong());
     }
 
     @Test
@@ -175,8 +177,9 @@ class LapTimingServiceTransponderTest {
 
         assertThat(lapsFor(1L, 10L)).isZero();
         assertThat(lapsFor(1L, 11L)).isZero();
-        // Flagged once, on first sighting, so the referee can link it
-        verify(hub).broadcastUnknownTransponder(1L, "7777");
+        // Raised on first sighting, so the referee can link it, and sent again for the next crossing so its box flashes
+        verify(hub).broadcastUnknownTransponder(eq(1L), eq("7777"), eq(1), anyLong());
+        verify(hub).broadcastUnknownTransponder(eq(1L), eq("7777"), eq(2), anyLong());
     }
 
     @Test
@@ -201,7 +204,7 @@ class LapTimingServiceTransponderTest {
         lap(1L, "4444", 31_000);
 
         assertThat(lapsFor(1L, 11L)).isEqualTo(1);
-        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("4444"));
+        verify(hub, never()).broadcastUnknownTransponder(anyLong(), eq("4444"), anyInt(), anyLong());
     }
 
     @Test
@@ -231,7 +234,7 @@ class LapTimingServiceTransponderTest {
         lap(2L, "1001", 32_000);
 
         assertThat(lapsFor(2L, 10L)).isEqualTo(1);
-        verify(hub).broadcastUnknownTransponder(2L, "1001");
+        verify(hub).broadcastUnknownTransponder(eq(2L), eq("1001"), anyInt(), anyLong());
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
