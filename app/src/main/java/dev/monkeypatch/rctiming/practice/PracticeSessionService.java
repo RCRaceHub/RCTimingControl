@@ -158,7 +158,7 @@ public class PracticeSessionService {
      * Sets or clears the event a session's cars are matched against, for a session that was started without one or
      * with the wrong one. Allowed in any state except for a session run from a day plan span, whose event is fixed by
      * its span. A running session starts naming its unknown cars from the new event's entries straight away, and a
-     * stopped one names them when it is next read; names an official gave are kept. Audited.
+     * stopped one names them when it is next read; names an official gave are kept, and so are names a car already got from the previous event until the session stops. Setting the event it already has changes nothing and writes no audit row. Audited.
      *
      * @param eventId the event, or null for none
      * @throws EntityNotFoundException (404) for an unknown session or event
@@ -174,6 +174,9 @@ public class PracticeSessionService {
             throw new EntityNotFoundException("Event not found: " + eventId);
         }
         Long before = session.getEventId();
+        if (java.util.Objects.equals(before, eventId)) {
+            return toDto(session);
+        }
         session.setEventId(eventId);
         session = sessionRepository.save(session);
         audit.entry(actor, "PRACTICE_SESSION_EVENT_CHANGED").entity("practice_session", sessionId)

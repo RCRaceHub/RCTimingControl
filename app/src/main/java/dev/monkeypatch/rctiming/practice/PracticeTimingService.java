@@ -221,7 +221,7 @@ public class PracticeTimingService {
     /**
      * After a running session's event was chosen or changed, names the cars the table still shows as unknown that an
      * entry of the new event uses, and broadcasts the table and the shorter unknown list. A car already named, by an
-     * official or an earlier match, keeps its name. Does nothing when the session is not being timed. Called from
+     * official or by the previous event's entries, keeps that name until the session stops and is read again. Does nothing when the session is not being timed. Called from
      * {@link PracticeSessionService#setEvent} after the commit, on the request thread.
      */
     public void refreshNames(PracticeSession session) {
