@@ -170,3 +170,28 @@ describe('FormatConfigFields rotate heats', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ firstsTieBreak: true }));
   });
 });
+
+describe('FormatConfigFields jump start rule', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('offers the three rules for a stagger start and saves the one picked', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={base} onChange={onChange} />);
+
+    // The default is shown with its explanation
+    expect(screen.getByText(/The early crossing is flagged but not counted/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('combobox', { name: 'If a car jump-starts' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Count it and penalise' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ jumpStartRule: 'COUNT_AND_PENALISE' }));
+  });
+
+  it('is left out when no start of the format is a stagger', () => {
+    render(<FormatConfigFields
+      value={{ ...base, qualifyingStartType: 'GRID', finalsStartType: 'GRID' }} onChange={vi.fn()} />);
+
+    expect(screen.queryByRole('combobox', { name: 'If a car jump-starts' })).not.toBeInTheDocument();
+  });
+});

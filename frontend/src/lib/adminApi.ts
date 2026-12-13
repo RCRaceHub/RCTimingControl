@@ -25,6 +25,8 @@ export interface AdminEventListDto {
 }
 
 export type StartType = 'STAGGER' | 'GRID' | 'ROLLING';
+/** What a stagger start does with a car that crosses before its turn (#1038); absent reads as LOSE_EARLY_LAP. */
+export type JumpStartRule = 'LOSE_EARLY_LAP' | 'KEEP_SLOT_WINDOW' | 'COUNT_AND_PENALISE';
 export type QualifyingType = 'FTQ' | 'ROUND_BY_ROUND' | 'FASTEST_LAP' | 'CONSECUTIVE_LAPS';
 
 export interface TimedRaceConfig {
@@ -36,6 +38,7 @@ export interface TimedRaceConfig {
   qualifyingType: QualifyingType;
   racePaddingMinutes: number;
   staggerIntervalSeconds: number;
+  jumpStartRule?: JumpStartRule;
 }
 
 /** The heat size and gaps between races that every heat-and-finals format shares (backend `Pacing`, flat in the JSON). */
@@ -48,6 +51,8 @@ export interface Pacing {
   finalsGapSeconds?: number;
   /** Qualifying rounds reshuffle the heats so everyone meets as many rivals as possible (Reedy); absent is off. */
   rotateHeats?: boolean;
+  /** What a stagger start does with a car that crosses early; absent is LOSE_EARLY_LAP. */
+  jumpStartRule?: JumpStartRule;
   /** Tie on qualifying points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy); absent is off. */
   firstsTieBreak?: boolean;
   /** The class is decided by its heats alone: no finals are made and no finals span is needed (Reedy Invitational). */
@@ -645,6 +650,8 @@ export interface TrackDto {
   name: string;
   venueNotes: string | null;
   trackLength: number | null;
+  /** Seconds a car takes from the start line to the timing loop; 0 when the loop is at the line. */
+  startLineToLoopSeconds?: number;
   lapThresholds?: TrackLapThresholdDto[];
 }
 
@@ -663,7 +670,7 @@ export interface SplitDecoderDto {
 export type SplitDecoderInput = Omit<SplitDecoderDto, 'id' | 'state'>;
 
 /** What is sent to create or change a track; its lap limits are saved separately. */
-export type TrackInput = Pick<TrackDto, 'name' | 'venueNotes' | 'trackLength'>;
+export type TrackInput = Pick<TrackDto, 'name' | 'venueNotes' | 'trackLength' | 'startLineToLoopSeconds'>;
 
 /** The track-wide lap limits in seconds, or null for none. The longest wait needs a shortest lap as well. */
 export interface DefaultLapLimits {

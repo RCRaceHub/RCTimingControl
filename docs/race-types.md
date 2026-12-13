@@ -95,10 +95,10 @@ driver with no grid position is called last.
 A car's time starts at its **first crossing of the line at or after its slot**, so a driver who crosses late still gets
 the full race length. How late is limited by the format's max race window: a car's start can slip past its slot by at
 most the window less the race length (BRCA: 6:30 less 5:00 is 90 seconds); with no window set there is no limit. A car
-that crosses more than a quarter of a second before its slot is flagged as a jump start for the referee, but that
-crossing is not counted at all (it stays in the passing history), so the car's time and its first lap both start at its
-next crossing. A car that only ever crosses before its slot has no counted crossing, so a qualifier marks it as not started
-after the heat. A car
+that crosses more than a quarter of a second before its slot is flagged as a jump start for the referee. What the early
+crossing does to the car's time is the format's **jump start rule** (see Jump starts below); by default it is not counted
+at all (it stays in the passing history), so the car's time and its first lap both start at its next crossing. A car that
+only ever crosses before its slot has no counted crossing, so a qualifier marks it as not started after the heat. A car
 that has not crossed yet is counted at its slot, so the race can finish before a car that never crosses. Finals start
 every car together and are not affected. So a car's flag comes N seconds after the car before it, and the race is
 over for everyone only when the last car to leave has had its full time (section 3).
@@ -110,6 +110,25 @@ the start. A quarter of a second of slack is allowed for the gap between the clo
 reports the first early crossing of each car to the referee, who decides whether to give a penalty or to take no action. Either choice removes the alert box (so does a penalty given by any route), but the car keeps its JUMP START mark in the timing table, and the audit log (and the race history) records the jump start as `JUMP_START_DETECTED` when it happens and the referee's decision as `JUMP_START_DISMISSED` (no action) or `JUMP_START_PENALISED`; the passing is
 still timed as normal and nothing is applied automatically. An entry added after the race was set up has no slot and is never flagged. Other start types have no jump start. The list is kept
 with the race's live timing, so it is gone once the race finishes.
+
+**The jump start rule.** The format's **If a car jump-starts** setting (next to the stagger interval, shown only when
+the format has a staggered start) says what happens to the early crossing. Each class has its own format, so each class
+has its own rule, and a format saved before the setting existed keeps the first one:
+
+| Rule | The early crossing | The car's own window |
+|---|---|---|
+| **Lose the early lap** (default) | Flagged, not counted | Starts at its next crossing, so it ends later than the others' |
+| **Keep the slot window** | Flagged, not counted | Ends at its slot plus the race length, like a car that started on time; the heat ends with the others. A car that is late but did not jump the start still starts at its first crossing |
+| **Count it and penalise** | Flagged and counted as the car's start | Follows the slot; the referee applies any time or lap penalty from the flag, as today |
+
+Race control shows **window ends m:ss** on each car's row in a stagger start: the race-clock time its own window ends
+(its start plus the race length), which moves for a car whose time started late. It is not shown for other starts or
+for a race with no length.
+
+**Start line to loop.** If the timing loop is some distance past the start line, a car that leaves on time crosses the
+loop a moment after its slot. The track's optional **Start line to loop (seconds)** (Admin, Tracks, default 0) is that
+time: a crossing is a jump start only if it is earlier than the car's slot plus this time, less the quarter second of
+slack, and a car's time starts at the line, that many seconds before its first loop crossing.
 
 **Total time, places and gaps in a stagger.** Each car is timed over its own window: its total time runs from its own
 first counted crossing (the one that starts its time, see above) to its last crossing, plus any time penalties. It shows
@@ -184,6 +203,7 @@ heats and a finals start for any final round. Use it for a class that races a se
 | Start type | How practice and qualifying races start |
 | Finals start | How a final starts (grid by default) |
 | Stagger interval (s) | Seconds between drivers in a staggered start |
+| If a car jump-starts | What a stagger start does with a car that crosses early: lose the early lap (default), keep the slot window, or count it and penalise (see Jump starts) |
 | Qualifying type | How qualifying is ranked ([Scoring](scoring.md#2-qualifying-order)) |
 
 Finals still use the run order the round generator makes. They are seeded like Points Finals (section 4.3): the field

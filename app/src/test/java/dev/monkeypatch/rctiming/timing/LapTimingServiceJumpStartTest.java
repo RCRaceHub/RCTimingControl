@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
+import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -36,6 +37,7 @@ class LapTimingServiceJumpStartTest {
     private LiveTimingHub hub;
     private ApplicationEventPublisher publisher;
     private LapTimingService service;
+    private RaceClockService clock;
     private long elapsedMs;
 
     @BeforeEach
@@ -43,7 +45,7 @@ class LapTimingServiceJumpStartTest {
         hub = mock(LiveTimingHub.class);
         RaceEntryRepository raceEntries = mock(RaceEntryRepository.class);
         EntryRepository entries = mock(EntryRepository.class);
-        RaceClockService clock = mock(RaceClockService.class);
+        clock = mock(RaceClockService.class);
         publisher = mock(ApplicationEventPublisher.class);
         service = new LapTimingService(hub, raceEntries, entries, mock(CompetitorRepository.class),
                 mock(LapThresholdQuery.class), clock, publisher);
@@ -204,7 +206,7 @@ class LapTimingServiceJumpStartTest {
 
     @Test
     void aRaceThatIsNotStaggeredNeverReportsAJumpStart() {
-        RaceClockService clock = mock(RaceClockService.class);
+        clock = mock(RaceClockService.class);
         when(clock.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, 0)));
         when(clock.clockOf(anyLong(), any(RaceStatus.class), any())).thenAnswer(inv -> new RaceClockDto(RACE,
                 "RUNNING", 0, 300_000L, 300_000L, true));
@@ -224,5 +226,70 @@ class LapTimingServiceJumpStartTest {
 
         assertThat(together.jumpStartsOf(RACE)).isEmpty();
         verify(hub, never()).broadcastJumpStarts(anyLong(), any());
+    }
+
+    /** Uses the rule and loop time for the race; call before the first passing, which makes the race's state. */
+    private void usePlan(JumpStartRule rule, long startLineToLoopMs) {
+        when(clock.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, INTERVAL_MS, null,
+                null, rule, startLineToLoopMs)));
+    }
+
+    @Test
+    void underCountAndPenaliseTheEarlyCrossingCountsAsTheStartButIsStillFlagged() {
+        usePlan(JumpStartRule.COUNT_AND_PENALISE, 0);
+        elapsedMs = 4_000;
+        pass("2000", 100);
+        elapsedMs = 64_000;
+        pass("2000", 160);
+
+        assertThat(service.jumpStartsOf(RACE)).hasSize(1);
+        LiveRaceState state = service.peek(RACE).orElseThrow();
+        // The early crossing started the car's first lap, so the second crossing completes it
+        assertThat(state.lapsCompleted(20L)).isEqualTo(1);
+        assertThat(state.startOffsetMs(20L)).isEqualTo(INTERVAL_MS);
+    }
+
+    @Test
+    void underKeepSlotWindowTheWindowStaysAtTheSlotEvenThoughTheFirstCountedCrossingIsLater() {
+        usePlan(JumpStartRule.KEEP_SLOT_WINDOW, 0);
+        elapsedMs = 4_000;
+        pass("2000", 100);
+        elapsedMs = 20_000;
+        pass("2000", 116);
+
+        LiveRaceState state = service.peek(RACE).orElseThrow();
+        assertThat(service.jumpStartsOf(RACE)).hasSize(1);
+        assertThat(state.lapsCompleted(20L)).isZero();
+        assertThat(state.startOffsetMs(20L)).isEqualTo(INTERVAL_MS);
+    }
+
+    @Test
+    void underTheDefaultRuleTheWindowMovesToTheNextCrossing() {
+        elapsedMs = 4_000;
+        pass("2000", 100);
+        elapsedMs = 20_000;
+        pass("2000", 116);
+
+        assertThat(service.peek(RACE).orElseThrow().startOffsetMs(20L)).isEqualTo(20_000);
+    }
+
+    @Test
+    void aCrossingBeforeTheSlotPlusTheLoopTimeIsAJumpStartButOneAfterItIsNot() {
+        usePlan(JumpStartRule.LOSE_EARLY_LAP, 2_000);
+        // The slot is 10 s and the loop is 2 s on: 11 s is early (less 250 ms grace is 11.75 s), 11.9 s is on time
+        elapsedMs = 11_000;
+        pass("2000", 100);
+        assertThat(service.jumpStartsOf(RACE)).hasSize(1);
+        assertThat(service.jumpStartsOf(RACE).get(0).earlyMs()).isEqualTo(1_000);
+    }
+
+    @Test
+    void aCrossingAfterTheSlotPlusTheLoopTimeIsNotAJumpStart() {
+        usePlan(JumpStartRule.LOSE_EARLY_LAP, 2_000);
+        elapsedMs = 11_900;
+        pass("2000", 100);
+
+        assertThat(service.jumpStartsOf(RACE)).isEmpty();
+        assertThat(service.peek(RACE).orElseThrow().hasCrossedStart(20L)).isTrue();
     }
 }

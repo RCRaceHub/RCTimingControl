@@ -66,7 +66,10 @@ public class TrackService {
         return saved;
     }
 
-    /** Changes a track's own details and records {@code TRACK_UPDATED}; a 404 if there is none. */
+    /**
+     * Changes a track's own details and records {@code TRACK_UPDATED}; a 404 if there is none. A null start line to
+     * loop time keeps the track's current one.
+     */
     public Track update(Actor actor, Long id, String name, String venueNotes, Double trackLength,
                         Double startLineToLoopSeconds) {
         Track track = trackRepository.getOrThrow(id);
@@ -74,7 +77,9 @@ public class TrackService {
         track.setName(name);
         track.setVenueNotes(venueNotes);
         track.setTrackLength(trackLength);
-        track.setStartLineToLoopSeconds(startLineToLoopSeconds == null ? 0 : startLineToLoopSeconds);
+        if (startLineToLoopSeconds != null) {
+            track.setStartLineToLoopSeconds(startLineToLoopSeconds);
+        }
         Track saved = trackRepository.save(track);
         audit.entry(actor, "TRACK_UPDATED").entity("track", id)
                 .summary("Changed the track " + saved.getName())

@@ -102,6 +102,31 @@ class TrackControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void startLineToLoopSeconds_defaultsToZeroIsSavedAndKeptWhenAnUpdateLeavesItOut() {
+        TrackDto created = restTemplate.exchange("/api/v1/admin/tracks", HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Loop Track"), adminHeaders()), TrackDto.class).getBody();
+        assertThat(created.startLineToLoopSeconds()).isZero();
+
+        TrackDto set = restTemplate.exchange("/api/v1/admin/tracks/" + created.id(), HttpMethod.PUT,
+                new HttpEntity<>(Map.of("name", "Loop Track", "startLineToLoopSeconds", 1.5), adminHeaders()),
+                TrackDto.class).getBody();
+        assertThat(set.startLineToLoopSeconds()).isEqualTo(1.5);
+
+        TrackDto kept = restTemplate.exchange("/api/v1/admin/tracks/" + created.id(), HttpMethod.PUT,
+                new HttpEntity<>(Map.of("name", "Loop Track again"), adminHeaders()), TrackDto.class).getBody();
+        assertThat(kept.startLineToLoopSeconds()).isEqualTo(1.5);
+    }
+
+    @Test
+    void startLineToLoopSeconds_overAMinuteIsRefused() {
+        ResponseEntity<String> response = restTemplate.exchange("/api/v1/admin/tracks", HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "Far Loop", "startLineToLoopSeconds", 61), adminHeaders()),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void deleteTrack_returns204() {
         ResponseEntity<TrackDto> created = restTemplate.exchange(
                 "/api/v1/admin/tracks", HttpMethod.POST,
