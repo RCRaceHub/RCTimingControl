@@ -819,6 +819,15 @@ public class LapTimingService {
         return positions;
     }
 
+    /** Swaps the laps of two drivers who carried each other's transponders and broadcasts the order (#1034). */
+    public List<LiveTimingRowDto> swapTransponders(long raceId, long entryA, long entryB) {
+        LiveRaceState state = stateFor(raceId);
+        List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB);
+        sendRows(raceId, positions);
+        liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        return positions;
+    }
+
     /**
      * Returns the count of lapHistory entries matching the given transponder number.
      * Used by TransponderLinkService to report lapsCredited before linking.

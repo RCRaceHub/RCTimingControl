@@ -191,6 +191,42 @@ public class TransponderLinkService {
         return lapsMoved;
     }
 
+    /**
+     * Swaps the laps of two drivers whose cars carried each other's transponders (#1034): each gets the laps the other
+     * number made, and later crossings follow. The numbers saved on their entries are not changed (a swap there needs
+     * the Transponders page after the race). The audit row is written first and the live timing changes only once it
+     * commits.
+     *
+     * @throws StateConflictException   if the race is not running or stopped, or the laps can't be separated
+     * @throws IllegalArgumentException if either entry is not in the race
+     */
+    public void swapDrivers(long raceId, long entryA, long entryB, long userId) {
+        Race race = raceRepository.getOrThrow(raceId);
+        if (race.getStatus() != RaceStatus.RUNNING && race.getStatus() != RaceStatus.STOPPED) {
+            throw new StateConflictException("Transponders can only be changed while the race is running or stopped");
+        }
+        List<RaceEntry> inRace = raceEntryRepository.findByRaceIdOrderByGridPosition(raceId);
+        for (long entryId : new long[] {entryA, entryB}) {
+            if (inRace.stream().noneMatch(raceEntry -> raceEntry.getEntryId() == entryId)) {
+                throw new IllegalArgumentException("That entry is not in this race");
+            }
+        }
+        LiveRaceState state = lapTimingService.stateFor(raceId);
+        String refusal = state.swapRefusal(entryA, entryB);
+        if (refusal != null) {
+            throw new StateConflictException(refusal);
+        }
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("entryIdA", entryA);
+        after.put("entryIdB", entryB);
+        audit.entry(Actor.official(userId), "TRANSPONDERS_SWAPPED")
+                .entity("race", raceId).race(raceId).event(labels.eventOf(raceId))
+                .summary("Swapped the laps of " + labels.driver(entryA) + " and " + labels.driver(entryB) + " in "
+                        + labels.race(raceId) + ": their cars carried each other's transponders")
+                .after(after).record();
+        AfterCommit.run(() -> lapTimingService.swapTransponders(raceId, entryA, entryB));
+    }
+
     /** Takes the number off the entry's secondary, third or fourth slot, if it is there. A primary number stays. */
     private void removeFromEntry(Long eventId, String transponderNumber, long entryId, long userId) {
         Entry entry = entryRepository.findById(entryId).orElse(null);

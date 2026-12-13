@@ -407,6 +407,23 @@ class TransponderLinkServiceTest {
         assertThatThrownBy(() -> service().relink(7L, "9001", 11L, 3L)).isInstanceOf(StateConflictException.class);
     }
 
+    @Test
+    void swapDrivers_whenARaceIsNotRunningOrStopped_isRefused() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.PENDING));
+
+        assertThatThrownBy(() -> service().swapDrivers(7L, 11L, 12L, 3L)).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void swapDrivers_ofDriversWhoHaveNotCrossed_isRefusedAndAuditsNothing() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.RUNNING));
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(7L)).thenReturn(List.of(raceEntry(11L), raceEntry(12L)));
+        when(lapTimingService.stateFor(7L)).thenReturn(new LiveRaceState());
+
+        assertThatThrownBy(() -> service().swapDrivers(7L, 11L, 12L, 3L)).isInstanceOf(StateConflictException.class);
+        verifyNoInteractions(audit);
+    }
+
     private void runningRaceWithEntry11(LiveRaceState state) {
         when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.RUNNING));
         when(raceEntryRepository.findByRaceIdOrderByGridPosition(7L)).thenReturn(List.of(raceEntry(11L)));

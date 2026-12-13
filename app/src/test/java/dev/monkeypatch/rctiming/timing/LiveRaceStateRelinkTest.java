@@ -74,4 +74,34 @@ class LiveRaceStateRelinkTest {
     void movingToTheSameDriverIsRefused() {
         assertThat(state.relinkRefusal("U1", 1L)).contains("already linked");
     }
+
+    @Test
+    void swappingTwoDriversExchangesTheirLapsAndTheirNumbers() {
+        // Entry 1 has 3 laps on U1 (linked); entry 3 has 1 lap on OWN3. They carried each other's cars
+        assertThat(state.swapRefusal(1L, 3L)).isNull();
+
+        List<LiveTimingRowDto> rows = state.swapTransponders(1L, 3L);
+
+        assertThat(row(rows, 1L).lapsCompleted()).isEqualTo(1);
+        assertThat(row(rows, 3L).lapsCompleted()).isEqualTo(3);
+        assertThat(state.getRuntimeLink("U1")).isEqualTo(3L);
+        assertThat(state.getRuntimeLink("OWN3")).isEqualTo(1L);
+    }
+
+    @Test
+    void swapIsRefusedForADriverWhoHasNotCrossed() {
+        assertThat(state.swapRefusal(1L, 9L)).contains("must have crossed");
+    }
+
+    @Test
+    void swapIsRefusedWhenADriverHasLapsFromTwoNumbers() {
+        state.applyLapPassing(new LapPassingEvent(1L, "OTHER", 45_000_000L), 1L);
+
+        assertThat(state.swapRefusal(1L, 3L)).contains("more than one transponder");
+    }
+
+    @Test
+    void swapIsRefusedForTheSameDriverTwice() {
+        assertThat(state.swapRefusal(1L, 1L)).contains("two different");
+    }
 }

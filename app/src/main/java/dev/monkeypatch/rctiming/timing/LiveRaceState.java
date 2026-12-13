@@ -1098,6 +1098,63 @@ public class LiveRaceState {
         return calculatePositions();
     }
 
+    /** The one transponder number that has credited this entry, or null when it has none or more than one. */
+    private String soleNumber(long entryId) {
+        Set<String> numbers = creditedNumbers.getOrDefault(entryId, Set.of());
+        return numbers.size() == 1 ? numbers.iterator().next() : null;
+    }
+
+    /**
+     * Why two drivers' transponders can't be swapped, or null when they can (#1034). Each driver must have crossed
+     * the line on exactly one number and have no laps counted by hand, so each one's laps are the other's to take.
+     */
+    public synchronized String swapRefusal(long entryA, long entryB) {
+        if (entryA == entryB) {
+            return "Pick two different drivers";
+        }
+        for (long entryId : new long[] {entryA, entryB}) {
+            LiveRacePosition pos = positions.get(entryId);
+            if (pos == null || pos.getLastPassingTimeMs() <= 0) {
+                return "Both drivers must have crossed the line. For a driver who hasn't, move the number with Change instead";
+            }
+            if (soleNumber(entryId) == null || pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()) {
+                return "A driver has laps from more than one transponder or counted by hand, so their laps can't be"
+                        + " swapped. Adjust their laps with a marshal lap instead";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gives each of two drivers the laps the other's transponder made, for two cars that carried each other's
+     * numbers (#1034). Both are rebuilt from the passings in the history, and each number is linked to the other
+     * driver so later crossings follow. Check {@link #swapRefusal} first; this does not.
+     *
+     * @return the new running order
+     */
+    public synchronized List<LiveTimingRowDto> swapTransponders(long entryA, long entryB) {
+        String numberA = soleNumber(entryA);
+        String numberB = soleNumber(entryB);
+        for (long entryId : new long[] {entryA, entryB}) {
+            positions.remove(entryId);
+            flagged.remove(entryId);
+            lastCountedAtMs.remove(entryId);
+            creditedNumbers.remove(entryId);
+        }
+        runtimeLinks.put(numberA, entryB);
+        runtimeLinks.put(numberB, entryA);
+        for (LapPassingEvent event : lapHistory) {
+            if (numberA.equals(event.transponderNumber())) {
+                applyPositionUpdate(event, entryB);
+            } else if (numberB.equals(event.transponderNumber())) {
+                applyPositionUpdate(event, entryA);
+            }
+        }
+        overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
+                .filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
+        return calculatePositions();
+    }
+
     /**
      * Counts lapHistory entries for a given transponder number.
      * Used by TransponderLinkService to report lapsCredited before linking.

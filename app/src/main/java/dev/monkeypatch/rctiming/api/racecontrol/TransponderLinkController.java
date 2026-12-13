@@ -12,6 +12,7 @@ import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.timing.dto.LinkTransponderRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.RelinkTransponderRequestDto;
+import dev.monkeypatch.rctiming.timing.dto.SwapDriversRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDecisionRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import jakarta.validation.Valid;
@@ -99,6 +100,22 @@ public class TransponderLinkController {
         int lapsMoved = transponderLinkService.relink(
                 raceId, request.transponderNumber(), request.entryId(), CurrentOfficial.id());
         return ResponseEntity.ok(Map.of("lapsMoved", lapsMoved));
+    }
+
+    /**
+     * Swaps the laps of two drivers whose cars carried each other's transponders; see
+     * {@link TransponderLinkService#swapDrivers}. {@code POST /transponders/swap}; RACE_DIRECTOR or ADMIN. 204. 409
+     * unless the race is running or stopped and each driver has crossed on exactly one number and has no hand-counted
+     * laps; 400 if an entry is not in the race. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/transponders/swap")
+    @DirectorOrAdmin
+    public ResponseEntity<Void> swapDrivers(
+            @PathVariable Long raceId,
+            @Valid @RequestBody SwapDriversRequestDto request) {
+        transponderLinkService.swapDrivers(raceId, request.entryIdA(), request.entryIdB(), CurrentOfficial.id());
+        return ResponseEntity.noContent().build();
     }
 
     /**
