@@ -259,7 +259,7 @@ public class EventClassService {
     /**
      * Where each class's format stands against its template, for an event's class list (#1029): the template's name
      * and whether the class's own copy no longer matches the template as it is saved now. Keyed by event class id;
-     * a class with no template (deleted since) is left out. Read only; runs in the caller's transaction.
+     * a class with no template (deleted since) is left out. Read only; it runs on the write connection with the rest of the class service, as the event page that calls it is a read of current data.
      */
     @Transactional(readOnly = true)
     public Map<Long, TemplateStatus> templateStatuses(List<EventClass> classes) {

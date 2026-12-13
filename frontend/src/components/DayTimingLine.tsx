@@ -12,7 +12,7 @@ export function DayTimingLine({ eventId, className }: { eventId: number; classNa
   const { data: progress } = useDayProgress(eventId);
   if (!progress) return null;
   const start = startText(progress.plannedStartMinute, progress.actualStartMinute, progress.startOffsetMinutes);
-  const hasEstimate = progress.estimateBasis !== 'NONE' && !progress.complete;
+  const hasEstimate = progress.estimateBasis !== 'NONE' && !progress.complete && progress.estimatedEndMinute > 0;
   if (!start && !hasEstimate) return null;
   const late = (progress.startOffsetMinutes ?? 0) > 1;
   return (

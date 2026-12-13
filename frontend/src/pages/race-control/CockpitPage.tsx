@@ -131,7 +131,7 @@ function CockpitView() {
   const autoRun = useAutoRun(eventId || null);
   const autoRunArmed = autoRun.state?.armed === true;
   const sections = useCockpitSections();
-  const { data: dayProgress } = useDayProgress(eventId || null, autoRunArmed);
+  const { data: dayProgress, isLoading: dayProgressLoading } = useDayProgress(eventId || null, autoRunArmed);
   // A planned event builds its run order from the day plan, so Generate and Regenerate open the planner's review
   // (#1030) instead of the flat wizard, which would replace the plan's structure with a different one
   const planned = dayProgress?.planned === true;
@@ -607,7 +607,7 @@ function CockpitView() {
               : 'A race director or admin needs to generate the rounds for this event first.'}
           </p>
           {canControlRace && (
-            <Button onClick={() => openGenerator(false)} className="w-fit">
+            <Button onClick={() => openGenerator(false)} disabled={dayProgressLoading} className="w-fit">
               {planned ? 'Generate from the plan' : 'Generate Rounds'}
             </Button>
           )}
@@ -920,7 +920,7 @@ function CockpitView() {
 
         {canControlRace && !isLoading && runOrder.length > 0 && runOrder.every((r) => r.status === 'PENDING') && (
           <div className="px-3 pb-3">
-            <Button size="sm" variant="outline" className="w-full text-xs" onClick={() => openGenerator(true)}>
+            <Button size="sm" variant="outline" className="w-full text-xs" disabled={dayProgressLoading} onClick={() => openGenerator(true)}>
               {planned ? 'Regenerate from plan' : 'Regenerate rounds'}
             </Button>
           </div>

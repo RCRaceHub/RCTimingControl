@@ -109,7 +109,7 @@ public class EventClassController {
     @AdminOnly
     public EventClassDto updateFromTemplate(@PathVariable Long eventId,
                                             @PathVariable Long classId,
-                                            @RequestBody UpdateEventClassFromTemplateRequest request) {
+                                            @RequestBody @Valid UpdateEventClassFromTemplateRequest request) {
         return EventClassDto.from(eventClassService.updateFromTemplate(CurrentOfficial.actor(), eventId, classId,
                 request.keepOverrides()));
     }

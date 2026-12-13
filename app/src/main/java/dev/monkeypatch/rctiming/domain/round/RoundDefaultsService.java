@@ -82,7 +82,7 @@ public class RoundDefaultsService {
 
     /**
      * The settings to start the generator from. The qualifying rounds are the most any class's format asks for (its
-     * qualifying heats, 1 to 10), else {@value #DEFAULT_QUALIFYING_ROUNDS}; the heat size is the largest any class's
+     * qualifying heats, 1 to 10), else {@value #DEFAULT_QUALIFYING_ROUNDS}; the heat size is the smallest any class's
      * heat format allows, else {@value #DEFAULT_MAX_CARS_PER_HEAT} (#1030); each class's finals come from its format
      * (points finals count or Shikabane mains), else {@value #DEFAULT_FINALS}.
      *
@@ -97,22 +97,23 @@ public class RoundDefaultsService {
                 .flatMap(Optional::stream)
                 .max(Integer::compare);
         int rounds = formatRounds.orElse(DEFAULT_QUALIFYING_ROUNDS);
-        // The largest heat any class's format allows; a timed format is one race and has no heat size
+        // The smallest heat any class's format allows, so no class is dealt more cars than its own format wants;
+        // a timed format is one race and has no heat size
         Optional<Integer> formatMaxCars = classes.stream()
-                .map(c -> formatOf(c))
+                .map(this::formatOf)
                 .filter(f -> f != null && !(f instanceof TimedRaceConfig))
                 .map(RaceFormatConfig::maxCarsPerHeat)
-                .max(Integer::compare);
+                .min(Integer::compare);
         List<ClassDefaults> perClass = classes.stream()
                 .map(c -> new ClassDefaults(c.getId(), finals(formatOf(c)), raceFormats.staggerIntervalSeconds(c)))
                 .toList();
         return new RoundDefaults(DEFAULT_PRACTICE_ROUNDS, rounds,
                 formatMaxCars.orElse(DEFAULT_MAX_CARS_PER_HEAT),
                 RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT, perClass,
-                new Sources("the standard default, as the event has no day plan",
+                new Sources("the standard default",
                         formatRounds.isPresent() ? "the most qualifying heats any class's format asks for"
                                 : "the standard default",
-                        formatMaxCars.isPresent() ? "the largest heat any class's format allows"
+                        formatMaxCars.isPresent() ? "the smallest heat any class's format allows"
                                 : "the standard default"));
     }
 

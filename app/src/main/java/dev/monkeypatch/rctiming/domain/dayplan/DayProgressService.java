@@ -7,11 +7,11 @@ import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.Pacing;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
-import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.PracticeRun;
@@ -169,7 +169,9 @@ public class DayProgressService {
             behind = nowMinute() - due;
         } else if (!started && isToday(day.plan().getPlanDate())) {
             // Nothing has started and the day's start has passed, so the day is running late already
-            behind = Math.max(0, nowMinute() - day.plan().getStartMinute());
+            // Held at 0 once the planned end has passed, so a plan left over from earlier today does not grow without bound
+            int late = nowMinute() - day.plan().getStartMinute();
+            behind = nowMinute() > estimate.endMinute() ? 0 : Math.max(0, late);
         }
         List<SpanProgress> out = new ArrayList<>();
         for (int i = 0; i < day.spans().size(); i++) {
@@ -190,7 +192,8 @@ public class DayProgressService {
     }
 
     /**
-     * An event with no day plan (#1031): when it looks like finishing from the races still to run, each as long as
+     * An event with no day plan (#1031): when it looks like finishing from the races still to run (deliberately
+     * pessimistic: a race running now counts at its full length), each as long as
      * its class's format says plus the format's gap, counted from the club's clock now. Answers
      * {@link DayProgress#none()} when no race is left or none of them has a length (lap-count heats). Without a plan
      * there is no planned start or end, so only the estimate and the actual start are given.
