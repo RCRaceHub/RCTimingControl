@@ -1102,7 +1102,7 @@ GET /boards/races/{raceId}/highlights
 ```http
 GET /boards/races/{raceId}/position-history
 ```
-**200 OK** — `[ { "lap": 1, "entryId": 31, "position": 2 }, ... ]`, the place each car held at the end of every lap so far, by the order the cars crossed the line, for the live position chart. `[]` for a race with no live state (not started, or finished: its stored result has the history). If a marshal adjustment has changed any car's lap count the crossing order can't be trusted, so every place is the car's current position.
+**200 OK** — `[ { "lap": 1, "entryId": 31, "position": 2 }, ... ]`, the place each car held at the moment the leader completed each lap so far, for the live position chart. Every car that has completed a lap is ranked at every lap (laps completed, then when it last crossed), so a car that stopped or was lapped steps down as it is passed and no two cars share a place. `[]` for a race with no live state (not started, or finished: its stored result has the history). If a marshal adjustment has changed any car's lap count the crossing order can't be trusted, so every place is the car's current position.
 
 ```http
 GET /boards/races/{raceId}/media

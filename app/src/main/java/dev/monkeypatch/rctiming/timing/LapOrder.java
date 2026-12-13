@@ -128,21 +128,69 @@ public final class LapOrder {
     }
 
     /**
-     * Every place held at the end of every lap, lap by lap, for a position chart. It opens with lap 0, the grid
-     * order the cars set off from, so the chart shows who gained or lost places on the first lap; a car with no
-     * grid position has no lap 0 point and its line starts at lap 1.
+     * Every place held at the moment the leader completed each lap, lap by lap, for the live position chart. It
+     * opens with lap 0, the grid order the cars set off from, so the chart shows who gained or lost places on the
+     * first lap; a car with no grid position has no lap 0 point and its line starts at lap 1.
+     *
+     * <p>Every car that has completed a lap is ranked at every lap, as in a lap chart, so a car that stopped or was
+     * lapped keeps a line that steps down as it is passed, and no two cars share a place at any lap. This differs
+     * from {@link #placesAfterLap}, which places only the cars that completed that lap and is what the stored lap
+     * history uses (there each entry is a counted lap, so no entry may be added for a lap a car did not complete).
      */
     public List<Place> places() {
         List<Place> places = new ArrayList<>(startPlaces());
         for (int lap = 1; lap <= leaderLaps(); lap++) {
-            Map<Long, Integer> atLap = placesAfterLap(lap);
+            Map<Long, Integer> atLap = placesWhenLeaderCompleted(lap);
             for (LiveTimingRowDto row : rows) {
-                if (row.lapsCompleted() >= lap) {
-                    places.add(new Place(lap, row.entryId(), atLap.getOrDefault(row.entryId(), row.position())));
+                Integer place = atLap.get(row.entryId());
+                if (place != null) {
+                    places.add(new Place(lap, row.entryId(), place));
                 }
             }
         }
         return places;
+    }
+
+    /**
+     * Ranks every car that has completed at least one lap at the moment the first car completed {@code lap}: by laps
+     * completed by then (most first), then by when each crossed the line for its last of them, so a car a lap down
+     * is behind however recently it passed. A car that had not completed a lap by then follows, in the order it
+     * first does. When the crossing order can't be worked out every car holds its current position.
+     */
+    private Map<Long, Integer> placesWhenLeaderCompleted(int lap) {
+        List<LiveTimingRowDto> cars = rows.stream().filter(r -> r.lapsCompleted() > 0).toList();
+        Map<Long, Integer> places = new HashMap<>();
+        if (!orderUsable) {
+            cars.forEach(r -> places.put(r.entryId(), r.position()));
+            return places;
+        }
+        long moment = cars.stream().filter(r -> r.lapsCompleted() >= lap)
+                .mapToLong(r -> orderClocks.get(r.entryId()).completedLapAtMs(lap)).min().orElse(Long.MAX_VALUE);
+        List<LiveTimingRowDto> ranked = new ArrayList<>(cars);
+        ranked.sort(Comparator
+                .comparingInt((LiveTimingRowDto r) -> -lapsBy(r, moment))
+                .thenComparingLong(r -> lastCrossingBy(r, moment))
+                .thenComparingInt(LiveTimingRowDto::position));
+        for (int i = 0; i < ranked.size(); i++) {
+            places.put(ranked.get(i).entryId(), i + 1);
+        }
+        return places;
+    }
+
+    /** Laps the car had completed by {@code moment}. */
+    private int lapsBy(LiveTimingRowDto row, long moment) {
+        LapClock clock = orderClocks.get(row.entryId());
+        int laps = 0;
+        while (laps < row.lapsCompleted() && clock.completedLapAtMs(laps + 1) <= moment) {
+            laps++;
+        }
+        return laps;
+    }
+
+    /** When the car crossed to complete its last lap by {@code moment}, or its first crossing if it had none yet. */
+    private long lastCrossingBy(LiveTimingRowDto row, long moment) {
+        int laps = lapsBy(row, moment);
+        return orderClocks.get(row.entryId()).completedLapAtMs(Math.max(laps, 1));
     }
 
     /**
