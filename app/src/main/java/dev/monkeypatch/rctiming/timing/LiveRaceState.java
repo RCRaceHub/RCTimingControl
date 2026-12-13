@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.query.boards.RaceHighlights;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -454,7 +455,7 @@ public class LiveRaceState {
      */
     private boolean absorbIntoManualLap(LiveRacePosition pos, long passingTimeMs) {
         long tap = pos.lastManualPassingMs;
-        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= manualDuplicateWindowMs) {
+        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= duplicateWindowMs(pos)) {
             return false;
         }
         pos.setLastPassingTimeMs(passingTimeMs);
@@ -538,7 +539,8 @@ public class LiveRaceState {
                     pos.getLapsCompleted()));
         }
         if (manualDuplicateWindowMs > 0
-                && (isWithin(passingTimeMs, pos.lastDecoderPassingMs) || isWithin(passingTimeMs, pos.lastManualPassingMs))) {
+                && (isWithin(pos, passingTimeMs, pos.lastDecoderPassingMs)
+                || isWithin(pos, passingTimeMs, pos.lastManualPassingMs))) {
             return addTap(new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.DUPLICATE,
                     pos.getLapsCompleted()));
         }
@@ -582,8 +584,28 @@ public class LiveRaceState {
         return addTap(rec);
     }
 
-    private boolean isWithin(long tapMs, long earlierMs) {
-        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < manualDuplicateWindowMs;
+    private boolean isWithin(LiveRacePosition pos, long tapMs, long earlierMs) {
+        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < duplicateWindowMs(pos);
+    }
+
+    /** Share of a car's typical lap within which a hand tap and a decoder crossing are taken as one crossing. */
+    static final double DUPLICATE_WINDOW_LAP_SHARE = 0.4;
+
+    /**
+     * How close a hand tap and a decoder crossing of the same car must be to count as one crossing (#1037): the
+     * club's setting, or {@value #DUPLICATE_WINDOW_LAP_SHARE} of the median of the car's last five laps when that is
+     * longer, so a tap made several seconds early on a slow car is still absorbed and no impossibly short lap is
+     * counted. Caller holds the lock. Milliseconds.
+     */
+    private long duplicateWindowMs(LiveRacePosition pos) {
+        List<Long> laps = pos.getLapTimes();
+        if (laps.isEmpty()) {
+            return manualDuplicateWindowMs;
+        }
+        List<Long> recent = new ArrayList<>(laps.subList(Math.max(0, laps.size() - 5), laps.size()));
+        Collections.sort(recent);
+        long median = recent.get(recent.size() / 2);
+        return Math.max(manualDuplicateWindowMs, (long) (median * DUPLICATE_WINDOW_LAP_SHARE));
     }
 
     private ManualTap addTap(ManualTapRecord rec) {
