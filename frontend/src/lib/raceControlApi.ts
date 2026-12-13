@@ -373,6 +373,8 @@ export type RaceEntryDto = {
   entryId: number;
   racerName: string;
   carNumber: string | null;
+  /** The place on the grid, 1 to N; null when the race has no grid places. */
+  gridPosition: number | null;
 };
 
 export type LinkTransponderRequest = {
