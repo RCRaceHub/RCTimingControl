@@ -5,6 +5,7 @@ import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -75,6 +76,44 @@ public class DayProgressQuery {
             }
             out.put(span, new SpanRaces(races.size(), started, finished, pending, List.copyOf(ids)));
         });
+        return out;
+    }
+
+    /**
+     * A race still to run, for estimating when the day finishes when it has no plan.
+     *
+     * @param eventClassId the class the race is for, whose format gives its length and gap
+     * @param roundType    PRACTICE, QUALIFIER or FINAL
+     */
+    public record RemainingRace(long eventClassId, String roundType) {}
+
+    /**
+     * The event's races that have not finished (not yet called, on the grid, running or stopped), with drivers in
+     * them and not abandoned, for the run-order estimate of an unplanned event (#1031).
+     */
+    public List<RemainingRace> remainingRaces(long eventId) {
+        return dsl.select(RACES.EVENT_CLASS_ID, ROUNDS.TYPE)
+                .from(ROUNDS)
+                .join(RACES).on(RACES.ROUND_ID.eq(ROUNDS.ID))
+                .where(ROUNDS.EVENT_ID.eq(eventId)
+                        .and(RACES.STATUS.in("PENDING", "GRID", "RUNNING", "STOPPED"))
+                        .and(DSL.exists(DSL.selectOne().from(RACE_ENTRIES).where(RACE_ENTRIES.RACE_ID.eq(RACES.ID)))))
+                .fetch(r -> new RemainingRace(r.get(RACES.EVENT_CLASS_ID), r.get(ROUNDS.TYPE)));
+    }
+
+    /**
+     * When the first race started in each day plan span, by span id, with the races of rounds that have no span
+     * under key 0. A span with no started race is absent. Used for the day's actual start (#1031).
+     */
+    public Map<Long, Instant> firstStartBySpan(long eventId) {
+        Map<Long, Instant> out = new HashMap<>();
+        var span = DSL.coalesce(ROUNDS.DAY_SPAN_ID, 0L);
+        dsl.select(span, DSL.min(RACES.STARTED_AT))
+                .from(ROUNDS)
+                .join(RACES).on(RACES.ROUND_ID.eq(ROUNDS.ID))
+                .where(ROUNDS.EVENT_ID.eq(eventId).and(RACES.STARTED_AT.isNotNull()))
+                .groupBy(span)
+                .forEach(r -> out.put(r.value1(), r.value2()));
         return out;
     }
 
