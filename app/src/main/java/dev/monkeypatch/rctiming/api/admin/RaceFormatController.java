@@ -1,8 +1,10 @@
 package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.api.admin.dto.CreateRaceFormatTemplateRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.FormatUsageDto;
 import dev.monkeypatch.rctiming.api.admin.dto.RaceFormatTemplateDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
+import dev.monkeypatch.rctiming.domain.format.EventClassService;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatCodec;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatDefaults;
@@ -42,10 +44,13 @@ public class RaceFormatController {
 
     private final RaceFormatService raceFormatService;
     private final RaceFormatCodec codec;
+    private final EventClassService eventClassService;
 
-    public RaceFormatController(RaceFormatService raceFormatService, RaceFormatCodec codec) {
+    public RaceFormatController(RaceFormatService raceFormatService, RaceFormatCodec codec,
+                                EventClassService eventClassService) {
         this.raceFormatService = raceFormatService;
         this.codec = codec;
+        this.eventClassService = eventClassService;
     }
 
     /** Every template. {@code GET}; read only. */
@@ -69,6 +74,15 @@ public class RaceFormatController {
     @GetMapping("/{id}")
     public RaceFormatTemplateDto getFormat(@PathVariable Long id) {
         return RaceFormatTemplateDto.from(raceFormatService.findById(id));
+    }
+
+    /**
+     * Which events and classes hold a copy of the template (#1029), for the note on the Formats page that an edit
+     * does not change them. {@code GET /{id}/usage}; read only; 404 if the template does not exist.
+     */
+    @GetMapping("/{id}/usage")
+    public FormatUsageDto formatUsage(@PathVariable Long id) {
+        return FormatUsageDto.from(eventClassService.templateUsage(id));
     }
 
     /** Creates a template. {@code POST}; ADMIN; answers 201; 400 if the config is not valid. Audited. */

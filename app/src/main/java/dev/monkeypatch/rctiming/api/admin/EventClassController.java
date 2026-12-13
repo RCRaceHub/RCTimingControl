@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.api.admin.dto.AddEventClassRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.ChangeEventClassFormatRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.CombineClassesRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.EventClassDto;
+import dev.monkeypatch.rctiming.api.admin.dto.UpdateEventClassFromTemplateRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.UpdateEventClassOverrideRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.format.EventClassService;
@@ -96,6 +97,21 @@ public class EventClassController {
                                       @RequestBody @Valid ChangeEventClassFormatRequest request) {
         return EventClassDto.from(eventClassService.changeFormat(CurrentOfficial.actor(), eventId, classId,
                 request.templateId()));
+    }
+
+    /**
+     * Copies the class's template again, as it is saved now (#1029). {@code POST /{classId}/update-from-template};
+     * ADMIN. 404 for an unknown class or template, 400 if the class belongs to another event or the kept override
+     * no longer fits, 409 once races exist or when the template was deleted. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/{classId}/update-from-template")
+    @AdminOnly
+    public EventClassDto updateFromTemplate(@PathVariable Long eventId,
+                                            @PathVariable Long classId,
+                                            @RequestBody UpdateEventClassFromTemplateRequest request) {
+        return EventClassDto.from(eventClassService.updateFromTemplate(CurrentOfficial.actor(), eventId, classId,
+                request.keepOverrides()));
     }
 
     /**

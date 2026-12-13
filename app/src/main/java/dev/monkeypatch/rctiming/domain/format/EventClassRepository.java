@@ -35,6 +35,11 @@ public class EventClassRepository extends JooqRepository<EventClass, EventClasse
         return findWhere(EVENT_CLASSES.EVENT_ID.eq(eventId));
     }
 
+    /** Every event class, in any event, whose format was copied from the template. */
+    public List<EventClass> findByTemplateId(Long templateId) {
+        return findWhere(EVENT_CLASSES.TEMPLATE_ID.eq(templateId));
+    }
+
     /** Ids and racing classes of an event's classes, without loading their format config. */
     public List<EventClassRef> findRefsByEventId(Long eventId) {
         return dsl.select(EVENT_CLASSES.ID, EVENT_CLASSES.RACING_CLASS_ID)
