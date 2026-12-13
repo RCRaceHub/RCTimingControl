@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
+import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.round.dto.RoundGenerationRequest;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.stereotype.Service;
@@ -55,9 +56,17 @@ public class RoundDefaultsService {
      * @param maxCarsPerHeat   the most cars in a heat
      * @param minCarsPerHeat   the fewest cars worth a heat of their own
      * @param classes          each class's starting numbers, in event order
+     * @param sources          where the practice, qualifying and heat-size numbers came from, so the screen can say
      */
     public record RoundDefaults(int practiceRounds, int qualifyingRounds, int maxCarsPerHeat, int minCarsPerHeat,
-                                List<ClassDefaults> classes) {
+                                List<ClassDefaults> classes, Sources sources) {
+    }
+
+    /**
+     * Where each suggested number came from (#1030): a short phrase such as "from the classes' formats" or "the
+     * standard default", shown beside the number in the generator.
+     */
+    public record Sources(String practiceRounds, String qualifyingRounds, String maxCarsPerHeat) {
     }
 
     private final EventRepository events;
@@ -73,7 +82,8 @@ public class RoundDefaultsService {
 
     /**
      * The settings to start the generator from. The qualifying rounds are the most any class's format asks for (its
-     * qualifying heats, 1 to 10), else {@value #DEFAULT_QUALIFYING_ROUNDS}; each class's finals come from its format
+     * qualifying heats, 1 to 10), else {@value #DEFAULT_QUALIFYING_ROUNDS}; the heat size is the largest any class's
+     * heat format allows, else {@value #DEFAULT_MAX_CARS_PER_HEAT} (#1030); each class's finals come from its format
      * (points finals count or Shikabane mains), else {@value #DEFAULT_FINALS}.
      *
      * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if there is no such event (HTTP 404)
@@ -82,16 +92,28 @@ public class RoundDefaultsService {
     public RoundDefaults forEvent(Long eventId) {
         events.requireExists(eventId);
         List<EventClass> classes = eventClasses.findByEventId(eventId);
-        int rounds = classes.stream()
+        Optional<Integer> formatRounds = classes.stream()
                 .map(c -> qualifyingHeats(formatOf(c)))
                 .flatMap(Optional::stream)
-                .max(Integer::compare)
-                .orElse(DEFAULT_QUALIFYING_ROUNDS);
+                .max(Integer::compare);
+        int rounds = formatRounds.orElse(DEFAULT_QUALIFYING_ROUNDS);
+        // The largest heat any class's format allows; a timed format is one race and has no heat size
+        Optional<Integer> formatMaxCars = classes.stream()
+                .map(c -> formatOf(c))
+                .filter(f -> f != null && !(f instanceof TimedRaceConfig))
+                .map(RaceFormatConfig::maxCarsPerHeat)
+                .max(Integer::compare);
         List<ClassDefaults> perClass = classes.stream()
                 .map(c -> new ClassDefaults(c.getId(), finals(formatOf(c)), raceFormats.staggerIntervalSeconds(c)))
                 .toList();
-        return new RoundDefaults(DEFAULT_PRACTICE_ROUNDS, rounds, DEFAULT_MAX_CARS_PER_HEAT,
-                RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT, perClass);
+        return new RoundDefaults(DEFAULT_PRACTICE_ROUNDS, rounds,
+                formatMaxCars.orElse(DEFAULT_MAX_CARS_PER_HEAT),
+                RoundGenerationRequest.DEFAULT_MIN_CARS_PER_HEAT, perClass,
+                new Sources("the standard default, as the event has no day plan",
+                        formatRounds.isPresent() ? "the most qualifying heats any class's format asks for"
+                                : "the standard default",
+                        formatMaxCars.isPresent() ? "the largest heat any class's format allows"
+                                : "the standard default"));
     }
 
     /** The class's format with its override laid over it, or null when it has none or the override does not fit. */

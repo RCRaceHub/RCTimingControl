@@ -51,6 +51,19 @@ class RoundDefaultsServiceTest {
     }
 
     @Test
+    void heatSizeFollowsTheLargestHeatTheClassesFormatsAllow() {
+        EventClass a = classWith(1, points(4, 3));
+        when(eventClasses.findByEventId(9L)).thenReturn(List.of(a));
+        when(formats.getEffectiveConfig(any())).thenAnswer(i -> ((EventClass) i.getArgument(0)).getConfigSnapshot());
+        when(formats.staggerIntervalSeconds(any())).thenReturn(5);
+
+        var defaults = service.forEvent(9L);
+
+        assertThat(defaults.maxCarsPerHeat()).isEqualTo(a.getConfigSnapshot().maxCarsPerHeat());
+        assertThat(defaults.sources().maxCarsPerHeat()).contains("format");
+    }
+
+    @Test
     void aClassWithNoFormatTakesTheStandardNumbers() {
         when(eventClasses.findByEventId(9L)).thenReturn(List.of(classWith(1, null)));
         when(formats.staggerIntervalSeconds(any())).thenReturn(1);

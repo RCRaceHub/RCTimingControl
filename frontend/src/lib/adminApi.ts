@@ -1063,6 +1063,10 @@ export interface RoundDefaultsDto {
   maxCarsPerHeat: number;
   minCarsPerHeat: number;
   classes: { eventClassId: number; finalsCount: number; staggerIntervalSeconds: number }[];
+  /** Where each starting number came from, in words (#1030). */
+  practiceRoundsSource?: string;
+  qualifyingRoundsSource?: string;
+  maxCarsPerHeatSource?: string;
 }
 
 export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';

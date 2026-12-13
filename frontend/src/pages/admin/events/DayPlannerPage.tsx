@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -63,6 +63,14 @@ export default function DayPlannerPage() {
   // Blank: each class heats to the most cars its own format allows
   const [maxCars, setMaxCars] = useState<number | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Race control's Generate and Regenerate land here with ?review=1 and the review open once the plan has loaded (#1030)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsReview = searchParams.get('review') === '1';
+  const reviewShown = reviewOpen || (wantsReview && !!plan.data);
+  const setReview = (open: boolean) => {
+    setReviewOpen(open);
+    if (!open && wantsReview) setSearchParams({}, { replace: true });
+  };
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -209,7 +217,7 @@ export default function DayPlannerPage() {
   const runGenerate = (replace: boolean, heatLineups: HeatLineupDto[]) => {
     generate.mutate({ maxCarsPerHeat: maxCars, replace, heatLineups }, {
       onSuccess: result => {
-        setReviewOpen(false);
+        setReview(false);
         toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`);
       },
       onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not make the heats.'),
@@ -371,7 +379,7 @@ export default function DayPlannerPage() {
         </div>
       )}
       <GenerateReviewDialog
-        eventId={eventId} open={reviewOpen} onOpenChange={setReviewOpen} days={plan.data?.days ?? []}
+        eventId={eventId} open={reviewShown} onOpenChange={setReview} days={plan.data?.days ?? []}
         eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending} />
       {confirmDialog}
     </div>
