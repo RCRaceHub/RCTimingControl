@@ -19,6 +19,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.practice.dto.PracticeSessionDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -150,6 +151,37 @@ public class PracticeSessionService {
                 .event(session.getEventId())
                 .summary("Created the practice session " + session.getName())
                 .after(sessionValues(session)).record();
+        return toDto(session);
+    }
+
+    /**
+     * Sets or clears the event a session's cars are matched against, for a session that was started without one or
+     * with the wrong one. Allowed in any state except for a session run from a day plan span, whose event is fixed by
+     * its span. A running session starts naming its unknown cars from the new event's entries straight away, and a
+     * stopped one names them when it is next read; names an official gave are kept. Audited.
+     *
+     * @param eventId the event, or null for none
+     * @throws EntityNotFoundException (404) for an unknown session or event
+     * @throws StateConflictException (409) for a session run from a day plan span
+     */
+    @Transactional
+    public PracticeSessionDto setEvent(Actor actor, Long sessionId, Long eventId) {
+        PracticeSession session = sessionRepository.getOrThrow(sessionId);
+        if (session.getDaySpanId() != null) {
+            throw new StateConflictException("This session runs a day plan span, so its event can't be changed");
+        }
+        if (eventId != null && eventRepository.findById(eventId).isEmpty()) {
+            throw new EntityNotFoundException("Event not found: " + eventId);
+        }
+        Long before = session.getEventId();
+        session.setEventId(eventId);
+        session = sessionRepository.save(session);
+        audit.entry(actor, "PRACTICE_SESSION_EVENT_CHANGED").entity("practice_session", sessionId)
+                .event(eventId)
+                .summary("Set the event of the practice session " + session.getName())
+                .before(before).after(eventId).record();
+        PracticeSession saved = session;
+        AfterCommit.run(() -> timingService.refreshNames(saved));
         return toDto(session);
     }
 

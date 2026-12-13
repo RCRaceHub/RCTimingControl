@@ -218,6 +218,27 @@ public class PracticeTimingService {
         }
     }
 
+    /**
+     * After a running session's event was chosen or changed, names the cars the table still shows as unknown that an
+     * entry of the new event uses, and broadcasts the table and the shorter unknown list. A car already named, by an
+     * official or an earlier match, keeps its name. Does nothing when the session is not being timed. Called from
+     * {@link PracticeSessionService#setEvent} after the commit, on the request thread.
+     */
+    public void refreshNames(PracticeSession session) {
+        LivePracticeState state = activeStates.get(session.getId());
+        if (state == null) {
+            return;
+        }
+        for (String transponder : state.getUnknownTransponders()) {
+            String name = resolveCompetitorName(session, transponder);
+            if (name != null) {
+                state.linkTransponder(transponder, null, name);
+            }
+        }
+        timingHub.broadcastTimingUpdate(session.getId(), state.calculatePositions());
+        timingHub.broadcastUnknownTransponders(session.getId(), state.getUnknownTransponders());
+    }
+
     private List<PracticeTimingRowDto> buildSnapshotFromDb(Long sessionId) {
         PracticeSession session = sessionRepository.findById(sessionId).orElse(null);
         if (session == null) {

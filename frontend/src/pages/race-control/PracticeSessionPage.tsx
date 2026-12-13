@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PracticeLiveTable } from './panels/PracticeLiveTable';
 import { PracticeCreateDialog } from './dialogs/PracticeCreateDialog';
+import { PracticeEventSelect } from './panels/PracticeEventSelect';
+import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
 import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
@@ -74,6 +76,8 @@ export function PracticeSessionPage() {
   );
   useAnnouncerQueueSwitch();
   const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
+
+  const eventMutation = useSetPracticeEvent(id);
 
   const startMutation = useMutation({
     mutationFn: () => startSession(id),
@@ -152,10 +156,30 @@ export function PracticeSessionPage() {
             {session.status === 'RUNNING' ? 'Stop practice and go back to the run order' : 'Back to the run order'}
           </Button>
         )}
-        {session.eventName && (
-          <p className="text-xs text-muted-foreground hidden sm:block">
-            Event: {session.eventName}
-          </p>
+        {session.daySpanId !== null ? (
+          session.eventName && (
+            <p className="text-xs text-muted-foreground hidden sm:block">Event: {session.eventName}</p>
+          )
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor="session-event" className="text-xs">Event</Label>
+            <div className="w-56">
+              <PracticeEventSelect
+                id="session-event"
+                value={session.eventId}
+                disabled={eventMutation.isPending}
+                onChange={(eventId) =>
+                  eventMutation.mutate(eventId, {
+                    onSuccess: () => toast.success(eventId === null ? 'Event cleared.' : 'Event set.'),
+                    onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to set the event.')),
+                  })
+                }
+              />
+            </div>
+            {session.eventId === null && (
+              <p className="text-xs text-warning hidden lg:block">No event chosen, so entries are not matched</p>
+            )}
+          </div>
         )}
         <div className="ml-auto flex items-center gap-3">
           <div className="flex items-center gap-1.5">
@@ -305,6 +329,7 @@ export function PracticeSessionPage() {
       <PracticeCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
+        defaultEventId={session.eventId}
         onCreated={(s) => navigate(`/race-control/practice/${s.id}`)}
       />
     </div>

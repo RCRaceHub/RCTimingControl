@@ -117,3 +117,7 @@ export const getPracticeDay = (date?: string, bestLapN?: number) =>
   api
     .get<PracticeDayDto>('/api/v1/practice-sessions/day', { params: { date, bestLapN } })
     .then(r => r.data);
+
+/** Set or clear (null) the event whose entries name a session's cars. */
+export const setSessionEvent = (id: number, eventId: number | null) =>
+  api.put<PracticeSessionDto>(`/api/v1/practice-sessions/${id}/event`, { eventId }).then(r => r.data);

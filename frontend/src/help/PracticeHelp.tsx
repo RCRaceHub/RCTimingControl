@@ -11,7 +11,7 @@ export function PracticeHelp() {
       </p>
 
       <ul className="mt-3 space-y-1.5 text-sm">
-        <li><span className="font-semibold">New Session:</span> Click &quot;New Session&quot;, give the session a name, and choose &quot;Laps to average (N)&quot;, from 1 to 20 (5 is suggested), and the pause that starts a new run (3 minutes is suggested). The session belongs to the event whose Race Control you opened Practice from.</li>
+        <li><span className="font-semibold">New Session:</span> Click &quot;New Session&quot;, give the session a name, and choose &quot;Laps to average (N)&quot;, from 1 to 20 (5 is suggested), and the pause that starts a new run (3 minutes is suggested). Under Event, pick the event whose entries should name the cars: the one event in progress today is preselected, and &quot;No event&quot; leaves every car unknown until you name it. Opened from an event&apos;s own Race Control, the session belongs to that event and there is no picker. On the session page, the Event box changes it later, even while the session is running; cars still showing as Unknown are then named from the new event&apos;s entries, and names you gave by hand are kept. A session started from a day plan&apos;s practice span keeps that event.</li>
         <li><span className="font-semibold">Open a session:</span> Click a session in the list. An Idle session shows &quot;Start Practice&quot;; a Running one shows &quot;Stop Practice&quot;. Start is greyed out while a race is running, because practice and racing share the decoder; it works again once the race has finished or been stopped.</li>
         <li><span className="font-semibold">Names on the table:</span> Each transponder is matched to the competitor who has it on an entry in the event (primary or secondary number) and shown under Racer by name. A number no entry uses is shown as its number with an Unknown tag, and an alert lists unknown numbers above the table. Click &quot;Name&quot; beside an unknown number to pick a driver who has raced before or type a new name. The name is saved with the session and also names that car&apos;s earlier laps; a new driver can be matched to an entry in a later event.</li>
         <li><span className="font-semibold">Reading the table:</span> Pos, Laps, Runs, Best Lap, &quot;Best N Laps&quot; (the best average over N consecutive laps within one run) and Last Lap. When a car is quiet for longer than the session&apos;s pause, its next crossing starts a new run and the pause is not counted as a lap. Cars are ranked by most laps, then by fastest best lap. A car&apos;s first crossing only starts its first lap.</li>
@@ -25,7 +25,7 @@ export function PracticeHelp() {
         <p>
           Practice is not tied to a race entry, so any transponder the decoder hears while a session
           is running is recorded, including cars not entered in the event, and shown as Unknown.
-          Make sure only drivers meant for the session are on track. A session with no event shows its
+          Make sure only drivers meant for the session are on track. A session with no event (the page says so beside the Event box) shows its
           drivers as numbers until you name them with the Name button. Practice sessions
           are run by race directors and admins.
         </p>
