@@ -1,5 +1,5 @@
 /**
- * The announcer's one line of calls (experiment announcerQueue): calls say one at a time, ordered by how much they
+ * The announcer's one line of calls: calls say one at a time, ordered by how much they
  * matter, so race control's calls are always heard and nice-to-have calls never pile up.
  *
  * - {@code high} calls (horns' lead-ins, grid, countdown, stop, finish) go first. One that arrives while a lower call

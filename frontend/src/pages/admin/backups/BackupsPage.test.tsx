@@ -6,7 +6,7 @@ import BackupsPage from './BackupsPage';
 import { adminApi } from '@/lib/adminApi';
 import { HelpProvider } from '@/context/HelpContext';
 
-vi.mock('@/lib/adminApi', () => ({ adminApi: { backups: { list: vi.fn(), create: vi.fn(), download: vi.fn() }, retention: { policy: vi.fn() }, experimental: { get: vi.fn() } } }));
+vi.mock('@/lib/adminApi', () => ({ adminApi: { backups: { list: vi.fn(), create: vi.fn(), download: vi.fn() }, retention: { policy: vi.fn() } } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const api = vi.mocked(adminApi, true);
@@ -28,16 +28,9 @@ describe('BackupsPage', () => {
     api.retention.policy.mockResolvedValue({ failedSignInDays: 90, auditDays: 730, runOnStartup: true });
   });
 
-  it('offers a download of each backup only while its switch is on', async () => {
+  it('offers a download of each backup', async () => {
     const backups = [{ name: 'rctiming-20261004-020000-nightly.db', sizeBytes: 2048, createdAt: '2026-10-04T02:00:00Z', reason: 'nightly' }];
     api.backups.list.mockResolvedValue({ directory: '/data/backups', backups });
-    api.experimental.get.mockResolvedValue({ features: [{ key: 'backupDownload', label: '', description: '', enabled: false }] });
-    const first = renderPage();
-    await screen.findByText('rctiming-20261004-020000-nightly.db');
-    expect(screen.queryByRole('button', { name: /^Download/ })).not.toBeInTheDocument();
-    first.unmount();
-
-    api.experimental.get.mockResolvedValue({ features: [{ key: 'backupDownload', label: '', description: '', enabled: true }] });
     api.backups.download.mockResolvedValue({ blob: new Blob(['x']), filename: backups[0].name });
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
@@ -110,7 +103,6 @@ describe('BackupsPage', () => {
   it('opens the guided restore for a backup only while its switch is on', async () => {
     const backups = [{ name: 'rctiming-20261004-020000-nightly.db', sizeBytes: 2048, createdAt: '2026-10-04T02:00:00Z', reason: 'nightly' }];
     api.backups.list.mockResolvedValue({ directory: '/data/backups', backups });
-    api.experimental.get.mockResolvedValue({ features: [{ key: 'restoreGuide', label: '', description: '', enabled: true }] });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Restore rctiming-20261004-020000-nightly.db' }));
     expect(await screen.findByText(/This replaces everything with that backup/)).toBeInTheDocument();

@@ -16,7 +16,7 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Competitors.COMPETI
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
 
 /**
- * The drivers of a meeting for the Listen page's picker (the driver voice experiment, #1007). Public, so a driver whose
+ * The drivers of a meeting for the Listen page's picker (driver voice, #1007). Public, so a driver whose
  * name is not shown in full (#265) is left out rather than listed under a stand-in name nobody could pick.
  */
 @Service

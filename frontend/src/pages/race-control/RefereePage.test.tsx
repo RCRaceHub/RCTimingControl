@@ -28,17 +28,10 @@ vi.mock('./panels/RunOrderPanel', () => ({
 vi.mock('./panels/RaceHistoryPanel', () => ({ RaceHistoryPanel: () => null }));
 
 type Driver = { entryId: number; driverName: string };
-const penaltyDrivers = vi.fn<(drivers: Driver[]) => void>();
-const incidentDrivers = vi.fn<(drivers: Driver[]) => void>();
-vi.mock('./dialogs/PenaltyDialog', () => ({
-  PenaltyDialog: (props: { drivers: Driver[] }) => {
-    penaltyDrivers(props.drivers);
-    return null;
-  },
-}));
-vi.mock('./dialogs/IncidentDialog', () => ({
-  IncidentDialog: (props: { drivers: Driver[] }) => {
-    incidentDrivers(props.drivers);
+const reportDrivers = vi.fn<(drivers: Driver[]) => void>();
+vi.mock('./dialogs/ReportDialog', () => ({
+  ReportDialog: (props: { drivers: Driver[] }) => {
+    reportDrivers(props.drivers);
     return null;
   },
 }));
@@ -75,8 +68,7 @@ const EXPECTED = [
 describe('RefereePage driver list (#107)', () => {
   beforeEach(() => {
     mockRaceClock.mockReturnValue({ clock: undefined, readAt: 0 });
-    penaltyDrivers.mockClear();
-    incidentDrivers.mockClear();
+    reportDrivers.mockClear();
     vi.mocked(getRaceEntries).mockClear();
   });
 
@@ -85,8 +77,7 @@ describe('RefereePage driver list (#107)', () => {
 
     renderReferee();
 
-    await waitFor(() => expect(penaltyDrivers).toHaveBeenLastCalledWith(EXPECTED));
-    expect(incidentDrivers).toHaveBeenLastCalledWith(EXPECTED);
+    await waitFor(() => expect(reportDrivers).toHaveBeenLastCalledWith(EXPECTED));
     expect(getRaceEntries).toHaveBeenCalledWith(5);
   });
 
@@ -95,8 +86,7 @@ describe('RefereePage driver list (#107)', () => {
 
     renderReferee();
 
-    await waitFor(() => expect(penaltyDrivers).toHaveBeenCalled());
-    expect(penaltyDrivers).toHaveBeenLastCalledWith([]);
+    expect(await screen.findByText('Select a race from the run order.')).toBeInTheDocument();
     expect(getRaceEntries).not.toHaveBeenCalled();
   });
 

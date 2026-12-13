@@ -8,7 +8,6 @@ import { HelpProvider } from '@/context/HelpContext';
 const experimental = vi.hoisted(() => ({ features: [] as { key: string }[] }));
 vi.mock('@/hooks/admin/useAdminExperimental', () => ({
   useExperimentalSettings: () => ({ data: { features: experimental.features } }),
-  useExperimentFlag: (key: string) => experimental.features.some(f => f.key === key),
 }));
 
 // Mock useAuth to provide a basic admin user
@@ -77,20 +76,12 @@ describe('AdminPanelLayout', () => {
     });
   });
 
-  it('shows a Print entry only while its experimental switch is on', () => {
-    experimental.features = [];
-    renderLayout();
-    expect(screen.queryByRole('link', { name: 'Print' })).not.toBeInTheDocument();
-  });
-
-  it('lists the Print entry when its switch is on', () => {
-    experimental.features = [{ key: 'printPage' }];
+  it('lists the Print entry', () => {
     renderLayout();
     expect(screen.getByRole('link', { name: 'Print' })).toHaveAttribute('href', '/admin/print');
   });
 
-  it('regroups the menu into Meeting, People, Setup and System when its switch is on', () => {
-    experimental.features = [{ key: 'menuGroups' }];
+  it('groups the menu into Meeting, People, Setup and System', () => {
     renderLayout();
     for (const title of ['Meeting', 'People', 'Setup', 'System']) {
       expect(screen.getAllByText(title).length).toBeGreaterThan(0);

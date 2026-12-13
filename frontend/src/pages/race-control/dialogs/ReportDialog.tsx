@@ -202,10 +202,9 @@ function ReportBody({ onOpenChange, raceId, eventId, drivers, defaultEntryId, ra
 }
 
 /**
- * One dialog for what a referee does about a driver (experiment "One Report dialog"): tap a reason, tap what happens
+ * One dialog for what a referee does about a driver: tap a reason, tap what happens
  * to the driver, press Record. It records the incident report and, when a penalty is chosen, applies it with the
- * reason as its text, so nothing needs typing. Replaces the separate Incident and Penalty dialogs while the switch is
- * on; both requests go through the same endpoints, so the race history and the result are exactly as before.
+ * reason as its text, so nothing needs typing. Both requests go through the incident and penalty endpoints, so the race history and the result record each as usual.
  */
 export function ReportDialog(props: Props) {
   // The form lives in the dialog's content, which is unmounted while the dialog is closed, so it opens fresh each time

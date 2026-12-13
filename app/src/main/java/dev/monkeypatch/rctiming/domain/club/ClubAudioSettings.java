@@ -172,7 +172,7 @@ public record ClubAudioSettings(
     }
 
 
-    /** How a spoken line names a driver (the {@code voiceGrid} experiment). */
+    /** How a spoken line names a driver. */
     public enum NameStyle {
         /** The whole spoken name. */
         FULL,
@@ -260,7 +260,7 @@ public record ClubAudioSettings(
      * how many of the last seconds get a count, and the lap beep's pitch (the beep for an improved lap is an
      * octave higher) and length. {@code firstNamesOnly} makes the grid call say each driver's first name only
      * (#482); results, car-finish calls and the running order keep the whole name. {@code voice} holds each call's
-     * speed and name style (the {@code voiceGrid} experiment); a name style set there wins over
+     * speed and name style; a name style set there wins over
      * {@code firstNamesOnly}.
      */
     public record Tuning(@Min(0) @Max(120) Integer runningOrderEarlyPeriodMinutes,

@@ -31,7 +31,7 @@ import java.util.Map;
  * - /topic/race/{raceId}/warmup — cars of a race on the grid the decoder has seen so far
  * - /topic/race/{raceId}/bump-up-alert — drivers promoted when a lower final finishes
  * - /topic/race/{raceId}/audio — announcer cues (grid call, horns, stagger, countdown, finish, car finish, next race), spoken running orders and auto run's start cues, for the announcer's browser
- * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (the driver voice experiment, #1007)
+ * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (driver voice, #1007)
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
  */

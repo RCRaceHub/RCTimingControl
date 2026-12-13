@@ -8,12 +8,12 @@ vi.mock('@/lib/audioRouting', () => ({
 }));
 vi.mock('@/lib/audioOutput', () => ({
   listenForCues: () => () => undefined,
+  silenceSpeech: vi.fn(),
   playCueHere: vi.fn(),
   setThisDevice: vi.fn(),
   setThisOutput: () => () => undefined,
 }));
 
-vi.mock('@/hooks/race-control/useAnnouncerQueueSwitch', () => ({ useAnnouncerQueueSwitch: vi.fn() }));
 
 function renderPage() {
   render(

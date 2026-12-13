@@ -470,7 +470,7 @@ export interface PublicPracticeRowDto {
   runs: number;
 }
 
-/** The open practice table for drivers' phones (experiment publicPractice). */
+/** The open practice table for drivers' phones. */
 export interface PublicPracticeDto {
   /** RUNNING, STOPPED (the latest session, ended) or NONE when no session has run. */
   status: 'RUNNING' | 'STOPPED' | 'NONE';

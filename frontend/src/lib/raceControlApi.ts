@@ -242,7 +242,7 @@ export async function featureDriver(raceId: number, entryId: number): Promise<vo
   await api.post(`/api/v1/race-control/race/${raceId}/featured-driver`, { entryId });
 }
 
-/** Turns spoken driver cues on or off for one race (driver voice experiment, #1007); the server answers with the state. */
+/** Turns spoken driver cues on or off for one race (#1007); the server answers with the state. */
 export async function setDriverVoice(raceId: number, enabled: boolean): Promise<{ enabled: boolean }> {
   const { data } = await api.put<{ enabled: boolean }>(`/api/v1/race-control/race/${raceId}/driver-voice`, { enabled });
   return data;
@@ -578,12 +578,6 @@ export async function getEventSchedule(): Promise<EventScheduleDto[]> {
   return data;
 }
 
-/** The experimental switches that are on; open to anyone, for the spectator pages. */
-export async function getPublicExperiments(): Promise<{ on: string[] }> {
-  const { data } = await api.get<{ on: string[] }>('/api/v1/public/experimental');
-  return data;
-}
-
 // ── Decoder status ─────────────────────────────────────────────────────────
 
 export type ConnectionState = 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED';
@@ -781,7 +775,7 @@ export type DayProgressRaceSpanDto = {
   raceIds: number[];
 };
 
-/** Where the day is against its plan. `planned` is false when there is no plan or the experiment is off. */
+/** Where the day is against its plan. `planned` is false when there is no plan. */
 export type DayProgressDto = {
   planned: boolean;
   started: boolean;

@@ -1,5 +1,4 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { usePublicExperimentFlag } from './usePublicExperimentFlag';
 
 const STORAGE_KEY = 'rctc.myName';
 const listeners = new Set<() => void>();
@@ -40,12 +39,11 @@ export function nameMatches(typed: string, driverName: string): boolean {
 }
 
 /**
- * The spectator's own name (experimental switch findMyName), kept on this phone only and never sent anywhere. The text
+ * The spectator's own name kept on this phone only and never sent anywhere. The text
  * is stored as typed, so a space can be typed; it is trimmed only when matching. {@code matches} says whether a
- * driver's name is theirs, and is always false while the switch is off.
+ * driver's name is theirs.
  */
 export function useMyName() {
-  const enabled = usePublicExperimentFlag('findMyName');
   const name = useSyncExternalStore(subscribe, read, () => '');
   const setName = useCallback((next: string) => {
     memory = next;
@@ -58,6 +56,6 @@ export function useMyName() {
     // Same-tab changes do not raise a storage event, so tell the subscribers ourselves
     listeners.forEach(l => l());
   }, []);
-  const matches = useCallback((driverName: string) => enabled && nameMatches(name, driverName), [enabled, name]);
-  return { enabled, name, setName, matches };
+  const matches = useCallback((driverName: string) => nameMatches(name, driverName), [name]);
+  return { name, setName, matches };
 }

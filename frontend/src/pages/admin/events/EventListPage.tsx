@@ -36,7 +36,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { useAdminEventsList, useCopyMeeting, useCreateAdminEvent } from '@/hooks/admin/useAdminEvents';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useTracksList } from '@/hooks/admin/useAdminTracks';
 import { useRoles } from '@/hooks/useRoles';
 import { nextSaturday } from '@/lib/copyMeeting';
@@ -77,10 +76,9 @@ export default function EventListPage() {
   const { data: events, isLoading, isError, refetch } = useAdminEventsList();
   const { data: feedSummaries } = useEntryFeedSummaries();
   const createEvent = useCreateAdminEvent();
-  const copyMeeting = useExperimentFlag('copyMeeting');
   const copyEvent = useCopyMeeting();
   const { data: tracks = [] } = useTracksList();
-  // Experimental create form: the track, and a previous meeting to copy the classes and day plan from
+  // The create form: the track, and a previous meeting to copy the classes and day plan from
   const [trackId, setTrackId] = useState('');
   const [sourceId, setSourceId] = useState('');
   const { isAdmin } = useRoles();
@@ -233,7 +231,7 @@ export default function EventListPage() {
   }
 
   function openCreate() {
-    reset({ name: '', eventDate: copyMeeting ? nextSaturday(new Date()) : '' });
+    reset({ name: '', eventDate: nextSaturday(new Date()) });
     setTrackId('');
     setSourceId('');
     setCreateOpen(true);
@@ -268,13 +266,12 @@ export default function EventListPage() {
   }
 
   async function onCreateSubmit(values: CreateEventFormValues) {
-    if (copyMeeting && sourceId) return onCopySubmit(values);
+    if (sourceId) return onCopySubmit(values);
     try {
       await createEvent.mutateAsync({
         name: values.name,
         eventDate: values.eventDate,
-        // The track is picked on the event's own page, or here with the copyMeeting switch on
-        trackId: copyMeeting && trackId ? Number(trackId) : null,
+        trackId: trackId ? Number(trackId) : null,
       });
       toast.success('Event created');
       setCreateOpen(false);
@@ -391,33 +388,29 @@ export default function EventListPage() {
                 <p className="text-xs text-destructive">{errors.eventDate.message}</p>
               )}
             </div>
-            {copyMeeting && (
-              <>
-                <div className="space-y-1.5">
-                  <Label htmlFor="trackId">Track</Label>
-                  <select id="trackId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
-                    value={trackId} onChange={e => setTrackId(e.target.value)}>
-                    <option value="">{sourceId ? 'Same as the previous meeting' : 'Choose later'}</option>
-                    {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sourceId">Start from</Label>
-                  <select id="sourceId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
-                    value={sourceId} onChange={e => setSourceId(e.target.value)}>
-                    <option value="">Blank</option>
-                    {[...(events ?? [])].sort((a, b) => b.eventDate.localeCompare(a.eventDate)).map(e => (
-                      <option key={e.id} value={e.id}>{e.name} ({formatEventDate(e.eventDate)})</option>
-                    ))}
-                  </select>
-                  {sourceId && (
-                    <p className="text-xs text-muted-foreground">
-                      Copies the classes, their formats and the day plan. Not entries or results.
-                    </p>
-                  )}
-                </div>
-              </>
-            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="trackId">Track</Label>
+              <select id="trackId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
+                value={trackId} onChange={e => setTrackId(e.target.value)}>
+                <option value="">{sourceId ? 'Same as the previous meeting' : 'Choose later'}</option>
+                {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sourceId">Start from</Label>
+              <select id="sourceId" className="w-full rounded border bg-background px-2 py-1.5 text-sm"
+                value={sourceId} onChange={e => setSourceId(e.target.value)}>
+                <option value="">Blank</option>
+                {[...(events ?? [])].sort((a, b) => b.eventDate.localeCompare(a.eventDate)).map(e => (
+                  <option key={e.id} value={e.id}>{e.name} ({formatEventDate(e.eventDate)})</option>
+                ))}
+              </select>
+              {sourceId && (
+                <p className="text-xs text-muted-foreground">
+                  Copies the classes, their formats and the day plan. Not entries or results.
+                </p>
+              )}
+            </div>
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting || createEvent.isPending || copyEvent.isPending}>
                 {createEvent.isPending || copyEvent.isPending ? 'Creating…' : 'Create Event'}

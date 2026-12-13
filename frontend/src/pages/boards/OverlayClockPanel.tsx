@@ -11,7 +11,7 @@ export type OverlayClockText = {
 };
 
 /**
- * The overlay's Race clock part (experiment {@code overlayClock}): before a heat starts, the count to its start
+ * The overlay's Race clock part: before a heat starts, the count to its start
  * (auto run's start time less the server's clock, so a viewer's own clock does not matter); while it runs, the time
  * so far of the race's length and the time left; once the time is up, the time left for the cars to finish in the
  * overrun colour. Without auto run there is no start time to count, so it names the heat that is on the grid or next.

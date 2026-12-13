@@ -26,7 +26,7 @@ async function runSelectedRace(page: Page, api: Api, eventId: number, raceId: nu
     }
   }
   await page.getByRole('button', { name: 'Finish Race' }).click();
-  // Finishing asks first, unless the "finish without a question" experiment is on
+  // Finishing asks first, unless every car has taken the flag
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Finish', exact: true })
     .click({ timeout: 3000 }).catch(() => undefined);
   await expect.poll(() => api.raceStatus(eventId, raceId), { timeout: 15_000 }).toBe('FINISHED');

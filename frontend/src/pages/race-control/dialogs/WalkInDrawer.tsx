@@ -1,4 +1,4 @@
-// Side drawer on the cockpit for adding a walk-in without leaving the race (experimental switch walkInDrawer). It hosts
+// Side drawer on the cockpit for adding a walk-in without leaving the race. It hosts
 // the same flow as the Walk-in page, so the class, driver, transponder and heat are chosen in one place.
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { WalkInPanel } from '../walk-in/WalkInPanel';

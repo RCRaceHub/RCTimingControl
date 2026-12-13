@@ -15,9 +15,8 @@ type Props = {
 };
 
 /**
- * Strip above a finished race's result offering the next heat as one button (experiment "Next heat button"). Without
- * it the director finds the heat in the run order, selects it, then calls the grid. Space does the same when the
- * race keys experiment is also on. The result stays on screen below.
+ * Strip above a finished race's result offering the next heat as one button. Without
+ * it the director finds the heat in the run order, selects it, then calls the grid. Space does the same on race control. The result stays on screen below.
  */
 export function NextHeatBanner({ next, title, onOpen, busy = false, blocked = false }: Props) {
   if (!next) {

@@ -1,8 +1,6 @@
 package dev.monkeypatch.rctiming.practice;
 
-import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.practice.PracticeStatus;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.practice.dto.PracticeSessionDto;
 import dev.monkeypatch.rctiming.practice.dto.PublicPracticeDto;
 import dev.monkeypatch.rctiming.practice.dto.PublicPracticeRowDto;
@@ -16,7 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * What drivers see of open practice on their own phones (the {@code publicPractice} experiment): the running session's
+ * What drivers see of open practice on their own phones: the running session's
  * table, or the latest one that ended in the last {@link #ENDED_SHOWN_FOR} shown as ended, without transponder
  * numbers, user ids or cars no one has named. Runs on request threads and only reads, from the live in-memory state
  * while a session runs. Every phone polls every few seconds and the endpoint is anonymous, so the answer is kept for
@@ -32,7 +30,6 @@ public class PublicPracticeService {
     /** How long one answer is shared between phones. */
     static final Duration KEEP_FOR = Duration.ofSeconds(2);
 
-    private final ExperimentalSettingsService experiments;
     private final PracticeSessionService sessionService;
     private final PracticeTimingService timingService;
     private final Clock clock;
@@ -41,14 +38,11 @@ public class PublicPracticeService {
     private Instant keptAt = Instant.MIN;
 
     @Autowired
-    public PublicPracticeService(ExperimentalSettingsService experiments, PracticeSessionService sessionService,
-                                 PracticeTimingService timingService) {
-        this(experiments, sessionService, timingService, Clock.systemUTC());
+    public PublicPracticeService(PracticeSessionService sessionService, PracticeTimingService timingService) {
+        this(sessionService, timingService, Clock.systemUTC());
     }
 
-    PublicPracticeService(ExperimentalSettingsService experiments, PracticeSessionService sessionService,
-                          PracticeTimingService timingService, Clock clock) {
-        this.experiments = experiments;
+    PublicPracticeService(PracticeSessionService sessionService, PracticeTimingService timingService, Clock clock) {
         this.sessionService = sessionService;
         this.timingService = timingService;
         this.clock = clock;
@@ -56,9 +50,7 @@ public class PublicPracticeService {
 
     /**
      * The table to show: the running session if there is one, else the newest that stopped within the last
-     * {@link #ENDED_SHOWN_FOR}, else an empty answer. A switch change reaches phones within {@link #KEEP_FOR}.
-     *
-     * @throws EntityNotFoundException (404) while the {@code publicPractice} switch is off, so the page is not there
+     * {@link #ENDED_SHOWN_FOR}, else an empty answer.
      */
     public synchronized PublicPracticeDto current() {
         Instant now = clock.instant();
@@ -72,10 +64,6 @@ public class PublicPracticeService {
     }
 
     private PublicPracticeDto build(Instant now) {
-        if (!experiments.isOn("publicPractice")) {
-            kept = null;
-            throw new EntityNotFoundException("Public practice times are not switched on");
-        }
         List<PracticeSessionDto> recent = sessionService.findRecent(RECENT_SESSIONS);
         PracticeSessionDto chosen = recent.stream().filter(s -> s.status() == PracticeStatus.RUNNING).findFirst()
                 .orElseGet(() -> recent.stream()

@@ -1,4 +1,4 @@
-// One Print page in the admin menu (experimental switch printPage): every event, finished ones included, with its
+// One Print page in the admin menu: every event, finished ones included, with its
 // print centre, plus the guides. Race control's picker lists only events in progress, so a completed event's sheets
 // could not be reached from the menus.
 import { Link } from 'react-router-dom';

@@ -4,7 +4,6 @@ import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.Round;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.TimingRowsSentEvent;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
@@ -26,13 +25,11 @@ import static org.mockito.Mockito.when;
 
 class DriverVoiceServiceTest {
 
-    private ExperimentalSettingsService experiments;
     private LiveTimingHub hub;
     private DriverVoiceService service;
 
     @BeforeEach
     void setUp() {
-        experiments = mock(ExperimentalSettingsService.class);
         hub = mock(LiveTimingHub.class);
         RaceRepository races = mock(RaceRepository.class);
         RoundRepository rounds = mock(RoundRepository.class);
@@ -42,7 +39,7 @@ class DriverVoiceServiceTest {
         when(race.getRoundId()).thenReturn(70L);
         when(rounds.getOrThrow(70L)).thenReturn(round);
         when(round.getEventId()).thenReturn(4L);
-        service = new DriverVoiceService(experiments, hub, races, rounds,
+        service = new DriverVoiceService(hub, races, rounds,
                 Clock.fixed(Instant.parse("2026-12-11T12:00:00Z"), ZoneOffset.UTC));
     }
 
@@ -53,8 +50,7 @@ class DriverVoiceServiceTest {
     }
 
     @Test
-    void sendsACueOnTheEventTopicWhenTheExperimentIsOn() {
-        when(experiments.isOn("driverVoice")).thenReturn(true);
+    void sendsACueOnTheEventTopic() {
         service.onRowsSent(table(1));
 
         service.onRowsSent(table(2));
@@ -63,18 +59,7 @@ class DriverVoiceServiceTest {
     }
 
     @Test
-    void sendsNothingWhenTheExperimentIsOff() {
-        when(experiments.isOn("driverVoice")).thenReturn(false);
-        service.onRowsSent(table(1));
-
-        service.onRowsSent(table(2));
-
-        verify(hub, never()).broadcastDriverCue(any(Long.class), any());
-    }
-
-    @Test
     void sendsNothingForARaceTheDirectorTurnedOff() {
-        when(experiments.isOn("driverVoice")).thenReturn(true);
         service.onRowsSent(table(1));
         service.setRaceEnabled(7L, false);
 

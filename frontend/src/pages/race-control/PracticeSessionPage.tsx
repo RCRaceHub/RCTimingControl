@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSilenceOnLeave } from '@/hooks/race-control/useSilenceOnLeave';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PlayCircle, StopCircle, PlusCircle, Printer, ChevronLeft, VolumeX } from 'lucide-react';
@@ -11,7 +12,6 @@ import { PracticeEventSelect } from './panels/PracticeEventSelect';
 import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
-import { useAnnouncerQueueSwitch } from '@/hooks/race-control/useAnnouncerQueueSwitch';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -44,6 +44,7 @@ function formatPause(seconds: number): string {
 }
 
 export function PracticeSessionPage() {
+  useSilenceOnLeave();
   const { sessionId } = useParams<{ sessionId: string }>();
   const id = parseInt(sessionId!, 10);
   const queryClient = useQueryClient();
@@ -74,7 +75,6 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
-  useAnnouncerQueueSwitch();
   const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
 
   const eventMutation = useSetPracticeEvent(id);

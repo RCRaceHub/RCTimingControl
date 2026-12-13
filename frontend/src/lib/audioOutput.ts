@@ -8,7 +8,7 @@ import {
   type OutputPan,
   type SoundRoute,
 } from '@/lib/audioRouting';
-import { browserVoiceBusy, cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
+import { cancelBrowserSpeech, speakWithBrowser } from '@/lib/speech';
 import {
   AnnouncerQueue,
   type ActiveCall,
@@ -217,20 +217,13 @@ async function playPiper(text: string, volume: number, rate: number): Promise<vo
   });
 }
 
-// ── The announcer queue (experiment announcerQueue) ─────────────────────────────────────────────────────────
+// ── The announcer queue ─────────────────────────────────────────────────────────
 
-/** Whether spoken calls go through {@link AnnouncerQueue}; set from the experiment switch by each audio page. */
-let queueEnabled = false;
 const announcerQueue = new AnnouncerQueue();
 /** How long a low importance call may wait before it is dropped, when the cue sets no limit of its own. */
 const LOW_STALE_MS = 8000;
 /** How long a tick or a beep ducks speech for, when its own length is not known. */
 const SHORT_SOUND_MS = 300;
-
-/** Turns the announcer queue on or off for this tab. */
-export function setAnnouncerQueueEnabled(on: boolean) {
-  queueEnabled = on;
-}
 
 const HIGH_SOUNDS: SoundRoute[] = ['startHorn', 'finishHorn', 'tick', 'startLeadIn', 'raceCalls', 'stagger',
   'countdown', 'raceFinished'];
@@ -393,25 +386,21 @@ function enqueueCue(cue: Extract<Cue, { kind: 'speech' | 'clip' }>, volume: numb
 /**
  * Says text on this tab, one line after another. The browser's own voice always comes out of the default sound
  * card and cannot be panned, so it is used only where nothing is chosen for this tab; otherwise the club's Piper
- * voice is played as audio the tab can route. A line Piper cannot make plays with the browser's voice. A line with
- * {@code staleMs} that has waited longer than that is dropped, and one that was queued before the last
- * {@link silenceSpeech} is never said.
+ * voice is played as audio the tab can route. A line Piper cannot make plays with the browser's voice. A line that
+ * was queued before the last {@link silenceSpeech} is never said. Used for previews; race calls go through the
+ * announcer queue.
  */
-function speakHere(text: string, volume: number, rate = 1, staleMs?: number) {
+function speakHere(text: string, volume: number, rate = 1) {
   const routed = thisOutput !== LOCAL_OUTPUT_ID || lastDevice !== null || lastPan !== 0;
   if (!routed) {
-    // The browser queues its own lines: an optional one is dropped when the voice is already busy
-    if (staleMs !== undefined && browserVoiceBusy()) return;
     speakWithBrowser(text, volume, rate);
     return;
   }
   // The line plays later, after other sounds may have changed the target: put this one's side back first
   const side = { deviceId: lastDevice, pan: lastPan };
   const generation = speechGeneration;
-  const queuedAt = Date.now();
   speaking = speaking.then(async () => {
     if (generation !== speechGeneration) return;
-    if (staleMs !== undefined && Date.now() - queuedAt > staleMs) return;
     try {
       for (const piece of speechPieces(text)) {
         if (generation !== speechGeneration) return;
@@ -439,7 +428,7 @@ export function playPreview(audio: HTMLAudioElement, volume: number, onFail: (e?
   playElement(audio, volume, onFail);
 }
 
-// ── Speed per call (experiment voiceGrid) ─────────────────────────────────────────────────────────────────
+// ── Speed per call ─────────────────────────────────────────────────────────────────
 
 /** The club's speeds: the master and each call's own, by the sound the call is routed as; null for normal speed. */
 let voiceSpeeds: { master: number; speeds: Record<string, number> } | null = null;
@@ -464,34 +453,23 @@ export function playCueHere(cue: Cue, volume: number): number {
   switch (cue.kind) {
     case 'horn':
       if (cue.horn === 'start') {
-        if (queueEnabled) announcerQueue.duck(startHornMs(cue.sounds));
+        announcerQueue.duck(startHornMs(cue.sounds));
         return playStartHorn(volume, cue.sounds);
       }
       if (cue.horn === 'finish') {
-        if (queueEnabled) announcerQueue.duck(finishHornMs(cue.sounds));
+        announcerQueue.duck(finishHornMs(cue.sounds));
         return playFinishHorn(volume, cue.sounds);
       }
-      if (queueEnabled) announcerQueue.duck(SHORT_SOUND_MS);
+      announcerQueue.duck(SHORT_SOUND_MS);
       playTick(volume, cue.horn === 'tickLast', cue.sounds);
       return 0;
     case 'lapBeep':
-      if (queueEnabled) announcerQueue.duck((cue.tone?.ms ?? SHORT_SOUND_MS) + 100);
+      announcerQueue.duck((cue.tone?.ms ?? SHORT_SOUND_MS) + 100);
       playLapBeep(volume, cue.pace, cue.tone, cue.sounds);
       return 0;
     case 'speech':
-      if (queueEnabled) enqueueCue(cue, volume);
-      else speakHere(cue.text, volume, cue.rate, cue.staleMs);
-      return 0;
     case 'clip':
-      if (queueEnabled) {
-        enqueueCue(cue, volume);
-        return 0;
-      }
-      if (cue.url) {
-        const audio = new Audio(cue.url);
-        audio.playbackRate = cue.rate ?? 1;
-        playElement(audio, volume, () => speakHere(cue.text, volume, cue.rate));
-      } else speakHere(cue.text, volume, cue.rate);
+      enqueueCue(cue, volume);
       return 0;
     default:
       return 0;

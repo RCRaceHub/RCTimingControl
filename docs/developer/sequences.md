@@ -159,9 +159,9 @@ sequenceDiagram
     end
 ```
 
-### Announcer queue (experiment `announcerQueue`)
+### Announcer queue
 
-With the switch on, spoken lines and pre-made clips no longer play on their own: `lib/announcerQueue.ts` (`AnnouncerQueue`, pure and unit tested) says one call at a time per tab. `routeCue` gives each call an importance from the sound it is routed as (`importanceOf`): **high** is race control (horn lead-ins, grid, stagger, countdown, stop/resume, finish), **medium** is next race and running order, **low** is car-by-car finishes and practice laps.
+Spoken lines and pre-made clips do not play on their own: `lib/announcerQueue.ts` (`AnnouncerQueue`, pure and unit tested) says one call at a time per tab. `routeCue` gives each call an importance from the sound it is routed as (`importanceOf`): **high** is race control (horn lead-ins, grid, stagger, countdown, stop/resume, finish), **medium** is next race and running order, **low** is car-by-car finishes and practice laps.
 
 ```mermaid
 flowchart TD
@@ -682,7 +682,7 @@ sequenceDiagram
     UI->>C: POST /generate or /regenerate on confirm
 ```
 
-### Voice speed and name styles (experiment `voiceGrid`)
+### Voice speed and name styles
 
 `ClubAudioSettings.Tuning.voice` holds a master speed, a speed per sound route and a name style per route (`NameStyle`: FULL, FIRST, NUMBER, NONE). Names are applied on the server when a call is worded: `AnnouncerCueService` (stagger, car finish, marshals), `RunningOrderAnnouncementService` and `AudioPreGenerationService` (pre-made clips) all go through `SpokenNames`, so a clip and a live call agree. A changed name style changes the clip set (`clipsDifferFrom`); a changed speed does not. Speeds are applied in the browser: `useVoiceSpeeds` gives `audioOutput.setVoiceSpeeds` the settings, and `routeCue` stamps `rate` (master times the route's speed) on each speech or clip cue, which the announcer queue plays with `playbackRate` or the speech rate.
 

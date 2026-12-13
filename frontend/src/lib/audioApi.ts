@@ -50,7 +50,7 @@ export interface AudioTuning {
   lapBeepMs: number;
   /** The grid call and each driver's call in a stagger start say first names only (#482). */
   firstNamesOnly: boolean;
-  /** Each call's speed and name style (experiment voiceGrid); the server fills in the standard when left out. */
+  /** Each call's speed and name style; the server fills in the standard when left out. */
   voice?: AudioVoice;
 }
 

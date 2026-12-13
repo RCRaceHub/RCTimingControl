@@ -1,9 +1,7 @@
 package dev.monkeypatch.rctiming.practice;
 
 import dev.monkeypatch.rctiming.MutableClock;
-import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.practice.PracticeStatus;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.practice.dto.PracticeSessionDto;
 import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
 import dev.monkeypatch.rctiming.practice.dto.PublicPracticeDto;
@@ -15,7 +13,6 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -23,7 +20,6 @@ import static org.mockito.Mockito.when;
 
 class PublicPracticeServiceTest {
 
-    private ExperimentalSettingsService experiments;
     private PracticeSessionService sessions;
     private PracticeTimingService timing;
     private PublicPracticeService service;
@@ -31,12 +27,10 @@ class PublicPracticeServiceTest {
 
     @BeforeEach
     void setUp() {
-        experiments = mock(ExperimentalSettingsService.class);
         sessions = mock(PracticeSessionService.class);
         timing = mock(PracticeTimingService.class);
         clock = new MutableClock(Instant.parse("2026-12-12T12:00:00Z"));
-        service = new PublicPracticeService(experiments, sessions, timing, clock);
-        when(experiments.isOn("publicPractice")).thenReturn(true);
+        service = new PublicPracticeService(sessions, timing, clock);
     }
 
     private PracticeSessionDto session(long id, PracticeStatus status) {
@@ -46,13 +40,6 @@ class PublicPracticeServiceTest {
 
     private static PracticeTimingRowDto row(int pos, String transponder, String name, boolean unknown) {
         return new PracticeTimingRowDto(pos, transponder, null, name, 3, 11000L, null, 12000L, 1, unknown);
-    }
-
-    @Test
-    void currentIsNotFoundWhileTheExperimentIsOff() {
-        when(experiments.isOn("publicPractice")).thenReturn(false);
-
-        assertThatThrownBy(() -> service.current()).isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test

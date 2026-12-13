@@ -1139,15 +1139,6 @@ GET /boards/ticker?eventId={id}
 
 ---
 
-## Public — Experimental switches
-
-```http
-GET /api/v1/public/experimental
-```
-No sign-in. **200 OK** — `{ "on": ["phoneNav"] }`, the keys of the experimental switches that are on and nothing else, so spectator pages can gate on them.
-
----
-
 ## Admin — Backups
 
 `ADMIN` only. The app also backs up by itself when an event is marked `COMPLETED` and every night (see `docs/development.md` → Backups).
@@ -1165,7 +1156,7 @@ POST /api/v1/admin/backups
 ```http
 GET /api/v1/admin/backups/{name}/download
 ```
-Experimental (switch `backupDownload`). **200 OK** — the backup file as an attachment. **404** while the switch is off or when `name` is not one of the listed backups. The file is the whole database, so it is admin only and sent with `Cache-Control: no-store`; the request is recorded in the audit log as `BACKUP_DOWNLOADED`.
+**200 OK** — the backup file as an attachment. **404** when `name` is not one of the listed backups. The file is the whole database, so it is admin only and sent with `Cache-Control: no-store`; the request is recorded in the audit log as `BACKUP_DOWNLOADED`.
 
 ---
 
