@@ -803,6 +803,18 @@ public class LapTimingService {
     }
 
     /**
+     * Moves a linked number to another entry, or back to unknown when {@code entryId} is null, and broadcasts the
+     * new order (#1034). Runs after the caller's transaction commits; see {@link LiveRaceState#relinkTransponder}.
+     */
+    public List<LiveTimingRowDto> relinkTransponder(long raceId, String transponderNumber, Long entryId) {
+        LiveRaceState state = stateFor(raceId);
+        List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId);
+        sendRows(raceId, positions);
+        liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        return positions;
+    }
+
+    /**
      * Returns the count of lapHistory entries matching the given transponder number.
      * Used by TransponderLinkService to report lapsCredited before linking.
      */

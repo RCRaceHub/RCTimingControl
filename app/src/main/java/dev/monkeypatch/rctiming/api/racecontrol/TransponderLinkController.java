@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.query.racecontrol.TransponderHintDto;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
 import dev.monkeypatch.rctiming.timing.dto.LinkTransponderRequestDto;
+import dev.monkeypatch.rctiming.timing.dto.RelinkTransponderRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDecisionRequestDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import jakarta.validation.Valid;
@@ -80,6 +81,24 @@ public class TransponderLinkController {
         int lapsCredited = transponderLinkService.link(
                 raceId, request.transponderNumber(), request.entryId(), CurrentOfficial.id());
         return ResponseEntity.ok(Map.of("lapsCredited", lapsCredited));
+    }
+
+    /**
+     * Moves a number linked in this race to another entry with its laps, or unlinks it when {@code entryId} is
+     * omitted, answering with how many laps moved ({@code lapsMoved}); see {@link TransponderLinkService#relink}.
+     * {@code POST /transponders/relink}; RACE_DIRECTOR or ADMIN. 409 unless the race is running or stopped, the number
+     * is linked, and its laps can be separated from the driver's others; 400 if the entry is not in the race.
+     * Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/transponders/relink")
+    @DirectorOrAdmin
+    public ResponseEntity<Map<String, Integer>> relinkTransponder(
+            @PathVariable Long raceId,
+            @Valid @RequestBody RelinkTransponderRequestDto request) {
+        int lapsMoved = transponderLinkService.relink(
+                raceId, request.transponderNumber(), request.entryId(), CurrentOfficial.id());
+        return ResponseEntity.ok(Map.of("lapsMoved", lapsMoved));
     }
 
     /**

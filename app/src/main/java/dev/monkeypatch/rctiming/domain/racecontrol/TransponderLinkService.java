@@ -137,6 +137,75 @@ public class TransponderLinkService {
     }
 
     /**
+     * Moves a number linked in this race to another entry, taking its laps with it, or, with a null {@code entryId},
+     * unlinks it so the number is unknown again (#1034). The first driver loses the laps this number gave them and the
+     * second gets them; positions and the position chart are recalculated. Where the number was saved on the first
+     * driver's entry it is taken off a secondary, third or fourth slot (a primary number stays, and is corrected on
+     * the Transponders page after the race), and it is saved on the new entry as {@link #link} does. Refused when
+     * {@link LiveRaceState#relinkRefusal} says the laps can't be separated. The audit row is written first and the live
+     * timing changes only once it commits, as for {@link #link}.
+     *
+     * @return how many laps moved
+     * @throws StateConflictException   if the race is not running or stopped, the number is not linked in this race,
+     *                                  or its laps can't be separated
+     * @throws IllegalArgumentException if the new entry is not in the race
+     */
+    public int relink(long raceId, String transponderNumber, Long entryId, long userId) {
+        Race race = raceRepository.getOrThrow(raceId);
+        if (race.getStatus() != RaceStatus.RUNNING && race.getStatus() != RaceStatus.STOPPED) {
+            throw new StateConflictException("Transponders can only be changed while the race is running or stopped");
+        }
+        if (entryId != null && raceEntryRepository.findByRaceIdOrderByGridPosition(raceId).stream()
+                .noneMatch(raceEntry -> raceEntry.getEntryId() == entryId.longValue())) {
+            throw new IllegalArgumentException("That entry is not in this race");
+        }
+        LiveRaceState state = lapTimingService.stateFor(raceId);
+        String refusal = state.relinkRefusal(transponderNumber, entryId);
+        if (refusal != null) {
+            throw new StateConflictException(refusal);
+        }
+        long from = state.getRuntimeLink(transponderNumber);
+        int lapsMoved = Math.max(0, lapTimingService.countPassingsForTransponder(raceId, transponderNumber) - 1);
+        Long eventId = labels.eventOf(raceId);
+
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("transponderNumber", transponderNumber);
+        before.put("entryId", from);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("transponderNumber", transponderNumber);
+        after.put("entryId", entryId);
+        after.put("lapsMoved", lapsMoved);
+        audit.entry(Actor.official(userId), "TRANSPONDER_LINK_CHANGED")
+                .entity("race", raceId).race(raceId).event(eventId)
+                .summary((entryId == null ? "Unlinked transponder " + transponderNumber + " from "
+                        + labels.driver(from) : "Moved transponder " + transponderNumber + " from "
+                        + labels.driver(from) + " to " + labels.driver(entryId)) + " in " + labels.race(raceId)
+                        + ", moving " + lapsMoved + " laps")
+                .before(before).after(after).record();
+
+        removeFromEntry(eventId, transponderNumber, from, userId);
+        if (entryId != null) {
+            saveOnEntry(raceId, eventId, transponderNumber, entryId, userId);
+        }
+        AfterCommit.run(() -> lapTimingService.relinkTransponder(raceId, transponderNumber, entryId));
+        return lapsMoved;
+    }
+
+    /** Takes the number off the entry's secondary, third or fourth slot, if it is there. A primary number stays. */
+    private void removeFromEntry(Long eventId, String transponderNumber, long entryId, long userId) {
+        Entry entry = entryRepository.findById(entryId).orElse(null);
+        if (eventId == null || entry == null) {
+            return;
+        }
+        TransponderSlot slot = transponderNumber.equals(entry.getSecondaryTransponderNumber()) ? TransponderSlot.SECONDARY
+                : transponderNumber.equals(entry.getThirdTransponderNumber()) ? TransponderSlot.THIRD
+                : transponderNumber.equals(entry.getFourthTransponderNumber()) ? TransponderSlot.FOURTH : null;
+        if (slot != null) {
+            swapService.saveLinkedNumber(eventId, entryId, slot, "", userId);
+        }
+    }
+
+    /**
      * Lets a driver seen in the wrong heat count in this race: puts them on the race (at the back of the grid, with
      * their own car number when it is free) and links the number to them, which credits every passing it has made.
      * They are ranked by their laps like everyone else. Allowed from a flag that was disapproved, so the decision

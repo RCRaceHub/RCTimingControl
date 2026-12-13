@@ -50,6 +50,8 @@ public class LiveRaceState {
     final Map<String, WrongHeatDto> wrongHeat = new LinkedHashMap<>();
     /** Runtime links: transponderNumber → entryId, populated by retroactiveLinkTransponder. */
     final Map<String, Long> runtimeLinks = new HashMap<>();
+    /** The transponder numbers that have credited a lap or a first passing to each entry, for {@link #relinkRefusal}. */
+    private final Map<Long, Set<String>> creditedNumbers = new HashMap<>();
     /** Entry display names: entryId → "First Last", populated by LapTimingService on state creation. */
     final Map<Long, String> entryNames = new HashMap<>();
     /** Entry car numbers for this race: entryId → car number; an entry with none recorded has no key. */
@@ -410,6 +412,7 @@ public class LiveRaceState {
         if (flagged.contains(entryId)) {
             return false;
         }
+        creditedNumbers.computeIfAbsent(entryId, id -> new HashSet<>()).add(event.transponderNumber());
         if (absorbIntoManualLap(pos, passingTimeMs)) {
             return false;
         }
@@ -1037,6 +1040,65 @@ public class LiveRaceState {
     }
 
     /**
+     * Why a number linked in this race cannot be moved to another entry or unlinked, or null when it can (#1034).
+     * It can be moved only when the entry it was linked to has laps from that number alone: laps from another
+     * number of theirs, or counted by hand, cannot be told apart from it, so the referee adjusts those instead.
+     *
+     * @param newEntryId the entry to move it to, or null to unlink it
+     */
+    public synchronized String relinkRefusal(String transponderNumber, Long newEntryId) {
+        Long from = runtimeLinks.get(transponderNumber);
+        if (from == null) {
+            return "Transponder " + transponderNumber + " has not been linked in this race";
+        }
+        if (from.equals(newEntryId)) {
+            return "Transponder " + transponderNumber + " is already linked to that entry";
+        }
+        Set<String> numbers = creditedNumbers.getOrDefault(from, Set.of());
+        LiveRacePosition pos = positions.get(from);
+        if (numbers.stream().anyMatch(n -> !n.equals(transponderNumber))
+                || (pos != null && (pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()))) {
+            return "That driver also has laps from another transponder or counted by hand, so the laps of this"
+                    + " number can't be separated. Adjust their laps with a marshal lap instead";
+        }
+        if (newEntryId != null && isBeingTimed(newEntryId)) {
+            return "The other driver is already being timed in this race, so the number can't be added to them";
+        }
+        return null;
+    }
+
+    /**
+     * Moves a linked number's passings from the entry it was linked to onto another entry, or, with a null target,
+     * back to unknown (#1034). The old entry loses the laps and the target gets them replayed from the history.
+     * Check {@link #relinkRefusal} first; this does not. Recalculates the race's best lap from what is left.
+     *
+     * @return the new running order
+     */
+    public synchronized List<LiveTimingRowDto> relinkTransponder(String transponderNumber, Long newEntryId) {
+        Long from = runtimeLinks.get(transponderNumber);
+        if (from != null) {
+            positions.remove(from);
+            flagged.remove(from);
+            lastCountedAtMs.remove(from);
+            creditedNumbers.remove(from);
+        }
+        if (newEntryId == null) {
+            runtimeLinks.remove(transponderNumber);
+            seenUnknownTransponders.add(transponderNumber);
+        } else {
+            for (LapPassingEvent event : lapHistory) {
+                if (transponderNumber.equals(event.transponderNumber())) {
+                    applyPositionUpdate(event, newEntryId);
+                }
+            }
+            runtimeLinks.put(transponderNumber, newEntryId);
+        }
+        overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
+                .filter(java.util.Objects::nonNull).min(Long::compare).orElse(null);
+        return calculatePositions();
+    }
+
+    /**
      * Counts lapHistory entries for a given transponder number.
      * Used by TransponderLinkService to report lapsCredited before linking.
      */
@@ -1060,6 +1122,7 @@ public class LiveRaceState {
             p.setEntryId(id);
             return p;
         });
+        creditedNumbers.computeIfAbsent(entryId, id -> new HashSet<>()).add(event.transponderNumber());
         if (creditLap(pos, passingTimeMs)) {
             // Judged for a stop from the latest passing handled, so a linked car that then breaks down is not waited
             // for until the timeout: it has no counted lap of its own on this clock, and would never be stalled

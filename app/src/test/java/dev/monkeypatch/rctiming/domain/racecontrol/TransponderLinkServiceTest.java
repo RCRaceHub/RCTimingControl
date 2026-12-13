@@ -368,6 +368,45 @@ class TransponderLinkServiceTest {
         return entry;
     }
 
+    @Test
+    void relink_movesTheLinkAuditsItAndChangesTheLiveTimingOnlyAfterCommit() {
+        LiveRaceState state = new LiveRaceState();
+        state.applyLapPassing(new LapPassingEvent(1L, "9001", 1_000_000L), null);
+        state.applyLapPassing(new LapPassingEvent(1L, "9001", 2_000_000L), null);
+        state.retroactiveLinkTransponder("9001", 12L);
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.RUNNING));
+        when(raceEntryRepository.findByRaceIdOrderByGridPosition(7L)).thenReturn(List.of(raceEntry(11L), raceEntry(12L)));
+        when(lapTimingService.stateFor(7L)).thenReturn(state);
+        when(lapTimingService.countPassingsForTransponder(7L, "9001")).thenReturn(2);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            int moved = service().relink(7L, "9001", 11L, 3L);
+
+            assertThat(moved).isEqualTo(1);
+            verify(audit).entry(Actor.official(3L), "TRANSPONDER_LINK_CHANGED");
+            verify(lapTimingService, never()).relinkTransponder(anyLong(), any(), any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(lapTimingService).relinkTransponder(7L, "9001", 11L);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void relink_ofANumberThatIsNotLinked_isRefused() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.RUNNING));
+        when(lapTimingService.stateFor(7L)).thenReturn(new LiveRaceState());
+
+        assertThatThrownBy(() -> service().relink(7L, "9001", null, 3L)).isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void relink_whenTheRaceIsNotRunningOrStopped_isRefused() {
+        when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.FINISHED));
+
+        assertThatThrownBy(() -> service().relink(7L, "9001", 11L, 3L)).isInstanceOf(StateConflictException.class);
+    }
+
     private void runningRaceWithEntry11(LiveRaceState state) {
         when(raceRepository.getOrThrow(7L)).thenReturn(race(RaceStatus.RUNNING));
         when(raceEntryRepository.findByRaceIdOrderByGridPosition(7L)).thenReturn(List.of(raceEntry(11L)));
