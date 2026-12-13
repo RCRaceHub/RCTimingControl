@@ -98,6 +98,13 @@ public class LapReviewQuery {
                     candidates++;
                 }
                 LapSplitSuggester.ShortLap shortLap = shortLaps.getOrDefault(row.entryId(), Map.of()).get(lap.lapNumber());
+                Map<Integer, LapSplit> carSplits = splits.getOrDefault(row.entryId(), Map.of());
+                // A car a marshal has already taken a lap off, or whose lap or next lap was split, is not flagged
+                // again, so the correction can't be repeated (#1037)
+                if (shortLap != null && (marshalLaps.getOrDefault(row.entryId(), 0) != 0
+                        || carSplits.containsKey(lap.lapNumber()) || carSplits.containsKey(lap.lapNumber() + 1))) {
+                    shortLap = null;
+                }
                 if (shortLap != null) {
                     shorts++;
                 }

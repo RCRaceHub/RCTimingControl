@@ -123,7 +123,8 @@ public final class LapSplitSuggester {
                 TimedLap lap = laps.get(i);
                 TimedLap next = laps.get(i + 1);
                 long combined = lap.timeMs() + next.timeMs();
-                if ((double) lap.timeMs() / median < SHORT_RATIO
+                if (next.lapNumber() == lap.lapNumber() + 1
+                        && (double) lap.timeMs() / median < SHORT_RATIO
                         && combined >= COMBINED_MIN_RATIO * median && combined <= COMBINED_MAX_RATIO * median
                         && !everyoneShort(entryId, lap.lapNumber(), lapsByEntry, medians)) {
                     result.computeIfAbsent(entryId, k -> new HashMap<>())

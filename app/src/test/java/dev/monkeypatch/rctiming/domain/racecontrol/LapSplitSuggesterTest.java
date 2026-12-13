@@ -107,4 +107,13 @@ class LapSplitSuggesterTest {
         assertThat(LapSplitSuggester.suggestShort(Map.of(6L, shortThenLong))).isEmpty();
         assertThat(LapSplitSuggester.suggestShort(Map.of(6L, kevinsLaps().subList(2, 4)))).isEmpty();
     }
+
+    @Test
+    void doesNotFlagAShortLapWhoseNextLapIsNotTheFollowingLapNumber() {
+        List<TimedLap> gap = List.of(new TimedLap(1, 13_000), new TimedLap(2, 13_000), new TimedLap(3, 8_766),
+                new TimedLap(5, 4_413), new TimedLap(6, 13_000));
+
+        // Lap 3 is not paired with lap 5, which is not the next lap
+        assertThat(LapSplitSuggester.suggestShort(Map.of(6L, gap)).getOrDefault(6L, Map.of())).doesNotContainKey(3);
+    }
 }

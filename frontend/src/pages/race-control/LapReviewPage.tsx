@@ -128,11 +128,12 @@ export default function LapReviewPage() {
                     {lap.estimated && <Badge variant="outline">Split, part {lap.part}: estimated time</Badge>}
                   </TableCell>
                   <TableCell className="text-right">
-                    {lap.shortLap && (
+                    {lap.shortLap && car.laps.find((l) => l.shortLap) === lap && (
                       <Button
                         size="sm"
                         className="mr-1"
-                        disabled={review.takeOffLap.isPending || (data.roundLocked && !isAdmin)}
+                        disabled={review.takeOffLap.isPending || data.roundLocked}
+                        title={data.roundLocked ? 'A later round has started, so this round is locked' : undefined}
                         onClick={() => takeOffLap(car)}
                       >
                         Take off a lap
