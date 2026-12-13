@@ -287,8 +287,11 @@ public class FinalsLineupService {
                         "gridPosition", index + 1));
     }
 
-    /** Moves a driver to another place on the same final's grid; a bumped driver is as movable as any other here. */
+    /** Moves a driver to another place on the same final's grid; a bumped-up driver keeps their place, as in a move. */
     private void reorder(Actor actor, Race race, RaceEntry moving, Integer targetPosition) {
+        if (moving.isBumped()) {
+            throw new StateConflictException("That driver was bumped up into this final and can't be moved");
+        }
         List<RaceEntry> order = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId()));
         List<String> before = order.stream().map(e -> e.getEntryId() + ":" + e.getCarNumber()).toList();
         order.removeIf(e -> e.getEntryId().equals(moving.getEntryId()));
@@ -308,7 +311,7 @@ public class FinalsLineupService {
     }
 
     /**
-     * Swaps two drivers' places, car numbers going with the grid places: on one final's grid this reorders it, across two finals it exchanges the drivers.
+     * Swaps two drivers' places and car numbers: on one final's grid this reorders it, across two finals it exchanges the drivers.
      *
      * @throws EntityNotFoundException  if either driver is not in their final
      * @throws IllegalArgumentException if the finals are in different classes or a later round of finals, or it is

@@ -27,8 +27,8 @@ import java.util.Objects;
 /**
  * Changes who is in the heats that have not been called yet: moves a driver from one heat to another, such as when a
  * withdrawal leaves the heats lopsided, changes a driver's place on a heat's grid (car numbers always equal grid
- * places), and adds a late entry (a walk-in made after the run order was generated) to a
- * heat. Each change runs in one transaction with its audit row, on a request thread.
+ * places), and adds a late entry (a walk-in made after the run order was generated) to
+ * a heat. Each change runs in one transaction with its audit row, on a request thread.
  */
 @Service
 @Transactional
@@ -219,7 +219,7 @@ public class HeatMoveService {
     private static void requirePending(Race race) {
         if (race.getStatus() != RaceStatus.PENDING) {
             throw new StateConflictException("Heat " + race.getHeatNumber()
-                    + " has been called or started, so drivers can't be moved into or out of it");
+                    + " has been called or started, so its drivers and grid can't be changed");
         }
     }
 
@@ -317,6 +317,7 @@ public class HeatMoveService {
         }
         Map<String, Object> before = new LinkedHashMap<>();
         Map<String, Object> after = new LinkedHashMap<>();
+        int placed = targetPosition;
         for (Race heat : heats) {
             List<RaceEntry> order = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId()));
             if (order.isEmpty() || order.stream().anyMatch(e -> e.getGridPosition() == null)) {
@@ -325,7 +326,11 @@ public class HeatMoveService {
             RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(heat.getId(), entryId);
             before.put(String.valueOf(heat.getId()), describe(order));
             order.removeIf(e -> e.getEntryId().equals(entryId));
-            order.add(Math.max(0, Math.min(targetPosition - 1, order.size())), moving);
+            int index = Math.max(0, Math.min(targetPosition - 1, order.size()));
+            if (heat == race) {
+                placed = index + 1;
+            }
+            order.add(index, moving);
             int place = 1;
             for (RaceEntry e : order) {
                 e.setGridPosition(place);
@@ -336,7 +341,7 @@ public class HeatMoveService {
         }
         audit.entry(actor, "RACE_GRID_CHANGED").entity("race", race.getId()).race(race.getId())
                 .event(round.getEventId())
-                .summary("Moved entry " + entryId + " to grid place " + targetPosition + " in heat "
+                .summary("Moved entry " + entryId + " to grid place " + placed + " in heat "
                         + race.getHeatNumber() + " in " + heats.size() + (heats.size() == 1 ? " round" : " rounds"))
                 .before(before).after(after).record();
     }

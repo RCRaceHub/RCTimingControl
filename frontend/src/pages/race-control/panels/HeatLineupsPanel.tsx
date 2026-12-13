@@ -141,7 +141,7 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                     {drivers.length} {drivers.length === 1 ? 'driver' : 'drivers'}
                   </span>
                   <ol className="space-y-0.5 text-sm">
-                    {drivers.map((d, i) => (
+                    {drivers.map((d, pos) => (
                       <li
                         key={d.entryId}
                         className={`flex items-center justify-between gap-2 ${movable ? 'cursor-grab' : ''}`}
@@ -160,7 +160,7 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                           ev.stopPropagation();
                           setDropTarget(null);
                           if (!reorder.isPending) {
-                            reorder.mutate({ raceId: h.raceId, entryId: dragged.entryId, targetPosition: i + 1 });
+                            reorder.mutate({ raceId: h.raceId, entryId: dragged.entryId, targetPosition: pos + 1 });
                           }
                         } : undefined}
                       >
@@ -176,8 +176,8 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                                 type="button"
                                 className="rounded border px-1.5 text-xs disabled:opacity-40"
                                 aria-label={`Move ${d.racerName} up`}
-                                disabled={i === 0 || reorder.isPending}
-                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: i })}
+                                disabled={pos === 0 || reorder.isPending}
+                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: pos })}
                               >
                                 ↑
                               </button>
@@ -185,8 +185,8 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
                                 type="button"
                                 className="rounded border px-1.5 text-xs disabled:opacity-40"
                                 aria-label={`Move ${d.racerName} down`}
-                                disabled={i === drivers.length - 1 || reorder.isPending}
-                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: i + 2 })}
+                                disabled={pos === drivers.length - 1 || reorder.isPending}
+                                onClick={() => reorder.mutate({ raceId: h.raceId, entryId: d.entryId, targetPosition: pos + 2 })}
                               >
                                 ↓
                               </button>
