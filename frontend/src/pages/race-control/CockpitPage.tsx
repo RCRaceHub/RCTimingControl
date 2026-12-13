@@ -1047,6 +1047,7 @@ function CockpitView() {
         open={linkDialogOpen}
         onOpenChange={setLinkDialogOpen}
         onLinked={handleLinked}
+        crossedEntryIds={liveRows.filter((row) => row.lastPassingTimeMs).map((row) => row.entryId)}
       />
       {reportDialog && canControlRace && selectedRace && (
         <ReportDialog
