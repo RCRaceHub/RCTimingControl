@@ -491,6 +491,38 @@ export async function linkUnknownTransponder(
   return data;
 }
 
+/** A number linked to an entry in this race, for the Linked this race list (#1034). */
+export type LinkedTransponderDto = {
+  transponderNumber: string;
+  entryId: number;
+  driverName: string | null;
+  carNumber: string | null;
+  laps: number;
+};
+
+export async function getLinkedTransponders(raceId: number): Promise<LinkedTransponderDto[]> {
+  const { data } = await api.get<LinkedTransponderDto[]>(`/api/v1/race-control/race/${raceId}/transponders/linked`);
+  return data;
+}
+
+/** Moves a linked number to another entry with its laps, or unlinks it when `entryId` is null. */
+export async function relinkTransponder(
+  raceId: number,
+  transponderNumber: string,
+  entryId: number | null,
+): Promise<{ lapsMoved: number }> {
+  const { data } = await api.post<{ lapsMoved: number }>(
+    `/api/v1/race-control/race/${raceId}/transponders/relink`,
+    { transponderNumber, entryId },
+  );
+  return data;
+}
+
+/** Swaps the laps of two drivers whose cars carried each other's transponders. */
+export async function swapTransponderDrivers(raceId: number, entryIdA: number, entryIdB: number): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/transponders/swap`, { entryIdA, entryIdB });
+}
+
 // ── Public (no-auth) API functions ───────────────────────────────────────────
 
 export async function getPublicResultSnapshot(raceId: number): Promise<ResultSnapshotDto> {

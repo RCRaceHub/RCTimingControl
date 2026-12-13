@@ -427,6 +427,7 @@ public class LapTimingService {
             }
         }
 
+        long seenAtMs = System.currentTimeMillis();
         boolean firstUnknown = false;
         if (early) {
             // A jump start is flagged but not counted: the car's first lap starts at its next crossing, after its slot
@@ -443,8 +444,13 @@ public class LapTimingService {
                         raceId, transponderNumber, wrongHeat.get().entryId());
                 liveTimingHub.broadcastWrongHeat(raceId, state.wrongHeats());
             } else {
-                liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber);
+                liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
+                        state.countPassingsForTransponder(transponderNumber), seenAtMs);
             }
+        } else if (entryId == null && state.wrongHeatOf(transponderNumber).isEmpty()) {
+            // A later crossing of a number already raised: the screen flashes its box (#1035)
+            liveTimingHub.broadcastUnknownTransponder(raceId, transponderNumber,
+                    state.countPassingsForTransponder(transponderNumber), seenAtMs);
         }
 
         broadcastTiming(raceId, state);
@@ -797,6 +803,27 @@ public class LapTimingService {
         LiveRaceState state = stateFor(raceId);
         List<LiveTimingRowDto> positions =
                 state.retroactiveLinkTransponder(transponderNumber, entryId);
+        sendRows(raceId, positions);
+        liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        return positions;
+    }
+
+    /**
+     * Moves a linked number to another entry, or back to unknown when {@code entryId} is null, and broadcasts the
+     * new order (#1034). Runs after the caller's transaction commits; see {@link LiveRaceState#relinkTransponder}.
+     */
+    public List<LiveTimingRowDto> relinkTransponder(long raceId, String transponderNumber, Long entryId) {
+        LiveRaceState state = stateFor(raceId);
+        List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId);
+        sendRows(raceId, positions);
+        liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        return positions;
+    }
+
+    /** Swaps the laps of two drivers who carried each other's transponders and broadcasts the order (#1034). */
+    public List<LiveTimingRowDto> swapTransponders(long raceId, long entryA, long entryB) {
+        LiveRaceState state = stateFor(raceId);
+        List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB);
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
         return positions;

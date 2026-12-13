@@ -266,3 +266,18 @@
 @media (prefers-reduced-motion: reduce) {
   .battle-pulse { animation: none; }
 }
+
+/* An unknown transponder's box on race control flashes when its car crosses the line (#1035). Reduced motion gets a
+   still highlight that switches off, with no fade. */
+@keyframes unknown-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes unknown-flash-still {
+  0%, 99% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.unknown-flash { opacity: 0; animation: unknown-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .unknown-flash { animation: unknown-flash-still 1.5s steps(1); }
+}
