@@ -29,6 +29,7 @@ public class RaceEntriesQuery {
                 .select(
                         RACE_ENTRIES.ENTRY_ID,
                         RACE_ENTRIES.CAR_NUMBER,
+                        RACE_ENTRIES.GRID_POSITION,
                         DSL.coalesce(COMPETITORS.DISPLAY_NAME, DSL.val("Unknown")).as("driverName"))
                 .from(RACE_ENTRIES)
                 .join(ENTRIES).on(ENTRIES.ID.eq(RACE_ENTRIES.ENTRY_ID))
@@ -38,7 +39,8 @@ public class RaceEntriesQuery {
                 .fetch(r -> new RaceEntryDto(
                         r.get(RACE_ENTRIES.ENTRY_ID),
                         r.get("driverName", String.class),
-                        Objects.toString(r.get(RACE_ENTRIES.CAR_NUMBER), null)
+                        Objects.toString(r.get(RACE_ENTRIES.CAR_NUMBER), null),
+                        r.get(RACE_ENTRIES.GRID_POSITION)
                 ));
     }
 }

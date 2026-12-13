@@ -373,6 +373,8 @@ export type RaceEntryDto = {
   entryId: number;
   racerName: string;
   carNumber: string | null;
+  /** The place on the grid, 1 to N; null when the race has no grid places. */
+  gridPosition: number | null;
 };
 
 export type LinkTransponderRequest = {
@@ -441,6 +443,14 @@ export async function moveEntryToHeat(
   req: { entryId: number; targetRaceId: number; allRounds: boolean },
 ): Promise<void> {
   await api.post(`/api/v1/race-control/race/${raceId}/move-entry`, req);
+}
+
+/** Puts a driver at a grid place in a pending heat; the heat's car numbers are renumbered to match. */
+export async function moveGridPosition(
+  raceId: number,
+  req: { entryId: number; targetPosition: number; allRounds: boolean },
+): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/move-grid`, req);
 }
 
 /** Adds an entry that is in no heat yet to the back of a pending heat (and, with allRounds, later pending rounds). */
