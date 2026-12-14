@@ -1,8 +1,9 @@
 # Live updates over STOMP: the contract
 
 The app pushes live data to browsers and tools over STOMP on a WebSocket at `/ws/timing` (native WebSocket, no SockJS).
-This page lists every topic, who may subscribe and what it carries. `StompContractTest` fails if a topic is added,
-renamed or opened to a different audience without this page changing, so what is written here is what runs.
+This page lists every topic, who may subscribe and what it carries. `StompContractTest` fails if a topic is added to
+the hubs, renamed or opened to a different audience without this page changing, so the **topics and audiences** here are
+what runs. The payload column is written from the code and is not checked by a test yet (see the end).
 
 ## Connecting
 
@@ -23,35 +24,49 @@ The server only publishes: no topic accepts messages from a client.
   API (see `docs/api.md`) and then follow the topic.
 - Fields may be added to a payload; a client must ignore fields it does not know. A field is never renamed or removed
   without a new API version.
-- Times are milliseconds unless the name says otherwise.
+- Durations are milliseconds. Fields ending `AtMs`, `EpochMs` or named `at`, and `lastPassingTimeMs`, are wall-clock
+  times in epoch milliseconds. A `Long` or `Integer` field is `null` when it has no value (the leader has no gap).
+- A frame is sent as soon as the server has it, except `state` and `bump-up-alert`, which go out only once the change
+  that caused them is saved. A client that refetches over REST on any other topic can read data a moment older than the
+  frame.
+- Topics that carry an event, not state, and are never repeated: `state`, `marshal`, `unknown-transponder` (each
+  crossing), `featured`, `bump-up-alert`, `audio` and `driver-cues`. A client that misses one does not get it again.
 
 ## Race topics, `/topic/race/{raceId}/...`
 
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
-| `timing` | anonymous | list of live rows (below) | after each passing and each marshal lap, penalty or transponder link, the whole table |
+| `timing` | anonymous | list of live rows (below) | the whole table, after each passing, marshal lap, penalty, transponder link or swap, and also from the clock when a derived value changes (pace, signal lost, close), so expect frames with no passing |
 | `state` | anonymous | `{raceId, newStatus}`, a race status | when a race changes state, once the change has been saved |
 | `battles` | anonymous | list of battle groups `{cars, links, gainingFast}` | as cars run close together, the whole list |
 | `sectors` | anonymous | `{sectorCount, overallBestMs, rows}` | only where the club has split decoders |
 | `featured` | anonymous | `{raceId, entryId, source, holdMs}` | one-off: the race director picks a driver for the streaming overlay |
-| `marshal` | officials | `{raceId, entryId, transponderNumber, lapDelta, actingUserName, adjustedAtEpochMs}` | a marshal lap given or taken away |
+| `marshal` | officials | `{raceId, entryId, transponderNumber, lapDelta, actingUserName, adjustedAtEpochMs}` | one-off: a marshal lap given or taken away |
 | `unknown-transponder` | officials | `{raceId, transponderNumber, passings, seenAtMs}` | each crossing of a number that matched no entry, or more than one |
-| `wrong-heat` | officials | list of `{transponderNumber, entryId, driverName, carNumber, heat, passings, status}` | the whole list of cars seen in a heat they are not in |
+| `wrong-heat` | officials | list of `{transponderNumber, entryId, driverName, carNumber, heat, passings, status}` (`carNumber` is a number here, a string elsewhere; `status` is `OPEN`, `APPROVED` or `DISAPPROVED`) | the whole list of cars seen in a heat they are not in |
 | `warmup` | officials | `{raceId, seenEntryIds}` | cars of a race on the grid the decoder has seen, the whole list |
 | `jump-start` | officials | list of `{entryId, driverName, carNumber, earlyMs, dismissed}` | cars that jumped a stagger start, the whole list |
 | `bump-up-alert` | officials | `{finishedRaceId, promotedEntryIds}` | one-off: drivers promoted when a lower final finishes |
-| `audio` | officials | an announcer cue, an object with a `kind` | one-off: the cues the server decides (grid call, horns, countdown, finish, running order); the announcer's browser only plays them |
+| `audio` | officials | an object with a `type`: `cue` (with `kind`, text, clip, route, horn) for grid calls, horns, countdown and finish; `running-order` (with `positions`); or an auto run message such as `next-race-warning` (with `text`) | one-off: the cues the server decides; the announcer's browser only plays them. Switch on `type`, not `kind`: only `cue` has a `kind` |
 
-A live row has: `entryId, driverName, carNumber, position, lapsCompleted, lastPassingTimeMs, lastLapMs, bestLapMs,
-avgLapMs, overallFastestLapMs, lapsDown, intervalLapsDown, gapToLeaderMs, gapToAheadMs, totalTimeMs, finished,
-timePenaltyMs, startPosition, flyingLap, derived`. Names on the anonymous topics follow the club's public-name setting.
+A live row has: `entryId, driverName, carNumber` (a string), `position, lapsCompleted, lastPassingTimeMs` (epoch), `lastLapMs,
+bestLapMs, avgLapMs, overallFastestLapMs, lapsDown, intervalLapsDown, gapToLeaderMs, gapToAheadMs, totalTimeMs, finished,
+timePenaltyMs, startPosition, flyingLap` and `derived` (nullable: `pace, lapState, lapElapsedMs, signalLost,
+predictedLaps, placesGained, close, closeGapMs, windowEndsMs`).
+
+`driverName` is the club's public name, for officials as well as spectators (this topic is the same frame for both). The
+name is fixed when the race is loaded: a name changed to initials-only mid-race shows on the topics from the next time
+the race is loaded.
+
+Battle groups: `cars` are `{entryId, position, driverName, carNumber}`, `links` are `{gapMs, ratePerLapMs, trend,
+gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 
 ## Event topics, `/topic/event/{eventId}/...`
 
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
-| `driver-cues` | anonymous | `{type, id, at, entryId, kind, segments}` | one-off: a spoken call for one driver's phone; the phone filters on its own entry id |
-| `auto-run` | officials | the event's auto run state | whenever it changes |
+| `driver-cues` | anonymous | `{type, id, at, entryId, kind, segments}` | one-off: a spoken call for one driver's phone. Every car's cues are sent to every subscriber and the phone filters on its own entry id, so the cues (public names and gaps) of all cars in the event are readable |
+| `auto-run` | officials | the event's auto run state (fields not pinned yet) | whenever it changes, the whole state |
 
 ## Practice topics, `/topic/practice/{sessionId}/...`
 

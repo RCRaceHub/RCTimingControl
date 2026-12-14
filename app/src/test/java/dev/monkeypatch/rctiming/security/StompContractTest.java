@@ -109,6 +109,32 @@ class StompContractTest {
     }
 
     @Test
+    void aTopicNobodyDocumentedIsClosedToAnonymousClients() {
+        for (String topic : List.of("/topic/race/1/anything-new", "/topic/event/1/anything-new",
+                "/topic/practice/1/timing", "/topic/system/decoder-status", "/topic/race/1/audio/extra")) {
+            assertThat(WebSocketJwtChannelInterceptor.ANONYMOUS_TOPICS.matcher(topic).matches()).as(topic).isFalse();
+        }
+    }
+
+    @Test
+    void onlyTheTwoHubsSendToTopics() throws Exception {
+        Path root = Path.of("..", "app", "src", "main", "java");
+        List<String> senders;
+        try (var files = Files.walk(root)) {
+            senders = files.filter(f -> f.toString().endsWith(".java")).filter(f -> {
+                try {
+                    String text = Files.readString(f);
+                    return text.contains("SimpMessagingTemplate") || text.contains("SimpMessageSendingOperations");
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            }).map(f -> f.getFileName().toString()).sorted().toList();
+        }
+        assertThat(senders).as("a new sender must go through LiveTimingHub or PracticeTimingHub and be documented")
+                .containsExactly("LiveTimingHub.java", "PracticeTimingHub.java");
+    }
+
+    @Test
     void theAudioTopicStaysForOfficialsAndIsDocumented() throws Exception {
         // The announcer's browser plays what this topic carries; it must keep existing under this name
         assertThat(documented()).containsEntry("/topic/race/1/audio", false);
