@@ -1,22 +1,27 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.round.AutoRunService;
 import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
+import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.FeaturedDriverDto;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
-import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveFeedStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import dev.monkeypatch.rctiming.timing.dto.MarshalAdjustmentDto;
 import dev.monkeypatch.rctiming.timing.dto.RaceStateChangeDto;
 import dev.monkeypatch.rctiming.timing.dto.SectorBoardDto;
+import dev.monkeypatch.rctiming.timing.dto.UnknownTransponderDto;
+import dev.monkeypatch.rctiming.timing.dto.WarmUpDto;
+import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
+import dev.monkeypatch.rctiming.timing.voice.DriverCue;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * STOMP broadcast hub. Broadcasts on these topics:
@@ -104,11 +109,8 @@ public class LiveTimingHub {
      * of this one in epoch milliseconds. A crossing never credits anyone.
      */
     public void broadcastUnknownTransponder(long raceId, String transponderNumber, int passings, long seenAtMs) {
-        // (Object) picks convertAndSend(destination, payload): Spring Framework 7 also has
-        // convertAndSend(payload, headers), which a Map argument would match too.
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/unknown-transponder",
-                (Object) Map.of("raceId", raceId, "transponderNumber", transponderNumber,
-                        "passings", passings, "seenAtMs", seenAtMs));
+                new UnknownTransponderDto(raceId, transponderNumber, passings, seenAtMs));
     }
 
     /**
@@ -127,7 +129,7 @@ public class LiveTimingHub {
      */
     public void broadcastWarmUp(long raceId, List<Long> seenEntryIds) {
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/warmup",
-                (Object) Map.of("raceId", raceId, "seenEntryIds", seenEntryIds));
+                new WarmUpDto(raceId, seenEntryIds));
     }
 
     /**
@@ -152,7 +154,7 @@ public class LiveTimingHub {
      */
     public void broadcastBumpUpAlert(long finishedRaceId, List<Long> promotedEntryIds) {
         sendAfterCommit("/topic/race/" + finishedRaceId + "/bump-up-alert",
-                Map.of("finishedRaceId", finishedRaceId, "promotedEntryIds", promotedEntryIds));
+                new BumpUpAlertDto(finishedRaceId, promotedEntryIds));
     }
 
     /**
@@ -160,7 +162,7 @@ public class LiveTimingHub {
      * once, not after a commit, because a cue is only ever heard when it is sent and describes nothing stored. Called
      * from the running-order check and from auto run's scheduler thread.
      */
-    public void broadcastAudioCue(long raceId, Object cue) {
+    public void broadcastAudioCue(long raceId, AudioMessage cue) {
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/audio", cue);
     }
 
@@ -169,7 +171,7 @@ public class LiveTimingHub {
      * only the cues for the entry it follows. Sent at once, because a cue is only ever heard when it is sent. Called
      * from the driver voice service on the timing thread or a request thread.
      */
-    public void broadcastDriverCue(long eventId, Object cue) {
+    public void broadcastDriverCue(long eventId, DriverCue cue) {
         messagingTemplate.convertAndSend("/topic/event/" + eventId + "/driver-cues", cue);
     }
 
@@ -177,7 +179,7 @@ public class LiveTimingHub {
      * Sends an event's auto run state to open race control pages. Sent at once; the state is rebuilt from memory and
      * a page that misses one is right again at the next. Called from request threads and auto run's scheduler thread.
      */
-    public void broadcastAutoRunState(long eventId, Object state) {
+    public void broadcastAutoRunState(long eventId, AutoRunService.AutoRunState state) {
         messagingTemplate.convertAndSend("/topic/event/" + eventId + "/auto-run", state);
     }
 

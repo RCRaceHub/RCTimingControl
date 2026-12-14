@@ -1,7 +1,10 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.round.AutoRunService;
+import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
 import dev.monkeypatch.rctiming.timing.dto.RaceStateChangeDto;
+import dev.monkeypatch.rctiming.timing.dto.StartCountdownCue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -9,7 +12,6 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -42,13 +44,16 @@ class LiveTimingHubTest {
     void anAudioCueAndAnAutoRunStateGoToTheirTopicsAtOnce() {
         TransactionSynchronizationManager.initSynchronization();
         TransactionSynchronizationManager.setActualTransactionActive(true);
-        Map<String, Object> cue = Map.of("type", "start-countdown", "seconds", 10L);
+        StartCountdownCue cue = StartCountdownCue.of(10);
+
+        AutoRunService.AutoRunState state = mock(AutoRunService.AutoRunState.class);
 
         hub.broadcastAudioCue(7, cue);
-        hub.broadcastAutoRunState(3, "state");
+
+        hub.broadcastAutoRunState(3, state);
 
         verify(messaging).convertAndSend("/topic/race/7/audio", (Object) cue);
-        verify(messaging).convertAndSend("/topic/event/3/auto-run", "state");
+        verify(messaging).convertAndSend("/topic/event/3/auto-run", state);
     }
 
     @Test
@@ -63,7 +68,7 @@ class LiveTimingHubTest {
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
         verify(messaging).convertAndSend("/topic/race/7/state", new RaceStateChangeDto(7, "FINISHED"));
         verify(messaging).convertAndSend("/topic/race/7/bump-up-alert",
-                (Object) Map.of("finishedRaceId", 7L, "promotedEntryIds", List.of(3L)));
+                new BumpUpAlertDto(7, List.of(3L)));
     }
 
     @Test

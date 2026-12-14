@@ -13,6 +13,7 @@ import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.CarFinishedEvent;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.RaceClockService;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,7 +76,7 @@ class AnnouncerCueServiceTest {
     }
 
     private List<AnnouncerCue> cues(int times) {
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.times(times)).broadcastAudioCue(eq(RACE), captor.capture());
         return captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
     }
@@ -150,7 +151,7 @@ class AnnouncerCueServiceTest {
 
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.atLeastOnce()).broadcastAudioCue(eq(RACE), captor.capture());
         List<AnnouncerCue> sent = captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
         assertThat(sent).extracting(AnnouncerCue::kind).containsSubsequence("startHorn", "go");
@@ -171,7 +172,7 @@ class AnnouncerCueServiceTest {
 
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.atLeastOnce()).broadcastAudioCue(eq(RACE), captor.capture());
         List<AnnouncerCue> sent = captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
         assertThat(sent).filteredOn(c -> "finishHorn".equals(c.kind())).hasSize(1);

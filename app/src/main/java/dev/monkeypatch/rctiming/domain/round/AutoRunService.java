@@ -21,6 +21,9 @@ import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
+import dev.monkeypatch.rctiming.timing.dto.AutoRunTextCue;
+import dev.monkeypatch.rctiming.timing.dto.StartCountdownCue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -428,7 +431,7 @@ public class AutoRunService {
         int leadIn = leadInSeconds();
         if (leadIn > 0 && left <= leadIn && !plan.leadInSent) {
             plan.leadInSent = true;
-            cue(plan.raceId, Map.of("type", "start-countdown", "seconds", Math.max(left, 0)));
+            cue(plan.raceId, StartCountdownCue.of(Math.max(left, 0)));
         }
         if (left <= 0) {
             if (race.getStatus() == RaceStatus.PENDING) {
@@ -491,8 +494,7 @@ public class AutoRunService {
             if (handover.isPresent()) {
                 String nextSpan = handover.get().nextSpanName();
                 hold(plan, HeldReason.SPAN_HANDOVER, nextSpan);
-                cue(item.raceId(), Map.of("type", "auto-run-held",
-                        "text", "The day plan is waiting for you to confirm " + nextSpan + "."));
+                cue(item.raceId(), AutoRunTextCue.held("The day plan is waiting for you to confirm " + nextSpan + "."));
                 return;
             }
         }
@@ -500,8 +502,7 @@ public class AutoRunService {
         if (!plan.release && event.isAutoRunHoldBeforeFinals() && !spanHandover.planDriven(plan.finishedSpanId, nextSpanId) && finalsNext
                 && plan.finishedType != null && plan.finishedType != RoundType.FINAL) {
             hold(plan, HeldReason.FINALS, null);
-            cue(item.raceId(), Map.of("type", "auto-run-held",
-                    "text", "Qualifying is complete. The finals need calculating in race control."));
+            cue(item.raceId(), AutoRunTextCue.held("Qualifying is complete. The finals need calculating in race control."));
             return;
         }
         if (raceEntryRepository.findByRaceIdOrderByGridPosition(item.raceId()).isEmpty()) {
@@ -586,8 +587,8 @@ public class AutoRunService {
                 // Only while it is still about right, and only if the gap leaves room after the last race
                 if (left > warning - 5 && warning <= plan.totalSeconds - WARNING_MARGIN_SECONDS) {
                     int minutes = warning / 60;
-                    cue(plan.raceId, Map.of("type", "next-race-warning",
-                            "text", plan.label + " in " + minutes + (minutes == 1 ? " minute." : " minutes.")));
+                    cue(plan.raceId, AutoRunTextCue.nextRaceWarning(
+                            plan.label + " in " + minutes + (minutes == 1 ? " minute." : " minutes.")));
                 }
             }
         }
@@ -602,7 +603,7 @@ public class AutoRunService {
         return seconds != null ? seconds : ClubAudioSettings.DEFAULT_START_COUNTDOWN_SECONDS;
     }
 
-    private void cue(Long raceId, Map<String, Object> payload) {
+    private void cue(Long raceId, AudioMessage payload) {
         liveTimingHub.broadcastAudioCue(raceId, payload);
     }
 

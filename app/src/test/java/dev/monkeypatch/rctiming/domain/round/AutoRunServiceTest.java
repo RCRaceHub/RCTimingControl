@@ -21,6 +21,9 @@ import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderItemDto;
 import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
+import dev.monkeypatch.rctiming.timing.dto.AutoRunTextCue;
+import dev.monkeypatch.rctiming.timing.dto.StartCountdownCue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -271,7 +274,7 @@ class AutoRunServiceTest {
         service.tick();
         service.tick();
 
-        verify(messaging, Mockito.times(1)).broadcastAudioCue(eq(1L), eq(Map.<String, Object>of("type", "start-countdown", "seconds", 10L)));
+        verify(messaging, Mockito.times(1)).broadcastAudioCue(eq(1L), eq(StartCountdownCue.of(10)));
     }
 
     @Test
@@ -492,8 +495,8 @@ class AutoRunServiceTest {
         assertThat(service.state(EVENT_ID).armed()).isFalse();
     }
 
-    private static Map<String, Object> argThatText(String text) {
-        return org.mockito.ArgumentMatchers.argThat(m -> m instanceof Map<?, ?> map && text.equals(map.get("text")));
+    private static AudioMessage argThatText(String text) {
+        return org.mockito.ArgumentMatchers.argThat(m -> m instanceof AutoRunTextCue cue && text.equals(cue.text()));
     }
 
     /** Gives a race a round that belongs to the given day plan span, as the plan-driven generator does (#881). */

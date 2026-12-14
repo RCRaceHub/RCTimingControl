@@ -16,6 +16,7 @@ import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.timing.LapTimingService;
 import dev.monkeypatch.rctiming.timing.LiveRaceState;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +100,7 @@ public class RunningOrderAnnouncementService {
     public record RunningOrderAnnouncement(
             String type,
             List<String> positions
-    ) {}
+    ) implements AudioMessage {}
 
     /**
      * Listens for RUNNING transitions to start tracking; STOPPED/FINISHED to stop. Runs synchronously in the race

@@ -66,7 +66,7 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
 | `driver-cues` | anonymous | `{type, id, at, entryId, kind, segments}` | one-off: a spoken call for one driver's phone. Every car's cues are sent to every subscriber and the phone filters on its own entry id, so the cues (public names and gaps) of all cars in the event are readable |
-| `auto-run` | officials | the event's auto run state (fields not pinned yet) | whenever it changes, the whole state |
+| `auto-run` | officials | the event's auto run state (typed, `AutoRunService.AutoRunState`; its fields are not pinned by a test) | whenever it changes, the whole state |
 
 ## Practice topics, `/topic/practice/{sessionId}/...`
 
@@ -82,9 +82,10 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 | `/topic/system/decoder-status` | officials | `{decoderState, clock}` | when the decoder connects or drops, and as its clock health changes |
 | `/topic/system/live-feed-status` | officials | `{state, relayHost, missingSettings}` | when the live feed's connection to its relay changes |
 
-## What is not yet pinned
+## How far the payloads are pinned
 
-The `audio`, `driver-cues` and `auto-run` payloads, and the maps on `unknown-transponder`, `warmup` and `bump-up-alert`,
-are built in code without a typed class, so their field lists above come from reading the code, not from a schema.
-Giving each a class (without changing a field name) is the next step of #1052; the audio and driver-voice payloads are
-read by the announcer's and drivers' browsers, so they will only be given a class that serialises exactly as now.
+Every payload is now a typed class, so a field cannot be renamed by accident. The payloads that used to be built as maps
+(`unknown-transponder`, `warmup`, `bump-up-alert` and the auto-run audio cues) have a test, `StompPayloadJsonTest`, that
+compares their JSON with the field names above. The audio and driver-voice payloads are read by the announcer's and
+drivers' browsers, so they serialise exactly as before. Nothing yet checks the topics' payloads against a published
+schema.

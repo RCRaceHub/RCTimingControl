@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.infrastructure.audio;
 
 import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import java.util.UUID;
 
 /**
@@ -27,7 +28,7 @@ import java.util.UUID;
  *                  The browser knows how long the club's horn sound is, so it keeps the wait
  */
 public record AnnouncerCue(String type, String id, long at, String kind, String text, String clipKey, String route,
-                           String horn, String afterHorn) {
+                           String horn, String afterHorn) implements AudioMessage {
 
     /** A cue stamped with a new id and the time it is sent. */
     public static AnnouncerCue of(long at, String kind, String text, String clipKey, String route, String horn,
