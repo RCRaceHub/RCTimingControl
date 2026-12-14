@@ -15,13 +15,16 @@ import java.util.List;
 
 /**
  * Describes the REST API as OpenAPI 3 documents, generated from the controllers and DTOs so the contract cannot drift
- * from the code (#1050). Two documents are served under {@code /api/v1/openapi}:
+ * from the code (#1050). Three documents are served under {@code /api/v1/openapi}:
  *
  * <ul>
  *   <li>{@code public}: the anonymous read endpoints a spectator board or an outside tool may call without signing in
  *       (events, results, championships, boards, about). Anyone on the venue network may fetch it, matching the
  *       endpoints it lists ({@code SecurityConfig}). {@code PublicOpenApiContractIT} pins it to the committed
  *       {@code docs/openapi/public.json}.</li>
+ *   <li>{@code ext}: the outside-tool endpoints under {@code /api/ext/v1}, which need an API token. Anyone on the
+ *       network may fetch the description (it holds no data); {@code ExtOpenApiContractIT} pins it to
+ *       {@code docs/openapi/ext.json}.</li>
  *   <li>{@code official}: every other {@code /api/v1} endpoint, which needs an official's bearer token, and so does
  *       the document that lists them.</li>
  * </ul>
@@ -87,6 +90,21 @@ public class OpenApiConfig {
                     op.getResponses().remove("401");
                     op.getResponses().remove("403");
                 })))
+                .build();
+    }
+
+    /**
+     * The outside-tool API under {@code /api/ext/v1} (#750): every operation asks for an API token as a bearer.
+     * The scope each needs is in the controller's Javadoc and in {@code docs/api.md}.
+     */
+    @Bean
+    GroupedOpenApi extApi() {
+        return GroupedOpenApi.builder().group("ext").pathsToMatch("/api/ext/v1/**")
+                .addOpenApiCustomizer(api -> {
+                    api.getComponents().addSecuritySchemes("apiToken",
+                            new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("rct_ API token"));
+                    api.addSecurityItem(new SecurityRequirement().addList("apiToken"));
+                })
                 .build();
     }
 

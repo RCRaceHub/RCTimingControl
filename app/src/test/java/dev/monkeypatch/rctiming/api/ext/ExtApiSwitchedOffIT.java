@@ -37,7 +37,7 @@ class ExtApiSwitchedOffIT extends AbstractIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth((String) created.getBody().get("value"));
-        for (String path : List.of("/api/ext/v1/whoami", "/api/ext/v1/anything")) {
+        for (String path : List.of("/api/ext/v1/whoami", "/api/ext/v1/events", "/api/ext/v1/anything")) {
             ResponseEntity<String> response = http.exchange(path, HttpMethod.GET, new HttpEntity<>(headers),
                     String.class);
             assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.NOT_FOUND);

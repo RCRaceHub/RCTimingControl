@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.security;
 
+import dev.monkeypatch.rctiming.apitoken.ApiTokenScope;
 import dev.monkeypatch.rctiming.domain.setup.SetupService;
 import dev.monkeypatch.rctiming.config.SpaConfig;
 import dev.monkeypatch.rctiming.domain.user.Role;
@@ -8,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -77,14 +80,23 @@ public class SecurityConfig {
                                 "/api/v1/privacy-notice").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/boards/**").permitAll()
                         // The description of the anonymous endpoints above (#1050); the official one needs a sign-in
-                        .requestMatchers(HttpMethod.GET, "/api/v1/openapi/public").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/openapi/public", "/api/v1/openapi/ext").permitAll()
                         // Club logos and TTS clips are public content served from local disk —
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(OFFICIAL_ROLES)
-                        // The outside-tool API (#750): only a valid API token, never an official's sign-in. This checks
-                        // the token, not its scopes: each endpoint added here must also require its own SCOPE_ authority.
-                        .requestMatchers("/api/ext/v1/**").hasAuthority(ExtTokenFilter.AUTHORITY)
+                        // The outside-tool API (#750): only a valid API token, never an official's sign-in, and
+                        // deny by default. An address is open to a token only by a rule below naming the scope it needs
+                        // (every method, so HEAD cannot skip it); a new endpoint adds its own rule above the last line.
+                        .requestMatchers(HttpMethod.GET, "/api/ext/v1/whoami").hasAuthority(ExtTokenFilter.AUTHORITY)
+                        // READ (ExtReadController): the data of the public API
+                        .requestMatchers("/api/ext/v1/events", "/api/ext/v1/events/**", "/api/ext/v1/races/**",
+                                "/api/ext/v1/championships/**")
+                        .access(AuthorizationManagers.allOf(
+                                AuthorityAuthorizationManager.hasAuthority(ExtTokenFilter.AUTHORITY),
+                                AuthorityAuthorizationManager.hasAuthority(
+                                        ExtTokenFilter.authorityOf(ApiTokenScope.READ))))
+                        .requestMatchers("/api/ext/v1/**").denyAll()
                         .requestMatchers("/ws/timing", "/ws/timing/**").permitAll()
                         // The bundled frontend (SpaConfig): the pages and their assets are public,
                         // the data behind them is not

@@ -1,6 +1,6 @@
 # Scoped API tokens and `ext/v1` (#750, #800)
 
-Status: step 1 (token core) done. Part of the third-party API tracker (#1056).
+Status: steps 1 (token core) and 2 (read surface) done. Part of the third-party API tracker (#1056).
 
 ## What it is for
 
@@ -29,6 +29,6 @@ admin, hashed at rest, revocable and audit-logged. Actions go through the same s
 ## Steps (separate PRs)
 
 1. **Token core:** table, service, admin endpoints, the `/api/ext/v1` filter gated by the switch, and `GET /api/ext/v1/whoami`.
-2. **Read surface:** `READ` endpoints under `/api/ext/v1` and their OpenAPI document and contract test (as for the public one).
+2. **Read surface (done):** `READ` mirrors the public data API under `/api/ext/v1`, with its own OpenAPI document and snapshot; `READ` endpoints under `/api/ext/v1` and their OpenAPI document and contract test (as for the public one).
 3. **Actions:** screen messages and audio announcements, through the existing services, each its own scope.
 4. **Admin screen:** make, copy once, list and revoke tokens in the admin UI; user guide.
