@@ -60,7 +60,8 @@ public class EventClassService {
                              EntryRepository entryRepository,
                              EntryService entryService,
                              RaceRepository raceRepository) {
-        this(eventClassRepository, eventRepository, templateRepository, racingClassRepository, raceFormatService, objectMapper, audit, entryRepository, entryService, raceRepository, Clock.systemUTC());
+        this(eventClassRepository, eventRepository, templateRepository, racingClassRepository, raceFormatService,
+             objectMapper, audit, entryRepository, entryService, raceRepository, Clock.systemUTC());
     }
 
     EventClassService(EventClassRepository eventClassRepository,

@@ -75,7 +75,8 @@ public class RunningOrderAnnouncementService {
                                            LapTimingService lapTimingService,
                                            EntryRepository entryRepository,
                                            CompetitorRepository competitorRepository) {
-        this(raceRepository, clubProfileService, liveTimingHub, lapTimingService, entryRepository, competitorRepository, Clock.systemUTC());
+        this(raceRepository, clubProfileService, liveTimingHub, lapTimingService, entryRepository,
+             competitorRepository, Clock.systemUTC());
     }
 
     RunningOrderAnnouncementService(RaceRepository raceRepository,

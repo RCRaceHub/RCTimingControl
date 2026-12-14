@@ -95,7 +95,9 @@ public class RaceHubImportService {
                                 RaceHubFormatLinkRepository formatLinkRepository,
                                 RaceHubDayTemplateLinkRepository dayTemplateLinkRepository,
                                 AuditService audit) {
-        this(eventRepository, eventClassRepository, mappingRepository, entryRepository, competitorRepository, transponderSwapService, entryImports, mediaImport, formatLinkRepository, dayTemplateLinkRepository, audit, Clock.systemUTC());
+        this(eventRepository, eventClassRepository, mappingRepository, entryRepository, competitorRepository,
+             transponderSwapService, entryImports, mediaImport, formatLinkRepository, dayTemplateLinkRepository, audit,
+             Clock.systemUTC());
     }
 
     RaceHubImportService(EventRepository eventRepository,

@@ -87,7 +87,8 @@ public class AudioPreGenerationService {
                                      EntryRepository entryRepository,
                                      CompetitorRepository competitorRepository,
                                      ClubProfileService clubProfileService) {
-        this(clipService, raceRepository, raceEntryRepository, entryRepository, competitorRepository, clubProfileService, Clock.systemUTC());
+        this(clipService, raceRepository, raceEntryRepository, entryRepository, competitorRepository,
+             clubProfileService, Clock.systemUTC());
     }
 
     AudioPreGenerationService(TtsClipService clipService,

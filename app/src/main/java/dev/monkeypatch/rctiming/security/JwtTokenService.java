@@ -63,14 +63,15 @@ public class JwtTokenService {
      * a request only with the next token.
      */
     public String generateAccessToken(User user) {
+        long now = clock.millis();
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("firstName", user.getFirstName())
                 .claim("lastName", user.getLastName())
                 .claim("roles", user.getRoles().stream().map(Role::name).toList())
-                .issuedAt(new Date(clock.millis()))
-                .expiration(new Date(clock.millis() + accessTokenTtlMs))
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + accessTokenTtlMs))
                 .signWith(signingKey, signingAlg)
                 .compact();
     }
@@ -90,6 +91,7 @@ public class JwtTokenService {
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
+                .clock(() -> new Date(clock.millis()))
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

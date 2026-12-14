@@ -85,7 +85,8 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        AuditService audit,
                        TransactionTemplate transactions) {
-        this(userService, jwtTokenService, refreshTokenRepository, passwordEncoder, audit, transactions, Clock.systemUTC());
+        this(userService, jwtTokenService, refreshTokenRepository, passwordEncoder, audit, transactions,
+             Clock.systemUTC());
     }
 
     AuthService(UserService userService,

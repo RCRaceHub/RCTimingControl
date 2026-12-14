@@ -23,9 +23,9 @@ public class UnknownTransponderLinkAudit implements Identified {
     private Instant linkedAt;
 
     public UnknownTransponderLinkAudit() {}
-                                       
-                                       /** A new audit row, stamped with {@code linkedAt} from the caller's injected clock. */
-                                       public UnknownTransponderLinkAudit(Long raceId, String transponderNumber,
+
+    /** A new audit row, stamped with {@code linkedAt} from the caller's injected clock. */
+    public UnknownTransponderLinkAudit(Long raceId, String transponderNumber,
                                        Long entryId, Long linkedByUserId, Instant linkedAt) {
         this.raceId = raceId;
         this.transponderNumber = transponderNumber;

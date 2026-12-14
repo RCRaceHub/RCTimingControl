@@ -69,7 +69,8 @@ public class TransponderLinkService {
                                   RaceAuditLabels labels,
                                   EntryRepository entryRepository,
                                   TransponderSwapService swapService) {
-        this(raceRepository, raceEntryRepository, lapTimingService, linkAuditRepository, audit, labels, entryRepository, swapService, Clock.systemUTC());
+        this(raceRepository, raceEntryRepository, lapTimingService, linkAuditRepository, audit, labels,
+             entryRepository, swapService, Clock.systemUTC());
     }
 
     TransponderLinkService(RaceRepository raceRepository,

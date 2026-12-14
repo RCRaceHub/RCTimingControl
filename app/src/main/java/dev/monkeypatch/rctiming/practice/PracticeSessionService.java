@@ -72,7 +72,8 @@ public class PracticeSessionService {
                                   PracticeDriverRepository driverRepository,
                                   DaySpanRepository daySpans,
                                   DayPlanRepository dayPlans) {
-        this(sessionRepository, eventRepository, userRepository, timingService, audit, raceRepository, driverRepository, daySpans, dayPlans, Clock.systemUTC());
+        this(sessionRepository, eventRepository, userRepository, timingService, audit, raceRepository,
+             driverRepository, daySpans, dayPlans, Clock.systemUTC());
     }
 
     PracticeSessionService(PracticeSessionRepository sessionRepository,

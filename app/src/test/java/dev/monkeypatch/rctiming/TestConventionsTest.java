@@ -65,33 +65,46 @@ class TestConventionsTest {
             "persistence/vendor/DatabaseVendor.java",
             // The restore command runs before the app starts.
             "backup/RestoreNote.java",
-            // The live timing thread compares against decoder passings in wall-clock milliseconds; moving it to a Clock is its own change.
+            // The live timing thread compares against decoder passings in wall-clock milliseconds; moving it to a Clock is its own change (follow-up to #1053).
             "timing/LapTimingService.java",
             "timing/LiveRaceState.java",
             "timing/LastLapTimeout.java");
+
+    /** A wall-clock read: {@code Instant.now()}, {@code LocalDate.now(zone)} and the like with no clock argument. */
+    private static final java.util.regex.Pattern WALL_CLOCK = java.util.regex.Pattern.compile(
+            "\\b(Instant|LocalDate|LocalDateTime|ZonedDateTime|OffsetDateTime|LocalTime)\\.now\\s*\\((?![^)]*[cC]lock)"
+                    + "|System\\s*\\.\\s*currentTimeMillis\\s*\\(|new\\s+Date\\s*\\(\\s*\\)");
 
     @Test
     void mainCodeTakesTimeFromAnInjectedClock() throws IOException {
         List<String> violations;
         try (Stream<Path> files = Files.walk(MAIN_SOURCES)) {
             violations = files.filter(p -> p.toString().endsWith(".java"))
-                    .filter(p -> !p.toString().contains("/generated/"))
                     .filter(p -> WALL_CLOCK_ALLOWED.stream().noneMatch(allowed -> p.endsWith(PACKAGE.resolve(allowed))))
                     .filter(TestConventionsTest::readsWallClock)
                     .map(p -> MAIN_SOURCES.relativize(p).toString())
                     .toList();
         }
         assertThat(violations)
-                .as("main code that calls Instant.now(), System.currentTimeMillis() or LocalDate.now() without a Clock: "
+                .as("main code in app/src/main/java that reads the wall clock without a Clock: "
                         + "inject a Clock, or add the file to WALL_CLOCK_ALLOWED with a reason")
                 .isEmpty();
     }
 
+    @Test
+    void everyWallClockExceptionStillReadsTheWallClock() {
+        List<String> stale = WALL_CLOCK_ALLOWED.stream()
+                .filter(allowed -> !readsWallClock(MAIN_SOURCES.resolve(PACKAGE).resolve(allowed)))
+                .toList();
+        assertThat(stale).as("allow-listed files that no longer read the wall clock: remove them from WALL_CLOCK_ALLOWED")
+                .isEmpty();
+    }
+
+    /** True if the code (comments left out) reads the wall clock without a {@code Clock}. */
     private static boolean readsWallClock(Path file) {
         try {
-            String text = Files.readString(file);
-            return text.contains("Instant." + "now()") || text.contains("System." + "currentTimeMillis()")
-                    || text.contains("LocalDate." + "now()") || text.contains("LocalDateTime." + "now()");
+            String code = Files.readString(file).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+            return WALL_CLOCK.matcher(code).find();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
