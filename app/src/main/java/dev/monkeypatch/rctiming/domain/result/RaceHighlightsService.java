@@ -25,7 +25,7 @@ import java.util.Optional;
  * Gathers the runs behind the overlay ticker's standouts (most places gained and lost, best three and five lap
  * average, flying lap, most consistent, most improved) for a heat and for its round. A heat on track is read from its live state; a finished one from its stored
  * result and grid. Names are applied as the public may see them, since the overlay is anonymous. Called per poll from
- * {@code BoardController} on a Tomcat thread; it changes nothing, each query is its own read snapshot, and the live
+ * {@code RaceBoardController} on a Tomcat thread; it changes nothing, each query is its own read snapshot, and the live
  * state is copied under its own lock.
  */
 @Service

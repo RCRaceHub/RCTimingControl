@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * Who held which place at the end of each lap, worked out from the order the cars crossed the line. It serves the
  * stored lap history of a finished race ({@code ResultSnapshotService}) and the live position chart of a race on
- * track ({@code BoardController}). The stored history lists only the laps each car completed ({@link #placesAfterLap});
+ * track ({@code RaceBoardController}). The stored history lists only the laps each car completed ({@link #placesAfterLap});
  * the live chart ({@link #places()}) also keeps a stopped or lapped car on the chart, ranked behind the leader. It is a plain value built from copies of the
  * rows and lap times; it holds no lock and changes nothing. Times are milliseconds (UTC for passings).
  */

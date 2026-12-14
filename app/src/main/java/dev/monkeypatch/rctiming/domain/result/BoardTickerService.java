@@ -19,7 +19,7 @@ import java.util.Optional;
 /**
  * Gathers what the overlay's ticker scrolls: the next race, who is on its grid, who marshals it, and each class's
  * top qualifier. It reads from the same queries race control uses and applies each competitor's public name
- * setting, since the overlay is anonymous. Called per poll from {@code BoardController} on a Tomcat thread; it
+ * setting, since the overlay is anonymous. Called per poll from {@code EventBoardController} on a Tomcat thread; it
  * changes nothing and each query is its own read snapshot.
  */
 @Service
