@@ -2,7 +2,7 @@
 
 **Status: planned, not started. Nothing here is built.** Tracker [#1064](https://github.com/RCRaceHub/RCTimingControl/issues/1064). Researched on 2026-12-14 from the code and public OBS documentation. No part of it has been tried against a real copy of OBS.
 
-The streaming overlay (`/boards/overlay`, #29) shows live timing in OBS. This page looks at the other direction: letting race events make OBS do something, starting with the start and end horns.
+The streaming overlay (`/boards/overlay`, #29) shows live timing in OBS. This page looks at the other direction: letting race events make OBS do something, starting with scene changes and the start and end horns.
 
 **Direction:** an optional module with nothing on screen, which a club switches on or off. RCTC connects to OBS itself; the overlay is not involved. See [Activating it](#activating-it). The [draft setup guide](setup-guide.md) walks through both sides, with mock-ups of the screens.
 
@@ -12,7 +12,7 @@ The streaming overlay (`/boards/overlay`, #29) shows live timing in OBS. This pa
 2. Viewers **hear** the start and end horns.
 3. Later: replays, and other moments such as fastest lap, battles and the featured driver.
 
-The first two are separate problems. Hearing a horn needs no control of OBS at all.
+Scene changes need RCTC to control OBS. Hearing a horn does not have to, but with OBS on a second PC that is the route chosen.
 
 ## What has been decided
 
@@ -130,10 +130,10 @@ The announcer sounds one horn for the end of a heat: at `TIME_UP`, or at `FINISH
 Core's `RaceStatusChangedEvent` is the starting point, but it carries only the race and its new status, so the module has work to do:
 
 - `START` and `RESUME` are both `RUNNING`. It must know the previous status, including after a restart of the app or a switch-on while a race is stopped.
-- `ABANDON` is `FINISHED` with `abandonedAt` set.
-- A race can be abandoned from `PENDING` or `GRID` (skipping a span of the day does this to many at once). Those never ran and raise no `ABANDON`, as the announcer already does. One that was on the grid raises `CALLED_OFF`; one still `PENDING` raises nothing.
+- `ABANDON` is `FINISHED` with `abandonedAt` set, for a race that ran: `startedAt` is set.
+- A race can be abandoned from `PENDING` or `GRID` (skipping a span of the day does this to many at once). Those never ran and raise no `ABANDON`. One that was on the grid raises `CALLED_OFF`; one still `PENDING` raises nothing. Do not copy the announcer's test for this, which looks only at the last status it saw.
 - The event is published inside the command's transaction, sometimes from the timing thread (`AutoFinish`). The module acts after the commit (`AfterCommit`) and hands off to its own thread at once.
-- **Restarting a race raises `RaceRestartedEvent` instead.** The module must listen for it too. A restart works on a finished race as well, which must not move the stream off the race that is on now.
+- **Restarting a race raises `RaceRestartedEvent` instead.** The module must listen for it too. The event carries only the race's id, after the race has been reset, so the module keeps each race's last status, and reads the grid, running and stopped races back after an app restart or a switch-on. A restart raises `CALLED_OFF` only for a race that was on the grid or on track (running or stopped), not for a finished one.
 - The state table lets a grid call go back to `PENDING`, but no command does that today. If one is added, it raises `CALLED_OFF`.
 
 `TIME_UP` exists only as a timer inside `AnnouncerCueService`, and only when the finish horn or countdown is on. Core would publish it as an application event for every timed race. **The timer cannot be lifted as it is:**
@@ -141,7 +141,9 @@ Core's `RaceStatusChangedEvent` is the starting point, but it carries only the r
 - With a rolling start the race clock is held until the first car crosses (`RaceClockService.startOrHold`), but the timer is set from the start command, so it fires early. It must follow the clock.
 - It is not cancelled on a restart, so it can fire for a run that was thrown away.
 
-Delayed actions that are still waiting are dropped on restart, stop and abandon. A finish does not drop the end-of-race actions. **A grid call drops any scene change still waiting from an earlier race**, so a late return to the waiting scene cannot pull the stream off the next one.
+A stop, restart or abandon drops what is still waiting from that race's own grid call, start and time up. It leaves other races' actions alone, and a finish drops nothing.
+
+**A return to the waiting scene is skipped while another race is on the grid or on track.** This covers the actions on race finished, abandoned and called off, and is checked when the action runs, not when it is set. The next grid can be called while a race is still running, so cancelling on the grid call alone would not be enough.
 
 A module listens to core; core never calls the module.
 
@@ -153,7 +155,7 @@ The club's intended setup. Each row is an action an official configures; nothing
 |---|---|
 | Grid called | Waiting scene to **live** scene |
 | Race starts | Play the start horn |
-| Time up (the finish, if the race has no time up) | Play the finish horn |
+| Time up (the finish, if time up was never reached) | Play the finish horn |
 | Race finished | After about 15 seconds, back to **waiting** |
 | Race abandoned or called off | Straight back to **waiting** |
 | Race stopped or resumed | Nothing: stays on live |
@@ -186,8 +188,8 @@ B is not worth it: the password would sit in the source's address (never in a sa
 - Each signal maps to zero or more actions: change scene, add chapter, restart a media source, trigger a hotkey.
 - A delay per action, for example to hold the live scene for a while after the finish.
 - Replays are later. `SaveReplayBuffer` is one more action type, but the replay buffer must already be running and showing a clip on stream is OBS setup.
-- The password is write-only in the API, never logged and never in audit rows. It has to be stored so that it can be read back for the handshake, and it will be in database backups. Changing the host asks for it again, so a saved password is never sent to a newly typed address.
-- OBS is normally on another computer, so the address is a network one. The streaming PC needs a fixed or reserved address and a firewall rule for port 4455, and the port must never be reachable from the internet. (In Docker, "localhost" is the container, so a LAN address is needed even on one machine.)
+- The password is write-only in the API, never logged and never in audit rows. It has to be stored so that it can be read back for the handshake, and it will be in database backups. Changing the host or port asks for it again, so a saved password is never sent to a newly typed address.
+- OBS is normally on another computer, so the address is a network one. The streaming PC needs a fixed or reserved address and a firewall rule that lets only the timing laptop reach port 4455, and the port must never be reachable from the internet. (In Docker, "localhost" is the container, so a LAN address is needed even on one machine.)
 - It does not involve RaceHub: it works on a standalone club.
 
 ### Who may do what
@@ -196,10 +198,10 @@ B is not worth it: the password would sit in the source's address (never in a sa
 |---|---|
 | Switch the module on; host, port, password and **Test connection** | ADMIN |
 | Choose actions; **Run**; pause | ADMIN, RACE_DIRECTOR |
-| Add or change a hotkey action (a hotkey can start or stop the stream) | ADMIN |
+| Add, change or **Run** a hotkey action (a hotkey can start or stop the stream) | ADMIN |
 | See the status and recent activity | Any official |
 
-Nothing is open to anonymous pages.
+Nothing is open to anonymous pages. **Run**, pause and activity are [still to decide](#still-to-decide); the roles above apply if they are built.
 
 ## Activating it
 
@@ -271,4 +273,4 @@ These came out of the mock-ups in the [setup guide](setup-guide.md). Each has a 
 |---|---|
 | A **Run** button on every action | Keep, with a warning if OBS is streaming |
 | An **Activity** tab listing what was sent and what failed | Keep it small: the last few actions, held in memory |
-| A pause switch in race control | Keep: pauses scene changes only, and stays paused across a restart. It matters more with OBS on another PC, where the camera operator can open race control in a browser with an official's login |
+| A pause switch in race control | Keep: pauses scene changes only, and stays paused across an app restart. With OBS on another PC the camera operator has to ask the race director: giving them a login that can pause would also let them run races, unless a narrower permission is added |
