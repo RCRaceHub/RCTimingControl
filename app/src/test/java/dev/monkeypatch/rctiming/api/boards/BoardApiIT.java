@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The spectator board read API (L12), called with no Authorization header throughout.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
-class BoardControllerIT extends AbstractIntegrationTest {
+class BoardApiIT extends AbstractIntegrationTest {
 
     @Autowired TestHttp restTemplate;
     @Autowired EventRepository eventRepository;

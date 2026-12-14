@@ -1,6 +1,5 @@
-package dev.monkeypatch.rctiming.api.boards.dto;
+package dev.monkeypatch.rctiming.query.boards;
 
-import dev.monkeypatch.rctiming.query.boards.BoardRaceDto;
 import dev.monkeypatch.rctiming.domain.round.AutoRunService.BoardView;
 
 /**

@@ -1736,7 +1736,7 @@
     },
     "/api/v1/boards/finals" : {
       "get" : {
-        "operationId" : "boardFinals",
+        "operationId" : "eventBoardFinals",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -1808,12 +1808,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/live-qualifying" : {
       "get" : {
-        "operationId" : "boardLiveQualifying",
+        "operationId" : "eventBoardLiveQualifying",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -1885,12 +1885,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/now-next" : {
       "get" : {
-        "operationId" : "boardNowNext",
+        "operationId" : "eventBoardNowNext",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -1962,7 +1962,7 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/overlay-themes/default" : {
@@ -2112,7 +2112,7 @@
     },
     "/api/v1/boards/podium" : {
       "get" : {
-        "operationId" : "boardPodium",
+        "operationId" : "eventBoardPodium",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -2184,7 +2184,7 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/practice" : {
@@ -2257,7 +2257,7 @@
     },
     "/api/v1/boards/qualifying" : {
       "get" : {
-        "operationId" : "boardQualifying",
+        "operationId" : "eventBoardQualifying",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -2329,12 +2329,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/battles" : {
       "get" : {
-        "operationId" : "boardBattles",
+        "operationId" : "raceBoardBattles",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2409,12 +2409,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/clock" : {
       "get" : {
-        "operationId" : "boardClock",
+        "operationId" : "raceBoardClock",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2486,12 +2486,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/closes-in" : {
       "get" : {
-        "operationId" : "boardClosesIn",
+        "operationId" : "raceBoardClosesIn",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2563,7 +2563,7 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/driver-voice" : {
@@ -2645,7 +2645,7 @@
     },
     "/api/v1/boards/races/{raceId}/highlights" : {
       "get" : {
-        "operationId" : "boardHighlights",
+        "operationId" : "raceBoardHighlights",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2717,12 +2717,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/live-timing" : {
       "get" : {
-        "operationId" : "boardLiveTiming",
+        "operationId" : "raceBoardLiveTiming",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2797,12 +2797,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/media" : {
       "get" : {
-        "operationId" : "boardRaceMedia",
+        "operationId" : "raceBoardMedia",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2877,12 +2877,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/position-history" : {
       "get" : {
-        "operationId" : "boardPositionHistory",
+        "operationId" : "raceBoardPositionHistory",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -2957,12 +2957,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/round-fastest-lap" : {
       "get" : {
-        "operationId" : "boardRoundFastestLap",
+        "operationId" : "raceBoardRoundFastestLap",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -3034,12 +3034,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/sector-results" : {
       "get" : {
-        "operationId" : "boardSectorResults",
+        "operationId" : "raceBoardSectorResults",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -3111,12 +3111,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/races/{raceId}/sectors" : {
       "get" : {
-        "operationId" : "boardSectors",
+        "operationId" : "raceBoardSectors",
         "parameters" : [ {
           "in" : "path",
           "name" : "raceId",
@@ -3188,12 +3188,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "race-board-controller" ]
       }
     },
     "/api/v1/boards/results" : {
       "get" : {
-        "operationId" : "boardResults",
+        "operationId" : "eventBoardResults",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -3265,12 +3265,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/settings" : {
       "get" : {
-        "operationId" : "boardSettings",
+        "operationId" : "eventBoardSettings",
         "responses" : {
           "200" : {
             "content" : {
@@ -3333,12 +3333,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/sponsors" : {
       "get" : {
-        "operationId" : "boardSponsors",
+        "operationId" : "eventBoardSponsors",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -3421,12 +3421,12 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/ticker" : {
       "get" : {
-        "operationId" : "boardTicker",
+        "operationId" : "eventBoardTicker",
         "parameters" : [ {
           "in" : "query",
           "name" : "eventId",
@@ -3498,7 +3498,7 @@
             "description" : "Bad Gateway"
           }
         },
-        "tags" : [ "board-controller" ]
+        "tags" : [ "event-board-controller" ]
       }
     },
     "/api/v1/boards/views/{slug}" : {
