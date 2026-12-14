@@ -9,8 +9,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * read through it; the spectator boards and the older public endpoints are not affected either way. It is read
  * once at start-up, so a change needs a restart. In a container set {@code RCTIMING_PUBLICAPI_ENABLED}.
  *
- * @param enabled whether {@code /api/v1/public/**} answers; when off every GET address under it is 404
+ * @param enabled                whether {@code /api/v1/public/**} answers; when off every GET address under it is 404
+ * @param tokenRequestsPerMinute how many requests one API token may make to {@code /api/ext/v1} in a minute, the
+ *                               rest being answered 429; 0 means no limit
  */
 @ConfigurationProperties(prefix = "rctiming.public-api")
-public record PublicApiProperties(@DefaultValue("false") boolean enabled) {
+public record PublicApiProperties(@DefaultValue("false") boolean enabled,
+                                  @DefaultValue("120") int tokenRequestsPerMinute) {
 }

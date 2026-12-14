@@ -41,7 +41,9 @@ request carries and what it may do. The two actions follow in a later step.
 `championships/{id}` and `championships/{id}/standings`, with the same answers and the same rules (a draft meeting is
 404, names are the public form). A token without `READ` gets 403. It is described by `GET /api/v1/openapi/ext`, pinned
 to [`docs/openapi/ext.json`](openapi/ext.json) by a test (rerun with `-Dopenapi.update=true` after a deliberate change).
-There is no rate limit yet.
+A token may make 120 requests a minute (`rctiming.public-api.token-requests-per-minute`, `0` for no limit); beyond that
+the answer is 429 with `Retry-After` in seconds. Every answer carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+A tool that wants live data should subscribe to the STOMP topics rather than poll.
 
 The same switch as the public data API controls it: while `rctiming.public-api.enabled` is off, every address under
 `/api/ext/v1` answers 404, even with a valid token. Admins can still make and revoke tokens while it is off.
