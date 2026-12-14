@@ -160,7 +160,8 @@ jobs:
 
   # The RaceHub contract is public to RaceHub's side of the link, so a change that breaks a reader of it must be a
   # new major version, not an edit (docs/racehub-api/openapi.yaml, "Versioning"). Compares the file in the pull request
-  # with the one on the branch it merges into: removing or renaming a field fails, adding an optional one passes.
+  # with the one on the branch it merges into: removing or renaming a field, changing a type, removing an endpoint and
+  # the like fail (errors and warnings both count), adding an optional field or a new endpoint passes.
   racehub-contract:
     name: RaceHub contract (no breaking changes)
     if: github.event_name == 'pull_request'
@@ -185,9 +186,11 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           file=docs/racehub-api/openapi.yaml
+          # Fail, not pass, if the branch to compare with is missing
+          git rev-parse --verify --quiet "origin/$BASE_REF" > /dev/null
           if ! git cat-file -e "origin/$BASE_REF:$file" 2>/dev/null; then
             echo "$file is new on this branch: nothing to compare"
             exit 0
           fi
           git show "origin/$BASE_REF:$file" > "$RUNNER_TEMP/openapi-base.yaml"
-          "$(go env GOPATH)/bin/oasdiff" breaking "$RUNNER_TEMP/openapi-base.yaml" "$file" --fail-on ERR
+          "$(go env GOPATH)/bin/oasdiff" breaking "$RUNNER_TEMP/openapi-base.yaml" "$file" --fail-on WARN
