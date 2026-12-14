@@ -1,6 +1,6 @@
 # Multiple decoders and split times
 
-**Status: idea, under discussion.** Nothing here is built, no issue exists yet, and the decisions below are proposals. It records a design conversation so the work can be picked up later. Check each claim about the code against `main` before relying on it (the notes were written without a full read of the timing code, see [Checked against the code](#checked-against-the-code)).
+**Status: steps 2 to 4 of [Suggested order of work](#suggested-order-of-work) are built** (tracker #672): several decoders with a status each, loop roles (finish loops credit laps, split loops do not, #675), sector times saved with the results (#676, #736), the split decoder admin page (#738), and sector times on race control, the spectator boards and the OBS overlay (#734, #739). Clock drift and jitter are detected from the passings (#837). **Not built:** the measurement on two real loops (#673), gaps at splits and the battle tracker (step 5), splits in Results Export v1 and the live feed (step 6, and none are sent today), and a backup decoder on the finish line (#679). The rest of this page is the original design record, and its proposals were written before the build: check them against `main` and `docs/user-manual.md` before relying on them.
 
 ## Decisions so far
 
