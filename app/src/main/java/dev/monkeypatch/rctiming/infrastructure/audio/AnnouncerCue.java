@@ -16,7 +16,7 @@ import java.util.UUID;
  * @param kind      what the call is for, for the "Recent calls" list: {@code gridCall}, {@code staggerCall},
  *                  {@code countdown}, {@code finalBeep}, {@code timeUp}, {@code startHorn}, {@code go},
  *                  {@code stop}, {@code resume}, {@code finishHorn}, {@code raceFinished}, {@code abandon},
- *                  {@code carFinish} or {@code nextRace}
+ *                  {@code carFinish}, {@code nextRace} or {@code announcement} (words sent by an outside tool)
  * @param text      the words to say; also the fallback when {@code clipKey} has no pre-made clip. Null for a horn
  *                  alone
  * @param clipKey   the key of the pre-generated clip to play instead of speaking {@code text}, or null

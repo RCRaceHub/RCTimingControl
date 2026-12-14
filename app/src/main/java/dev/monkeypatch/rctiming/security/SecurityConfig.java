@@ -9,8 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authorization.AuthorityAuthorizationManager;
-import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -92,10 +90,12 @@ public class SecurityConfig {
                         // READ (ExtReadController): the data of the public API
                         .requestMatchers("/api/ext/v1/events", "/api/ext/v1/events/**", "/api/ext/v1/races/**",
                                 "/api/ext/v1/championships/**")
-                        .access(AuthorizationManagers.allOf(
-                                AuthorityAuthorizationManager.hasAuthority(ExtTokenFilter.AUTHORITY),
-                                AuthorityAuthorizationManager.hasAuthority(
-                                        ExtTokenFilter.authorityOf(ApiTokenScope.READ))))
+                        .access(ExtTokenFilter.needing(ApiTokenScope.READ))
+                        // SCREEN_MESSAGE (ExtScreenController) and AUDIO_ANNOUNCE (ExtAnnouncementController)
+                        .requestMatchers("/api/ext/v1/screens", "/api/ext/v1/screens/**")
+                        .access(ExtTokenFilter.needing(ApiTokenScope.SCREEN_MESSAGE))
+                        .requestMatchers("/api/ext/v1/announcements")
+                        .access(ExtTokenFilter.needing(ApiTokenScope.AUDIO_ANNOUNCE))
                         .requestMatchers("/api/ext/v1/**").denyAll()
                         .requestMatchers("/ws/timing", "/ws/timing/**").permitAll()
                         // The bundled frontend (SpaConfig): the pages and their assets are public,
