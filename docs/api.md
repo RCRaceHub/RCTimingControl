@@ -28,6 +28,13 @@ only with a new API version. Names are shown as the club has set them for the pu
 same as on the boards. A meeting that is still a draft does not exist to this API: every address for it answers 404.
 Everything is described, with its fields, in the public OpenAPI document.
 
+Notes for clients:
+
+- Only the older spectator addresses (`/api/v1/boards`, `/api/v1/results`) are unfiltered by meeting status; this API is the one that hides drafts. A championship's standings count every finished race, so a meeting moved back to draft after racing still counts there.
+- `/races/{raceId}/live` answers an empty list, not 404, for a race that is not live (including a finished one); read its result instead.
+- Only `GET` is open. There is no CORS configuration, so a web page on another origin cannot call it from the browser; call it from a server or script on the venue network.
+- Result rows carry the entry and competitor ids the boards already carry; a driver whose name is restricted can still be followed across meetings by that id.
+
 | Address | What it returns |
 |---|---|
 | `GET /api/v1/public/events` | Every meeting that is not a draft, newest first: id, name, date, status, and the championship it counts towards. Finished meetings stay listed, so results can be read after the day. |

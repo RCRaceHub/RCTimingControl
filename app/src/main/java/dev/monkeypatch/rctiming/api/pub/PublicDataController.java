@@ -1,11 +1,11 @@
 package dev.monkeypatch.rctiming.api.pub;
 
+import dev.monkeypatch.rctiming.api.pub.dto.PublicEventDto;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
 import dev.monkeypatch.rctiming.query.boards.BoardRaceDto;
 import dev.monkeypatch.rctiming.query.boards.QualifyingBoardDto;
 import dev.monkeypatch.rctiming.query.championship.ChampionshipInfoDto;
 import dev.monkeypatch.rctiming.query.championship.StandingsRowDto;
-import dev.monkeypatch.rctiming.query.event.EventScheduleQuery;
 import dev.monkeypatch.rctiming.query.publicdata.PublicDataService;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,14 +34,14 @@ public class PublicDataController {
 
     /** Every meeting that is not a draft, newest first, each with the championship it counts towards, if any. */
     @GetMapping("/events")
-    public List<EventScheduleQuery.PublicEvent> events() {
-        return data.events();
+    public List<PublicEventDto> events() {
+        return data.events().stream().map(PublicEventDto::from).toList();
     }
 
     /** One meeting. 404 if there is no such meeting or it is still a draft. */
     @GetMapping("/events/{eventId}")
-    public EventScheduleQuery.PublicEvent event(@PathVariable long eventId) {
-        return data.event(eventId);
+    public PublicEventDto event(@PathVariable long eventId) {
+        return PublicEventDto.from(data.event(eventId));
     }
 
     /** Every race of a meeting in run order, whatever its status. 404 if there is no such meeting or it is a draft. */
@@ -72,8 +72,8 @@ public class PublicDataController {
     }
 
     /**
-     * The live table of a race on track, one row per car; empty when the race has no live timing. 404 if the race is
-     * unknown or its meeting is a draft.
+     * The live table of a race on track, one row per car. Empty (not 404) when the race is not live, which includes
+     * a finished one: read its result instead. 404 if the race is unknown or its meeting is a draft.
      */
     @GetMapping("/races/{raceId}/live")
     public List<LiveTimingRowDto> live(@PathVariable long raceId) {

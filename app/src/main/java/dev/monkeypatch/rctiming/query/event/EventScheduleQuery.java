@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.query.event;
 
+import dev.monkeypatch.rctiming.domain.event.EventStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.RunOrderSort;
@@ -9,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,8 +73,8 @@ public class EventScheduleQuery {
     public record PublicEvent(long id, String name, LocalDate eventDate, String status, Long championshipId) {}
 
     /** The statuses an outside reader may see: every one but DRAFT. */
-    private static final List<String> PUBLIC_STATUSES =
-            List.of("PUBLISHED", "OPEN", "ENTRIES_CLOSED", "IN_PROGRESS", "COMPLETED");
+    private static final List<String> PUBLIC_STATUSES = Arrays.stream(EventStatus.values())
+            .filter(status -> status != EventStatus.DRAFT).map(Enum::name).toList();
 
     /** Every meeting that is not a draft, newest date first (ties by id). */
     public List<PublicEvent> publicEvents() {

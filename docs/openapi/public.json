@@ -913,7 +913,7 @@
         },
         "type" : "object"
       },
-      "PublicEvent" : {
+      "PublicEventDto" : {
         "properties" : {
           "championshipId" : {
             "format" : "int64",
@@ -4071,7 +4071,7 @@
               "*/*" : {
                 "schema" : {
                   "items" : {
-                    "$ref" : "#/components/schemas/PublicEvent"
+                    "$ref" : "#/components/schemas/PublicEventDto"
                   },
                   "type" : "array"
                 }
@@ -4150,7 +4150,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PublicEvent"
+                  "$ref" : "#/components/schemas/PublicEventDto"
                 }
               }
             },
