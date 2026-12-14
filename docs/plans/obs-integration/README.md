@@ -28,7 +28,7 @@ Out of scope: open practice, driving cameras directly, and editing or publishing
 | The overlay follows only a `RUNNING` or `STOPPED` race | `BoardQuery.currentRace` | **It is not listening when a race starts.** It finds out on the next poll, up to 5 seconds later |
 | Built-in horns are generated in the browser; a club may upload its own | `frontend/src/lib/sounds.ts`, `/storage/**` | The files are public, but their addresses are in the officials-only audio settings |
 
-So the overlay cannot trigger anything on a start today without a server change.
+So the overlay cannot trigger anything on time at a start today without a server change.
 
 ## What OBS offers
 
@@ -107,13 +107,28 @@ OBS needs to know when things happen, whatever the announcer's switches are set 
 |---|---|---|
 | `START` | A race moves to `RUNNING` and it is not a resume | Once per start, stagger starts included |
 | `TIME_UP` | A timed race's clock reaches zero | **The end horn viewers expect.** Cars are still finishing their lap |
-| `FINISH` | A race moves to `FINISHED` | The last car is home, or the race director ended it. Lap races only have this one |
+| `FINISH` | A race that ran moves to `FINISHED` | Every car is home, the race director ended it, or a timeout did (`LastLapTimeout`, the maximum race window), possibly with cars still out. Lap races only have this one |
 | `STOP`, `RESUME` | Stopped and restarted | |
-| `ABANDON` | Finished as abandoned | Must not look like a finish |
+| `ABANDON` | A race that ran is finished as abandoned | Must not look like a finish |
 
 The announcer sounds one horn for the end of a heat: at `TIME_UP`, or at `FINISH` if there was no time up. Signals send both and let each OBS action choose, with "end" meaning that same rule by default.
 
-All but `TIME_UP` already exist as `RaceStatusChangedEvent`, which the module can listen to after the command commits. `TIME_UP` exists only as a timer inside `AnnouncerCueService`, and only when the finish horn or countdown is on. Core would publish it as an application event for every timed race, keeping one timer. That is the one change to core. A module listens to core; core never calls the module.
+Core's `RaceStatusChangedEvent` is the starting point, but it carries only the race and its new status, so the module has work to do:
+
+- `START` and `RESUME` are both `RUNNING`. It must know the previous status, including after a restart of the app or a switch-on while a race is stopped.
+- `ABANDON` is `FINISHED` with `abandonedAt` set.
+- A race can be abandoned from `PENDING` or `GRID` (skipping a span of the day does this to many at once). Those never ran and raise nothing, as the announcer already does.
+- The event is published inside the command's transaction, sometimes from the timing thread (`AutoFinish`). The module acts after the commit (`AfterCommit`) and hands off to its own thread at once.
+- **Restarting a race raises `RaceRestartedEvent` instead.** The module must listen for it too.
+
+`TIME_UP` exists only as a timer inside `AnnouncerCueService`, and only when the finish horn or countdown is on. Core would publish it as an application event for every timed race. **The timer cannot be lifted as it is:**
+
+- With a rolling start the race clock is held until the first car crosses (`RaceClockService.startOrHold`), but the timer is set from the start command, so it fires early. It must follow the clock.
+- It is not cancelled on a restart, so it can fire for a run that was thrown away.
+
+Delayed actions that are still waiting are dropped on restart, stop and abandon. A finish does not drop the end-of-race actions.
+
+A module listens to core; core never calls the module.
 
 ### Who controls OBS
 
@@ -141,9 +156,20 @@ B is not worth it: the password would sit in the source's address (never in a sa
 - Each signal maps to zero or more actions: change scene, save replay, add chapter, restart a media source, trigger a hotkey.
 - A delay per action, to catch cars crossing the line after time up.
 - The replay buffer must already be running. Saving a clip does not play it on stream; that is OBS setup.
-- The password is write-only in the API, never logged and never in audit rows. It will be in database backups.
+- The password is write-only in the API, never logged and never in audit rows. It has to be stored so that it can be read back for the handshake, and it will be in database backups. Changing the host asks for it again, so a saved password is never sent to a newly typed address.
 - In Docker, "localhost" is the container, so OBS needs a LAN address.
 - It does not involve RaceHub: it works on a standalone club.
+
+### Who may do what
+
+| Action | Roles |
+|---|---|
+| Switch the module on; host, port, password and **Test connection** | ADMIN |
+| Choose actions; **Run**; pause | ADMIN, RACE_DIRECTOR |
+| Add or change a hotkey action (a hotkey can start or stop the stream) | ADMIN |
+| See the status and recent activity | Any official |
+
+Nothing is open to anonymous pages.
 
 ## Activating it
 

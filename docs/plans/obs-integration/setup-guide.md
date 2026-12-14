@@ -34,7 +34,6 @@ RCTC changes between scenes you have made; it does not make any. A simple set:
 
 | Scene | Shows |
 |---|---|
-| `Grid` | The start line, with the overlay |
 | `Racing` | The main track camera, with the overlay |
 | `Finish` | The finish line or a wide shot |
 
@@ -88,7 +87,7 @@ Switch it on and an **OBS** entry appears under **System**.
 
 ### 8. Connect
 
-**Admin > OBS**, **Connection** tab.
+**Admin > OBS**, **Connection** tab (ADMIN only).
 
 ```
 +------------------+------------------------------------------------------------+
@@ -136,7 +135,7 @@ The password is never shown again after saving.
 |     Play media        [ Finish horn     v ]   after [ 0 ] s   [Run] [x]      |
 |     Save replay                               after [ 8 ] s   [Run] [x]      |
 |                                                                              |
-|  Last car finished                                            [+ Add]        |
+|  Race finished                                                [+ Add]        |
 |     Change scene      [ Finish          v ]   after [ 3 ] s   [Run] [x]      |
 |                                                                              |
 |  Race stopped                                    Nothing      [+ Add]        |
@@ -149,10 +148,10 @@ The password is never shown again after saving.
 | Moment | When it happens |
 |---|---|
 | Race starts | The start, including the first car of a stagger start. Not a resume |
-| Race ends (end horn) | A timed race reaches zero; a lap race when it finishes |
-| Last car finished | The race is marked finished |
+| Race ends (end horn) | A timed race reaches zero. If a race finishes without reaching it (a lap race, or ended early), at the finish |
+| Race finished | The race is marked finished: every car home, ended by the race director, or timed out. In a lap race this is the same moment as **Race ends**, so use one of them for scene changes |
 
-The scene and media lists are read from OBS, so connect first. **Run** does that one action now, to check it before the meeting.
+Only an ADMIN can add a hotkey action, because a hotkey can start or stop the stream. The scene and media lists are read from OBS, so connect first. **Run** does that one action now, to check it before the meeting.
 
 ```
       + Add action -----------------------------+
@@ -178,7 +177,7 @@ On the event's **Features** tab, for a day that is not streamed.
 ```
 +------------------------------------------------------------------------------+
 |  Club Meeting, round 4                                                       |
-|  Overview   Entries   Rounds   Sponsors   [ Features ]                       |
+|  Overview   Classes (6)   Entries   Sponsors   [ Features ]                  |
 |  --------------------------------------------------------------------------  |
 |  +------------------------------------------------------------------------+  |
 |  | OBS streaming                                                 [---O]   |  |
@@ -189,22 +188,24 @@ On the event's **Features** tab, for a day that is not streamed.
 
 ### 11. On the day
 
-Race control shows the state beside the other status indicators. Click it to pause, for example while the camera operator takes over.
+Race control shows the state in the status row, beside the decoder and RaceHub indicators. Click it to pause, for example while the camera operator takes over.
 
 ```
 +------------------------------------------------------------------------------+
-|  RCTC Race control      Run day | Practice          [OBS (*)]  [Decoder (*)] |
+|  Events   Cockpit  Practice  Walk-in  Transponders  Print  Referee           |
+|  --------------------------------------------------------------------------  |
+|  Decoder (*)  RaceHub (*)  [ OBS (*) ]                  Event settings       |
 +------------------------------------------------------------------------------+
-                                        |
-                        +---------------v-----------------+
-                        |  OBS  (*) Connected             |
-                        |  192.168.1.60                   |
-                        |  Last: 14:02:10 Scene "Racing"  |
-                        |  Replay buffer: running         |
-                        |                                 |
-                        |  Automatic actions      [---O]  |
-                        |  [ Save replay now ]            |
-                        +---------------------------------+
+                                    |
+     +------------------------------v--+
+     |  OBS  (*) Connected             |
+     |  192.168.1.60                   |
+     |  Last: 14:02:10 Scene "Racing"  |
+     |  Replay buffer: running         |
+     |                                 |
+     |  Automatic actions      [---O]  |
+     |  [ Save replay now ]            |
+     +---------------------------------+
 ```
 
 If OBS is closed or unreachable the indicator reads `OBS ( ) Not connected` and racing carries on as normal. RCTC keeps trying to reconnect. Actions missed while disconnected are not played later.
