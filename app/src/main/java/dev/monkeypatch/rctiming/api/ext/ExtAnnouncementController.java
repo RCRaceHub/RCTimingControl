@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.ext;
 
 import dev.monkeypatch.rctiming.api.ext.dto.ExtAnnouncementDto;
 import dev.monkeypatch.rctiming.api.ext.dto.ExtAnnouncementRequest;
+import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.infrastructure.audio.ExternalAnnouncementService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,7 @@ public class ExtAnnouncementController {
     }
 
     /** Sends the words to the race's announcer. 400 for empty or over-long text; 404 for an unknown race. */
+    @Audited("audit_log")
     @PostMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ExtAnnouncementDto announce(@RequestBody @Valid ExtAnnouncementRequest request,

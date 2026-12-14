@@ -5,6 +5,7 @@ import dev.monkeypatch.rctiming.api.ext.dto.ExtScreenDto;
 import dev.monkeypatch.rctiming.api.ext.dto.ExtScreenIdsRequest;
 import dev.monkeypatch.rctiming.api.ext.dto.ExtScreenMessageRequest;
 import dev.monkeypatch.rctiming.api.ext.dto.ExtScreenResultDto;
+import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.screens.ScreenActionResult;
 import dev.monkeypatch.rctiming.screens.ScreenMessageService;
 import dev.monkeypatch.rctiming.screens.ScreenService;
@@ -44,6 +45,7 @@ public class ExtScreenController {
     }
 
     /** Puts a full-screen message on screens. 400 for a bad message; 404 for an unknown screen. */
+    @Audited("audit_log")
     @PostMapping("/message")
     public List<ExtScreenResultDto> sendMessage(@RequestBody @Valid ExtScreenMessageRequest request,
                                                 Authentication authentication) {
@@ -51,6 +53,7 @@ public class ExtScreenController {
     }
 
     /** Takes the message down on screens. 404 for an unknown screen. */
+    @Audited("audit_log")
     @PostMapping("/message/clear")
     public List<ExtScreenResultDto> clearMessage(@RequestBody @Valid ExtScreenIdsRequest request,
                                                  Authentication authentication) {
@@ -58,6 +61,7 @@ public class ExtScreenController {
     }
 
     /** Puts a banner on screens. 400 for a bad banner; 404 for an unknown screen. */
+    @Audited("audit_log")
     @PostMapping("/banner")
     public List<ExtScreenResultDto> sendBanner(@RequestBody @Valid ExtScreenBannerRequest request,
                                                Authentication authentication) {
@@ -65,6 +69,7 @@ public class ExtScreenController {
     }
 
     /** Takes the banner down on screens. 404 for an unknown screen. */
+    @Audited("audit_log")
     @PostMapping("/banner/clear")
     public List<ExtScreenResultDto> clearBanner(@RequestBody @Valid ExtScreenIdsRequest request,
                                                 Authentication authentication) {
