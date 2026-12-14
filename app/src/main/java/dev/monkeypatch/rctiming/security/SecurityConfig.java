@@ -51,7 +51,8 @@ public class SecurityConfig {
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
-                                           JwtAuthenticationFilter jwtFilter) throws Exception {
+                                           JwtAuthenticationFilter jwtFilter,
+                                           ExtTokenFilter extTokenFilter) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 // HSTS ignores ports: a device that trusted the HTTPS address would be sent to HTTPS on the HTTP port
@@ -81,6 +82,9 @@ public class SecurityConfig {
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(OFFICIAL_ROLES)
+                        // The outside-tool API (#750): only a valid API token, never an official's sign-in. This checks
+                        // the token, not its scopes: each endpoint added here must also require its own SCOPE_ authority.
+                        .requestMatchers("/api/ext/v1/**").hasAuthority(ExtTokenFilter.AUTHORITY)
                         .requestMatchers("/ws/timing", "/ws/timing/**").permitAll()
                         // The bundled frontend (SpaConfig): the pages and their assets are public,
                         // the data behind them is not
@@ -90,6 +94,7 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(extTokenFilter, JwtAuthenticationFilter.class)
                 .build();
     }
 

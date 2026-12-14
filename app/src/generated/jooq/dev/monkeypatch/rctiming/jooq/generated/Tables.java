@@ -5,6 +5,7 @@ package dev.monkeypatch.rctiming.jooq.generated;
 
 
 import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ApiTokens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.AuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.BoardViews;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
@@ -82,6 +83,11 @@ public class Tables {
      * The table <code>audio_templates</code>.
      */
     public static final AudioTemplates AUDIO_TEMPLATES = AudioTemplates.AUDIO_TEMPLATES;
+
+    /**
+     * The table <code>api_tokens</code>.
+     */
+    public static final ApiTokens API_TOKENS = ApiTokens.API_TOKENS;
 
     /**
      * The table <code>audit_log</code>.
