@@ -6,6 +6,7 @@ import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,7 +44,8 @@ public class ApiTokenRepository extends JooqRepository<ApiToken, ApiTokensRecord
         return findWhere(DSL.trueCondition(), API_TOKENS.ID.desc());
     }
 
-    /** Records a use in a single statement, so a request never has to load and save the token. */
+    /** Records a use in a single statement, so a request never has to load and save the token. A short write transaction. */
+    @Transactional
     public void touchLastUsed(Long id, Instant at) {
         dsl.update(API_TOKENS).set(API_TOKENS.LAST_USED_AT, at).where(API_TOKENS.ID.eq(id)).execute();
     }

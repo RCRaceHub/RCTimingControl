@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.apitoken;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,15 +29,15 @@ import java.util.Set;
  * {@value #PREFIX} followed by 32 random bytes, shown to the admin once when it is made; only its SHA-256 hash is
  * stored (it is a random secret, so a fast hash is right, as for refresh tokens). Every change is audited, never
  * with the token. The admin endpoints are {@code api/admin/AdminApiTokenController}; the check on each request is
- * {@code api/ext/ExtTokenFilter}, on the request thread.
+ * {@code security/ExtTokenFilter}, on the request thread.
  */
 @Service
-@Transactional
 public class ApiTokenService {
 
     /** What every token starts with, so a leaked one is easy to recognise and to scan for. */
     public static final String PREFIX = "rct_";
 
+    private static final Logger log = LoggerFactory.getLogger(ApiTokenService.class);
     private static final int SHOWN_PREFIX_LENGTH = 8;
     /** A use is written at most this often per token, so a busy tool does not make a write per request. */
     private static final Duration LAST_USED_GRANULARITY = Duration.ofMinutes(1);
@@ -65,12 +67,13 @@ public class ApiTokenService {
      * @param expiresAt when it stops working, or null for never
      * @throws IllegalArgumentException (400) for a blank or over-long name, no scope, or an expiry in the past
      */
+    @Transactional
     public Created create(Actor actor, String name, Set<ApiTokenScope> scopes, Instant expiresAt) {
         String trimmed = name == null ? "" : name.strip();
         if (trimmed.isEmpty() || trimmed.length() > 100) {
             throw new IllegalArgumentException("A token needs a name of 1 to 100 characters");
         }
-        if (scopes == null || scopes.isEmpty()) {
+        if (scopes == null || scopes.isEmpty() || scopes.contains(null)) {
             throw new IllegalArgumentException("A token needs at least one scope");
         }
         Instant now = clock.instant();
@@ -105,6 +108,7 @@ public class ApiTokenService {
      *
      * @throws EntityNotFoundException (404) if there is no such token
      */
+    @Transactional
     public void revoke(Actor actor, long id) {
         ApiToken token = tokens.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("API token not found: " + id));
@@ -120,6 +124,10 @@ public class ApiTokenService {
     /**
      * The token a presented value belongs to, if it is one that can be used now. Records the use (to the minute).
      * Runs on the request thread for every {@code /api/ext/v1} call; nothing here says why a value was refused.
+     *
+     * <p>Not transactional on purpose: the lookup reads on the read pool, so a flood of wrong tokens never queues for
+     * the single write connection the timing thread needs. Only a use more than a minute stale is written, in its own
+     * short transaction, and a failure there (a busy database) is ignored: the token is valid either way.
      */
     public Optional<ApiToken> authenticate(String rawValue) {
         if (rawValue == null || !rawValue.startsWith(PREFIX)) {
@@ -129,8 +137,16 @@ public class ApiTokenService {
         Optional<ApiToken> found = tokens.findByTokenHash(hash(rawValue)).filter(t -> t.activeAt(now));
         found.filter(t -> t.getLastUsedAt() == null
                         || t.getLastUsedAt().isBefore(now.minus(LAST_USED_GRANULARITY)))
-                .ifPresent(t -> tokens.touchLastUsed(t.getId(), now));
+                .ifPresent(t -> recordUse(t, now));
         return found;
+    }
+
+    private void recordUse(ApiToken token, Instant now) {
+        try {
+            tokens.touchLastUsed(token.getId(), now);
+        } catch (RuntimeException e) {
+            log.debug("Could not record the use of API token {}", token.getId(), e);
+        }
     }
 
     private static Map<String, Object> summary(ApiToken t) {

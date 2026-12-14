@@ -1,6 +1,6 @@
 package dev.monkeypatch.rctiming.security;
 
-import dev.monkeypatch.rctiming.apitoken.ApiToken;
+import dev.monkeypatch.rctiming.apitoken.ApiTokenPrincipal;
 import dev.monkeypatch.rctiming.apitoken.ApiTokenService;
 import dev.monkeypatch.rctiming.config.PublicApiProperties;
 import jakarta.servlet.FilterChain;
@@ -68,16 +68,16 @@ public class ExtTokenFilter extends OncePerRequestFilter {
         }
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            tokens.authenticate(header.substring(7).strip()).ifPresent(ExtTokenFilter::signIn);
+            tokens.authenticate(header.substring(7).strip()).map(ApiTokenPrincipal::of).ifPresent(ExtTokenFilter::signIn);
         }
         chain.doFilter(request, response);
     }
 
-    private static void signIn(ApiToken token) {
+    private static void signIn(ApiTokenPrincipal principal) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority(AUTHORITY));
-        token.scopeSet().forEach(scope -> authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope.name())));
+        principal.scopes().forEach(scope -> authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope.name())));
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(token, null, authorities));
+                new UsernamePasswordAuthenticationToken(principal, null, authorities));
     }
 }

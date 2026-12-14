@@ -82,7 +82,8 @@ public class SecurityConfig {
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(OFFICIAL_ROLES)
-                        // The outside-tool API (#750): only a valid API token, never an official's sign-in
+                        // The outside-tool API (#750): only a valid API token, never an official's sign-in. This checks
+                        // the token, not its scopes: each endpoint added here must also require its own SCOPE_ authority.
                         .requestMatchers("/api/ext/v1/**").hasAuthority(ExtTokenFilter.AUTHORITY)
                         .requestMatchers("/ws/timing", "/ws/timing/**").permitAll()
                         // The bundled frontend (SpaConfig): the pages and their assets are public,

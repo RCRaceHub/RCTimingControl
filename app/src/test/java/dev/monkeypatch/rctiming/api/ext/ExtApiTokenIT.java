@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +32,7 @@ class ExtApiTokenIT extends AbstractIntegrationTest {
 
     @Autowired TestHttp http;
     @Autowired TestAuth auth;
+    @Autowired JdbcTemplate jdbc;
 
     private String adminJwt;
 
@@ -133,5 +135,64 @@ class ExtApiTokenIT extends AbstractIntegrationTest {
         assertThat(http.exchange(ADMIN_URL + "/999999", HttpMethod.DELETE,
                 new HttpEntity<>(TestAuth.bearer(adminJwt)), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    private long idOf(Map<String, Object> created) {
+        return ((Number) ((Map) created.get("token")).get("id")).longValue();
+    }
+
+    @Test
+    void anExpiredTokenIsRefused() {
+        Map<String, Object> created = create("Expires", List.of("READ"), Instant.now().plusSeconds(3600));
+        String value = (String) created.get("value");
+        assertThat(whoAmI(value).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        long past = Instant.now().minusSeconds(60).toEpochMilli() * 1000;
+        jdbc.update("UPDATE api_tokens SET expires_at = ? WHERE id = ?", past, idOf(created));
+
+        assertThat(whoAmI(value).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aScopeThatNoLongerExistsGrantsNothingAndBreaksNothing() {
+        Map<String, Object> created = create("Old scope", List.of("READ"), null);
+        String value = (String) created.get("value");
+        jdbc.update("UPDATE api_tokens SET scopes = 'READ,RETIRED' WHERE id = ?", idOf(created));
+
+        ResponseEntity<Map> me = whoAmI(value);
+        assertThat(me.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List) me.getBody().get("scopes")).containsExactly("READ");
+        // And the admin list still loads
+        assertThat(http.exchange(ADMIN_URL, HttpMethod.GET, new HttpEntity<>(TestAuth.bearer(adminJwt)), List.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void aNullScopeIsRefusedNotStoredAsNoScopes() {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("name", "Null scope");
+        body.put("scopes", java.util.Collections.singletonList(null));
+        assertThat(http.exchange(ADMIN_URL, HttpMethod.POST, new HttpEntity<>(body, TestAuth.bearer(adminJwt)),
+                String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void useIsRecordedAndAValidTokenOnAnUnknownExtPathIsStillRefused() {
+        Map<String, Object> created = create("Used", List.of("READ"), null);
+        String value = (String) created.get("value");
+        assertThat(jdbc.queryForObject("SELECT last_used_at FROM api_tokens WHERE id = ?", Long.class,
+                idOf(created))).isNull();
+
+        whoAmI(value);
+
+        assertThat(jdbc.queryForObject("SELECT last_used_at FROM api_tokens WHERE id = ?", Long.class,
+                idOf(created))).isNotNull();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(value);
+        // The path rule asks for the API token authority, so an address nothing serves is 404, not open to anyone
+        assertThat(http.exchange("/api/ext/v1/not-a-thing", HttpMethod.GET, new HttpEntity<>(headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(http.exchange("/api/ext/other", HttpMethod.GET, new HttpEntity<>(headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 }
