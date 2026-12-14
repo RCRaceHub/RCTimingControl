@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.netty:netty-all:4.2.21.Final")
+    implementation("io.netty:netty-all:4.2.22.Final")
     implementation("org.slf4j:slf4j-api:2.0.20")
 
     testRuntimeOnly("ch.qos.logback:logback-classic:1.6.8")

@@ -17,7 +17,7 @@ repositories {
 dependencies {
     implementation("org.slf4j:slf4j-api:2.0.20")
     // The live feed test relay (#28); the app already carries Netty for the decoder listener
-    implementation("io.netty:netty-all:4.2.21.Final")
+    implementation("io.netty:netty-all:4.2.22.Final")
     runtimeOnly("ch.qos.logback:logback-classic:1.6.8")
 
     testImplementation(project(":decoder-protocol"))
