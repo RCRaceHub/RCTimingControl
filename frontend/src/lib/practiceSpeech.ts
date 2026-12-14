@@ -19,7 +19,7 @@ export function lapCallText(row: Pick<PracticeTimingRowDto, 'racerName' | 'isUnk
   const names: CallNames = style === true ? 'first' : style === false ? 'full' : style;
   if (row.isUnknown || !row.racerName.trim()) return null;
   const number = row.transponderNumber?.trim();
-  if (names === 'number' && number) return `Number ${number}, ${spokenLapTime(lastLapMs)}`;
+  if (names === 'number' && number) return `Number ${number.split('').join(' ')}, ${spokenLapTime(lastLapMs)}`;
   const spoken = names === 'first' ? firstNameOf(row.racerName) : row.racerName.trim();
   return `${spoken}, ${spokenLapTime(lastLapMs)}`;
 }
@@ -62,7 +62,8 @@ export function clampBusyTrack(value: Partial<BusyTrackPrefs> | null | undefined
     return Number.isFinite(v) ? Math.min(40, Math.max(1, v)) : fallback;
   };
   const fullUpTo = whole(value?.fullUpTo, DEFAULT_BUSY_TRACK.fullUpTo);
-  return { on: value?.on === true, fullUpTo, firstUpTo: Math.max(fullUpTo, whole(value?.firstUpTo, DEFAULT_BUSY_TRACK.firstUpTo)) };
+  const firstUpTo = Math.max(fullUpTo, whole(value?.firstUpTo, DEFAULT_BUSY_TRACK.firstUpTo));
+  return { on: value?.on === true, fullUpTo, firstUpTo };
 }
 
 /** How long a lap call may wait behind others before it is dropped: a lap time read out late is no use. */

@@ -57,7 +57,7 @@ describe('practice speech', () => {
   });
 
   it('says the transponder number and the time at the quietest step, and nothing for an unknown driver', () => {
-    expect(lapCallText(row({}), 12340, 'number')).toBe('Number 1001, 12.34');
+    expect(lapCallText(row({}), 12340, 'number')).toBe('Number 1 0 0 1, 12.34');
     expect(lapCallText(row({ isUnknown: true }), 12340, 'number')).toBeNull();
     expect(lapCallText(row({ racerName: ' ' }), 12340, 'number')).toBeNull();
   });
@@ -82,6 +82,6 @@ describe('practice speech', () => {
 
   it('chooses the name step for each call from a function', () => {
     const rows = [row({ laps: 2 })];
-    expect(newLapCalls(new Map([['1001', 1]]), rows, () => 'number')).toEqual(['Number 1001, 12.34']);
+    expect(newLapCalls(new Map([['1001', 1]]), rows, () => 'number')).toEqual(['Number 1 0 0 1, 12.34']);
   });
 });

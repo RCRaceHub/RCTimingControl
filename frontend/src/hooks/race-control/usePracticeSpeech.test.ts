@@ -114,10 +114,29 @@ describe('usePracticeSpeech', () => {
     rerender({ rows: cars(2), busy: true });
 
     // Four cars lapped in the last minute: more than 2, so the number only
-    expect(routeCue.mock.calls[0][2].text).toBe('Number 1001, 12.34');
+    expect(routeCue.mock.calls[0][2].text).toBe('Number 1 0 0 1, 12.34');
 
     routeCue.mockReset();
     rerender({ rows: cars(3), busy: false });
     expect(routeCue.mock.calls[0][2].text).toBe('Driver0 Name, 12.34');
+  });
+
+  it('steps down within one batch when many calls come at once', () => {
+    const cars = (laps: number) => ['1001', '1002', '1003', '1004', '1005', '1006'].map((n, i) => ({
+      ...row(laps), transponderNumber: n, racerName: `Driver${i} Name`, position: i + 1,
+    }));
+    localStorage.setItem('rc-practice-speech', JSON.stringify({
+      on: true, firstNames: false, busy: { on: true, fullUpTo: 40, firstUpTo: 40 },
+    }));
+    const { rerender } = renderHook(({ rows }) => usePracticeSpeech(1, rows, true, true, true), {
+      initialProps: { rows: cars(1) },
+    });
+
+    rerender({ rows: cars(2) });
+
+    const texts = routeCue.mock.calls.map((c) => c[2].text);
+    expect(texts.slice(0, 4)).toEqual(Array(4).fill(expect.stringMatching(/^Driver\d Name,/)));
+    expect(texts[4]).toMatch(/^Driver4,/);
+    expect(texts[5]).toMatch(/^Driver5,/);
   });
 });

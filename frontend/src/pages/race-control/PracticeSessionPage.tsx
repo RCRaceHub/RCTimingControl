@@ -230,24 +230,16 @@ export function PracticeSessionPage() {
               {speech.prefs.busy.on && (
                 <>
                   <Label htmlFor="busy-full" className="text-xs">Full names up to</Label>
-                  <Input
+                  <CarCountInput
                     id="busy-full"
-                    type="number"
-                    min={1}
-                    max={40}
-                    className="h-8 w-16 text-xs"
                     value={speech.prefs.busy.fullUpTo}
-                    onChange={(e) => speech.update({ busy: { ...speech.prefs.busy, fullUpTo: Number(e.target.value) } })}
+                    onCommit={(n) => speech.update({ busy: { ...speech.prefs.busy, fullUpTo: n } })}
                   />
                   <Label htmlFor="busy-first" className="text-xs">cars, first names up to</Label>
-                  <Input
+                  <CarCountInput
                     id="busy-first"
-                    type="number"
-                    min={1}
-                    max={40}
-                    className="h-8 w-16 text-xs"
                     value={speech.prefs.busy.firstUpTo}
-                    onChange={(e) => speech.update({ busy: { ...speech.prefs.busy, firstUpTo: Number(e.target.value) } })}
+                    onCommit={(n) => speech.update({ busy: { ...speech.prefs.busy, firstUpTo: n } })}
                   />
                   <span className="text-xs text-muted-foreground">cars, then the number</span>
                 </>
@@ -372,5 +364,25 @@ export function PracticeSessionPage() {
         onCreated={(s) => navigate(`/race-control/practice/${s.id}`)}
       />
     </div>
+  );
+}
+
+/** A car-count box for the busy-track cut-offs: typed freely, and kept to 1 to 40 only when the box loses focus. */
+function CarCountInput({ id, value, onCommit }: { id: string; value: number; onCommit: (n: number) => void }) {
+  return (
+    <Input
+      id={id}
+      key={value}
+      type="number"
+      min={1}
+      max={40}
+      className="h-8 w-16 text-xs"
+      defaultValue={value}
+      onBlur={(e) => {
+        const typed = Number(e.target.value);
+        if (e.target.value !== '' && typed !== value) onCommit(typed);
+        else e.target.value = String(value);
+      }}
+    />
   );
 }

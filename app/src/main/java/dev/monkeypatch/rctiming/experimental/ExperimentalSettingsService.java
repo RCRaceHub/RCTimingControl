@@ -21,7 +21,7 @@ import java.util.Map;
  * Reads and saves the experimental feature switches (#886). With every switch off RCTC behaves exactly as it did
  * before the experiments, so a missing or unreadable saved document means off: it is logged and the defaults are
  * used, so the app always opens. Read from request threads (the menu asks for it) and by features that gate on a
- * switch (autoRunAsk, rotateHeats and firstsTieBreak today; see {@link ExperimentalFeatures}); saving runs in one write transaction with its audit row.
+ * switch (autoRunAsk, rotateHeats, firstsTieBreak and busyTrack today; see {@link ExperimentalFeatures}); saving runs in one write transaction with its audit row.
  */
 @Service
 public class ExperimentalSettingsService {
