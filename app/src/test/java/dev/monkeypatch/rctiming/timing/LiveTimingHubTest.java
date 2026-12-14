@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.round.AutoRunService;
 import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
 import dev.monkeypatch.rctiming.timing.dto.RaceStateChangeDto;
 import dev.monkeypatch.rctiming.timing.dto.StartCountdownCue;
@@ -45,9 +46,14 @@ class LiveTimingHubTest {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         StartCountdownCue cue = StartCountdownCue.of(10);
 
+        AutoRunService.AutoRunState state = mock(AutoRunService.AutoRunState.class);
+
         hub.broadcastAudioCue(7, cue);
 
+        hub.broadcastAutoRunState(3, state);
+
         verify(messaging).convertAndSend("/topic/race/7/audio", (Object) cue);
+        verify(messaging).convertAndSend("/topic/event/3/auto-run", state);
     }
 
     @Test

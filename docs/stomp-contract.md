@@ -66,7 +66,7 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
 | `driver-cues` | anonymous | `{type, id, at, entryId, kind, segments}` | one-off: a spoken call for one driver's phone. Every car's cues are sent to every subscriber and the phone filters on its own entry id, so the cues (public names and gaps) of all cars in the event are readable |
-| `auto-run` | officials | the event's auto run state (fields not pinned yet) | whenever it changes, the whole state |
+| `auto-run` | officials | the event's auto run state (typed, `AutoRunService.AutoRunState`; its fields are not pinned by a test) | whenever it changes, the whole state |
 
 ## Practice topics, `/topic/practice/{sessionId}/...`
 
