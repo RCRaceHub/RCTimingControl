@@ -8,18 +8,13 @@ import dev.monkeypatch.rctiming.api.auth.LoginRequest;
 import dev.monkeypatch.rctiming.domain.user.Role;
 import dev.monkeypatch.rctiming.domain.user.User;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,6 +22,12 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -73,13 +74,23 @@ class PublicOpenApiContractIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void publicDocumentHasUniqueOperationIdsAndNoAuthScheme() throws IOException {
+        JsonNode doc = SORTED.readTree(http.getForEntity("/api/v1/openapi/public", String.class).getBody());
+        List<String> ids = new ArrayList<>();
+        doc.get("paths").properties().forEach(path -> path.getValue().properties()
+                .forEach(op -> ids.add(op.getValue().get("operationId").asString())));
+        Set<String> seen = new HashSet<>();
+        assertThat(ids).as("a generated client names its methods from these").allMatch(seen::add);
+        assertThat(doc.get("components").has("securitySchemes")).as("nothing public asks for a sign-in").isFalse();
+        assertThat(doc.get("servers").get(0).get("url").asString()).isEqualTo("/");
+    }
+
+    @Test
     void publicDocumentMatchesTheCommittedContract() throws IOException {
         // Read as maps, so the keys are written in order and a reordering by springdoc is not a contract change.
-        // "servers" is the address the request came in on (a random port here), not part of the contract.
         @SuppressWarnings("unchecked")
-        java.util.Map<String, Object> doc = SORTED.readValue(
-                http.getForEntity("/api/v1/openapi/public", String.class).getBody(), java.util.Map.class);
-        doc.remove("servers");
+        Map<String, Object> doc = SORTED.readValue(
+                http.getForEntity("/api/v1/openapi/public", String.class).getBody(), Map.class);
         String live = SORTED.writeValueAsString(doc) + "\n";
         if (Boolean.getBoolean("openapi.update")) {
             Files.createDirectories(SNAPSHOT.getParent());
