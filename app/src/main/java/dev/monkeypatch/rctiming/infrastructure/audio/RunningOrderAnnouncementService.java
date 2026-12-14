@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.infrastructure.audio;
 
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
@@ -99,7 +100,7 @@ public class RunningOrderAnnouncementService {
     public record RunningOrderAnnouncement(
             String type,
             List<String> positions
-    ) {}
+    ) implements AudioMessage {}
 
     /**
      * Listens for RUNNING transitions to start tracking; STOPPED/FINISHED to stop. Runs synchronously in the race

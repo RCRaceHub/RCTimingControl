@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.infrastructure.audio;
 
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -75,7 +76,7 @@ class AnnouncerCueServiceTest {
     }
 
     private List<AnnouncerCue> cues(int times) {
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.times(times)).broadcastAudioCue(eq(RACE), captor.capture());
         return captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
     }
@@ -150,7 +151,7 @@ class AnnouncerCueServiceTest {
 
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.atLeastOnce()).broadcastAudioCue(eq(RACE), captor.capture());
         List<AnnouncerCue> sent = captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
         assertThat(sent).extracting(AnnouncerCue::kind).containsSubsequence("startHorn", "go");
@@ -171,7 +172,7 @@ class AnnouncerCueServiceTest {
 
         service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> captor = ArgumentCaptor.forClass(AudioMessage.class);
         verify(hub, org.mockito.Mockito.atLeastOnce()).broadcastAudioCue(eq(RACE), captor.capture());
         List<AnnouncerCue> sent = captor.getAllValues().stream().map(AnnouncerCue.class::cast).toList();
         assertThat(sent).filteredOn(c -> "finishHorn".equals(c.kind())).hasSize(1);

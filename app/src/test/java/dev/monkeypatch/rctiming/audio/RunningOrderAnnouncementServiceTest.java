@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.audio;
 
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
@@ -128,13 +129,13 @@ class RunningOrderAnnouncementServiceTest {
         service.checkAndAnnounce();
 
         // No broadcast because positions list is empty
-        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(Object.class));
+        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(AudioMessage.class));
     }
 
     @Test
     void checkAndAnnounce_doesNotSend_whenNoRacesTracked() {
         service.checkAndAnnounce();
-        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(Object.class));
+        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(AudioMessage.class));
     }
 
     @Test
@@ -147,7 +148,7 @@ class RunningOrderAnnouncementServiceTest {
 
         service.checkAndAnnounce();
 
-        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(Object.class));
+        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(AudioMessage.class));
     }
 
     @Test
@@ -165,7 +166,7 @@ class RunningOrderAnnouncementServiceTest {
         service.checkAndAnnounce();
 
         assertThat(service.getRaceStartTimes()).doesNotContainKey(1L);
-        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(Object.class));
+        verify(liveTimingHub, never()).broadcastAudioCue(anyLong(), any(AudioMessage.class));
     }
 
     @Test
@@ -212,7 +213,7 @@ class RunningOrderAnnouncementServiceTest {
 
         service.checkAndAnnounce();
 
-        ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> sent = ArgumentCaptor.forClass(AudioMessage.class);
         verify(liveTimingHub).broadcastAudioCue(eq(1L), sent.capture());
         assertThat(((RunningOrderAnnouncementService.RunningOrderAnnouncement) sent.getValue()).positions())
                 .containsExactly("Shiv-awn Keen", "Sam Ito", "Tom Hall"); // no competitor found: the row's name, tidied
@@ -231,7 +232,7 @@ class RunningOrderAnnouncementServiceTest {
 
         service.checkAndAnnounce();
 
-        ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<AudioMessage> sent = ArgumentCaptor.forClass(AudioMessage.class);
         verify(liveTimingHub).broadcastAudioCue(eq(1L), sent.capture());
         assertThat(((RunningOrderAnnouncementService.RunningOrderAnnouncement) sent.getValue()).positions())
                 .hasSize(4); // half of seven, rounded up
@@ -254,18 +255,18 @@ class RunningOrderAnnouncementServiceTest {
         service.onRaceStarted(1L);
         backdateRaceStart(1L, Instant.now().minusSeconds(70));
         service.checkAndAnnounce();
-        verify(liveTimingHub, times(1)).broadcastAudioCue(eq(1L), any(Object.class));
+        verify(liveTimingHub, times(1)).broadcastAudioCue(eq(1L), any(AudioMessage.class));
 
         // 7 minutes in, the last call 2 minutes ago: not yet due on the 3 minute cadence
         service.onRaceStarted(1L);
         backdateRaceStart(1L, Instant.now().minusSeconds(420));
         lastAnnouncement(1L, Instant.now().minusSeconds(120));
         service.checkAndAnnounce();
-        verify(liveTimingHub, times(1)).broadcastAudioCue(eq(1L), any(Object.class));
+        verify(liveTimingHub, times(1)).broadcastAudioCue(eq(1L), any(AudioMessage.class));
 
         lastAnnouncement(1L, Instant.now().minusSeconds(200));
         service.checkAndAnnounce();
-        verify(liveTimingHub, times(2)).broadcastAudioCue(eq(1L), any(Object.class));
+        verify(liveTimingHub, times(2)).broadcastAudioCue(eq(1L), any(AudioMessage.class));
     }
 
     // -------------------------------------------------------------------------

@@ -1,5 +1,8 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
+import dev.monkeypatch.rctiming.timing.dto.AutoRunTextCue;
+import dev.monkeypatch.rctiming.timing.dto.StartCountdownCue;
 import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
@@ -271,7 +274,7 @@ class AutoRunServiceTest {
         service.tick();
         service.tick();
 
-        verify(messaging, Mockito.times(1)).broadcastAudioCue(eq(1L), eq(Map.<String, Object>of("type", "start-countdown", "seconds", 10L)));
+        verify(messaging, Mockito.times(1)).broadcastAudioCue(eq(1L), eq(StartCountdownCue.of(10)));
     }
 
     @Test
@@ -492,8 +495,8 @@ class AutoRunServiceTest {
         assertThat(service.state(EVENT_ID).armed()).isFalse();
     }
 
-    private static Map<String, Object> argThatText(String text) {
-        return org.mockito.ArgumentMatchers.argThat(m -> m instanceof Map<?, ?> map && text.equals(map.get("text")));
+    private static AudioMessage argThatText(String text) {
+        return org.mockito.ArgumentMatchers.argThat(m -> m instanceof AutoRunTextCue cue && text.equals(cue.text()));
     }
 
     /** Gives a race a round that belongs to the given day plan span, as the plan-driven generator does (#881). */
