@@ -2,12 +2,12 @@
 
 **The OBS module is not built** (tracker [#1064](https://github.com/RCRaceHub/RCTimingControl/issues/1064)). Every RCTC screen on this page is a mock-up of the proposal in [the plan](README.md). The overlay browser source in [step 6](#6-add-the-timing-overlay-optional) is the only part that works today. The OBS menu names have not been checked against a running copy of OBS; confirm them in the spike before this becomes a user guide.
 
-When it is built, a race starting or ending can change the OBS scene, save a replay, add a recording chapter or sound a horn. RCTC connects to OBS directly, so nothing extra has to be on screen.
+When it is built, a race being called, started or ended can change the OBS scene, sound a horn or add a recording chapter. RCTC connects to OBS directly, so nothing extra has to be on screen. Replays are not in the first version.
 
 ## What you need
 
-- OBS Studio 28 or later (30.2 or later for recording chapters).
-- RCTC and OBS on the same network, or on the same computer.
+- A current OBS Studio, for example the Steam release (28 or later; 30.2 or later for recording chapters).
+- A streaming PC on the same network as the timing laptop. OBS can run on the laptop itself, but streaming is heavy, so this guide assumes a second PC.
 - An official with the **ADMIN** role to switch the module on and connect it.
 
 ## Part 1: set up OBS
@@ -23,10 +23,13 @@ When it is built, a race starting or ending can change the OBS scene, save a rep
 
 | Where OBS runs | Address to give RCTC |
 |---|---|
+| The streaming PC | Its network address, for example `192.168.1.60` |
 | The timing laptop | `localhost` (not when RCTC runs in Docker: use the laptop's network address) |
-| Another computer | That computer's network address, for example `192.168.1.60` |
 
-On another computer, allow incoming TCP on port 4455 in its firewall, for the private network only. Never forward this port from the internet.
+On the streaming PC:
+
+- Give it a fixed address, or reserve one on the router, so the setting in RCTC does not go stale.
+- Allow incoming TCP on port 4455 in its firewall, for the private network only. Never forward this port from the internet.
 
 ### 3. Make your scenes
 
@@ -34,21 +37,20 @@ RCTC changes between scenes you have made; it does not make any. A simple set:
 
 | Scene | Shows |
 |---|---|
-| `Racing` | The main track camera, with the overlay |
-| `Finish` | The finish line or a wide shot |
+| `Waiting` | A holding screen between races |
+| `Live` | The track camera, with the overlay |
 
-### 4. Replays and chapters (only if you want them)
+### 4. Recording chapters (only if you want them)
 
-- **Replays:** **Settings > Output**, enable the **Replay Buffer** and set its length, say 20 seconds. Press **Start Replay Buffer** each time you open OBS. RCTC saves the clip; showing it on the stream is up to your OBS setup.
-- **Chapters:** set the recording format to **Hybrid MP4** and start recording before the meeting.
+Set the recording format to **Hybrid MP4** and start recording before the meeting.
 
 ### 5. Horns: choose one way
 
 Do not do both, or every horn sounds twice.
 
-**A. Capture the computer's sound** (OBS on the PC that already plays the announcer). Add an **Audio Output Capture** source, or use **Desktop Audio**. Nothing to set up in RCTC.
+**A. Capture the computer's sound** (only if OBS is on the PC that already plays the announcer). Add an **Audio Output Capture** source, or use **Desktop Audio**. Nothing to set up in RCTC.
 
-**B. Let RCTC play a sound held in OBS** (works from a second PC).
+**B. Let RCTC play a sound held in OBS** (the way to use with a streaming PC). Copy the horn sound files onto that PC.
 
 1. Make a scene called `Sounds`.
 2. In it add a **Media Source** called `Start horn`, choose the sound file, and untick **Restart playback when source becomes active**.
@@ -57,7 +59,7 @@ Do not do both, or every horn sounds twice.
 
 ### 6. Add the timing overlay (optional)
 
-This works today and does not depend on the module. Add a **Browser** source with the address `http://<laptop>:8080/boards/overlay`. See [screens and printouts](../../screens-and-printouts.md#the-streaming-overlay-for-obs) for sizes and options.
+This works today and does not depend on the module. In your `Live` scene add a **Browser** source with the address `http://<laptop>:8080/boards/overlay`, using the timing laptop's address (reserve that one on the router too). See [screens and printouts](../../screens-and-printouts.md#the-streaming-overlay-for-obs) for sizes and options.
 
 ## Part 2: set up RCTC
 
@@ -74,8 +76,8 @@ This works today and does not depend on the module. Add a **Browser** source wit
 | PEOPLE           |                                                            |
 |   ...            |  +------------------------------------------------------+  |
 | SETUP            |  | OBS streaming                               [ O---]  |  |
-|   ...            |  | Change scenes, save replays and sound horns in OBS   |  |
-| SYSTEM           |  | when a race starts or ends.                    Off   |  |
+|   ...            |  | Change scenes and sound horns in OBS                 |  |
+| SYSTEM           |  | when a race is called, starts or ends.         Off   |  |
 |   Decoder        |  | Version 1                                            |  |
 |   Audio settings |  +------------------------------------------------------+  |
 |   Displays       |                                                            |
@@ -108,7 +110,7 @@ Switch it on and an **OBS** entry appears under **System**.
 Press **Test connection** before saving. The result appears under the buttons:
 
 ```
- (*) Connected to OBS 33.0.3. Found 4 scenes. Replay buffer: running.
+ (*) Connected to OBS 33.0.3. Found 3 scenes and 2 media sources.
 
  (!) Could not reach 192.168.1.60:4455. Check OBS is open, the WebSocket
      server is enabled and the firewall allows port 4455.
@@ -127,29 +129,38 @@ The password is never shown again after saving.
 |  OBS streaming                                          (*) Connected        |
 |  Connection   [ Actions ]   Activity                                         |
 |  --------------------------------------------------------------------------  |
+|  Grid called                                                  [+ Add]        |
+|     Change scene      [ Live            v ]   after [ 0 ] s   [Run] [x]      |
+|                                                                              |
 |  Race starts                                                  [+ Add]        |
-|     Change scene      [ Racing          v ]   after [ 0 ] s   [Run] [x]      |
 |     Play media        [ Start horn      v ]   after [ 0 ] s   [Run] [x]      |
 |                                                                              |
 |  Race ends (end horn)                                         [+ Add]        |
 |     Play media        [ Finish horn     v ]   after [ 0 ] s   [Run] [x]      |
-|     Save replay                               after [ 8 ] s   [Run] [x]      |
 |                                                                              |
 |  Race finished                                                [+ Add]        |
-|     Change scene      [ Finish          v ]   after [ 3 ] s   [Run] [x]      |
+|     Change scene      [ Waiting         v ]   after [ 15 ] s  [Run] [x]      |
+|                                                                              |
+|  Race abandoned                                               [+ Add]        |
+|     Change scene      [ Waiting         v ]   after [ 0 ] s   [Run] [x]      |
+|                                                                              |
+|  Race called off                                              [+ Add]        |
+|     Change scene      [ Waiting         v ]   after [ 0 ] s   [Run] [x]      |
 |                                                                              |
 |  Race stopped                                    Nothing      [+ Add]        |
 |  Race resumed                                    Nothing      [+ Add]        |
-|  Race abandoned                                  Nothing      [+ Add]        |
 |                                                                   [ Save ]   |
 +------------------------------------------------------------------------------+
 ```
 
 | Moment | When it happens |
 |---|---|
+| Grid called | A race is called to the grid. It also cancels a scene change still waiting from the race before |
 | Race starts | The start, including the first car of a stagger start. Not a resume |
 | Race ends (end horn) | A timed race reaches zero. If a race finishes without reaching it (a lap race, or ended early), at the finish |
-| Race finished | The race is marked finished: every car home, ended by the race director, or timed out. In a lap race this is the same moment as **Race ends**, so use one of them for scene changes |
+| Race finished | The race is marked finished: every car home, ended by the race director, or timed out. In a lap race this is the same moment as **Race ends** |
+| Race abandoned | A race that had started is abandoned |
+| Race called off | A race on the grid is abandoned, or one on the grid or on track is restarted |
 
 Only an ADMIN can add a hotkey action, because a hotkey can start or stop the stream. The scene and media lists are read from OBS, so connect first. **Run** does that one action now, to check it before the meeting.
 
@@ -158,11 +169,10 @@ Only an ADMIN can add a hotkey action, because a hotkey can start or stop the st
       |  What should OBS do?                    |
       |  (*) Change scene                       |
       |  ( ) Play media (a horn or a clip)      |
-      |  ( ) Save replay                        |
       |  ( ) Add recording chapter              |
       |  ( ) Press a hotkey                     |
       |                                         |
-      |  Scene   [ Racing                  v ]  |
+      |  Scene   [ Live                    v ]  |
       |  Wait    [ 0 ] seconds                  |
       |                    [ Cancel ]  [ Add ]  |
       +-----------------------------------------+
@@ -181,7 +191,7 @@ On the event's **Features** tab, for a day that is not streamed.
 |  --------------------------------------------------------------------------  |
 |  +------------------------------------------------------------------------+  |
 |  | OBS streaming                                                 [---O]   |  |
-|  | Change scenes, save replays and sound horns in OBS.              On    |  |
+|  | Change scenes and sound horns in OBS.                            On    |  |
 |  +------------------------------------------------------------------------+  |
 +------------------------------------------------------------------------------+
 ```
@@ -200,11 +210,9 @@ Race control shows the state in the status row, beside the decoder and RaceHub i
      +------------------------------v--+
      |  OBS  (*) Connected             |
      |  192.168.1.60                   |
-     |  Last: 14:02:10 Scene "Racing"  |
-     |  Replay buffer: running         |
+     |  Last: 14:01:30 Scene "Live"    |
      |                                 |
-     |  Automatic actions      [---O]  |
-     |  [ Save replay now ]            |
+     |  Automatic scene changes [---O] |
      +---------------------------------+
 ```
 
@@ -217,16 +225,17 @@ If OBS is closed or unreachable the indicator reads `OBS ( ) Not connected` and 
 ```
 +------------------------------------------------------------------------------+
 |  Time       Moment               Action                     Result           |
-|  14:07:31   Race ends            Save replay                Failed: replay   |
-|                                                             buffer stopped   |
+|  14:07:52   Race finished        Change scene "Waiting"     Failed: no such  |
+|                                                             scene            |
 |  14:07:23   Race ends            Play media "Finish horn"   Done             |
-|  14:02:10   Race starts          Change scene "Racing"      Done             |
+|  14:02:10   Race starts          Play media "Start horn"    Done             |
+|  14:01:30   Grid called          Change scene "Live"        Done             |
 +------------------------------------------------------------------------------+
 ```
 
 ## Before each meeting
 
-1. Open OBS; start the replay buffer and recording if you use them.
+1. Open OBS; start recording if you use it.
 2. In race control, check **OBS** shows connected.
 3. Press **Run** on the start horn and listen to the stream's audio.
 
@@ -234,12 +243,11 @@ If OBS is closed or unreachable the indicator reads `OBS ( ) Not connected` and 
 
 | Problem | Check |
 |---|---|
-| Not connected | OBS is open; WebSocket server enabled; address right (it can change after a router restart); firewall |
+| Not connected | Streaming PC on and OBS open; WebSocket server enabled; address right; firewall |
 | Password refused | Copy it again from **Show Connect Info** |
 | Scene does not change | The scene was renamed in OBS: choose it again in **Actions** |
 | No horn on the stream | The `Sounds` scene is inside the live scene; the media source is not muted |
 | Horn sounds twice | Both ways in [step 5](#5-horns-choose-one-way) are on |
-| Replay not saved | The replay buffer is not running |
 
 ## Ideas these mock-ups add to the plan
 
@@ -247,6 +255,6 @@ Agree or drop each before building:
 
 - A **Run** button on every action.
 - An **Activity** tab listing what was sent and what failed.
-- A pause switch and **Save replay now** in race control.
+- A pause switch for scene changes in race control.
 - Scene and media lists read from OBS rather than typed.
 - A **Features** tab on the event. PR #802 had a section for this; where it sits needs checking against today's event page.
