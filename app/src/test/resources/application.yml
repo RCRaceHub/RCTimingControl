@@ -10,6 +10,9 @@ springdoc:
     enabled: false
 
 rctiming:
+  public-api:
+    # Off by default; the public data API tests need it on
+    enabled: true
   https:
     # On by default; tests would otherwise each try to bind 8443
     enabled: false
