@@ -13,11 +13,56 @@ export function spokenLapTime(ms: number): string {
  * What is said as a driver finishes a lap: their name (or first name) and the lap time. A transponder with no name
  * is not called at all, since a time with no name means nothing to the driver, so this returns null for it.
  */
-export function lapCallText(row: Pick<PracticeTimingRowDto, 'racerName' | 'isUnknown'>, lastLapMs: number,
-                            firstNameOnly: boolean): string | null {
-  const spoken = firstNameOnly ? firstNameOf(row.racerName) : row.racerName.trim();
-  if (row.isUnknown || !spoken) return null;
+export function lapCallText(row: Pick<PracticeTimingRowDto, 'racerName' | 'isUnknown'> &
+                              Partial<Pick<PracticeTimingRowDto, 'transponderNumber'>>,
+                            lastLapMs: number, style: boolean | CallNames): string | null {
+  const names: CallNames = style === true ? 'first' : style === false ? 'full' : style;
+  if (row.isUnknown || !row.racerName.trim()) return null;
+  const number = row.transponderNumber?.trim();
+  if (names === 'number' && number) return `Number ${number}, ${spokenLapTime(lastLapMs)}`;
+  const spoken = names === 'first' ? firstNameOf(row.racerName) : row.racerName.trim();
   return `${spoken}, ${spokenLapTime(lastLapMs)}`;
+}
+
+/** How a practice lap call names the driver: the whole name, the first name, or the transponder number. */
+export type CallNames = 'full' | 'first' | 'number';
+
+/** The busy-track settings (experiment busyTrack): the car counts up to which names are still said. */
+export interface BusyTrackPrefs {
+  on: boolean;
+  /** Whole names up to this many cars on track. */
+  fullUpTo: number;
+  /** First names up to this many cars; more than that says the number only. */
+  firstUpTo: number;
+}
+
+export const DEFAULT_BUSY_TRACK: BusyTrackPrefs = { on: false, fullUpTo: 3, firstUpTo: 6 };
+
+/** A car counts as on track for this long after its last lap, in milliseconds. */
+export const ON_TRACK_WINDOW_MS = 60_000;
+
+/** Calls this many within {@link CALL_BURST_WINDOW_MS} are a backlog, and names step down one. */
+export const CALL_BURST = 4;
+export const CALL_BURST_WINDOW_MS = 10_000;
+
+/** The step a driver's name is said at, for {@code cars} on track, never louder than {@code base}. */
+export function namesForBusyTrack(cars: number, prefs: BusyTrackPrefs, base: CallNames, backlog: boolean): CallNames {
+  if (!prefs.on) return base;
+  let level = cars <= prefs.fullUpTo ? 0 : cars <= prefs.firstUpTo ? 1 : 2;
+  if (backlog) level += 1;
+  const floor = base === 'full' ? 0 : base === 'first' ? 1 : 2;
+  const names: CallNames[] = ['full', 'first', 'number'];
+  return names[Math.min(2, Math.max(level, floor))];
+}
+
+/** Cut-offs typed or loaded: whole numbers from 1 to 40 with the first-name limit at least the full-name one. */
+export function clampBusyTrack(value: Partial<BusyTrackPrefs> | null | undefined): BusyTrackPrefs {
+  const whole = (n: unknown, fallback: number) => {
+    const v = Math.round(Number(n));
+    return Number.isFinite(v) ? Math.min(40, Math.max(1, v)) : fallback;
+  };
+  const fullUpTo = whole(value?.fullUpTo, DEFAULT_BUSY_TRACK.fullUpTo);
+  return { on: value?.on === true, fullUpTo, firstUpTo: Math.max(fullUpTo, whole(value?.firstUpTo, DEFAULT_BUSY_TRACK.firstUpTo)) };
 }
 
 /** How long a lap call may wait behind others before it is dropped: a lap time read out late is no use. */
@@ -45,12 +90,12 @@ export function clampSpeechRate(value: unknown): number {
  * the last. A driver with no name is left out.
  */
 export function newLapCalls(before: Map<string, number>, rows: PracticeTimingRowDto[],
-                            firstNameOnly: boolean): string[] {
+                            style: boolean | CallNames | ((row: PracticeTimingRowDto) => CallNames)): string[] {
   const calls: string[] = [];
   for (const row of rows) {
     const previous = before.get(row.transponderNumber) ?? 0;
     if (row.laps > previous && row.lastLapMs != null && row.lastLapMs > 0) {
-      const text = lapCallText(row, row.lastLapMs, firstNameOnly);
+      const text = lapCallText(row, row.lastLapMs, typeof style === 'function' ? style(row) : style);
       if (text) calls.push(text);
     }
   }

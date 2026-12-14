@@ -695,3 +695,18 @@ flowchart LR
   C --> R
   R --> Q[Announcer queue plays at rate]
 ```
+
+### Busy-track names in open practice (experiment `busyTrack`)
+
+`usePracticeSpeech` works out each lap call's name step in the browser: it notes when each transponder's lap count last rose (client clock), counts those within `ON_TRACK_WINDOW_MS`, and `namesForBusyTrack` maps that count to `full`, `first` or `number`, one step quieter when `CALL_BURST` calls went out within `CALL_BURST_WINDOW_MS`. `lapCallText` words the call; nothing is sent to the server and race calls (`AnnouncerCueService`) are untouched.
+
+```mermaid
+flowchart LR
+  T[Practice timing rows] --> L[Note laps that rose]
+  L --> C[Cars lapped in last minute]
+  C --> N[namesForBusyTrack]
+  B[Recent call burst] --> N
+  P[Prefs: cut-offs, First names only] --> N
+  N --> W[lapCallText: name, first name or number]
+  W --> R[routeCue practiceLaps]
+```

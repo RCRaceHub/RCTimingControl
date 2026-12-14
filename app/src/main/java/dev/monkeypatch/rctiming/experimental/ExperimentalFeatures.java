@@ -25,7 +25,11 @@ public class ExperimentalFeatures {
                             + "many different rivals as the heat size allows (Reedy)."),
             new ExperimentalFeature("firstsTieBreak", "Most 1sts tie-break",
                     "A Bump Up or Points Finals format gets a tick in its qualifying settings: a tie on "
-                            + "points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy)."));
+                            + "points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy)."),
+            new ExperimentalFeature("busyTrack", "Quieter open practice calls when busy",
+                    "Open practice lap calls step down as the track fills: whole names up to a number of cars, first "
+                            + "names up to a higher number, then the transponder number and the lap time with no "
+                            + "name. Open practice only; race calls are not affected."));
 
     private final List<ExperimentalFeature> features;
 

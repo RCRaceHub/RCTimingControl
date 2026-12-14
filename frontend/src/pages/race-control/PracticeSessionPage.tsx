@@ -12,9 +12,11 @@ import { PracticeEventSelect } from './panels/PracticeEventSelect';
 import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { silenceSpeech } from '@/lib/audioOutput';
 import { SPEECH_RATES } from '@/lib/practiceSpeech';
 import {
@@ -75,7 +77,9 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
-  const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
+  const busyTrack = useExperimentFlag('busyTrack');
+  const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading,
+                                busyTrack);
 
   const eventMutation = useSetPracticeEvent(id);
 
@@ -213,6 +217,41 @@ export function PracticeSessionPage() {
                   <option key={r} value={r}>{r.toFixed(1)}</option>
                 ))}
               </select>
+            </div>
+          )}
+          {speech.prefs.on && busyTrack && (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="busy-track">
+              <Switch
+                id="busy-track"
+                checked={speech.prefs.busy.on}
+                onCheckedChange={(on) => speech.update({ busy: { ...speech.prefs.busy, on } })}
+              />
+              <Label htmlFor="busy-track" className="text-xs">Step names down when busy</Label>
+              {speech.prefs.busy.on && (
+                <>
+                  <Label htmlFor="busy-full" className="text-xs">Full names up to</Label>
+                  <Input
+                    id="busy-full"
+                    type="number"
+                    min={1}
+                    max={40}
+                    className="h-8 w-16 text-xs"
+                    value={speech.prefs.busy.fullUpTo}
+                    onChange={(e) => speech.update({ busy: { ...speech.prefs.busy, fullUpTo: Number(e.target.value) } })}
+                  />
+                  <Label htmlFor="busy-first" className="text-xs">cars, first names up to</Label>
+                  <Input
+                    id="busy-first"
+                    type="number"
+                    min={1}
+                    max={40}
+                    className="h-8 w-16 text-xs"
+                    value={speech.prefs.busy.firstUpTo}
+                    onChange={(e) => speech.update({ busy: { ...speech.prefs.busy, firstUpTo: Number(e.target.value) } })}
+                  />
+                  <span className="text-xs text-muted-foreground">cars, then the number</span>
+                </>
+              )}
             </div>
           )}
           {speech.prefs.on && (
