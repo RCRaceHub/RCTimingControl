@@ -24,9 +24,11 @@ import dev.monkeypatch.rctiming.domain.racehub.RaceHubImportResult.UnmappedClass
 import dev.monkeypatch.rctiming.domain.transponder.TransponderSlot;
 import dev.monkeypatch.rctiming.domain.transponder.TransponderSwapService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -79,6 +81,9 @@ public class RaceHubImportService {
     private final RaceHubDayTemplateLinkRepository dayTemplateLinkRepository;
     private final AuditService audit;
 
+    private final Clock clock;
+
+    @Autowired
     public RaceHubImportService(EventRepository eventRepository,
                                 EventClassRepository eventClassRepository,
                                 RaceHubClassMappingRepository mappingRepository,
@@ -90,6 +95,23 @@ public class RaceHubImportService {
                                 RaceHubFormatLinkRepository formatLinkRepository,
                                 RaceHubDayTemplateLinkRepository dayTemplateLinkRepository,
                                 AuditService audit) {
+        this(eventRepository, eventClassRepository, mappingRepository, entryRepository, competitorRepository,
+             transponderSwapService, entryImports, mediaImport, formatLinkRepository, dayTemplateLinkRepository, audit,
+             Clock.systemUTC());
+    }
+
+    RaceHubImportService(EventRepository eventRepository,
+                         EventClassRepository eventClassRepository,
+                         RaceHubClassMappingRepository mappingRepository,
+                         EntryRepository entryRepository,
+                         CompetitorRepository competitorRepository,
+                         TransponderSwapService transponderSwapService,
+                         EntryImports entryImports,
+                         EntryMediaImport mediaImport,
+                         RaceHubFormatLinkRepository formatLinkRepository,
+                         RaceHubDayTemplateLinkRepository dayTemplateLinkRepository,
+                         AuditService audit,
+                         Clock clock) {
         this.eventRepository = eventRepository;
         this.eventClassRepository = eventClassRepository;
         this.mappingRepository = mappingRepository;
@@ -101,6 +123,7 @@ public class RaceHubImportService {
         this.formatLinkRepository = formatLinkRepository;
         this.dayTemplateLinkRepository = dayTemplateLinkRepository;
         this.audit = audit;
+        this.clock = clock;
     }
 
     /**
@@ -178,7 +201,7 @@ public class RaceHubImportService {
                 }
             });
             if (fromRaceHub) {
-                event.setRacehubLastImportAt(Instant.now());
+                event.setRacehubLastImportAt(Instant.now(clock));
                 event.setRacehubLastRevision(export.revision());
                 event.setRacehubEventId(racehubEventId);
                 eventRepository.save(event);
@@ -513,7 +536,7 @@ public class RaceHubImportService {
 
     private Long applyRow(Long eventId, Planned p, Map<String, Competitor> competitors, String source) {
         ExportEntry row = p.row;
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         switch (p.action) {
             case UNCHANGED, STALE -> {
                 Entry kept = p.existing;

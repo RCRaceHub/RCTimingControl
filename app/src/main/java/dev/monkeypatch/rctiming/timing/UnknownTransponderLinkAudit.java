@@ -24,19 +24,20 @@ public class UnknownTransponderLinkAudit implements Identified {
 
     public UnknownTransponderLinkAudit() {}
 
+    /** A new audit row, stamped with {@code linkedAt} from the caller's injected clock. */
     public UnknownTransponderLinkAudit(Long raceId, String transponderNumber,
-                                       Long entryId, Long linkedByUserId) {
+                                       Long entryId, Long linkedByUserId, Instant linkedAt) {
         this.raceId = raceId;
         this.transponderNumber = transponderNumber;
         this.entryId = entryId;
         this.linkedByUserId = linkedByUserId;
-        this.linkedAt = Instant.now();
+        this.linkedAt = linkedAt;
     }
 
     /** For the repository: an audit row as stored. */
     UnknownTransponderLinkAudit(Long id, Long raceId, String transponderNumber, Long entryId,
                                 Long linkedByUserId, Instant linkedAt) {
-        this(raceId, transponderNumber, entryId, linkedByUserId);
+        this(raceId, transponderNumber, entryId, linkedByUserId, linkedAt);
         this.id = id;
         this.linkedAt = linkedAt;
     }

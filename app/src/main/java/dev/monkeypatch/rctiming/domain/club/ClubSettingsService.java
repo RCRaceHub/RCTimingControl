@@ -6,11 +6,13 @@ import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.resultsexport.ResultsPublishTarget;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,12 +67,22 @@ public class ClubSettingsService {
     private final AuditService audit;
     private final Validator validator;
 
+    private final Clock clock;
+
+    @Autowired
     public ClubSettingsService(ClubProfileService clubs, ObjectMapper mapper, AuditService audit,
                                Validator validator) {
+        this(clubs, mapper, audit, validator, Clock.systemUTC());
+    }
+
+    ClubSettingsService(ClubProfileService clubs, ObjectMapper mapper, AuditService audit,
+                        Validator validator,
+                        Clock clock) {
         this.clubs = clubs;
         this.mapper = mapper;
         this.audit = audit;
         this.validator = validator;
+        this.clock = clock;
     }
 
     /** This install's settings as a file. Read only. */
@@ -86,7 +98,7 @@ public class ClubSettingsService {
         DecoderSettings decoder = clubs.getDecoderSettings();
         List<GoverningBody> bodies = clubs.listAffiliations().stream()
                 .map(a -> new GoverningBody(a.getCode(), a.getDisplayName(), a.isMembershipRequired())).toList();
-        return new SettingsFile(FORMAT, VERSION, Instant.now(), club, audio, profile.getDefaultVoiceId(),
+        return new SettingsFile(FORMAT, VERSION, Instant.now(clock), club, audio, profile.getDefaultVoiceId(),
                 profile.getLiveTimingSettings(), new Decoder(decoder.host(), decoder.port(), decoder.protocol()),
                 profile.getResultsPublishTarget(),
                 clubs.privacyNotice().customised() ? clubs.privacyNotice().text() : null, bodies);

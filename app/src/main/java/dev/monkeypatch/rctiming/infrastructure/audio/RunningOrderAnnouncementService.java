@@ -19,10 +19,12 @@ import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
@@ -64,18 +66,33 @@ public class RunningOrderAnnouncementService {
     /** raceId → last announcement time */
     private final Map<Long, Instant> lastAnnouncementTimes = new ConcurrentHashMap<>();
 
+    private final Clock clock;
+
+    @Autowired
     public RunningOrderAnnouncementService(RaceRepository raceRepository,
                                            ClubProfileService clubProfileService,
                                            LiveTimingHub liveTimingHub,
                                            LapTimingService lapTimingService,
                                            EntryRepository entryRepository,
                                            CompetitorRepository competitorRepository) {
+        this(raceRepository, clubProfileService, liveTimingHub, lapTimingService, entryRepository,
+             competitorRepository, Clock.systemUTC());
+    }
+
+    RunningOrderAnnouncementService(RaceRepository raceRepository,
+                                    ClubProfileService clubProfileService,
+                                    LiveTimingHub liveTimingHub,
+                                    LapTimingService lapTimingService,
+                                    EntryRepository entryRepository,
+                                    CompetitorRepository competitorRepository,
+                                    Clock clock) {
         this.raceRepository = raceRepository;
         this.clubProfileService = clubProfileService;
         this.liveTimingHub = liveTimingHub;
         this.lapTimingService = lapTimingService;
         this.entryRepository = entryRepository;
         this.competitorRepository = competitorRepository;
+        this.clock = clock;
     }
 
     /** Outbound STOMP message payload for running-order announcements: {@code positions} are spoken names, best first. */
@@ -104,7 +121,7 @@ public class RunningOrderAnnouncementService {
      * Register a race as started — begins tracking for interval announcements.
      */
     public void onRaceStarted(Long raceId) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         raceStartTimes.put(raceId, now);
         lastAnnouncementTimes.put(raceId, now);
         log.info("Race {} started — running order announcements enabled", raceId);
@@ -131,7 +148,7 @@ public class RunningOrderAnnouncementService {
             return;
         }
 
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         ClubAudioSettings settings = clubProfileService.audioSettings();
         ClubAudioSettings.Tuning tuning = settings.tuning();
         Duration initialPeriod = Duration.ofMinutes(tuning.runningOrderEarlyPeriodMinutes());

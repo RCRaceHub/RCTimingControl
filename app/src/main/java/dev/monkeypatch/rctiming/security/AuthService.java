@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.domain.auth.RefreshToken;
 import dev.monkeypatch.rctiming.domain.auth.RefreshTokenRepository;
 import dev.monkeypatch.rctiming.domain.user.User;
 import dev.monkeypatch.rctiming.domain.user.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
@@ -74,12 +76,26 @@ public class AuthService {
     private final AuditService audit;
     private final TransactionTemplate transactions;
 
+    private final Clock clock;
+
+    @Autowired
     public AuthService(UserService userService,
                        JwtTokenService jwtTokenService,
                        RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder,
                        AuditService audit,
                        TransactionTemplate transactions) {
+        this(userService, jwtTokenService, refreshTokenRepository, passwordEncoder, audit, transactions,
+             Clock.systemUTC());
+    }
+
+    AuthService(UserService userService,
+                JwtTokenService jwtTokenService,
+                RefreshTokenRepository refreshTokenRepository,
+                PasswordEncoder passwordEncoder,
+                AuditService audit,
+                TransactionTemplate transactions,
+                Clock clock) {
         this.userService = userService;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -87,6 +103,7 @@ public class AuthService {
         this.audit = audit;
         this.transactions = transactions;
         this.unknownEmailHash = passwordEncoder.encode(UUID.randomUUID().toString());
+        this.clock = clock;
     }
 
     /**
@@ -140,7 +157,7 @@ public class AuthService {
         if (oldToken.isRevoked()) {
             return refuseRefresh(oldToken.getUserId(), Refusal.TOKEN_USED);
         }
-        if (oldToken.getExpiresAt().isBefore(Instant.now())) {
+        if (oldToken.getExpiresAt().isBefore(Instant.now(clock))) {
             return refuseRefresh(oldToken.getUserId(), Refusal.TOKEN_EXPIRED);
         }
 
@@ -219,7 +236,7 @@ public class AuthService {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUserId(user.getId());
         refreshToken.setTokenHash(sha256Hex(rawToken));
-        refreshToken.setExpiresAt(Instant.now().plusMillis(jwtTokenService.getRefreshTokenTtlMs()));
+        refreshToken.setExpiresAt(Instant.now(clock).plusMillis(jwtTokenService.getRefreshTokenTtlMs()));
         refreshToken.setRevoked(false);
         refreshToken.setFamilyId(familyId);
         return new NewRefreshToken(rawToken, refreshToken);

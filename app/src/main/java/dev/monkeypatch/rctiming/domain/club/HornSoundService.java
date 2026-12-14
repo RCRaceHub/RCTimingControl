@@ -3,11 +3,14 @@ package dev.monkeypatch.rctiming.domain.club;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.infrastructure.storage.ObjectStorageService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Set;
+
+import java.time.Clock;
 
 /**
  * The club's own start and finish horn, tick and lap beep sounds (#278, #281, #299). A club uploads a short
@@ -50,9 +53,17 @@ public class HornSoundService {
     private final ObjectStorageService storage;
     private final ClubProfileService clubProfileService;
 
+    private final Clock clock;
+
+    @Autowired
     public HornSoundService(ObjectStorageService storage, ClubProfileService clubProfileService) {
+        this(storage, clubProfileService, Clock.systemUTC());
+    }
+
+    HornSoundService(ObjectStorageService storage, ClubProfileService clubProfileService, Clock clock) {
         this.storage = storage;
         this.clubProfileService = clubProfileService;
+        this.clock = clock;
     }
 
     /**
@@ -88,7 +99,7 @@ public class HornSoundService {
             case "audio/ogg", "application/ogg" -> "ogg";
             default -> "wav";
         };
-        String url = storage.upload("horns/" + horn.slug() + "-" + System.currentTimeMillis()
+        String url = storage.upload("horns/" + horn.slug() + "-" + clock.millis()
                 + "." + extension, bytes);
         return change(actor, horn, url, durationMs);
     }

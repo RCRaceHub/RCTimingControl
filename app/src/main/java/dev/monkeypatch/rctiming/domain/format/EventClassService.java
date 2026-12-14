@@ -12,12 +12,14 @@ import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,6 +47,9 @@ public class EventClassService {
     private final EntryService entryService;
     private final RaceRepository raceRepository;
 
+    private final Clock clock;
+
+    @Autowired
     public EventClassService(EventClassRepository eventClassRepository,
                              EventRepository eventRepository,
                              RaceFormatTemplateRepository templateRepository,
@@ -55,6 +60,21 @@ public class EventClassService {
                              EntryRepository entryRepository,
                              EntryService entryService,
                              RaceRepository raceRepository) {
+        this(eventClassRepository, eventRepository, templateRepository, racingClassRepository, raceFormatService,
+             objectMapper, audit, entryRepository, entryService, raceRepository, Clock.systemUTC());
+    }
+
+    EventClassService(EventClassRepository eventClassRepository,
+                      EventRepository eventRepository,
+                      RaceFormatTemplateRepository templateRepository,
+                      RacingClassRepository racingClassRepository,
+                      RaceFormatService raceFormatService,
+                      ObjectMapper objectMapper,
+                      AuditService audit,
+                      EntryRepository entryRepository,
+                      EntryService entryService,
+                      RaceRepository raceRepository,
+                      Clock clock) {
         this.eventClassRepository = eventClassRepository;
         this.eventRepository = eventRepository;
         this.templateRepository = templateRepository;
@@ -65,6 +85,7 @@ public class EventClassService {
         this.entryRepository = entryRepository;
         this.entryService = entryService;
         this.raceRepository = raceRepository;
+        this.clock = clock;
     }
 
     /** Every class entered in the event; a 404 if there is no such event. */
@@ -308,7 +329,7 @@ public class EventClassService {
         }
         // The current time in milliseconds is the shared group id. Two combines would collide only if they
         // landed in the same millisecond, which officials clicking a button do not manage.
-        long groupId = Instant.now().toEpochMilli();
+        long groupId = Instant.now(clock).toEpochMilli();
 
         List<EventClass> result = new ArrayList<>();
         List<String> names = new ArrayList<>();

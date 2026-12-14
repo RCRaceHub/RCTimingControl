@@ -7,6 +7,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -16,6 +17,8 @@ import java.security.SecureRandom;
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.List;
+
+import java.time.Clock;
 
 /**
  * Officials' tokens. The access token is a short-lived JWT signed with HMAC-SHA256 and carries the official's
@@ -35,7 +38,14 @@ public class JwtTokenService {
     private final long accessTokenTtlMs;
     private final long refreshTokenTtlMs;
 
+    private final Clock clock;
+
+    @Autowired
     public JwtTokenService(JwtProperties jwt, DatabaseProperties database) {
+        this(jwt, database, Clock.systemUTC());
+    }
+
+    JwtTokenService(JwtProperties jwt, DatabaseProperties database, Clock clock) {
         String base64Secret = jwt.secret();
         if (base64Secret == null || base64Secret.isBlank()) {
             base64Secret = JwtSecretFile.loadOrCreate(database.effectiveDataDirectory());
@@ -44,6 +54,7 @@ public class JwtTokenService {
         this.signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(base64Secret));
         this.accessTokenTtlMs = jwt.accessTokenTtlMs();
         this.refreshTokenTtlMs = jwt.refreshTokenTtlMs();
+        this.clock = clock;
     }
 
     /**
@@ -52,14 +63,15 @@ public class JwtTokenService {
      * a request only with the next token.
      */
     public String generateAccessToken(User user) {
+        long now = clock.millis();
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .claim("firstName", user.getFirstName())
                 .claim("lastName", user.getLastName())
                 .claim("roles", user.getRoles().stream().map(Role::name).toList())
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + accessTokenTtlMs))
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + accessTokenTtlMs))
                 .signWith(signingKey, signingAlg)
                 .compact();
     }
@@ -79,6 +91,7 @@ public class JwtTokenService {
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
+                .clock(() -> new Date(clock.millis()))
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
