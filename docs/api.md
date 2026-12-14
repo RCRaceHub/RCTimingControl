@@ -20,6 +20,33 @@ commit the file. Operation ids are `<controller><Method>` (for example `publicRe
 names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
 reference for field names and types. No RaceHub connection is needed for any of it.
 
+## Public data API
+
+For outside tools, club websites and the small client: read-only, no sign-in, under `/api/v1/public`. It is the stable
+surface. The spectator boards under `/api/v1/boards` follow their screens and may change shape; these endpoints change
+only with a new API version. Names are shown as the club has set them for the public (full, initials or a stand-in), the
+same as on the boards. A meeting that is still a draft does not exist to this API: every address for it answers 404.
+Everything is described, with its fields, in the public OpenAPI document.
+
+Notes for clients:
+
+- Only the older spectator addresses (`/api/v1/boards`, `/api/v1/results`) are unfiltered by meeting status; this API is the one that hides drafts. A championship's standings count every finished race, so a meeting moved back to draft after racing still counts there.
+- `/races/{raceId}/live` answers an empty list, not 404, for a race that is not live (including a finished one); read its result instead.
+- Only `GET` is open. There is no CORS configuration, so a web page on another origin cannot call it from the browser; call it from a server or script on the venue network.
+- Result rows carry the entry and competitor ids the boards already carry; a driver whose name is restricted can still be followed across meetings by that id.
+
+| Address | What it returns |
+|---|---|
+| `GET /api/v1/public/events` | Every meeting that is not a draft, newest first: id, name, date, status, and the championship it counts towards. Finished meetings stay listed, so results can be read after the day. |
+| `GET /api/v1/public/events/{eventId}` | One meeting. |
+| `GET /api/v1/public/events/{eventId}/races` | Its races in run order, with status (`PENDING`, `GRID`, `RUNNING`, `STOPPED`, `FINISHED`), class, round and heat. |
+| `GET /api/v1/public/events/{eventId}/qualifying` | The overall qualifying order of each class. |
+| `GET /api/v1/public/races/{raceId}` | One race with its status. |
+| `GET /api/v1/public/races/{raceId}/results` | A finished race's result: positions, and the lap history (every lap of every car with its time and the car's place at the end of it). 404 until the race has a result. |
+| `GET /api/v1/public/races/{raceId}/live` | The live table of a race on track, one row per car; empty when the race is not live. For updates as they happen, subscribe to the race's STOMP topics. |
+| `GET /api/v1/public/championships/{championshipId}` | A championship's name and the classes it scores. |
+| `GET /api/v1/public/championships/{championshipId}/standings` | Its standings, ranked. |
+
 ---
 
 ## Auth

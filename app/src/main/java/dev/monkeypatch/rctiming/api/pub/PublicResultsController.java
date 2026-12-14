@@ -1,8 +1,7 @@
 package dev.monkeypatch.rctiming.api.pub;
 
-import dev.monkeypatch.rctiming.domain.competitor.PublicNames;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
-import dev.monkeypatch.rctiming.query.racecontrol.ResultSnapshotQuery;
+import dev.monkeypatch.rctiming.query.publicdata.PublicDataService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,23 +18,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/results")
 public class PublicResultsController {
 
-    private final ResultSnapshotQuery query;
-    private final PublicNames publicNames;
+    private final PublicDataService data;
 
-    public PublicResultsController(ResultSnapshotQuery query, PublicNames publicNames) {
-        this.query = query;
-        this.publicNames = publicNames;
+    public PublicResultsController(PublicDataService data) {
+        this.data = data;
     }
 
     /**
      * The stored result snapshot of a finished race: positions, lap history and club branding.
      * {@code GET /api/v1/results/{raceId}}, anonymous. Driver names in the positions are replaced by the public
-     * form ({@link PublicNames}, #265). 404 if the race has no snapshot.
+     * form ({@code PublicNames}, #265). 404 if the race has no snapshot.
      */
     @GetMapping("/{raceId}")
     public ResultSnapshotDto get(@PathVariable Long raceId) {
-        ResultSnapshotDto snapshot = query.load(raceId);
-        return new ResultSnapshotDto(snapshot.raceId(), snapshot.raceLabel(), snapshot.finishedAt(),
-                publicNames.rows(snapshot.positions()), snapshot.lapHistory(), snapshot.clubBranding());
+        return data.namedResults(raceId);
     }
 }

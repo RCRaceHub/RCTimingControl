@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.query.event;
 
+import dev.monkeypatch.rctiming.domain.event.EventStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.RunOrderSort;
@@ -8,9 +9,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks.CHAMPIONSHIP_EVENT_LINKS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EVENT_CLASSES;
@@ -60,6 +64,50 @@ public class EventScheduleQuery {
                 finishedRacesByEvent.getOrDefault(r.get(EVENTS.ID), List.of()),
                 championshipByEvent.get(r.get(EVENTS.ID))
         )).toList();
+    }
+
+    /**
+     * A meeting as the public data API lists it: every meeting that is not a draft, so a finished one stays readable
+     * after the day. {@code championshipId} is the first championship it counts towards, or null.
+     */
+    public record PublicEvent(long id, String name, LocalDate eventDate, String status, Long championshipId) {}
+
+    /** The statuses an outside reader may see: every one but DRAFT. */
+    private static final List<String> PUBLIC_STATUSES = Arrays.stream(EventStatus.values())
+            .filter(status -> status != EventStatus.DRAFT).map(Enum::name).toList();
+
+    /** Every meeting that is not a draft, newest date first (ties by id). */
+    public List<PublicEvent> publicEvents() {
+        var events = dsl.select(EVENTS.ID, EVENTS.NAME, EVENTS.EVENT_DATE, EVENTS.STATUS)
+                .from(EVENTS)
+                .where(EVENTS.STATUS.in(PUBLIC_STATUSES))
+                .orderBy(EVENTS.EVENT_DATE.desc(), EVENTS.ID.desc())
+                .fetch();
+        if (events.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> championships = championshipByEvent(events.getValues(EVENTS.ID));
+        return events.stream().map(r -> new PublicEvent(r.get(EVENTS.ID), r.get(EVENTS.NAME),
+                r.get(EVENTS.EVENT_DATE), r.get(EVENTS.STATUS), championships.get(r.get(EVENTS.ID)))).toList();
+    }
+
+    /** One meeting, empty when it does not exist or is still a draft. */
+    public Optional<PublicEvent> publicEvent(long eventId) {
+        return dsl.select(EVENTS.ID, EVENTS.NAME, EVENTS.EVENT_DATE, EVENTS.STATUS)
+                .from(EVENTS)
+                .where(EVENTS.ID.eq(eventId)).and(EVENTS.STATUS.in(PUBLIC_STATUSES))
+                .fetchOptional()
+                .map(r -> new PublicEvent(r.get(EVENTS.ID), r.get(EVENTS.NAME), r.get(EVENTS.EVENT_DATE),
+                        r.get(EVENTS.STATUS), championshipByEvent(List.of(eventId)).get(eventId)));
+    }
+
+    /** The id of the meeting a race belongs to, empty when there is no such race or its meeting is a draft. */
+    public Optional<Long> publicEventOfRace(long raceId) {
+        return dsl.select(ROUNDS.EVENT_ID)
+                .from(RACES).join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
+                .join(EVENTS).on(EVENTS.ID.eq(ROUNDS.EVENT_ID))
+                .where(RACES.ID.eq(raceId)).and(EVENTS.STATUS.in(PUBLIC_STATUSES))
+                .fetchOptional(ROUNDS.EVENT_ID);
     }
 
     /** Finished races per event in run order (round, then race in round, then heat), labelled for display. */
