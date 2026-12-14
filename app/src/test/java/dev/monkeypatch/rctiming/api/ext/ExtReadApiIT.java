@@ -115,4 +115,31 @@ class ExtReadApiIT extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of(), headers), String.class);
         assertThat(post.getStatusCode().value()).isIn(403, 405);
     }
+
+    @Test
+    void theScopeIsCheckedForEveryMethodAndEveryReadAddress() {
+        long open = event(EventStatus.COMPLETED);
+        String actionOnly = token("SCREEN_MESSAGE");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(actionOnly);
+
+        // HEAD is served by the GET handler, so it must not skip the scope check
+        assertThat(http.exchange("/api/ext/v1/events/" + open, HttpMethod.HEAD, new HttpEntity<>(headers),
+                String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        for (String path : List.of("/events/1/races", "/events/1/qualifying", "/races/1", "/races/1/results",
+                "/races/1/live", "/championships/1", "/championships/1/standings")) {
+            assertThat(get("/api/ext/v1" + path, actionOnly).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+    }
+
+    @Test
+    void aReadTokenCanReachEveryReadAddress() {
+        String read = token("READ");
+        for (String path : List.of("/events/999999/races", "/events/999999/qualifying", "/races/999999",
+                "/races/999999/results", "/races/999999/live", "/championships/999999",
+                "/championships/999999/standings")) {
+            // Unknown ids, so 404: the point is that the scope check let it through
+            assertThat(get("/api/ext/v1" + path, read).getStatusCode()).as(path).isEqualTo(HttpStatus.NOT_FOUND);
+        }
+    }
 }

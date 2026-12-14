@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.security;
 
 import dev.monkeypatch.rctiming.apitoken.ApiTokenPrincipal;
+import dev.monkeypatch.rctiming.apitoken.ApiTokenScope;
 import dev.monkeypatch.rctiming.apitoken.ApiTokenService;
 import dev.monkeypatch.rctiming.config.PublicApiProperties;
 import jakarta.servlet.FilterChain;
@@ -73,10 +74,15 @@ public class ExtTokenFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /** The authority a token holds for a scope, which {@code SecurityConfig} asks for on each address. */
+    public static String authorityOf(ApiTokenScope scope) {
+        return "SCOPE_" + scope.name();
+    }
+
     private static void signIn(ApiTokenPrincipal principal) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         authorities.add(new SimpleGrantedAuthority(AUTHORITY));
-        principal.scopes().forEach(scope -> authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope.name())));
+        principal.scopes().forEach(scope -> authorities.add(new SimpleGrantedAuthority(authorityOf(scope))));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, authorities));
     }

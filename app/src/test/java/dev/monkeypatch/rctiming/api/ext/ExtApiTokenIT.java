@@ -189,9 +189,9 @@ class ExtApiTokenIT extends AbstractIntegrationTest {
                 idOf(created))).isNotNull();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(value);
-        // The path rule asks for the API token authority, so an address nothing serves is 404, not open to anyone
+        // Deny by default: an address no rule names is closed to every token
         assertThat(http.exchange("/api/ext/v1/not-a-thing", HttpMethod.GET, new HttpEntity<>(headers), String.class)
-                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(http.exchange("/api/ext/other", HttpMethod.GET, new HttpEntity<>(headers), String.class)
                 .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
