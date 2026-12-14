@@ -2,7 +2,9 @@ package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.MutableClock;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.track.TrackRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -36,7 +38,7 @@ class RaceClockServiceTest {
     private final RaceFormatService raceFormatService = mock(RaceFormatService.class);
     private final MutableClock clock = new MutableClock(Instant.parse("2026-10-18T14:00:00Z"));
     private final RaceClockService service = new RaceClockService(raceRepository, roundRepository,
-            eventClassRepository, raceFormatService, clock);
+            eventClassRepository, raceFormatService, mock(EventRepository.class), mock(TrackRepository.class), clock);
     private final Race race = new Race();
 
     @BeforeEach

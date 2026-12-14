@@ -70,7 +70,8 @@ class LiveRaceStateManualPassingTest {
 
         assertThat(tap(1L, 132)).isEqualTo(ManualOutcome.DUPLICATE);
         assertThat(state.positions.get(1L).getLapsCompleted()).isEqualTo(1);
-        assertThat(tap(1L, 134)).isEqualTo(ManualOutcome.COUNTED);
+        // The window is the larger of the setting and 40% of the 30 s lap (12 s)
+        assertThat(tap(1L, 143)).isEqualTo(ManualOutcome.COUNTED);
     }
 
     @Test
@@ -175,5 +176,22 @@ class LiveRaceStateManualPassingTest {
         tap(2L, 160);
 
         assertThat(state.calculatePositions()).extracting(r -> r.entryId()).containsExactly(2L, 1L);
+    }
+
+    @Test
+    void aTapMadeFourSecondsBeforeADecoderCrossingOnA13SecondLapIsAbsorbed() {
+        decoder(1L, 100);
+        decoder(1L, 113);
+        decoder(1L, 126);
+        decoder(1L, 139);
+        assertThat(state.positions.get(1L).getLapsCompleted()).isEqualTo(3);
+
+        // The tap is 4.3 s before the car's next crossing, outside the 3 s setting but inside 40% of a 13 s lap
+        assertThat(state.applyManualPassing(1L, 148_700L, 148_700L, false).outcome()).isEqualTo(ManualOutcome.COUNTED);
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 153_000_000L), 1L);
+
+        LiveRacePosition pos = state.positions.get(1L);
+        assertThat(pos.getLapsCompleted()).isEqualTo(4);
+        assertThat(pos.getLastPassingTimeMs()).isEqualTo(153_000L);
     }
 }

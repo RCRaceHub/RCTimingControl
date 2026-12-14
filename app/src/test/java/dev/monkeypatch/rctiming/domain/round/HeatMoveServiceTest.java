@@ -89,19 +89,68 @@ class HeatMoveServiceTest {
         assertThat(moved.getCarNumber()).isEqualTo(2);
         assertThat(inHeat1.get(1).getGridPosition()).isEqualTo(1);
         assertThat(inHeat1.get(2).getGridPosition()).isEqualTo(2);
-        // Nobody else is renumbered
-        assertThat(inHeat1.get(1).getCarNumber()).isEqualTo(2);
-        assertThat(inHeat1.get(2).getCarNumber()).isEqualTo(3);
+        // Car numbers follow the grid places, in the source heat too
+        assertThat(inHeat1.get(1).getCarNumber()).isEqualTo(1);
+        assertThat(inHeat1.get(2).getCarNumber()).isEqualTo(2);
     }
 
     @Test
-    void aMovedDriverKeepsTheirCarNumberWhenTheTargetHeatDoesNotUseIt() {
+    void aMovedDriversCarNumberIsTheirGridPlaceInBothHeats() {
         inHeat2.get(0).setCarNumber(7);
 
         service.moveEntry(Actor.system("test"), 1L, 11L, 2L, false);
 
-        assertThat(inHeat1.get(0).getCarNumber()).isEqualTo(1);
-        assertThat(inHeat2.get(0).getCarNumber()).isEqualTo(7);
+        assertThat(inHeat1.get(0).getGridPosition()).isEqualTo(2);
+        assertThat(inHeat1.get(0).getCarNumber()).isEqualTo(2);
+        assertThat(inHeat2.get(0).getCarNumber()).isEqualTo(1);
+    }
+
+    @Test
+    void aDriverMovedUpTheGridShiftsTheOthersDownAndEveryCarFollowsItsPlace() {
+        service.moveGridPosition(Actor.system("test"), 1L, 13L, 1, false);
+
+        assertThat(inHeat1).extracting(RaceEntry::getEntryId).containsExactly(11L, 12L, 13L);
+        RaceEntry moved = inHeat1.get(2);
+        assertThat(moved.getGridPosition()).isEqualTo(1);
+        assertThat(moved.getCarNumber()).isEqualTo(1);
+        assertThat(inHeat1.get(0).getGridPosition()).isEqualTo(2);
+        assertThat(inHeat1.get(0).getCarNumber()).isEqualTo(2);
+        assertThat(inHeat1.get(1).getGridPosition()).isEqualTo(3);
+        assertThat(inHeat1.get(1).getCarNumber()).isEqualTo(3);
+        verify(raceEntryRepository).saveAll(any());
+    }
+
+    @Test
+    void aDriverMovedDownToTheBackOrPastItEndsLast() {
+        service.moveGridPosition(Actor.system("test"), 1L, 11L, 99, false);
+
+        assertThat(inHeat1.get(0).getGridPosition()).isEqualTo(3);
+        assertThat(inHeat1.get(0).getCarNumber()).isEqualTo(3);
+        assertThat(inHeat1.get(1).getGridPosition()).isEqualTo(1);
+        assertThat(inHeat1.get(2).getGridPosition()).isEqualTo(2);
+    }
+
+    @Test
+    void theGridOfAHeatThatHasBeenCalledCannotBeChanged() {
+        heat1.setStatus(RaceStatus.GRID);
+
+        assertThatThrownBy(() -> service.moveGridPosition(Actor.system("test"), 1L, 11L, 2, false))
+                .isInstanceOf(StateConflictException.class);
+        verify(raceEntryRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void aHeatWithoutGridPlacesCannotBeReordered() {
+        inHeat1.forEach(e -> e.setGridPosition(null));
+
+        assertThatThrownBy(() -> service.moveGridPosition(Actor.system("test"), 1L, 11L, 2, false))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aGridMoveOfADriverNotInTheHeatIsNotFound() {
+        assertThatThrownBy(() -> service.moveGridPosition(Actor.system("test"), 1L, 99L, 1, false))
+                .isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.infrastructure.audio;
 
+import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
 import java.util.UUID;
 
 /**
@@ -31,6 +32,7 @@ public record AnnouncerCue(String type, String id, long at, String kind, String 
     /** A cue stamped with a new id and the time it is sent. */
     public static AnnouncerCue of(long at, String kind, String text, String clipKey, String route, String horn,
                                   String afterHorn) {
-        return new AnnouncerCue("cue", UUID.randomUUID().toString(), at, kind, text, clipKey, route, horn, afterHorn);
+        return new AnnouncerCue("cue", UUID.randomUUID().toString(), at, kind,
+                SpokenAbbreviations.expand(text), clipKey, route, horn, afterHorn);
     }
 }

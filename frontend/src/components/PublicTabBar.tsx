@@ -1,24 +1,23 @@
-// A tab bar along the bottom of a phone for the spectator pages (experimental switch phoneNav), so a spectator can
+// A tab bar along the bottom of a phone for the spectator pages so a spectator can
 // move between the schedule, the results and the live race without going back.
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarDays, Radio, Trophy } from 'lucide-react';
+import { CalendarDays, Radio, Timer, Trophy } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { usePublicExperimentFlag } from '@/hooks/usePublicExperimentFlag';
 
 const TABS = [
   { to: '/events', label: 'Schedule', Icon: CalendarDays, active: (p: string) => p.startsWith('/events') },
   { to: '/results', label: 'Results', Icon: Trophy, active: (p: string) => p.startsWith('/results') || p.startsWith('/championships') },
   { to: '/boards/live-race', label: 'Live', Icon: Radio, active: (p: string) => p.startsWith('/boards/live-race') },
+  { to: '/practice', label: 'Practice', Icon: Timer, active: (p: string) => p.startsWith('/practice') },
 ];
 
 /** Shown only on the schedule, results and standings pages, on phone-width screens. */
 export function PublicTabBar() {
   const { pathname } = useLocation();
-  // The other boards (the overlay, the kiosk screens) stay clean, and staff pages never ask for the switch
-  const onPublicPage = ['/events', '/results', '/championships', '/boards/live-race'].some(p => pathname.startsWith(p));
-  const enabled = usePublicExperimentFlag('phoneNav', onPublicPage);
-  if (!enabled || !onPublicPage) return null;
+  // The other boards (the overlay, the kiosk screens) stay clean
+  const onPublicPage = ['/events', '/results', '/championships', '/boards/live-race', '/practice'].some(p => pathname.startsWith(p));
+  if (!onPublicPage) return null;
   return (
     <>
       <div className="h-20 md:hidden print:hidden" aria-hidden="true" />

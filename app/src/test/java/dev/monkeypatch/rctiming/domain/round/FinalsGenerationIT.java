@@ -319,6 +319,26 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder("A1", "B1", "A2", "B2");
     }
 
+    /** Cars per final smaller than the field adds the finals the class was generated without, not one big A final. */
+    @Test
+    void carsPerFinalAddsFinalsTheClassWasGeneratedWithout() {
+        long roundsClass = addRoundsClass();
+        addEntries(roundsClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(roundsClass, 1))));
+        jdbc.update("update races set status = 'FINISHED' where final_letter is null and round_id in "
+                + "(select id from rounds where event_id = ?)", eventId);
+
+        autoFinalsSeedingService.reseed(Actor.system("test"), eventId, roundsClass, 4);
+
+        // Two finals now, none over the 4 cars asked for, and every driver in one of them
+        int inA = gridOf(finalOf(roundsClass, "A", 1)).size();
+        int inB = gridOf(finalOf(roundsClass, "B", 1)).size();
+        assertThat(inA + inB).isEqualTo(7);
+        assertThat(inA).isLessThanOrEqualTo(4);
+        assertThat(inB).isPositive();
+    }
+
     /** A finals calculation puts a dropped final back in every round of finals (#865). */
     @Test
     void restoresADroppedFinalInEveryRoundOfFinals() {
@@ -691,6 +711,21 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
         assertThat(finalOf(buggyClass, "A").getBumpSlots()).isZero();
     }
 
+    @Test
+    void fillingFromTheTopRemovesALowestFinalTheFieldDoesNotReach() {
+        long buggyClass = addClass("Buggy");
+        List<Long> buggies = addEntries(buggyClass, 7);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 4, List.of(
+                new ClassFinalsConfig(buggyClass, 3))));
+
+        bumpUpSeedingService.seedFinals(buggyClass, buggies, 3, 4, 0, true);
+
+        assertThat(raceRepository.findByEventClassIdAndRoundType(buggyClass, RoundType.FINAL))
+                .extracting(Race::getFinalLetter).containsExactlyInAnyOrder("A", "B");
+        assertThat(gridOf(finalOf(buggyClass, "A"))).hasSize(4);
+        assertThat(gridOf(finalOf(buggyClass, "B"))).hasSize(3);
+    }
+
     private static final String POINTS_FINALS_LEGS = """
             {"type":"POINTS_FINALS","qualifyingHeats":2,"finalsCount":2,"finalDurationMinutes":5,
              "heatDurationMinutes":5,"qualifyingStartType":"STAGGER","finalsStartType":"GRID",
@@ -859,6 +894,18 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void lineupOffersTheFormatsCarsPerFinalAsTheDefault() {
+        long bumpClass = addClass("Bump",
+                "{\"type\":\"BUMP_UP\",\"gridSize\":6,\"bumpSpots\":2}");
+        addEntries(bumpClass, 10);
+        roundGeneratorService.generate(new RoundGenerationRequest(eventId, 0, 1, 10, List.of(
+                new ClassFinalsConfig(bumpClass, 2))));
+
+        // The heat holds ten, but the box starts at the format's six a final
+        assertThat(finalsLineupService.forEvent(eventId).get(0).defaultCarsPerFinal()).isEqualTo(6);
+    }
+
+    @Test
     void finalsAreCalculatedOnRequestThenEditedByMovesAndSwapsUntilAFinalIsCalled() {
         long buggyClass = addClass("Buggy");
         List<Long> buggies = addEntries(buggyClass, 20);
@@ -892,12 +939,22 @@ class FinalsGenerationIT extends AbstractIntegrationTest {
         assertThat(gridOf(a)).extracting(RaceEntry::getGridPosition)
                 .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, gridOf(a).size()).boxed().toList());
         assertThat(gridOf(b)).extracting(RaceEntry::getEntryId).doesNotContain(topB);
+        // Car numbers follow the grid places, in the final that gained the driver and in the one that lost them
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
+        assertThat(gridOf(b)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
+
+        // Moving a driver within their own final puts them at the place asked for and renumbers the cars
+        long lastA = gridOf(a).get(gridOf(a).size() - 1).getEntryId();
+        finalsLineupService.moveDriver(Actor.system("test"), a.getId(), lastA, a.getId(), 2);
+        assertThat(gridOf(a)).extracting(RaceEntry::getEntryId).element(1).isEqualTo(lastA);
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
 
         // A swap across finals exchanges the two drivers and their places
         long lastB = gridOf(b).get(gridOf(b).size() - 1).getEntryId();
         finalsLineupService.swapDrivers(Actor.system("test"), a.getId(), topA, b.getId(), lastB);
         assertThat(gridOf(a)).extracting(RaceEntry::getEntryId).contains(lastB).doesNotContain(topA);
         assertThat(gridOf(b)).extracting(RaceEntry::getEntryId).contains(topA).doesNotContain(lastB);
+        assertThat(gridOf(a)).allSatisfy(e -> assertThat(e.getCarNumber()).isEqualTo(e.getGridPosition()));
 
         // Once a final is called, its line-up is locked
         jdbc.update("update races set status = 'GRID' where id = ?", a.getId());

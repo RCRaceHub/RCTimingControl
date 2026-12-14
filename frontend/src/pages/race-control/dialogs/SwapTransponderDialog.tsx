@@ -1,4 +1,4 @@
-// Transponder swap as a small dialog on the cockpit (experimental switch swapPopover), so a driver whose transponder
+// Transponder swap as a small dialog on the cockpit, so a driver whose transponder
 // failed can be fixed without leaving the race. It is the same search-and-swap form as the Transponders page.
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import TransponderSwap from '../transponders/TransponderSwap';

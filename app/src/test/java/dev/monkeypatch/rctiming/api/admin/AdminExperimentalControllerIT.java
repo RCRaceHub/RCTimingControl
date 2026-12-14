@@ -32,36 +32,15 @@ class AdminExperimentalControllerIT extends AbstractIntegrationTest {
         String referee = loginAs(Set.of(Role.REFEREE));
 
         // A switch for a feature that is not in test is dropped, so a stale one cannot linger; the others are kept
-        assertThat(put(admin, Map.of("dayPlanner", true, "raceKeys", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(put(admin, Map.of("dayPlanner", true, "rotateHeats", true)).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         ResponseEntity<JsonNode> seen = get(referee);
         assertThat(seen.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode features = seen.getBody().get("features");
         assertThat(features).extracting(f -> f.get("key").asString())
-                .containsExactly("nextHeatButton", "raceKeys", "quickFinish", "wrongHeatBulk", "marshalLaps",
-                        "reportDialog", "walkInDrawer", "swapPopover", "pinnedWrongHeat", "wrongHeatUnderResults", "startMeetingButton",
-                        "plannerPrefill", "copyMeeting", "entryQuickAdd", "entryPaste", "entryInlineTransponder",
-                        "meetingChecklist", "dayWrapUp", "printPage", "backupDownload", "menuGroups", "phoneNav",
-                        "findMyName", "scheduleToday", "restoreGuide", "autoRunAsk", "rotateHeats", "firstsTieBreak", "landingChooser",
-                        "driverVoice");
+                .containsExactly("autoRunAsk", "rotateHeats", "firstsTieBreak", "busyTrack");
         assertThat(features).extracting(f -> f.get("enabled").asBoolean())
-                .containsExactly(false, true, false, false, false, false, false, false, false, false, false, false,
-                        false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
-    }
-
-    @Test
-    void anyoneCanSeeWhichSwitchesAreOnWithoutSigningIn() {
-        String admin = loginAs(Set.of(Role.ADMIN));
-        assertThat(put(admin, Map.of("phoneNav", true, "findMyName", false, "raceKeys", true)).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
-        try {
-            ResponseEntity<JsonNode> open = restTemplate.exchange("/api/v1/public/experimental", HttpMethod.GET,
-                    HttpEntity.EMPTY, JsonNode.class);
-            assertThat(open.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(open.getBody().get("on")).extracting(JsonNode::asString).containsExactly("phoneNav");
-        } finally {
-            put(admin, Map.of("phoneNav", false, "raceKeys", false));
-        }
+                .containsExactly(false, true, false, false);
     }
 
     @Test

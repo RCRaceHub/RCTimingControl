@@ -10,6 +10,15 @@ export function useFormatsList() {
   });
 }
 
+/** Which events and classes hold a copy of a template; off while no template is picked. */
+export function useFormatUsage(id: number | null) {
+  return useQuery({
+    queryKey: adminQueryKeys.formats.usage(id ?? 0),
+    queryFn: () => adminApi.formats.usage(id as number),
+    enabled: id !== null,
+  });
+}
+
 export function useCreateFormat() {
   const qc = useQueryClient();
   return useMutation({
@@ -24,7 +33,11 @@ export function useUpdateFormat() {
   return useMutation({
     mutationFn: ({ id, body }: { id: number; body: { name: string; config: RaceFormatConfig } }) =>
       adminApi.formats.update(id, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.formats.all() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: adminQueryKeys.formats.all() });
+      // Events keep their own copy, so a saved edit changes which classes differ from their template
+      qc.invalidateQueries({ queryKey: adminQueryKeys.events.all() });
+    },
   });
 }
 

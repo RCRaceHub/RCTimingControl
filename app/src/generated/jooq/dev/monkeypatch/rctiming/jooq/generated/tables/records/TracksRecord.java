@@ -104,6 +104,20 @@ public class TracksRecord extends UpdatableRecordImpl<TracksRecord> {
         return (Instant) get(5);
     }
 
+    /**
+     * Setter for <code>tracks.start_line_to_loop_seconds</code>.
+     */
+    public void setStartLineToLoopSeconds(Double value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>tracks.start_line_to_loop_seconds</code>.
+     */
+    public Double getStartLineToLoopSeconds() {
+        return (Double) get(6);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -127,7 +141,7 @@ public class TracksRecord extends UpdatableRecordImpl<TracksRecord> {
     /**
      * Create a detached, initialised TracksRecord
      */
-    public TracksRecord(Long id, String name, String venueNotes, Double trackLength, Instant createdAt, Instant updatedAt) {
+    public TracksRecord(Long id, String name, String venueNotes, Double trackLength, Instant createdAt, Instant updatedAt, Double startLineToLoopSeconds) {
         super(Tracks.TRACKS);
 
         setId(id);
@@ -136,6 +150,7 @@ public class TracksRecord extends UpdatableRecordImpl<TracksRecord> {
         setTrackLength(trackLength);
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
+        setStartLineToLoopSeconds(startLineToLoopSeconds);
         resetTouchedOnNotNull();
     }
 }

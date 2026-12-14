@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.api.racecontrol;
 
 import dev.monkeypatch.rctiming.api.racecontrol.dto.PracticeSessionCreateRequest;
+import dev.monkeypatch.rctiming.api.racecontrol.dto.PracticeSessionEventRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.practice.PracticeDayService;
 import dev.monkeypatch.rctiming.practice.PracticeDriverService;
@@ -20,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -117,6 +119,17 @@ public class PracticeSessionController {
     @DirectorOrAdmin
     public ResponseEntity<PracticeSessionDto> stop(@PathVariable Long id) {
         return ResponseEntity.ok(sessionService.stop(CurrentOfficial.actor(), id));
+    }
+
+    /**
+     * Set or clear the event a session's cars are matched against. {@code PUT /{id}/event}; ADMIN or RACE_DIRECTOR.
+     * 404 for an unknown session or event; 409 for a session run from a day plan span. Audited.
+     */
+    @Audited("audit_log")
+    @PutMapping("/{id}/event")
+    @DirectorOrAdmin
+    public PracticeSessionDto setEvent(@PathVariable Long id, @RequestBody PracticeSessionEventRequest request) {
+        return sessionService.setEvent(CurrentOfficial.actor(), id, request.eventId());
     }
 
     /** Get live timing snapshot (rows sorted by position). {@code GET /{id}/snapshot}; any official. */

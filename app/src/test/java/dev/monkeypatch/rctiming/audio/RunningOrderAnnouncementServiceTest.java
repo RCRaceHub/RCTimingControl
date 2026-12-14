@@ -20,7 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -51,13 +50,15 @@ class RunningOrderAnnouncementServiceTest {
     @Mock EntryRepository entryRepository;
     @Mock CompetitorRepository competitorRepository;
 
-    @InjectMocks RunningOrderAnnouncementService service;
+    RunningOrderAnnouncementService service;
 
     private Race runningRace;
     private ClubProfile clubProfile;
 
     @BeforeEach
     void setUp() {
+        service = new RunningOrderAnnouncementService(raceRepository, clubProfileService, liveTimingHub,
+                lapTimingService, entryRepository, competitorRepository);
         runningRace = new Race();
         runningRace.setId(1L);
         runningRace.setStatus(RaceStatus.RUNNING);

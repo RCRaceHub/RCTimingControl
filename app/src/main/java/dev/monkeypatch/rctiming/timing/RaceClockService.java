@@ -1,9 +1,13 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.domain.event.Event;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.track.TrackRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
@@ -41,6 +45,8 @@ public class RaceClockService {
     private final RaceRepository raceRepository;
     private final RoundRepository roundRepository;
     private final EventClassRepository eventClassRepository;
+    private final EventRepository eventRepository;
+    private final TrackRepository trackRepository;
     private final RaceFormatService raceFormatService;
     private final Clock clock;
     private final Map<Long, RaceClock> clocks = new ConcurrentHashMap<>();
@@ -50,13 +56,17 @@ public class RaceClockService {
 
     @Autowired
     public RaceClockService(RaceRepository raceRepository, RoundRepository roundRepository,
-                            EventClassRepository eventClassRepository, RaceFormatService raceFormatService) {
-        this(raceRepository, roundRepository, eventClassRepository, raceFormatService, Clock.systemUTC());
+                            EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
+                            EventRepository eventRepository, TrackRepository trackRepository) {
+        this(raceRepository, roundRepository, eventClassRepository, raceFormatService, eventRepository,
+                trackRepository, Clock.systemUTC());
     }
 
     public RaceClockService(RaceRepository raceRepository, RoundRepository roundRepository,
                             EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
-                            Clock clock) {
+                            EventRepository eventRepository, TrackRepository trackRepository, Clock clock) {
+        this.eventRepository = eventRepository;
+        this.trackRepository = trackRepository;
         this.raceRepository = raceRepository;
         this.roundRepository = roundRepository;
         this.eventClassRepository = eventClassRepository;
@@ -200,10 +210,24 @@ public class RaceClockService {
      * @param maxLateStartMs    in a stagger start, the most a car's own time may start after its slot because it
      *                          crossed the line late: the format's max race window less the race length; null for
      *                          no limit
+     * @param jumpStartRule     what the format does with a car that crosses the line before its turn (#1038)
+     * @param startLineToLoopMs the time a car takes from the start line to the timing loop, from the event's track
+     *                          (#1038); a crossing is early only if before the car's slot plus this time
      */
-    public record RacePlan(Long durationMs, long staggerIntervalMs, Integer lapTarget, Long maxLateStartMs) {
+    public record RacePlan(Long durationMs, long staggerIntervalMs, Integer lapTarget, Long maxLateStartMs,
+                           JumpStartRule jumpStartRule, long startLineToLoopMs) {
+        /** A missing rule reads the default. */
+        public RacePlan {
+            jumpStartRule = JumpStartRule.orDefault(jumpStartRule);
+        }
+
         /** For a race with no length and no stagger, or one that cannot be found. */
         public static final RacePlan NONE = new RacePlan(null, 0);
+
+        /** A plan with the default jump start rule and the loop at the start line. */
+        public RacePlan(Long durationMs, long staggerIntervalMs, Integer lapTarget, Long maxLateStartMs) {
+            this(durationMs, staggerIntervalMs, lapTarget, maxLateStartMs, JumpStartRule.LOSE_EARLY_LAP, 0);
+        }
 
         /** A plan with no limit on a late start. */
         public RacePlan(Long durationMs, long staggerIntervalMs, Integer lapTarget) {
@@ -234,8 +258,21 @@ public class RaceClockService {
                 maxLateMs = raceFormatService.maxRaceWindowMs(eventClass)
                         .map(window -> Math.max(0, window - durationMs)).orElse(null);
             }
-            return new RacePlan(durationMs, intervalMs, raceFormatService.lapTarget(eventClass).orElse(null), maxLateMs);
+            return new RacePlan(durationMs, intervalMs, raceFormatService.lapTarget(eventClass).orElse(null), maxLateMs,
+                    raceFormatService.jumpStartRule(eventClass), intervalMs > 0 ? startLineToLoopMs(eventClass) : 0);
         });
+    }
+
+    /** The track's start line to loop time in milliseconds, 0 when the event has no track or the class is unknown. */
+    private long startLineToLoopMs(EventClass eventClass) {
+        if (eventClass == null || eventClass.getEventId() == null) {
+            return 0;
+        }
+        return eventRepository.findById(eventClass.getEventId())
+                .map(Event::getTrackId)
+                .flatMap(trackRepository::findById)
+                .map(track -> Math.round(track.getStartLineToLoopSeconds() * 1000))
+                .orElse(0L);
     }
 
     /**

@@ -47,6 +47,7 @@ import { useFeaturedDriver } from '@/hooks/useFeaturedDriver';
 import { useRaceMedia } from '@/hooks/useRaceMedia';
 import { FeaturedLowerThird } from './FeaturedLowerThird';
 import { OverlayZones } from './OverlayZones';
+import { OverlayClockPanel } from './OverlayClockPanel';
 import { useBoardRaceClock } from '@/hooks/useBoardRaceClock';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 import { useBoardSponsorsQuery, useLiveQualifyingQuery, useDefaultOverlayThemeQuery, useOverlayThemeQuery, useRaceClockQuery, useRaceHighlightsQuery, useRoundFastestQuery, useTickerQuery } from '@/hooks/useBoardQueries';
@@ -286,7 +287,18 @@ export default function OverlayBoard() {
   const sectors = useSectors(showSectors && layout === 'tower' ? raceId : null);
   const media = useRaceMedia(lowerThird === 'off' && !showHeadshots && !showCarColours ? null : raceId);
   const legendKinds: LegendKind[] = ['lap', ...(closeMs > 0 ? ['close' as const] : []), ...(showBars ? ['pace' as const] : []), ...(layout === 'tower' ? ['status' as const] : [])];
-  const { text: clockText, overrun } = useBoardRaceClock(raceId, clock, clockReadAt);
+  const clockState = useBoardRaceClock(raceId, clock, clockReadAt);
+  const clockBlock = (
+    <OverlayClockPanel
+      race={race ?? null}
+      nextLabel={nowNext?.nextRace?.label ?? null}
+      autoRun={nowNext?.autoRun}
+      clock={clockState}
+      panelClass={colours.panel}
+      mutedClass={colours.muted}
+      overrunColour={overrunColour}
+    />
+  );
   const rows = allRows.slice(0, top);
   // Judged on the whole field, so a driver below the cut-off still keeps their lap history
   const lapFlash = useLapFlash(allRows);
@@ -341,6 +353,7 @@ export default function OverlayBoard() {
               {upcoming && <p className={cn('truncate text-xs', colours.muted)}>Next: {upcoming}</p>}
             </section>
           ),
+          clock: clockBlock,
           ticker: ticker(null, []),
           sponsors: sponsorBar,
         }}
@@ -359,15 +372,6 @@ export default function OverlayBoard() {
         <div className={cn('flex items-center gap-2', !showClass && 'flex-1 justify-between')}>
           {race.status === 'STOPPED' && (
             <span className="rounded bg-red-600 px-2 py-0.5 text-sm font-bold uppercase text-white">Stopped</span>
-          )}
-          {clockText && (
-            <span
-              className={cn('text-3xl font-bold tabular-nums', overrun && overrunColour === null && 'text-destructive')}
-              style={overrun && overrunColour !== null ? { color: overrunColour } : undefined}
-              aria-label={overrun ? 'Time left to finish' : 'Race clock'}
-            >
-              {clockText}
-            </span>
           )}
         </div>
       </header>
@@ -517,6 +521,7 @@ export default function OverlayBoard() {
       placement={placement}
       blocks={{
         tower: towerBlock,
+        clock: clockBlock,
         battles: battlesBlock,
         chart: chartBlock,
         lowerThird: (

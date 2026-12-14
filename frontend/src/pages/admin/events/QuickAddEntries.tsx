@@ -1,5 +1,5 @@
-// Faster ways to add walk-ins to a class on the Entries tab: a row under the table (experimental switch
-// entryQuickAdd) and a pasted list (entryPaste). Both need only a name and a primary transponder; the Add entry
+// Faster ways to add walk-ins to a class on the Entries tab: a row under the table
+// and a pasted list. Both need only a name and a primary transponder; the Add entry
 // dialog stays for secondary transponders, other classes and choosing between similar drivers.
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';

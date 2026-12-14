@@ -16,8 +16,10 @@ import dev.monkeypatch.rctiming.domain.practice.PracticeSessionRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.practice.PracticeDayAggregator.Driver;
 import dev.monkeypatch.rctiming.practice.dto.PracticeDayDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -42,6 +44,9 @@ public class PracticeDayService {
     private final PracticeSessionService sessionService;
     private final ClubProfileService clubProfileService;
 
+    private final Clock clock;
+
+    @Autowired
     public PracticeDayService(PracticeSessionRepository sessionRepository,
                               PracticeLapRepository lapRepository,
                               PracticeDriverRepository driverRepository,
@@ -49,6 +54,17 @@ public class PracticeDayService {
                               CompetitorRepository competitorRepository,
                               PracticeSessionService sessionService,
                               ClubProfileService clubProfileService) {
+        this(sessionRepository, lapRepository, driverRepository, entryRepository, competitorRepository, sessionService, clubProfileService, Clock.systemUTC());
+    }
+
+    PracticeDayService(PracticeSessionRepository sessionRepository,
+                              PracticeLapRepository lapRepository,
+                              PracticeDriverRepository driverRepository,
+                              EntryRepository entryRepository,
+                              CompetitorRepository competitorRepository,
+                              PracticeSessionService sessionService,
+                              ClubProfileService clubProfileService,
+                       Clock clock) {
         this.sessionRepository = sessionRepository;
         this.lapRepository = lapRepository;
         this.driverRepository = driverRepository;
@@ -56,6 +72,7 @@ public class PracticeDayService {
         this.competitorRepository = competitorRepository;
         this.sessionService = sessionService;
         this.clubProfileService = clubProfileService;
+        this.clock = clock;
     }
 
     /**
@@ -71,7 +88,7 @@ public class PracticeDayService {
     public PracticeDayDto day(LocalDate requested, Integer bestLapN) {
         ZoneId zone = clubProfileService.getProfile().map(ClubProfile::getTimezone).map(ZoneId::of)
                 .orElse(ZoneId.systemDefault());
-        LocalDate date = requested == null ? LocalDate.now(zone) : requested;
+        LocalDate date = requested == null ? LocalDate.now(clock.withZone(zone)) : requested;
         int n = bestLapN == null ? 5 : bestLapN;
         if (n < 1) {
             throw new IllegalArgumentException("The number of laps to average must be at least 1");

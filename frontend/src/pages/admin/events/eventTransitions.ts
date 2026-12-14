@@ -38,7 +38,7 @@ export function startNeedsEntriesWarning(
 const STANDALONE_PATH: readonly EventStatus[] = ['PUBLISHED', 'OPEN', 'ENTRIES_CLOSED', 'IN_PROGRESS'];
 
 /**
- * The moves the one-click "Start meeting" button (experimental switch startMeetingButton) makes for a meeting that
+ * The moves the one-click "Start meeting" button makes for a meeting that
  * is not linked to RaceHub, from where it is now up to in progress. Empty when RaceHub owns the booking (it already
  * has its own Start meeting button), when the meeting has started, or when the server does not offer the next step.
  */

@@ -4,13 +4,13 @@ Part of the [walkthroughs](../walkthroughs.md), which follow one imaginary club 
 
 **You need:** a race running, and an account with the referee role (the demo admin has it).
 
-1. Open **Referee** in the top bar. It follows the live race and adds a **Battles** strip, a button beside each driver, and a log of **What happened**.
+1. Open **Referee** in the top bar. It follows the live race and adds a **Battles** strip, a **Report** button beside each driver, and a log of **What happened**.
 
-2. **Raise Incident** records something you saw, such as contact or a shortcut, without changing the result. **Apply Penalty** changes it.
+2. **Report a driver** (or **Report** beside the driver) is the one place for what you saw. Pick the driver, tap a reason (Contact, Cut track, Jump start, Dangerous driving or Other), then tap what happens: **No penalty, note only** records it without changing the result, and **5 s**, **10 s**, **−1 lap** or a custom time also penalise.
 
-3. To penalise, press **Apply Penalty** (or **Penalty** beside the driver). Pick the driver, choose **Time penalty (s)** or **Lap deduction**, enter the amount and a reason, and press **Apply Penalty**.
+3. Press **Record** (it reads **Record and apply 5 s** when a penalty is chosen). Nothing needs typing unless the reason is Other.
 
-   ![Applying a time penalty](../images/referee-penalty.png)
+   ![Reporting a driver with a 5 second penalty](../images/referee-penalty.png)
 
 4. The penalty is added to the result at once and appears in the log with your name and the reason.
 

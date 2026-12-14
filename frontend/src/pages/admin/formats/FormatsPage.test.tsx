@@ -13,6 +13,7 @@ vi.mock('@/hooks/admin/useAdminFormats', () => ({
   useFormatsList: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }),
   useCreateFormat: () => ({ mutateAsync: create }),
   useUpdateFormat: () => ({ mutateAsync: vi.fn() }),
+  useFormatUsage: () => ({ data: undefined }),
   useDeleteFormat: () => ({ mutateAsync: vi.fn() }),
 }));
 

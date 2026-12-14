@@ -77,7 +77,7 @@ sequenceDiagram
     end
 ```
 
-A car that crosses the line before its turn in a stagger start is flagged to the referee, who decides on a penalty or takes no action; the passing is still timed. The detection is audited as `JUMP_START_DETECTED`. Taking no action (`RefereeService.dismissJumpStart`) writes a `JUMP_START_DISMISSED` audit row and marks the entry dismissed in `LiveRaceState`; the list is broadcast again, the alert goes and the entry keeps its lozenge. A penalty dismisses it the same way and writes a `JUMP_START_PENALISED` row beside its `PENALTY_APPLIED` one.
+A car that crosses the line before its turn in a stagger start is flagged to the referee, who decides on a penalty or takes no action. "Before its turn" is the car's slot plus the track's start line to loop time, less the grace. What the early crossing does is the format's `JumpStartRule` (carried on `RacePlan`, applied in `LiveRaceState.isBeforeSlot` and `onStaggerCrossing`): the default leaves it out and starts the car's window at its next crossing, `KEEP_SLOT_WINDOW` leaves it out but keeps the window at the slot, and `COUNT_AND_PENALISE` counts it as the start (the passing is timed as usual). The detection is audited as `JUMP_START_DETECTED`. Taking no action (`RefereeService.dismissJumpStart`) writes a `JUMP_START_DISMISSED` audit row and marks the entry dismissed in `LiveRaceState`; the list is broadcast again, the alert goes and the entry keeps its lozenge. A penalty dismisses it the same way and writes a `JUMP_START_PENALISED` row beside its `PENALTY_APPLIED` one.
 
 The unknown-transponder prompt carries only the number. The race control screen then asks `GET /race-control/race/{id}/transponders/{number}/hints` (`TransponderHintService`), which runs on a request thread and the read pool, not the timing thread: it reads the number's earlier uses (`TransponderHintQuery`: entries by any of their four numbers, practice namings) and the cars in the race that `LiveRaceState.timedEntryIds` says have not crossed the line, and suggests the owners. A hint only carries an entry to link when that driver is in the race and not yet timed.
 
@@ -158,6 +158,32 @@ sequenceDiagram
         Note over Out: browser voice on the default card if Piper is down
     end
 ```
+
+### Announcer queue
+
+Spoken lines and pre-made clips do not play on their own: `lib/announcerQueue.ts` (`AnnouncerQueue`, pure and unit tested) says one call at a time per tab. `routeCue` gives each call an importance from the sound it is routed as (`importanceOf`): **high** is race control (horn lead-ins, grid, stagger, countdown, stop/resume, finish), **medium** is next race and running order, **low** is car-by-car finishes and practice laps.
+
+```mermaid
+flowchart TD
+    A[routeCue: speech or clip with importance] --> Q[AnnouncerQueue.enqueue]
+    Q -->|nothing playing| P[start call]
+    Q -->|high arrives, lower call playing| C{time left}
+    C -->|low under 0.4 s, medium under 2.5 s, or high playing| W[let it finish; high is next in line]
+    C -->|otherwise| F[fade 150 ms and stop; waiting low calls cleared; a cut medium call is said again after]
+    P --> D[done: next call; low calls past staleMs are dropped]
+    H[horn, tick, lap beep] -->|duck 30 percent for its length| P
+```
+
+Order is high, medium, low, first in first out within each. Silence clears everything and fades the call playing. A Piper line knows its time left only on its last piece; the browser voice never does, so it is faded. With the switch off the older per-tab chain below is used.
+
+### Spoken line queue
+
+Every spoken line, on race control or an audio output page, goes through one queue per tab in `lib/audioOutput.ts` (`speakHere`), so lines never overlap and one `Silence` can cut them all.
+
+- **Order.** Lines made by Piper wait for the one before. The browser voice keeps its own queue.
+- **Optional lines.** A speech cue may carry `staleMs`. Open practice's lap calls send 8 seconds. When its turn comes, a line that has waited longer is dropped, and on the browser voice a line is dropped if the voice is already busy. This is what stops a bunch of cars building a backlog that takes minutes to clear. Race calls carry no limit and are always said.
+- **Speed.** A speech cue may carry `rate` (1 to 2). Piper clips play with `playbackRate` (pitch is kept); the browser voice uses the utterance rate.
+- **Silence.** `silenceSpeech()` bumps a generation counter (queued lines of an older generation never play), stops the Piper clip playing, cancels the browser voice, and posts `{silence: true}` on the `BroadcastChannel` so other tabs of the browser do the same. Horns, beeps and pre-made clips are short and are not cut. A tab that receives the message does not send it on.
 
 ## Results export to RaceHub
 
@@ -654,4 +680,33 @@ sequenceDiagram
     G-->>O: spans, heat sizes, checks, runOrderExists
     O-->>UI: shown span by span
     UI->>C: POST /generate or /regenerate on confirm
+```
+
+### Voice speed and name styles
+
+`ClubAudioSettings.Tuning.voice` holds a master speed, a speed per sound route and a name style per route (`NameStyle`: FULL, FIRST, NUMBER, NONE). Names are applied on the server when a call is worded: `AnnouncerCueService` (stagger, car finish, marshals), `RunningOrderAnnouncementService` and `AudioPreGenerationService` (pre-made clips) all go through `SpokenNames`, so a clip and a live call agree. A changed name style changes the clip set (`clipsDifferFrom`); a changed speed does not. Speeds are applied in the browser: `useVoiceSpeeds` gives `audioOutput.setVoiceSpeeds` the settings, and `routeCue` stamps `rate` (master times the route's speed) on each speech or clip cue, which the announcer queue plays with `playbackRate` or the speech rate.
+
+```mermaid
+flowchart LR
+  S[Audio settings voice] -->|name style| W[Server words the call / makes the clip]
+  S -->|speeds| H[useVoiceSpeeds]
+  H --> R[routeCue sets rate]
+  W --> C[cue over /audio]
+  C --> R
+  R --> Q[Announcer queue plays at rate]
+```
+
+### Busy-track names in open practice (experiment `busyTrack`)
+
+`usePracticeSpeech` works out each lap call's name step in the browser: it notes when each transponder's lap count last rose (client clock), counts those within `ON_TRACK_WINDOW_MS`, and `namesForBusyTrack` maps that count to `full`, `first` or `number`, one step quieter when `CALL_BURST` calls went out within `CALL_BURST_WINDOW_MS`. `lapCallText` words the call; nothing is sent to the server and race calls (`AnnouncerCueService`) are untouched.
+
+```mermaid
+flowchart LR
+  T[Practice timing rows] --> L[Note laps that rose]
+  L --> C[Cars lapped in last minute]
+  C --> N[namesForBusyTrack]
+  B[Recent call burst] --> N
+  P[Prefs: cut-offs, First names only] --> N
+  N --> W[lapCallText: name, first name or number]
+  W --> R[routeCue practiceLaps]
 ```

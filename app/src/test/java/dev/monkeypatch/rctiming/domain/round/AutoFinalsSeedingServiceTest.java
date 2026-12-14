@@ -44,6 +44,16 @@ class AutoFinalsSeedingServiceTest {
     }
 
     @Test
+    void formatGrid_isTheFormatsOwnCarsPerFinalOrZero() {
+        assertThat(AutoFinalsSeedingService.formatGrid(bumpUp(6, 2))).isEqualTo(6);
+        assertThat(AutoFinalsSeedingService.formatGrid(bumpUp(0, 0))).isZero();
+        var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
+        assertThat(AutoFinalsSeedingService.formatGrid(points)).isZero();
+        var shikabane = new ShikabaneConfig(5, StartType.GRID, 3, 3, 1, 3, 3, 8, 2, false);
+        assertThat(AutoFinalsSeedingService.formatGrid(shikabane)).isEqualTo(8);
+    }
+
+    @Test
     void otherFormats_splitTheFieldEvenlyWithNoBumps() {
         var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
         assertThat(AutoFinalsSeedingService.layout(points, 17, 2, null)).containsExactly(9, 0);
@@ -68,6 +78,22 @@ class AutoFinalsSeedingServiceTest {
         var points = new PointsFinalsConfig(3, 2, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1);
         assertThat(AutoFinalsSeedingService.layout(points, 9, 2, 4)).containsExactly(5, 0);
         assertThat(AutoFinalsSeedingService.layout(points, 9, 2, 7)).containsExactly(7, 0);
+    }
+
+    @Test
+    void theCarsPerFinalDecideHowManyFinalsAFieldNeeds() {
+        var points = new PointsFinalsConfig(4, 3, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1, 2, false, false,
+                390, 0, true, 0, 0);
+        var fixed = new PointsFinalsConfig(4, 3, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1, 2, false, false,
+                390, 10, true, 0, 0);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(points, 7, 4)).isEqualTo(2);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(points, 8, 4)).isEqualTo(2);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(points, 9, 4)).isEqualTo(3);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(points, 7, null)).isZero();
+        assertThat(AutoFinalsSeedingService.finalsNeeded(fixed, 25, null)).isEqualTo(3);
+        // Bump spots take places from each higher final: 4 + 2 + 2 = 8 cars in three finals at 2 bumping up
+        assertThat(AutoFinalsSeedingService.finalsNeeded(bumpUp(10, 2), 8, 4)).isEqualTo(3);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(bumpUp(10, 2), 25, null)).isZero();
     }
 
     @Test

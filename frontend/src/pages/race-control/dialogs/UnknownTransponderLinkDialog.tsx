@@ -29,7 +29,12 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLinked: (lapsCredited: number) => void;
+  /** Entries that have crossed the line in this race, so the dialog can offer the ones that have not (#1035). */
+  crossedEntryIds?: number[];
 };
+
+const label = (entry: { carNumber: string | null; racerName: string }) =>
+  `Car ${entry.carNumber ?? '—'} — ${entry.racerName}`;
 
 export function UnknownTransponderLinkDialog({
   transponderNumber,
@@ -37,6 +42,7 @@ export function UnknownTransponderLinkDialog({
   open,
   onOpenChange,
   onLinked,
+  crossedEntryIds = [],
 }: Props) {
   const [selectedEntryId, setSelectedEntryId] = useState<string>('');
 
@@ -52,6 +58,9 @@ export function UnknownTransponderLinkDialog({
     queryFn: () => getRaceEntries(raceId),
     enabled: open && raceId > 0,
   });
+
+  // The unknown car is usually one that has not crossed the line yet, in grid order
+  const possibleCars = entries.filter((entry) => !crossedEntryIds.includes(entry.entryId));
 
   const linkMutation = useMutation({
     mutationFn: (entryId: number) =>
@@ -98,6 +107,26 @@ export function UnknownTransponderLinkDialog({
             onPick={setSelectedEntryId}
           />
 
+          {possibleCars.length > 0 && possibleCars.length < entries.length && (
+            <div className="space-y-1" data-testid="possible-cars">
+              <Label>Possible cars (not seen yet)</Label>
+              <div className="flex flex-wrap gap-1">
+                {possibleCars.map((entry) => (
+                  <Button
+                    key={entry.entryId}
+                    type="button"
+                    size="sm"
+                    variant={selectedEntryId === String(entry.entryId) ? 'default' : 'outline'}
+                    className="pointer-coarse:min-h-11"
+                    onClick={() => setSelectedEntryId(String(entry.entryId))}
+                  >
+                    {label(entry)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="entry-select">Link to entry</Label>
             <Select
@@ -111,7 +140,7 @@ export function UnknownTransponderLinkDialog({
               <SelectContent>
                 {entries.map((entry) => (
                   <SelectItem key={entry.entryId} value={String(entry.entryId)}>
-                    Car {entry.carNumber ?? '—'} — {entry.racerName}
+                    {label(entry)}
                   </SelectItem>
                 ))}
               </SelectContent>

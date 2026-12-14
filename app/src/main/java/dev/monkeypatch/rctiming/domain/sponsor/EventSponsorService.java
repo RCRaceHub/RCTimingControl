@@ -6,11 +6,14 @@ import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.infrastructure.storage.ObjectStorageService;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+
+import java.time.Clock;
 
 /**
  * The sponsors of an event (#518): the list officials keep and the overlay's sponsor bar reads. Called by {@code
@@ -28,12 +31,22 @@ public class EventSponsorService implements SponsorAdminService<EventSponsor> {
     private final ObjectStorageService storage;
     private final AuditService audit;
 
+    private final Clock clock;
+
+    @Autowired
     public EventSponsorService(EventSponsorRepository repository, EventRepository eventRepository,
                                ObjectStorageService storage, AuditService audit) {
+        this(repository, eventRepository, storage, audit, Clock.systemUTC());
+    }
+
+    EventSponsorService(EventSponsorRepository repository, EventRepository eventRepository,
+                        ObjectStorageService storage, AuditService audit,
+                        Clock clock) {
         this.repository = repository;
         this.eventRepository = eventRepository;
         this.storage = storage;
         this.audit = audit;
+        this.clock = clock;
     }
 
     /**
@@ -138,7 +151,7 @@ public class EventSponsorService implements SponsorAdminService<EventSponsor> {
         byte[] normalised = SponsorLogos.normalise(file);
         EventSponsor sponsor = ofEvent(eventId, sponsorId);
         sponsor.setLogoUrl(storage.upload(
-                "sponsors/" + sponsorId + "-" + System.currentTimeMillis() + ".png", normalised));
+                "sponsors/" + sponsorId + "-" + clock.millis() + ".png", normalised));
         repository.save(sponsor);
         audit.entry(actor, "EVENT_SPONSOR_LOGO_CHANGED").entity("event_sponsor", sponsorId).event(eventId)
                 .summary("Replaced the logo of the sponsor " + sponsor.getName()).record();

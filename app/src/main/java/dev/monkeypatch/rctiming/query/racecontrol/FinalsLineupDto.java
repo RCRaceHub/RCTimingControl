@@ -10,8 +10,9 @@ import java.util.List;
  *                            calculated
  * @param calculated          at least one final has drivers on its grid
  * @param started             a final has left PENDING, after which the line-ups are locked
- * @param defaultCarsPerFinal the largest qualifying heat, offered as the cars per final so the finals are as full
- *                            as the heats were (marshalling is sized the same way)
+ * @param defaultCarsPerFinal the cars per final to start the box at: the class's format setting when it
+ *                            has one (Points Finals cars per final, a bump-up grid size, a Shikabane main grid),
+ *                            otherwise the largest qualifying heat
  */
 public record FinalsLineupDto(
         long eventClassId,

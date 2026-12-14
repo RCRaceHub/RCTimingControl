@@ -26,8 +26,9 @@ import java.util.Objects;
 
 /**
  * Changes who is in the heats that have not been called yet: moves a driver from one heat to another, such as when a
- * withdrawal leaves the heats lopsided, and adds a late entry (a walk-in made after the run order was generated) to a
- * heat. Each change runs in one transaction with its audit row, on a request thread.
+ * withdrawal leaves the heats lopsided, changes a driver's place on a heat's grid (car numbers always equal grid
+ * places), and adds a late entry (a walk-in made after the run order was generated) to
+ * a heat. Each change runs in one transaction with its audit row, on a request thread.
  */
 @Service
 @Transactional
@@ -189,22 +190,28 @@ public class HeatMoveService {
                 .anyMatch(r -> raceEntryRepository.findByRaceIdAndEntryId(r.getId(), entryId).isPresent());
     }
 
-    /** Adds the entry at the back of the heat and returns its car number, the preferred one if the heat has not got it. */
+    /**
+     * Adds the entry at the back of the heat and returns its car number. In a heat with a grid the car number is the
+     * grid place, as everywhere else; in a heat without one it is the preferred number if the heat has not got it,
+     * otherwise the next free one.
+     */
     private int add(Long entryId, Race to, Integer preferredCar) {
         List<RaceEntry> inHeat = raceEntryRepository.findByRaceIdOrderByGridPosition(to.getId());
-        int car = preferredCar != null && inHeat.stream().noneMatch(e -> preferredCar.equals(e.getCarNumber()))
+        boolean hasGrid = inHeat.stream().anyMatch(e -> e.getGridPosition() != null);
+        Integer grid = hasGrid
+                ? inHeat.stream().map(RaceEntry::getGridPosition).filter(Objects::nonNull)
+                        .mapToInt(Integer::intValue).max().orElse(0) + 1
+                : null;
+        int car = hasGrid ? grid
+                : preferredCar != null && inHeat.stream().noneMatch(e -> preferredCar.equals(e.getCarNumber()))
                 ? preferredCar
                 : inHeat.stream().map(RaceEntry::getCarNumber).filter(Objects::nonNull)
                         .mapToInt(Integer::intValue).max().orElse(0) + 1;
-        boolean hasGrid = inHeat.stream().anyMatch(e -> e.getGridPosition() != null);
         RaceEntry added = new RaceEntry();
         added.setRaceId(to.getId());
         added.setEntryId(entryId);
         added.setCarNumber(car);
-        added.setGridPosition(hasGrid
-                ? inHeat.stream().map(RaceEntry::getGridPosition).filter(Objects::nonNull)
-                        .mapToInt(Integer::intValue).max().orElse(0) + 1
-                : null);
+        added.setGridPosition(grid);
         raceEntryRepository.save(added);
         return car;
     }
@@ -212,7 +219,7 @@ public class HeatMoveService {
     private static void requirePending(Race race) {
         if (race.getStatus() != RaceStatus.PENDING) {
             throw new StateConflictException("Heat " + race.getHeatNumber()
-                    + " has been called or started, so drivers can't be moved into or out of it");
+                    + " has been called or started, so its drivers and grid can't be changed");
         }
     }
 
@@ -227,9 +234,9 @@ public class HeatMoveService {
 
     /**
      * Takes the driver out of {@code from}, closing the gap in its grid, and adds them to the end of {@code to},
-     * whose grid positions are then 1 to N again. Car numbers only change when the rounds or finals are calculated,
-     * so the driver keeps theirs and nobody else is renumbered; only if the target heat already has that number does
-     * the driver take the next free one there.
+     * whose grid positions are then 1 to N again. In a heat with a grid the car numbers follow the grid places, so
+     * both heats are renumbered to match; a heat without grid positions keeps its numbers, and the driver keeps
+     * theirs unless the target heat already has it.
      */
     private void move(Long entryId, Race from, Race to) {
         RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(from.getId(), entryId);
@@ -260,12 +267,87 @@ public class HeatMoveService {
         raceEntryRepository.saveAll(rest);
     }
 
-    /** Makes the grid positions that are set run 1 to N in their present order, so a move leaves no gap or repeat. */
+    /**
+     * Makes the grid positions that are set run 1 to N in their present order, so a move leaves no gap or repeat,
+     * and gives each of those cars the number of its grid place.
+     */
     private static void renumberGrid(List<RaceEntry> entries) {
         int grid = 1;
         for (RaceEntry entry : entries.stream().filter(e -> e.getGridPosition() != null)
                 .sorted(Comparator.comparing(RaceEntry::getGridPosition)).toList()) {
-            entry.setGridPosition(grid++);
+            entry.setGridPosition(grid);
+            entry.setCarNumber(grid++);
         }
+    }
+
+    /**
+     * Moves a driver to another place on the same pending heat's grid and renumbers the heat, so grid places and
+     * car numbers both run 1 to N in the new order. The drivers between the old and new place shift by one. With
+     * {@code allRounds} the same move is made in every other practice and qualifying round where the same heat of the
+     * class is still pending and holds the driver.
+     *
+     * <p>Runs in one transaction on a request thread and records {@code RACE_GRID_CHANGED} with the order before
+     * and after. A heat that has been called is locked, as it is for moving a driver between heats.
+     *
+     * @param targetPosition the new grid place, counted from 1; a place past the back puts the driver last
+     * @throws EntityNotFoundException  if the race does not exist, or the driver is not in it
+     * @throws IllegalArgumentException if the race is a final (finals have their own line-up editor) or has no grid
+     *                                  positions
+     * @throws StateConflictException   if the heat has been called or started
+     */
+    public void moveGridPosition(Actor actor, Long raceId, Long entryId, int targetPosition, boolean allRounds) {
+        Race race = raceRepository.getOrThrow(raceId);
+        Round round = roundRepository.getOrThrow(race.getRoundId());
+        if (race.getFinalLetter() != null) {
+            throw new IllegalArgumentException("Use the finals line-up to move a driver on a final's grid");
+        }
+        requirePending(race);
+        List<Race> heats = new ArrayList<>();
+        heats.add(race);
+        if (allRounds) {
+            for (Round other : roundRepository.findByEventIdOrderBySequenceInEvent(round.getEventId())) {
+                Race like = other.getId().equals(race.getRoundId()) ? null : heatOf(other, race);
+                if (like != null && like.getStatus() == RaceStatus.PENDING
+                        && raceEntryRepository.findByRaceIdAndEntryId(like.getId(), entryId).isPresent()
+                        && raceEntryRepository.findByRaceIdOrderByGridPosition(like.getId()).stream()
+                        .allMatch(e -> e.getGridPosition() != null)) {
+                    heats.add(like);
+                }
+            }
+        }
+        Map<String, Object> before = new LinkedHashMap<>();
+        Map<String, Object> after = new LinkedHashMap<>();
+        int placed = targetPosition;
+        for (Race heat : heats) {
+            List<RaceEntry> order = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId()));
+            if (order.isEmpty() || order.stream().anyMatch(e -> e.getGridPosition() == null)) {
+                throw new IllegalArgumentException("Heat " + heat.getHeatNumber() + " has no grid places to change");
+            }
+            RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(heat.getId(), entryId);
+            before.put(String.valueOf(heat.getId()), describe(order));
+            order.removeIf(e -> e.getEntryId().equals(entryId));
+            int index = Math.max(0, Math.min(targetPosition - 1, order.size()));
+            if (heat == race) {
+                placed = index + 1;
+            }
+            order.add(index, moving);
+            int place = 1;
+            for (RaceEntry e : order) {
+                e.setGridPosition(place);
+                e.setCarNumber(place++);
+            }
+            raceEntryRepository.saveAll(order);
+            after.put(String.valueOf(heat.getId()), describe(order));
+        }
+        audit.entry(actor, "RACE_GRID_CHANGED").entity("race", race.getId()).race(race.getId())
+                .event(round.getEventId())
+                .summary("Moved entry " + entryId + " to grid place " + placed + " in heat "
+                        + race.getHeatNumber() + " in " + heats.size() + (heats.size() == 1 ? " round" : " rounds"))
+                .before(before).after(after).record();
+    }
+
+    /** The grid as "entryId:carNumber" in grid order, for the audit row. */
+    private static List<String> describe(List<RaceEntry> order) {
+        return order.stream().map(e -> e.getEntryId() + ":" + e.getCarNumber()).toList();
     }
 }

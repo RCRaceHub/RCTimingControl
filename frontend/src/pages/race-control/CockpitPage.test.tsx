@@ -30,7 +30,10 @@ vi.mock('@/hooks/race-control/useAnnouncements', () => ({
 const mockReadiness = vi.fn<() => unknown>(() => undefined);
 vi.mock('@/hooks/race-control/usePreRaceReadiness', () => ({ usePreRaceReadiness: () => ({ data: mockReadiness() }) }));
 vi.mock('@/hooks/race-control/usePregeneratedClips', () => ({ usePregeneratedClips: () => undefined }));
-vi.mock('@/lib/audioApi', () => ({ getAudioSettings: vi.fn().mockResolvedValue(null) }));
+vi.mock('@/lib/audioApi', () => ({
+  getAudioSettings: vi.fn().mockResolvedValue(null),
+  voiceOf: () => ({ masterSpeed: 1, speeds: {}, names: {} }),
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./panels/AudioSettingsPanel', () => ({ AudioSettingsPanel: () => null }));
 
@@ -81,6 +84,8 @@ describe('CockpitPage with no races', () => {
     renderCockpit();
 
     expect(screen.getByText('No races yet')).toBeInTheDocument();
+    // The button waits until it is known whether the event has a day plan (#1030)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Generate Rounds' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Generate Rounds' }));
 
     await screen.findByText('13.5 Touring');
@@ -156,6 +161,44 @@ describe('CockpitPage with a running race', () => {
     mockUser.mockReturnValue({ roles: ['REFEREE'] });
     renderCockpit();
     expect(screen.queryByRole('button', { name: 'Finish Race' })).not.toBeInTheDocument();
+  });
+});
+
+describe('CockpitPage unknown transponder boxes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReadiness.mockReturnValue(undefined);
+    mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
+    mockRunOrder.mockReturnValue({
+      data: [{ raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
+      isLoading: false,
+      isError: false,
+    });
+  });
+
+  it('shows how often a number was seen and flashes the box on each crossing', () => {
+    // One object per crossing, so the page sees a new message only when a new crossing arrives
+    const crossings = [1, 2].map((passings) => ({
+      data: { transponderNumber: '5595666', passings, seenAtMs: 1_700_000_000_000 + passings },
+      status: 'connected',
+    }));
+    const sighting = (passings: number) => crossings[passings - 1];
+    mockUseStomp.mockImplementation((topic) =>
+      topic?.endsWith('/unknown-transponder') ? sighting(1) : { data: null, status: 'connected' });
+    const { rerenderCockpit } = renderCockpit();
+
+    expect(screen.getByText('5595666')).toBeInTheDocument();
+    expect(screen.getByText(/seen 1 time\b/)).toBeInTheDocument();
+    const firstFlash = document.querySelector('.unknown-flash');
+    expect(firstFlash).not.toBeNull();
+
+    mockUseStomp.mockImplementation((topic) =>
+      topic?.endsWith('/unknown-transponder') ? sighting(2) : { data: null, status: 'connected' });
+    rerenderCockpit();
+    expect(screen.getByText(/seen 2 times/)).toBeInTheDocument();
+    // The flash is replayed by a new element, not by the old one
+    expect(document.querySelector('.unknown-flash')).not.toBe(firstFlash);
+    mockUseStomp.mockImplementation(() => ({ data: null, status: 'connected' }));
   });
 });
 
@@ -263,21 +306,14 @@ describe('CockpitPage bump-up alert', () => {
   });
 });
 
-describe('CockpitPage race control keys experiment', () => {
-  const flags = (...on: string[]) => ({
-    features: ['nextHeatButton', 'raceKeys', 'quickFinish', 'wrongHeatBulk', 'pinnedWrongHeat'].map((key) => ({
-      key, label: key, description: '', enabled: on.includes(key),
-    })),
-  });
-
+describe('CockpitPage race control keys', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockReadiness.mockReturnValue(undefined);
     mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
   });
 
-  it('calls the grid of a waiting race on Space when the keys switch is on', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags('raceKeys'));
+  it('calls the grid of a waiting race on Space', async () => {
     mockRunOrder.mockReturnValue({
       data: [{ raceId: 3, status: 'PENDING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
       isLoading: false, isError: false,
@@ -290,22 +326,7 @@ describe('CockpitPage race control keys experiment', () => {
     });
   });
 
-  it('ignores Space with the keys switch off', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags());
-    mockRunOrder.mockReturnValue({
-      data: [{ raceId: 3, status: 'PENDING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
-      isLoading: false, isError: false,
-    });
-    renderCockpit();
-    await screen.findByRole('button', { name: 'Call Grid' });
-
-    fireEvent.keyDown(document.body, { key: ' ' });
-
-    expect(mockMutate).not.toHaveBeenCalled();
-  });
-
   it('does not act on a waiting race while another race is running', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flags('raceKeys'));
     mockRunOrder.mockReturnValue({
       data: [
         { raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 },
@@ -323,52 +344,7 @@ describe('CockpitPage race control keys experiment', () => {
   });
 });
 
-describe('CockpitPage pinned wrong-heat alert experiment', () => {
-  const flagsWith = (on: boolean) => ({
-    features: [{ key: 'pinnedWrongHeat', label: 'p', description: '', enabled: on }],
-  });
-  const running = {
-    data: [{ raceId: 3, status: 'RUNNING', roundType: 'PRACTICE', roundNumber: 1, className: '13.5 Touring', heatNumber: 1 }],
-    isLoading: false, isError: false,
-  };
-  const flag = { transponderNumber: '555', carNumber: 4, driverName: 'Sam', heat: 'Heat 2', passings: 3, status: 'OPEN' };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockReadiness.mockReturnValue(undefined);
-    mockUser.mockReturnValue({ roles: ['RACE_DIRECTOR'] });
-    mockRunOrder.mockReturnValue(running);
-    mockWrongHeat.mockReturnValue([flag] as never);
-  });
-
-  it('puts the alert above the live table when the switch is on', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(true));
-    renderCockpit();
-    await waitFor(() => {
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
-        .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-  });
-
-  it('keeps the alert below the live table when the switch is off', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(false));
-    renderCockpit();
-    await waitFor(() => expect(adminApi.experimental.get).toHaveBeenCalled());
-    await waitFor(() => {
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
-        .toBe(Node.DOCUMENT_POSITION_PRECEDING);
-    });
-  });
-});
-
-describe('CockpitPage wrong-heat list under the results experiment', () => {
-  const flagsWith = (on: boolean) => ({
-    features: [{ key: 'wrongHeatUnderResults', label: 'u', description: '', enabled: on }],
-  });
+describe('CockpitPage wrong-heat list under the results', () => {
   const flag = { transponderNumber: '555', carNumber: 4, driverName: 'Sam', heat: 'Heat 2', passings: 3, status: 'OPEN' };
 
   beforeEach(() => {
@@ -382,8 +358,7 @@ describe('CockpitPage wrong-heat list under the results experiment', () => {
     mockWrongHeat.mockReturnValue([flag] as never);
   });
 
-  it('lists the cars right after the live table, before the other panels, when the switch is on', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(true));
+  it('lists the cars right after the live table, before the other panels', async () => {
     renderCockpit();
     await waitFor(() => {
       const alerts = screen.getAllByRole('alert');
@@ -392,30 +367,6 @@ describe('CockpitPage wrong-heat list under the results experiment', () => {
         .toBe(Node.DOCUMENT_POSITION_PRECEDING);
       expect(alerts[0].compareDocumentPosition(screen.getByText('featured driver')))
         .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-  });
-
-  it('shows one list under the results when the pinned switch is on as well', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue({
-      features: ['wrongHeatUnderResults', 'pinnedWrongHeat'].map((key) => ({ key, label: key, description: '', enabled: true })),
-    });
-    renderCockpit();
-    await waitFor(() => {
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts).toHaveLength(1);
-      expect(alerts[0].compareDocumentPosition(screen.getByText('live table')))
-        .toBe(Node.DOCUMENT_POSITION_PRECEDING);
-    });
-  });
-
-  it('keeps the cars below the other panels when the switch is off', async () => {
-    vi.mocked(adminApi.experimental.get).mockResolvedValue(flagsWith(false));
-    renderCockpit();
-    await waitFor(() => expect(adminApi.experimental.get).toHaveBeenCalled());
-    await waitFor(() => {
-      const alerts = screen.getAllByRole('alert');
-      expect(alerts[0].compareDocumentPosition(screen.getByText('driver voice')))
-        .toBe(Node.DOCUMENT_POSITION_PRECEDING);
     });
   });
 });

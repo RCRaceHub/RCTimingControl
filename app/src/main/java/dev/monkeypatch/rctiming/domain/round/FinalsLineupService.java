@@ -134,7 +134,10 @@ public class FinalsLineupService {
                     .thenComparing(Race::getFinalLetter, Comparator.nullsLast(Comparator.<String>naturalOrder())));
             List<Race> qualifiers = raceRepository.findByEventClassIdAndRoundType(eventClass.getId(), RoundType.QUALIFIER);
             List<Long> standings = qualifyingStandingsService.standingsFor(eventClass.getId());
-            int defaultCars = qualifiers.stream()
+            // The format's own cars per final when it sets one, so the screen starts where the manual says; otherwise
+            // the largest qualifying heat
+            int formatCars = autoFinalsSeedingService.formatCarsPerFinal(eventClass);
+            int defaultCars = formatCars > 0 ? formatCars : qualifiers.stream()
                     .mapToInt(q -> raceEntryRepository.findByRaceIdOrderByGridPosition(q.getId()).size())
                     .max().orElse(0);
             List<FinalsLineupDto.Final> lineup = new ArrayList<>();
@@ -238,7 +241,9 @@ public class FinalsLineupService {
 
     /**
      * Moves a driver out of one final into another of the same class, at {@code targetPosition} on the grid (the back
-     * when null), closing the gap behind them. The finals need not stay the same size.
+     * when null), closing the gap behind them. The finals need not stay the same size. When the target is the
+     * driver's own final the driver is moved to {@code targetPosition} on that grid instead (the back when null).
+     * Either way grid places and car numbers are renumbered 1 to N in the finals changed.
      *
      * @throws EntityNotFoundException  if the driver is not in the final
      * @throws IllegalArgumentException if the finals are the same, in different classes or in a later round of
@@ -249,11 +254,12 @@ public class FinalsLineupService {
     public void moveDriver(Actor actor, Long raceId, Long entryId, Long targetRaceId, Integer targetPosition) {
         Race source = raceRepository.getOrThrow(raceId);
         Race target = raceRepository.getOrThrow(targetRaceId);
-        if (source.getId().equals(target.getId())) {
-            throw new IllegalArgumentException("Pick a different final to move the driver to");
-        }
         requireEditableFinals(source, target);
         RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(source.getId(), entryId);
+        if (source.getId().equals(target.getId())) {
+            reorder(actor, source, moving, targetPosition);
+            return;
+        }
         if (raceEntryRepository.findByRaceIdAndEntryId(target.getId(), entryId).isPresent()) {
             throw new StateConflictException("The driver is already in final " + target.getFinalLetter());
         }
@@ -281,8 +287,31 @@ public class FinalsLineupService {
                         "gridPosition", index + 1));
     }
 
+    /** Moves a driver to another place on the same final's grid; a bumped-up driver keeps their place, as in a move. */
+    private void reorder(Actor actor, Race race, RaceEntry moving, Integer targetPosition) {
+        if (moving.isBumped()) {
+            throw new StateConflictException("That driver was bumped up into this final and can't be moved");
+        }
+        List<RaceEntry> order = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(race.getId()));
+        List<String> before = order.stream().map(e -> e.getEntryId() + ":" + e.getCarNumber()).toList();
+        order.removeIf(e -> e.getEntryId().equals(moving.getEntryId()));
+        int index = targetPosition == null ? order.size() : Math.max(0, Math.min(targetPosition - 1, order.size()));
+        order.add(index, moving);
+        renumber(order);
+        raceEntryRepository.saveAll(order);
+        FinalLegs.syncGrids(raceRepository, raceEntryRepository, race.getEventClassId());
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("entryId", moving.getEntryId());
+        after.put("raceId", race.getId());
+        after.put("gridPosition", index + 1);
+        after.put("before", before);
+        after.put("after", order.stream().map(e -> e.getEntryId() + ":" + e.getCarNumber()).toList());
+        record(actor, "RACE_GRID_CHANGED", race, "Moved entry " + moving.getEntryId() + " to grid place "
+                + (index + 1) + " in final " + race.getFinalLetter(), after);
+    }
+
     /**
-     * Swaps two drivers' places: on one final's grid this reorders it, across two finals it exchanges the drivers.
+     * Swaps two drivers' places and car numbers: on one final's grid this reorders it, across two finals it exchanges the drivers.
      *
      * @throws EntityNotFoundException  if either driver is not in their final
      * @throws IllegalArgumentException if the finals are in different classes or a later round of finals, or it is
@@ -308,8 +337,11 @@ public class FinalsLineupService {
             throw new StateConflictException("One of the drivers is already in the other final");
         }
         Integer grid = a.getGridPosition();
+        Integer car = a.getCarNumber();
         a.setGridPosition(b.getGridPosition());
+        a.setCarNumber(b.getCarNumber());
         b.setGridPosition(grid);
+        b.setCarNumber(car);
         a.setRaceId(second.getId());
         b.setRaceId(first.getId());
         raceEntryRepository.save(a);
@@ -359,7 +391,8 @@ public class FinalsLineupService {
     private static void renumber(List<RaceEntry> entries) {
         int grid = 1;
         for (RaceEntry entry : entries) {
-            entry.setGridPosition(grid++);
+            entry.setGridPosition(grid);
+            entry.setCarNumber(grid++);
         }
     }
 

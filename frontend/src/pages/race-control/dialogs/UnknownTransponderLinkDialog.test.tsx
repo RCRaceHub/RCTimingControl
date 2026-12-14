@@ -87,8 +87,8 @@ describe('UnknownTransponderLinkDialog', () => {
     vi.clearAllMocks();
     mockGetTransponderHints.mockResolvedValue([]);
     mockGetRaceEntries.mockResolvedValue([
-      { entryId: 1, racerName: 'John Doe', carNumber: '42' },
-      { entryId: 2, racerName: 'Jane Smith', carNumber: '7' },
+      { entryId: 1, racerName: 'John Doe', carNumber: '42', gridPosition: null },
+      { entryId: 2, racerName: 'Jane Smith', carNumber: '7', gridPosition: null },
     ]);
   });
 
@@ -278,5 +278,23 @@ describe('UnknownTransponderLinkDialog', () => {
 
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue(''));
     expect(screen.getByText('Link Entry')).toBeDisabled();
+  });
+
+  it('offers the cars that have not crossed the line yet and picks one on a tap', async () => {
+    renderDialog({ crossedEntryIds: [1] });
+
+    const possible = await screen.findByTestId('possible-cars');
+    expect(possible).toHaveTextContent('Car 7 — Jane Smith');
+    expect(possible).not.toHaveTextContent('John Doe');
+    fireEvent.click(screen.getByRole('button', { name: 'Car 7 — Jane Smith' }));
+    mockLinkUnknownTransponder.mockResolvedValue({ lapsCredited: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Link Entry' }));
+    await waitFor(() => expect(mockLinkUnknownTransponder).toHaveBeenCalledWith(1, '12345678', 2));
+  });
+
+  it('leaves the list out when nobody has crossed yet', async () => {
+    renderDialog();
+    await screen.findByDisplayValue('12345678');
+    expect(screen.queryByTestId('possible-cars')).not.toBeInTheDocument();
   });
 });

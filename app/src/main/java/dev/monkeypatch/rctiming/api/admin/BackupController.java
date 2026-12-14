@@ -67,9 +67,9 @@ public class BackupController {
     }
 
     /**
-     * Downloads one backup as a file, to keep a copy off the laptop (experimental switch {@code backupDownload}). The
+     * Downloads one backup as a file, to keep a copy off the laptop. The
      * file is a full copy of the database, password hashes and RaceHub key included, so it is admin only, audited and
-     * never cached. {@code GET}; answers 404 while the switch is off or for a name that is not a listed backup.
+     * never cached. {@code GET}; answers 404 for a name that is not a listed backup.
      */
     @GetMapping("/{name}/download")
     public ResponseEntity<Resource> download(@PathVariable String name) {

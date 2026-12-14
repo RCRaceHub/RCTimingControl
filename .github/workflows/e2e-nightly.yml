@@ -1,0 +1,156 @@
+name: Nightly UI tests
+
+# The browser tests that CI runs on every pull request, run again on main each night, with the meeting flows counted
+# as failures (on a pull request they only warn). A scheduled run only ever uses the default branch.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+# A manual run during the nightly one waits for it, so a failure is reported once.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests:
+    name: Browser tests (page checks and meeting flows)
+    # ubuntu-latest is now 26.04, which Playwright does not support yet
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the app with the UI inside
+        run: ./gradlew -PbundleFrontend :app:bootJar -x generateJooq
+
+      # Same start-up as the E2E job in ci.yml: the demo club and the fake decoder
+      - name: Start the app with the demo club, and the simulator
+        run: |
+          RCTIMING_DATA_DIR="$RUNNER_TEMP/e2e-data" nohup java -jar app/build/libs/app.jar \
+            --spring.profiles.active=demo --tts.enabled=false > "$RUNNER_TEMP/app.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/app.pid"
+          nohup java -jar app/build/libs/app.jar simulate > "$RUNNER_TEMP/simulator.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/simulator.pid"
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/api/v1/about > /dev/null; then
+              echo "App is ready after ${i} attempts"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "App did not become ready in time"
+          cat "$RUNNER_TEMP/app.log"
+          exit 1
+
+      - name: Cache the Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+        working-directory: frontend
+
+      # Both suites always run, so one failing does not hide the other; the job fails if either did.
+      - name: Run the page checks
+        id: pages
+        continue-on-error: true
+        timeout-minutes: 20
+        run: npm run test:e2e
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:8080
+
+      - name: Run the meeting flows
+        id: flows
+        continue-on-error: true
+        timeout-minutes: 20
+        run: npm run test:flows
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:8080
+          PLAYWRIGHT_HTML_REPORT: playwright-report-flows
+
+      - name: Show the app log
+        if: steps.pages.outcome == 'failure' || steps.flows.outcome == 'failure'
+        run: tail -200 "$RUNNER_TEMP/app.log"; tail -20 "$RUNNER_TEMP/simulator.log"
+
+      - name: Stop the app and the simulator
+        if: always()
+        run: |
+          for pid_file in "$RUNNER_TEMP/app.pid" "$RUNNER_TEMP/simulator.pid"; do
+            if [ -f "$pid_file" ]; then kill "$(cat "$pid_file")" 2>/dev/null || true; fi
+          done
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-nightly
+          path: |
+            frontend/playwright-report/
+            frontend/playwright-report-flows/
+          retention-days: 14
+
+      - name: Fail the run if a suite failed
+        if: steps.pages.outcome == 'failure' || steps.flows.outcome == 'failure'
+        env:
+          PAGES: ${{ steps.pages.outcome }}
+          FLOWS: ${{ steps.flows.outcome }}
+        run: |
+          echo "Page checks: $PAGES; meeting flows: $FLOWS"
+          exit 1
+
+  # Its own job, so the only token that can write issues never sees the build, the app or the tests. It also covers a
+  # night that fails before the tests run (build, start-up, a timeout).
+  report:
+    name: Report the result
+    needs: ui-tests
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.ui-tests.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # One open issue for a failing night, a comment for each further failing night, and closed again on a green one
+      - name: Open, update or close the issue
+        run: |
+          title="Nightly UI tests are failing"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "The nightly run passed again: $RUN_URL"
+            fi
+          else
+            body="The nightly run ended as: $RESULT. Run and Playwright report: $RUN_URL"
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
+          fi

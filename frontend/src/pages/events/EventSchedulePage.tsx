@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { formatEventDate } from '@/lib/dates';
 import PrivacyLink from '@/components/layout/PrivacyLink';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
-import { usePublicExperimentFlag } from '@/hooks/usePublicExperimentFlag';
 import { FindMyName } from '@/components/FindMyName';
 import { todayFirst } from '@/lib/scheduleOrder';
 
@@ -31,7 +30,6 @@ function groupByRound(races: FinishedRaceDto[]): RoundGroup[] {
 }
 
 export default function EventSchedulePage() {
-  const scheduleToday = usePublicExperimentFlag('scheduleToday');
   const { data: events, isLoading, isError } = useQuery({
     queryKey: publicQueryKeys.events(),
     queryFn: getEventSchedule,
@@ -71,7 +69,7 @@ export default function EventSchedulePage() {
       <h1 className="text-2xl font-bold mb-6">Event Schedule</h1>
       <FindMyName />
       <div>
-        {(scheduleToday ? todayFirst(events, new Date()) : events).map(event => (
+        {todayFirst(events, new Date()).map(event => (
           <div key={event.id} className="border rounded-lg p-4 mb-3">
             <h2 className="font-semibold text-base">{event.name}</h2>
             <p className="text-sm text-muted-foreground mt-0.5">

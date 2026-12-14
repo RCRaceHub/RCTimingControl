@@ -9,7 +9,7 @@ const sameNameKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
 export type QuickAddOutcome = { ok: true; warnings: string[] } | { ok: false; reason: string };
 
 /**
- * Adds a walk-in from just a name and a primary transponder (experimental switches entryQuickAdd and entryPaste).
+ * Adds a walk-in from just a name and a primary transponder.
  * A name that matches exactly one existing driver (ignoring case and spacing) enters that driver, and more than one is refused; any other name makes
  * a new one. A name close to an existing driver is never guessed at: the server's possible-duplicate refusal is
  * returned as a reason that points to the Add entry dialog, where the official chooses.

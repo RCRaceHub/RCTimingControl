@@ -30,6 +30,7 @@ export const DOC_MANIFEST: DocEntry[] = [
   { slug: 'docker', title: 'Running with Docker', file: 'docker.md', section: 'Setting up' },
   { slug: 'provisioning', title: 'Skipping the setup wizard', file: 'provisioning.md', section: 'Setting up' },
   { slug: 'decoder', title: 'Decoder', file: 'decoder.md', section: 'Setting up' },
+  { slug: 'run-alongside', title: 'Run beside your current timing system', file: 'run-alongside.md', section: 'Setting up' },
   { slug: 'race-day-docker', title: 'Race day with Docker', file: 'race-day-docker.md', section: 'Setting up' },
   { slug: 'recording-the-decoder', title: 'Recording the decoder', file: 'recording-the-decoder.md', section: 'Setting up' },
   { slug: 'live-testing', title: 'Trying it on a real decoder', file: 'live-testing.md', section: 'Setting up' },

@@ -25,6 +25,8 @@ export interface AdminEventListDto {
 }
 
 export type StartType = 'STAGGER' | 'GRID' | 'ROLLING';
+/** What a stagger start does with a car that crosses before its turn (#1038); absent reads as LOSE_EARLY_LAP. */
+export type JumpStartRule = 'LOSE_EARLY_LAP' | 'KEEP_SLOT_WINDOW' | 'COUNT_AND_PENALISE';
 export type QualifyingType = 'FTQ' | 'ROUND_BY_ROUND' | 'FASTEST_LAP' | 'CONSECUTIVE_LAPS';
 
 export interface TimedRaceConfig {
@@ -36,6 +38,7 @@ export interface TimedRaceConfig {
   qualifyingType: QualifyingType;
   racePaddingMinutes: number;
   staggerIntervalSeconds: number;
+  jumpStartRule?: JumpStartRule;
 }
 
 /** The heat size and gaps between races that every heat-and-finals format shares (backend `Pacing`, flat in the JSON). */
@@ -48,6 +51,8 @@ export interface Pacing {
   finalsGapSeconds?: number;
   /** Qualifying rounds reshuffle the heats so everyone meets as many rivals as possible (Reedy); absent is off. */
   rotateHeats?: boolean;
+  /** What a stagger start does with a car that crosses early; absent is LOSE_EARLY_LAP. */
+  jumpStartRule?: JumpStartRule;
   /** Tie on qualifying points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy); absent is off. */
   firstsTieBreak?: boolean;
   /** The class is decided by its heats alone: no finals are made and no finals span is needed (Reedy Invitational). */
@@ -204,6 +209,17 @@ export interface EventClassDto {
   configSnapshot: RaceFormatConfig;
   configOverride: Record<string, unknown> | null;
   combinedRaceGroup: number | null;
+  /** The template the copy came from, and whether the copy now differs from it; only on an event's class list. */
+  templateName?: string | null;
+  differsFromTemplate?: boolean;
+  /** Whether races exist for the class, which stops it being updated from its template. */
+  hasRaces?: boolean;
+}
+
+export interface FormatUsageDto {
+  events: number;
+  classes: number;
+  updatableClasses: number;
 }
 
 export interface EventDetailDto {
@@ -634,6 +650,8 @@ export interface TrackDto {
   name: string;
   venueNotes: string | null;
   trackLength: number | null;
+  /** Seconds a car takes from the start line to the timing loop; 0 when the loop is at the line. */
+  startLineToLoopSeconds?: number;
   lapThresholds?: TrackLapThresholdDto[];
 }
 
@@ -652,7 +670,7 @@ export interface SplitDecoderDto {
 export type SplitDecoderInput = Omit<SplitDecoderDto, 'id' | 'state'>;
 
 /** What is sent to create or change a track; its lap limits are saved separately. */
-export type TrackInput = Pick<TrackDto, 'name' | 'venueNotes' | 'trackLength'>;
+export type TrackInput = Pick<TrackDto, 'name' | 'venueNotes' | 'trackLength' | 'startLineToLoopSeconds'>;
 
 /** The track-wide lap limits in seconds, or null for none. The longest wait needs a shortest lap as well. */
 export interface DefaultLapLimits {
@@ -1052,6 +1070,10 @@ export interface RoundDefaultsDto {
   maxCarsPerHeat: number;
   minCarsPerHeat: number;
   classes: { eventClassId: number; finalsCount: number; staggerIntervalSeconds: number }[];
+  /** Where each starting number came from, in words (#1030). */
+  practiceRoundsSource?: string;
+  qualifyingRoundsSource?: string;
+  maxCarsPerHeatSource?: string;
 }
 
 export type DaySpanType = 'FREE_PRACTICE' | 'SEEDED_PRACTICE' | 'QUALIFYING' | 'FINALS' | 'ONE_OFF' | 'BREAK';
@@ -1376,6 +1398,11 @@ export const adminApi = {
       .put<EventClassDto>(`/api/v1/admin/events/${eventId}/classes/${classId}/format`, body)
       .then(r => r.data),
 
+  updateEventClassFromTemplate: (eventId: number, classId: number, keepOverrides: boolean) =>
+    api
+      .post<EventClassDto>(`/api/v1/admin/events/${eventId}/classes/${classId}/update-from-template`, { keepOverrides })
+      .then(r => r.data),
+
   updateOverrides: (eventId: number, classId: number, override: Record<string, unknown>) =>
     api
       .put<EventClassDto>(
@@ -1552,6 +1579,8 @@ export const adminApi = {
       api.get<RaceFormatTemplateDto>(`/api/v1/admin/formats/${id}`).then(r => r.data),
     create: (body: { name: string; config: RaceFormatConfig }) =>
       api.post<RaceFormatTemplateDto>('/api/v1/admin/formats', body).then(r => r.data),
+    usage: (id: number) =>
+      api.get<FormatUsageDto>(`/api/v1/admin/formats/${id}/usage`).then(r => r.data),
     update: (id: number, body: { name: string; config: RaceFormatConfig }) =>
       api.put<RaceFormatTemplateDto>(`/api/v1/admin/formats/${id}`, body).then(r => r.data),
     delete: (id: number) =>
@@ -1687,7 +1716,7 @@ export const adminApi = {
       api.get<BackupsDto>('/api/v1/admin/backups').then(r => r.data),
     create: () =>
       api.post<BackupFileDto>('/api/v1/admin/backups').then(r => r.data),
-    /** One backup file, to keep a copy off the laptop (experimental switch backupDownload) */
+    /** One backup file, to keep a copy off the laptop */
     download: (name: string) =>
       api
         .get<Blob>(`/api/v1/admin/backups/${encodeURIComponent(name)}/download`, { responseType: 'blob' })

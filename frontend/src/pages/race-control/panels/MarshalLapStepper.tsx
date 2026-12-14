@@ -13,7 +13,7 @@ type Props = {
 };
 
 /**
- * The Laps cell of a live row with a marshal lap button either side (experiment "Marshal laps"): one press adds or
+ * The Laps cell of a live row with a marshal lap button either side: one press adds or
  * takes off a lap, with a toast whose Undo gives the opposite adjustment. Shown to the race director and admins
  * while a race runs or is stopped; the server records who made each adjustment.
  */

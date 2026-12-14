@@ -29,24 +29,35 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param heatsOnly            true for a class that is decided by its heats alone (Reedy Invitational, #955): the
  *                             generators make no finals for it and the day plan does not ask for a finals span;
  *                             false (the default) is every format that existed before
+ * @param jumpStartRule        what a stagger start does with a car that crosses the line before its turn (#1038);
+ *                             never null once built, and {@link JumpStartRule#LOSE_EARLY_LAP} for a config saved
+ *                             without one
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds,
-                     boolean rotateHeats, boolean firstsTieBreak, boolean heatsOnly) {
+                     boolean rotateHeats, boolean firstsTieBreak, boolean heatsOnly,
+                     JumpStartRule jumpStartRule) {
 
     /** The pacing of a config that sets none: the default heat size and gap. */
-    public static final Pacing DEFAULTS = new Pacing(0, null, null, false, false, false);
+    public static final Pacing DEFAULTS = new Pacing(0, null, null, false, false, false, null);
 
     /** Reads a missing or out-of-range value as its default, so a saved config always has a usable pacing. */
     public Pacing {
         maxCarsPerHeat = maxCarsPerHeat > 0 ? maxCarsPerHeat : RaceFormatConfig.DEFAULT_MAX_CARS_PER_HEAT;
         qualifyingGapSeconds = clampGap(qualifyingGapSeconds);
         finalsGapSeconds = clampGap(finalsGapSeconds);
+        jumpStartRule = JumpStartRule.orDefault(jumpStartRule);
+    }
+
+    /** A pacing with the default jump start rule, which is every format that existed before #1038. */
+    public Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds, boolean rotateHeats,
+                  boolean firstsTieBreak, boolean heatsOnly) {
+        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, rotateHeats, firstsTieBreak, heatsOnly, null);
     }
 
     /** A pacing without rotation or the firsts tie-break, which is every format that existed before #953. */
     public Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds) {
-        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, false, false, false);
+        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, false, false, false, null);
     }
 
     /** A gap as saved: null reads as the default, and anything else is kept between 0 and the maximum. */

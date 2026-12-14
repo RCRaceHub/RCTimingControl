@@ -3,10 +3,15 @@ package dev.monkeypatch.rctiming.domain.dayplan;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
+import dev.monkeypatch.rctiming.domain.format.EventClass;
+import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.Pacing;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.PointsFinalsConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery;
 import dev.monkeypatch.rctiming.query.racecontrol.DayProgressQuery.PracticeRun;
@@ -15,15 +20,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Where the day is against its plan (#882): the span being run, the next one, how far ahead of or behind the plan
- * the day is, and when it now looks like finishing. Called by race control's day progress banner on request threads;
+ * the day is, when the first race actually started against the plan, and when it now looks like finishing. Called by race control's day progress banner on request threads;
  * reads only, on the read pool.
  *
  * <p>The plan's own times come from {@link DayEstimator} (a span lasts as long as its heats, or its window when it
@@ -40,19 +50,24 @@ public class DayProgressService {
     private final DayPlanService dayPlans;
     private final DayProgressQuery races;
     private final ClubProfileService clubProfileService;
+    private final EventClassRepository eventClasses;
+    private final RaceFormatService raceFormats;
     private final Clock clock;
 
     @Autowired
     public DayProgressService(DayPlanService dayPlans, DayProgressQuery races,
-                              ClubProfileService clubProfileService) {
-        this(dayPlans, races, clubProfileService, Clock.systemUTC());
+                              ClubProfileService clubProfileService, EventClassRepository eventClasses,
+                              RaceFormatService raceFormats) {
+        this(dayPlans, races, clubProfileService, eventClasses, raceFormats, Clock.systemUTC());
     }
 
-    DayProgressService(DayPlanService dayPlans, DayProgressQuery races,
-                       ClubProfileService clubProfileService, Clock clock) {
+    DayProgressService(DayPlanService dayPlans, DayProgressQuery races, ClubProfileService clubProfileService,
+                       EventClassRepository eventClasses, RaceFormatService raceFormats, Clock clock) {
         this.dayPlans = dayPlans;
         this.races = races;
         this.clubProfileService = clubProfileService;
+        this.eventClasses = eventClasses;
+        this.raceFormats = raceFormats;
         this.clock = clock;
     }
 
@@ -92,12 +107,19 @@ public class DayProgressService {
      * @param started           whether any race has started, since before that the plan cannot be behind
      * @param dayNumber         which day of the plan the figures are for
      * @param raceSpans         the races of every span of every day, in plan order, for the run order's headings
+     * @param plannedStartMinute when the plan starts the day, null without a plan
+     * @param actualStartMinute  when the day's first race actually started, null before it does
+     * @param startOffsetMinutes minutes the first race started after the planned start (negative when early), null
+     *                           until a race has started or without a plan
+     * @param basis             how {@code estimatedEndMinute} was worked out: {@code PLAN}, {@code RUN_ORDER} (no
+     *                          plan, from the races still to run) or {@code NONE} when it cannot be
      */
     public record DayProgress(boolean planned, boolean started, int dayNumber, int behindMinutes,
                               int plannedEndMinute, int estimatedEndMinute, boolean complete,
-                              List<SpanProgress> spans, List<RaceSpan> raceSpans) {
+                              List<SpanProgress> spans, List<RaceSpan> raceSpans, Integer plannedStartMinute,
+                              Integer actualStartMinute, Integer startOffsetMinutes, String basis) {
         static DayProgress none() {
-            return new DayProgress(false, false, 0, 0, 0, 0, false, List.of(), List.of());
+            return new DayProgress(false, false, 0, 0, 0, 0, false, List.of(), List.of(), null, null, null, "NONE");
         }
     }
 
@@ -110,7 +132,7 @@ public class DayProgressService {
     public DayProgress progress(long eventId) {
         DayPlanView view = dayPlans.get(eventId);
         if (view.days().isEmpty()) {
-            return DayProgress.none();
+            return runOrderProgress(eventId);
         }
         Map<Long, SpanRaces> counts = races.racesBySpan(eventId);
         Map<Long, PracticeRun> practice = races.practiceBySpan(eventId);
@@ -132,6 +154,11 @@ public class DayProgressService {
             }
         }
         int behind = 0;
+        Map<Long, Instant> firstStarts = races.firstStartBySpan(eventId);
+        Integer actualStart = day.spans().stream()
+                .map(sp -> firstStarts.get(sp.span().getId())).filter(Objects::nonNull).min(Instant::compareTo)
+                .map(this::minuteOf).orElse(null);
+        Integer plannedStart = day.plan().getStartMinute();
         // A free practice has no races to be behind on: its time is the track being open
         boolean freeIsCurrent = current >= 0 && day.spans().get(current).span().getSpanType() == SpanType.FREE_PRACTICE;
         if (started && current >= 0 && !freeIsCurrent) {
@@ -140,6 +167,11 @@ public class DayProgressService {
             double share = raced == null || raced.total() == 0 ? 0 : (double) raced.finished() / raced.total();
             int due = at.start() + (int) Math.round(share * (at.end() - at.start()));
             behind = nowMinute() - due;
+        } else if (!started && isToday(day.plan().getPlanDate())) {
+            // Nothing has started and the day's start has passed, so the day is running late already
+            // Held at 0 once the planned end has passed, so a plan left over from earlier today does not grow without bound
+            int late = nowMinute() - day.plan().getStartMinute();
+            behind = nowMinute() > estimate.endMinute() ? 0 : Math.max(0, late);
         }
         List<SpanProgress> out = new ArrayList<>();
         for (int i = 0; i < day.spans().size(); i++) {
@@ -155,7 +187,72 @@ public class DayProgressService {
                     run != null && run.running()));
         }
         return new DayProgress(true, started, day.plan().getDayNumber(), behind, estimate.endMinute(),
-                estimate.endMinute() + behind, current < 0 && started, List.copyOf(out), raceSpans(view, counts));
+                estimate.endMinute() + behind, current < 0 && started, List.copyOf(out), raceSpans(view, counts),
+                plannedStart, actualStart, actualStart == null ? null : actualStart - plannedStart, "PLAN");
+    }
+
+    /**
+     * An event with no day plan (#1031): when it looks like finishing from the races still to run (deliberately
+     * pessimistic: a race running now counts at its full length), each as long as
+     * its class's format says plus the format's gap, counted from the club's clock now. Answers
+     * {@link DayProgress#none()} when no race is left or none of them has a length (lap-count heats). Without a plan
+     * there is no planned start or end, so only the estimate and the actual start are given.
+     */
+    private DayProgress runOrderProgress(long eventId) {
+        List<DayProgressQuery.RemainingRace> remaining = races.remainingRaces(eventId);
+        if (remaining.isEmpty()) {
+            return DayProgress.none();
+        }
+        Map<Long, EventClass> classes = new HashMap<>();
+        eventClasses.findByEventId(eventId).forEach(c -> classes.put(c.getId(), c));
+        long seconds = 0;
+        for (DayProgressQuery.RemainingRace race : remaining) {
+            EventClass ec = classes.get(race.eventClassId());
+            RoundType type = RoundType.valueOf(race.roundType());
+            Long ms = raceFormats.raceDurationMs(ec, type);
+            if (ms == null) {
+                continue;
+            }
+            seconds += ms / 1000 + gapSeconds(ec, type);
+        }
+        if (seconds == 0) {
+            return DayProgress.none();
+        }
+        Instant first = races.firstStartBySpan(eventId).values().stream().min(Instant::compareTo).orElse(null);
+        return new DayProgress(false, first != null, 0, 0, 0, nowMinute() + (int) Math.ceil(seconds / 60.0), false,
+                List.of(), List.of(), null, first == null ? null : minuteOf(first), null, "RUN_ORDER");
+    }
+
+    /** The pause the class's format leaves after a race of this type, in seconds; the default when it has none. */
+    private int gapSeconds(EventClass ec, RoundType type) {
+        try {
+            Pacing pacing = raceFormats.getEffectiveConfig(ec).pacing();
+            return type == RoundType.FINAL ? pacing.finalsGapSeconds() : pacing.qualifyingGapSeconds();
+        } catch (RuntimeException e) {
+            return RaceFormatConfig.DEFAULT_GAP_SECONDS;
+        }
+    }
+
+    /** Whether the plan day's date is today in the club's time zone; false when the day has no date. */
+    private boolean isToday(String planDate) {
+        if (planDate == null || planDate.isBlank()) {
+            return false;
+        }
+        try {
+            return LocalDate.parse(planDate).equals(clock.instant().atZone(zone()).toLocalDate());
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private int minuteOf(Instant instant) {
+        LocalTime t = instant.atZone(zone()).toLocalTime();
+        return t.getHour() * 60 + t.getMinute();
+    }
+
+    private ZoneId zone() {
+        return clubProfileService.getProfile().map(ClubProfile::getTimezone).map(ZoneId::of)
+                .orElse(ZoneId.systemDefault());
     }
 
     /** Every span of every day that has races, in plan order. */
@@ -259,9 +356,6 @@ public class DayProgressService {
     }
 
     private int nowMinute() {
-        ZoneId zone = clubProfileService.getProfile().map(ClubProfile::getTimezone).map(ZoneId::of)
-                .orElse(ZoneId.systemDefault());
-        LocalTime now = clock.instant().atZone(zone).toLocalTime();
-        return now.getHour() * 60 + now.getMinute();
+        return minuteOf(clock.instant());
     }
 }

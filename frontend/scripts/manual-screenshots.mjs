@@ -171,16 +171,14 @@ if (run('raceday')) {
     await runSelected(25, {
       onRunning: async () => {
         await page.getByRole('link', { name: 'Referee' }).click();
-        await page.getByRole('button', { name: 'Raise Incident' }).waitFor();
-        await page.getByRole('button', { name: 'Apply Penalty' }).click();
+        await page.getByRole('button', { name: 'Report a driver' }).waitFor();
+        await page.getByRole('button', { name: 'Report a driver' }).click();
         const form = dialog(page);
-        await form.getByRole('combobox').click();
-        await page.getByRole('option').nth(0).click();
-        await form.getByLabel('Time penalty').check();
-        await form.getByLabel('Seconds').fill('5');
-        await form.getByLabel('Reason').fill('Cut the track at the hairpin');
+        await form.getByRole('button', { pressed: false }).first().click();
+        await form.getByRole('button', { name: 'Cut track' }).click();
+        await form.getByRole('button', { name: '5 s', exact: true }).click();
         await shot(page, 'referee-penalty');
-        await form.getByRole('button', { name: 'Apply Penalty' }).click();
+        await form.getByRole('button', { name: /Record and apply/ }).click();
         await page.waitForTimeout(1200);
         await shot(page, 'referee-view');
         await page.getByRole('link', { name: 'Cockpit' }).click();

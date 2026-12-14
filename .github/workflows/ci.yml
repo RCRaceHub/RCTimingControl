@@ -116,8 +116,29 @@ jobs:
         env:
           BASE_URL: http://localhost:8080
 
+      # Whole meeting flows: slower than the page checks above, so they report but do not block a merge. A failure
+      # shows as a warning on the run; the step's time is in the job summary.
+      - name: Run meeting-flow tests (not blocking)
+        id: flows
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          start=$(date +%s)
+          status=0
+          npm run test:flows || status=$?
+          echo "Meeting-flow tests took $(( $(date +%s) - start )) seconds (exit $status)" >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+        working-directory: frontend
+        env:
+          BASE_URL: http://localhost:8080
+          PLAYWRIGHT_HTML_REPORT: playwright-report-flows
+
+      - name: Warn that the meeting flows failed
+        if: steps.flows.outcome == 'failure'
+        run: echo "::warning title=Meeting-flow tests failed::A whole-meeting browser flow failed (it shows as an error annotation too). This does not block the merge; see the playwright-report-flows artifact."
+
       - name: Show the app log
-        if: failure()
+        if: failure() || steps.flows.outcome == 'failure'
         run: tail -200 "$RUNNER_TEMP/app.log"; tail -20 "$RUNNER_TEMP/simulator.log"
 
       - name: Stop the app and the simulator
@@ -132,5 +153,44 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: frontend/playwright-report/
+          path: |
+            frontend/playwright-report/
+            frontend/playwright-report-flows/
           retention-days: 14
+
+  # The RaceHub contract is public to RaceHub's side of the link, so a change that breaks a reader of it must be a
+  # new major version, not an edit (docs/racehub-api/openapi.yaml, "Versioning"). Compares the file in the pull request
+  # with the one on the branch it merges into: removing or renaming a field, changing a type, removing an endpoint and
+  # the like fail (errors and warnings both count), adding an optional field or a new endpoint passes.
+  racehub-contract:
+    name: RaceHub contract (no breaking changes)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The target branch is needed to read the old file
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+
+      # Built from source by the Go module proxy, which checks the module against the public checksum database.
+      # Nothing is uploaded: the contract file stays in CI.
+      - name: Install oasdiff
+        run: go install github.com/oasdiff/oasdiff@v1.44.0
+
+      - name: Check for breaking changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          file=docs/racehub-api/openapi.yaml
+          # Fail, not pass, if the branch to compare with is missing
+          git rev-parse --verify --quiet "origin/$BASE_REF" > /dev/null
+          if ! git cat-file -e "origin/$BASE_REF:$file" 2>/dev/null; then
+            echo "$file is new on this branch: nothing to compare"
+            exit 0
+          fi
+          git show "origin/$BASE_REF:$file" > "$RUNNER_TEMP/openapi-base.yaml"
+          "$(go env GOPATH)/bin/oasdiff" breaking "$RUNNER_TEMP/openapi-base.yaml" "$file" --fail-on WARN

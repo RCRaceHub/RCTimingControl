@@ -31,7 +31,7 @@ import java.util.Map;
  * - /topic/race/{raceId}/warmup — cars of a race on the grid the decoder has seen so far
  * - /topic/race/{raceId}/bump-up-alert — drivers promoted when a lower final finishes
  * - /topic/race/{raceId}/audio — announcer cues (grid call, horns, stagger, countdown, finish, car finish, next race), spoken running orders and auto run's start cues, for the announcer's browser
- * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (the driver voice experiment, #1007)
+ * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (driver voice, #1007)
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
  */
@@ -98,13 +98,17 @@ public class LiveTimingHub {
 
     /**
      * Prompts the referee to link a transponder that matched no entry, or more than one, in the running race.
-     * Sent once per number per race, from the timing thread.
+     * Sent for every crossing of the number, from the timing thread (#1035): the first one raises the prompt and later
+     * ones make its box flash on race control, so the official can match the box to the car that just crossed.
+     * {@code passings} is how many crossings of the number the race has seen, and {@code seenAtMs} the server time
+     * of this one in epoch milliseconds. A crossing never credits anyone.
      */
-    public void broadcastUnknownTransponder(long raceId, String transponderNumber) {
+    public void broadcastUnknownTransponder(long raceId, String transponderNumber, int passings, long seenAtMs) {
         // (Object) picks convertAndSend(destination, payload): Spring Framework 7 also has
         // convertAndSend(payload, headers), which a Map argument would match too.
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/unknown-transponder",
-                (Object) Map.of("raceId", raceId, "transponderNumber", transponderNumber));
+                (Object) Map.of("raceId", raceId, "transponderNumber", transponderNumber,
+                        "passings", passings, "seenAtMs", seenAtMs));
     }
 
     /**

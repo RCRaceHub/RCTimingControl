@@ -35,7 +35,7 @@ import { BoardsMenu } from '@/components/BoardsMenu';
 import { HelpSidebarButton } from '@/components/HelpSidebarButton';
 import PageLoading from '@/components/PageLoading';
 import { useRoles } from '@/hooks/useRoles';
-import { useExperimentFlag, useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
+import { useExperimentalSettings } from '@/hooks/admin/useAdminExperimental';
 import { useUnlinkedRaceHubClassCount } from '@/hooks/admin/useRaceHubClasses';
 
 interface NavEntry {
@@ -50,38 +50,9 @@ interface NavEntry {
   whenExperiments?: boolean;
 }
 
-const eventsGroup: NavEntry[] = [
-  { to: '/admin/events', label: 'Events', Icon: Calendar },
-  { to: '/admin/championships', label: 'Championships', Icon: Trophy },
-];
-
-const operationsGroup: NavEntry[] = [
-  { to: '/admin/race-control', label: 'Race control', Icon: Flag },
-  { to: '/race-control/practice', label: 'Practice', Icon: Timer, runEventOnly: true },
-  { to: '/admin/competitors', label: 'Competitors', Icon: Users },
-  { to: '/setup', label: 'Setup wizard', Icon: Wand2 },
-];
-
-// Decoder settings, backups and results sent to RaceHub are admin-only, so these items are shown only to ADMIN users.
-const adminOnlyOperations: NavEntry[] = [
-  { to: '/admin/decoder', label: 'Decoder', Icon: Radio },
-  { to: '/admin/backups', label: 'Backups', Icon: DatabaseBackup },
-  { to: '/admin/racehub', label: 'RaceHub', Icon: CloudUpload },
-  { to: '/admin/officials', label: 'Officials', Icon: UserCog },
-  { to: '/admin/audit', label: 'Audit log', Icon: ScrollText },
-  { to: '/admin/experimental', label: 'Experimental', Icon: FlaskConical, whenExperiments: true },
-];
-
-const configGroup: NavEntry[] = [
-  { to: '/admin/racing-setup', label: 'Racing setup', Icon: Tag, adminOnly: true },
-  { to: '/admin/club', label: 'Club profile', Icon: Building2, adminOnly: true },
-  { to: '/admin/audio', label: 'Audio settings', Icon: Volume2, runEventOnly: true },
-  { to: '/admin/displays', label: 'Displays', Icon: Tv, runEventOnly: true },
-];
-
 /**
- * The menu in four groups (experimental switch menuGroups): race-day jobs together, then people, setup and the
- * system, so every entry fits a laptop screen. The same entries and the same role rules as the three-group menu.
+ * The menu in four groups: race-day jobs together, then people, setup and the system, so every entry fits a laptop
+ * screen.
  */
 const groupedMenu: { title: string; entries: NavEntry[] }[] = [
   {
@@ -92,6 +63,7 @@ const groupedMenu: { title: string; entries: NavEntry[] }[] = [
       { to: '/admin/race-control', label: 'Race control', Icon: Flag },
       { to: '/race-control/practice', label: 'Practice', Icon: Timer, runEventOnly: true },
       { to: '/admin/championships', label: 'Championships', Icon: Trophy },
+      { to: '/admin/print', label: 'Print', Icon: Printer },
       { to: '/admin/racehub', label: 'RaceHub', Icon: CloudUpload, adminOnly: true },
     ],
   },
@@ -122,6 +94,10 @@ const groupedMenu: { title: string; entries: NavEntry[] }[] = [
     ],
   },
 ];
+
+/** The shortcuts along the bottom of a phone, in the order they show. */
+const MOBILE_BAR: NavEntry[] = ['/admin/events', '/admin/championships', '/admin/race-control', '/race-control/practice', '/admin/competitors']
+  .map(to => groupedMenu.flatMap(group => group.entries).find(entry => entry.to === to)!);
 
 /** The entries this official is allowed to open. */
 function visibleTo(entries: NavEntry[], isAdmin: boolean, canRunEvent = isAdmin): NavEntry[] {
@@ -177,8 +153,6 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
   const { user, logout } = useAuth();
   const { isAdmin, canRunEvent } = useRoles();
   const eventId = useMatch('/admin/events/:id/*')?.params.id;
-  const printPage = useExperimentFlag('printPage');
-  const menuGroups = useExperimentFlag('menuGroups');
   // The Experimental entry shows only while at least one feature is in test (#886)
   const hasExperiments = (useExperimentalSettings().data?.features.length ?? 0) > 0;
 
@@ -190,75 +164,17 @@ function SidebarContent({ onNavClick }: { onNavClick?: () => void }) {
       <Separator />
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {menuGroups ? (
-          groupedMenu.map(group => (
-            <div key={group.title} className="space-y-1 pb-2">
-              <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">{group.title}</p>
-              {visibleTo(group.entries, isAdmin, canRunEvent)
-                .filter(entry => !entry.whenExperiments || hasExperiments)
-                .map(({ to, label, Icon }) => (
-                  <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick}
-                    badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined} />
-                ))}
-              {group.title === 'Meeting' && printPage && (
-                <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />
-              )}
-            </div>
-          ))
-        ) : (
-          <>
-            <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Events &amp; Competitions
-            </p>
-            {visibleTo(eventsGroup, isAdmin).map(({ to, label, Icon }) => (
-              <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
-            ))}
-            <NavItem to="/admin/day-templates" label="Day templates" Icon={CalendarClock} onClick={onNavClick} />
-
-            <div className="pt-4">
-              <Separator />
-            </div>
-
-            <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Operations
-            </p>
-            {visibleTo(operationsGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
-              <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick} />
-            ))}
-            {printPage && <NavItem to="/admin/print" label="Print" Icon={Printer} onClick={onNavClick} />}
-            {isAdmin &&
-              adminOnlyOperations
-                // Always listed: a standalone club opens the page to see how to connect
-                .filter(entry => !entry.whenExperiments || hasExperiments)
-                .map(({ to, label, Icon }) => (
-                  <NavItem
-                    key={to}
-                    to={to}
-                    label={label}
-                    Icon={Icon}
-                    onClick={onNavClick}
-                    badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined}
-                  />
-                ))}
-
-            <div className="pt-4">
-              <Separator />
-            </div>
-
-            <p className="px-3 pt-4 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Configuration
-            </p>
-            {visibleTo(configGroup, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
-              <NavItem
-                key={to}
-                to={to}
-                label={label}
-                Icon={Icon}
-                onClick={onNavClick}
-              />
-            ))}
-          </>
-        )}
+        {groupedMenu.map(group => (
+          <div key={group.title} className="space-y-1 pb-2">
+            <p className="px-3 mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">{group.title}</p>
+            {visibleTo(group.entries, isAdmin, canRunEvent)
+              .filter(entry => !entry.whenExperiments || hasExperiments)
+              .map(({ to, label, Icon }) => (
+                <NavItem key={to} to={to} label={label} Icon={Icon} onClick={onNavClick}
+                  badge={to === '/admin/racehub' ? <UnlinkedClassesBadge /> : undefined} />
+              ))}
+          </div>
+        ))}
       </nav>
 
       <Separator />
@@ -367,7 +283,7 @@ export default function AdminPanelLayout() {
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 flex md:hidden border-t bg-background z-10 h-14">
-        {visibleTo([...eventsGroup, ...operationsGroup, ...configGroup], isAdmin, canRunEvent).slice(0, 5).map(({ to, label, Icon }) => (
+        {visibleTo(MOBILE_BAR, isAdmin, canRunEvent).map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}

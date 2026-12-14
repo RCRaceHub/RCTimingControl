@@ -11,11 +11,17 @@ import java.util.List;
  * midnight in the club's time zone; {@code behindMinutes} is negative when the day is ahead of the plan.
  *
  * @param raceSpans every span of every day with its races, in plan order
- * @param planned whether the event has a day plan; false means show nothing
+ * @param planned whether the event has a day plan; false means no plan banner
+ * @param plannedStartMinute when the plan starts the day, null without a plan
+ * @param actualStartMinute when the first race actually started, null before it does
+ * @param startOffsetMinutes minutes after the planned start the first race started, negative when early (#1031)
+ * @param estimateBasis {@code PLAN}, {@code RUN_ORDER} (no plan: from the races still to run) or {@code NONE}; with
+ *                      {@code NONE} there is no estimated finish to show
  */
 public record DayProgressDto(boolean planned, boolean started, boolean complete, int dayNumber, int behindMinutes,
                              int plannedEndMinute, int estimatedEndMinute, List<Span> spans,
-                             List<RaceSpanDto> raceSpans) {
+                             List<RaceSpanDto> raceSpans, Integer plannedStartMinute, Integer actualStartMinute,
+                             Integer startOffsetMinutes, String estimateBasis) {
 
     /** A span of any day with its races, for grouping the run order and marking where a day ends. */
     public record RaceSpanDto(long id, String name, int dayNumber, List<Long> raceIds) {
@@ -38,6 +44,7 @@ public record DayProgressDto(boolean planned, boolean started, boolean complete,
     public static DayProgressDto from(DayProgress p) {
         return new DayProgressDto(p.planned(), p.started(), p.complete(), p.dayNumber(), p.behindMinutes(),
                 p.plannedEndMinute(), p.estimatedEndMinute(), p.spans().stream().map(Span::from).toList(),
-                p.raceSpans().stream().map(RaceSpanDto::from).toList());
+                p.raceSpans().stream().map(RaceSpanDto::from).toList(), p.plannedStartMinute(),
+                p.actualStartMinute(), p.startOffsetMinutes(), p.basis());
     }
 }

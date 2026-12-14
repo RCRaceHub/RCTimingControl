@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
@@ -7,15 +8,18 @@ import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
 import dev.monkeypatch.rctiming.timing.battle.BattleTracker;
 import dev.monkeypatch.rctiming.query.boards.RaceHighlights;
+import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -49,6 +53,16 @@ public class LiveRaceState {
     final Map<String, WrongHeatDto> wrongHeat = new LinkedHashMap<>();
     /** Runtime links: transponderNumber → entryId, populated by retroactiveLinkTransponder. */
     final Map<String, Long> runtimeLinks = new HashMap<>();
+    /** The transponder numbers that have credited a lap or a first passing to each entry, for {@link #relinkRefusal}. */
+    private final Map<Long, Set<String>> creditedNumbers = new HashMap<>();
+    /** Entries whose lap count a marshal has adjusted, which a relink or swap would lose (#1034). */
+    private final Set<Long> adjustedLaps = new HashSet<>();
+    /** Crossings kept in the history but never counted (a jump start), which a replay must skip. */
+    private final Set<LapPassingEvent> ignoredPassings = new HashSet<>();
+    /** How many crossings of each transponder number the race has seen, so a count is not a scan of the history. */
+    private final Map<String, Integer> passingCounts = new HashMap<>();
+    /** Share of a car's typical lap within which a hand tap and a decoder crossing are taken as one crossing. */
+    static final double DUPLICATE_WINDOW_LAP_SHARE = 0.4;
     /** Entry display names: entryId → "First Last", populated by LapTimingService on state creation. */
     final Map<Long, String> entryNames = new HashMap<>();
     /** Entry car numbers for this race: entryId → car number; an entry with none recorded has no key. */
@@ -99,6 +113,10 @@ public class LiveRaceState {
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
     final Set<Long> crossedStart = new HashSet<>();
+    /** What a stagger start does with a car that crosses before its turn (#1038). */
+    private JumpStartRule jumpStartRule = JumpStartRule.LOSE_EARLY_LAP;
+    /** How long a car takes from the start line to the timing loop, in milliseconds (#1038). */
+    private long startLineToLoopMs;
     /** Whether the race starts staggered, so a car's total time and its rank run from its own first crossing. */
     private boolean staggered;
     /** Whether the finish has been asked for, so it is asked for once. */
@@ -192,6 +210,28 @@ public class LiveRaceState {
     }
 
     /**
+     * Sets the format's jump start rule and the track's start line to loop time for a stagger start (#1038). Called
+     * with {@link #putStartOffsets} when the state is made.
+     */
+    public synchronized void putStaggerRules(JumpStartRule rule, long startLineToLoopMs) {
+        this.jumpStartRule = JumpStartRule.orDefault(rule);
+        this.startLineToLoopMs = Math.max(0, startLineToLoopMs);
+    }
+
+    /**
+     * Each car's window end on the race clock in a stagger start: its start offset plus the race length. Empty when
+     * the race is not staggered or has no length (#1038).
+     */
+    public synchronized Map<Long, Long> windowEndsMs(Long durationMs) {
+        if (!staggered || durationMs == null) {
+            return Map.of();
+        }
+        Map<Long, Long> ends = new HashMap<>();
+        startOffsetMs.forEach((entryId, start) -> ends.put(entryId, start + durationMs));
+        return ends;
+    }
+
+    /**
      * Whether the race is a stagger start, so each car is timed from its own start (its first counted crossing)
      * and not from the race start.
      */
@@ -211,9 +251,11 @@ public class LiveRaceState {
     /**
      * Settles an entry's own start in a stagger start at its first crossing of the line at or after its slot: its time
      * on the track runs from then, not from its slot, when it crossed after its slot (a late start, limited by
-     * {@code maxLateMs}). A crossing before the slot, more than {@link LapTimingService#JUMP_START_GRACE_MS} early,
-     * is a jump start, which the referee is told of separately: it does not start the car's time, which waits for the next
-     * crossing. Only the first crossing at or after the slot counts. Does nothing for an entry with no slot.
+     * {@code maxLateMs}). A crossing early (see {@code isEarly}) is a jump start, which the referee is told of
+     * separately; what it does to the car's start depends on the {@link JumpStartRule}. {@code LOSE_EARLY_LAP} leaves
+     * the start open for the next crossing, {@code COUNT_AND_PENALISE} settles it at the slot with this crossing, and
+     * {@code KEEP_SLOT_WINDOW} leaves it open for the next crossing but then keeps the slot. A crossing within the
+     * start line to loop time after the slot is on time. Does nothing for an entry with no slot.
      *
      * @param elapsedMs  the race clock at the crossing, in milliseconds
      * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
@@ -221,29 +263,62 @@ public class LiveRaceState {
      */
     public synchronized boolean onStaggerCrossing(long entryId, long elapsedMs, Long maxLateMs) {
         Long slot = startOffsetMs.get(entryId);
-        if (slot == null || elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS || !crossedStart.add(entryId)
-                || elapsedMs <= slot) {
+        if (slot == null) {
             return false;
         }
-        long start = maxLateMs == null ? elapsedMs : Math.min(elapsedMs, slot + maxLateMs);
+        if (isEarly(slot, elapsedMs)) {
+            if (jumpStartRule == JumpStartRule.COUNT_AND_PENALISE) {
+                crossedStart.add(entryId);
+            }
+            return false;
+        }
+        if (!crossedStart.add(entryId)) {
+            return false;
+        }
+        // A jump-started car keeps its slot under KEEP_SLOT_WINDOW however late its next crossing is
+        boolean keepsSlot = jumpStartRule == JumpStartRule.KEEP_SLOT_WINDOW && jumpStartEarlyMs.containsKey(entryId);
+        if (keepsSlot || elapsedMs <= slot + startLineToLoopMs) {
+            return false;
+        }
+        // The car left its line startLineToLoopMs before the crossing
+        long start = elapsedMs - startLineToLoopMs;
+        start = maxLateMs == null ? start : Math.min(start, slot + maxLateMs);
         startOffsetMs.put(entryId, start);
         return start != slot;
     }
 
+    /** Whether a crossing is before the car's turn: earlier than the slot plus the loop time, less the grace. */
+    private boolean isEarly(long slot, long elapsedMs) {
+        return elapsedMs < slot + startLineToLoopMs - LapTimingService.JUMP_START_GRACE_MS;
+    }
+
     /**
-     * Whether a crossing at {@code elapsedMs} is a jump start in a stagger start: the entry has a slot, has not yet
-     * had its start settled, and crossed more than {@link LapTimingService#JUMP_START_GRACE_MS} before the slot.
-     * Such a crossing is not counted towards the car's laps, so its first lap starts at its next crossing.
+     * When a crossing at {@code elapsedMs} by an entry is a jump start, how early it was in milliseconds, or 0 if it is
+     * on time or the entry has no slot. Used for the referee's flag (#1038: the measure includes the start line to loop
+     * time).
+     */
+    public synchronized long earlyByMs(long entryId, long elapsedMs) {
+        Long slot = startOffsetMs.get(entryId);
+        return slot == null ? 0 : Math.max(0, slot + startLineToLoopMs - elapsedMs);
+    }
+
+    /**
+     * Whether a crossing at {@code elapsedMs} is a jump start whose lap is not counted in a stagger start: the entry
+     * has a slot, has not yet had its start settled and crossed early (see {@link #onStaggerCrossing}). Such a
+     * crossing does not count towards the car's laps, so its first lap starts at its next crossing. Under
+     * {@link JumpStartRule#COUNT_AND_PENALISE} no crossing is left out: the early one is the car's start.
      */
     public synchronized boolean isBeforeSlot(long entryId, long elapsedMs) {
         Long slot = startOffsetMs.get(entryId);
-        return slot != null && !crossedStart.contains(entryId)
-                && elapsedMs < slot - LapTimingService.JUMP_START_GRACE_MS;
+        return jumpStartRule != JumpStartRule.COUNT_AND_PENALISE && slot != null && !crossedStart.contains(entryId)
+                && isEarly(slot, elapsedMs);
     }
 
     /** Keeps a passing in the race's history without crediting it to any car (see {@link #isBeforeSlot}). */
     public synchronized void recordIgnoredPassing(LapPassingEvent event, long nowMs) {
         lapHistory.add(event);
+        ignoredPassings.add(event);
+        passingCounts.merge(event.transponderNumber(), 1, Integer::sum);
         lastPassingNowMs = nowMs;
     }
 
@@ -389,6 +464,7 @@ public class LiveRaceState {
     public synchronized boolean applyLapPassing(LapPassingEvent event, Long entryId, long nowMs,
                                                 boolean windowEnded) {
         lapHistory.add(event);
+        passingCounts.merge(event.transponderNumber(), 1, Integer::sum);
         lastPassingNowMs = nowMs;
         long passingTimeMs = event.rtcTimeMicros() / 1000L;
 
@@ -409,6 +485,7 @@ public class LiveRaceState {
         if (flagged.contains(entryId)) {
             return false;
         }
+        creditedNumbers.computeIfAbsent(entryId, id -> new HashSet<>()).add(event.transponderNumber());
         if (absorbIntoManualLap(pos, passingTimeMs)) {
             return false;
         }
@@ -454,7 +531,7 @@ public class LiveRaceState {
      */
     private boolean absorbIntoManualLap(LiveRacePosition pos, long passingTimeMs) {
         long tap = pos.lastManualPassingMs;
-        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= manualDuplicateWindowMs) {
+        if (tap <= 0 || manualDuplicateWindowMs <= 0 || Math.abs(passingTimeMs - tap) >= duplicateWindowMs(pos)) {
             return false;
         }
         pos.setLastPassingTimeMs(passingTimeMs);
@@ -538,7 +615,8 @@ public class LiveRaceState {
                     pos.getLapsCompleted()));
         }
         if (manualDuplicateWindowMs > 0
-                && (isWithin(passingTimeMs, pos.lastDecoderPassingMs) || isWithin(passingTimeMs, pos.lastManualPassingMs))) {
+                && (isWithin(pos, passingTimeMs, pos.lastDecoderPassingMs)
+                || isWithin(pos, passingTimeMs, pos.lastManualPassingMs))) {
             return addTap(new ManualTapRecord(id, entryId, passingTimeMs, ManualOutcome.DUPLICATE,
                     pos.getLapsCompleted()));
         }
@@ -582,8 +660,25 @@ public class LiveRaceState {
         return addTap(rec);
     }
 
-    private boolean isWithin(long tapMs, long earlierMs) {
-        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < manualDuplicateWindowMs;
+    private boolean isWithin(LiveRacePosition pos, long tapMs, long earlierMs) {
+        return earlierMs > 0 && Math.abs(tapMs - earlierMs) < duplicateWindowMs(pos);
+    }
+
+    /**
+     * How close a hand tap and a decoder crossing of the same car must be to count as one crossing (#1037): the
+     * club's setting, or {@value #DUPLICATE_WINDOW_LAP_SHARE} of the median of the car's last five laps when that is
+     * longer, so a tap made several seconds early on a slow car is still absorbed and no impossibly short lap is
+     * counted. Caller holds the lock. Milliseconds.
+     */
+    private long duplicateWindowMs(LiveRacePosition pos) {
+        List<Long> laps = pos.getLapTimes();
+        if (laps.isEmpty()) {
+            return manualDuplicateWindowMs;
+        }
+        List<Long> recent = new ArrayList<>(laps.subList(Math.max(0, laps.size() - 5), laps.size()));
+        Collections.sort(recent);
+        long median = recent.get(recent.size() / 2);
+        return Math.max(manualDuplicateWindowMs, (long) (median * DUPLICATE_WINDOW_LAP_SHARE));
     }
 
     private ManualTap addTap(ManualTapRecord rec) {
@@ -809,6 +904,7 @@ public class LiveRaceState {
             return p;
         });
         pos.setLapsCompleted(Math.max(0, pos.getLapsCompleted() + lapDelta));
+        adjustedLaps.add(entryId);
     }
 
     /** Laps the entry has completed in live timing, zero for a car with no passings yet. Synchronized. */
@@ -1015,13 +1111,160 @@ public class LiveRaceState {
     }
 
     /**
+     * Why a number linked in this race cannot be moved to another entry or unlinked, or null when it can (#1034).
+     * It can be moved only when the entry it was linked to has laps from that number alone: laps from another
+     * number of theirs, or counted by hand, cannot be told apart from it, so the referee adjusts those instead.
+     *
+     * @param newEntryId the entry to move it to, or null to unlink it
+     */
+    public synchronized String relinkRefusal(String transponderNumber, Long newEntryId) {
+        Long from = runtimeLinks.get(transponderNumber);
+        if (from == null) {
+            return "Transponder " + transponderNumber + " has not been linked in this race";
+        }
+        if (from.equals(newEntryId)) {
+            return "Transponder " + transponderNumber + " is already linked to that entry";
+        }
+        if (adjustedLaps.contains(from) || flagged.contains(from)) {
+            return LAPS_CANT_BE_SEPARATED;
+        }
+        Set<String> numbers = creditedNumbers.getOrDefault(from, Set.of());
+        LiveRacePosition pos = positions.get(from);
+        if (numbers.stream().anyMatch(n -> !n.equals(transponderNumber))
+                || (pos != null && (pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()))) {
+            return LAPS_CANT_BE_SEPARATED;
+        }
+        if (newEntryId != null && isBeingTimed(newEntryId)) {
+            return "The other driver is already being timed in this race, so the number can't be added to them";
+        }
+        return null;
+    }
+
+    /**
+     * Moves a linked number's passings from the entry it was linked to onto another entry, or, with a null target,
+     * back to unknown (#1034). The old entry loses the laps and the target gets them replayed from the history.
+     * Check {@link #relinkRefusal} first; this does not. Recalculates the race's best lap from what is left.
+     *
+     * @return the new running order
+     */
+    public synchronized List<LiveTimingRowDto> relinkTransponder(String transponderNumber, Long newEntryId) {
+        // The caller checked before its transaction committed; a crossing may have changed things since
+        if (relinkRefusal(transponderNumber, newEntryId) != null) {
+            return calculatePositions();
+        }
+        Long from = runtimeLinks.get(transponderNumber);
+        if (from != null) {
+            positions.remove(from);
+            flagged.remove(from);
+            lastCountedAtMs.remove(from);
+            creditedNumbers.remove(from);
+        }
+        if (newEntryId == null) {
+            runtimeLinks.remove(transponderNumber);
+            seenUnknownTransponders.add(transponderNumber);
+        } else {
+            for (LapPassingEvent event : lapHistory) {
+                if (transponderNumber.equals(event.transponderNumber()) && !ignoredPassings.contains(event)) {
+                    applyPositionUpdate(event, newEntryId);
+                }
+            }
+            runtimeLinks.put(transponderNumber, newEntryId);
+        }
+        overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
+                .filter(Objects::nonNull).min(Long::compare).orElse(null);
+        return calculatePositions();
+    }
+
+    private static final String LAPS_CANT_BE_SEPARATED = "A driver has laps from more than one transponder, counted by"
+            + " hand or adjusted by a marshal, or has taken the flag, so their laps can't be moved. Adjust their"
+            + " laps with a marshal lap instead";
+
+    /** The numbers linked in this race and who they are linked to, by number (#1034). */
+    public synchronized List<LinkedTransponderDto> linkedTransponders() {
+        return runtimeLinks.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(link -> {
+                    LiveRacePosition pos = positions.get(link.getValue());
+                    return new LinkedTransponderDto(link.getKey(), link.getValue(),
+                            entryNames.get(link.getValue()), entryCarNumbers.get(link.getValue()),
+                            pos == null ? 0 : pos.getLapsCompleted());
+                }).toList();
+    }
+
+    /** The one transponder number that has credited this entry, or null. For the audit row of a swap. */
+    public synchronized String numberOf(long entryId) {
+        return soleNumber(entryId);
+    }
+
+    /** The one transponder number that has credited this entry, or null when it has none or more than one. */
+    private String soleNumber(long entryId) {
+        Set<String> numbers = creditedNumbers.getOrDefault(entryId, Set.of());
+        return numbers.size() == 1 ? numbers.iterator().next() : null;
+    }
+
+    /**
+     * Why two drivers' transponders can't be swapped, or null when they can (#1034). Each driver must have crossed
+     * the line on exactly one number and have no laps counted by hand, so each one's laps are the other's to take.
+     */
+    public synchronized String swapRefusal(long entryA, long entryB) {
+        if (entryA == entryB) {
+            return "Pick two different drivers";
+        }
+        for (long entryId : new long[] {entryA, entryB}) {
+            LiveRacePosition pos = positions.get(entryId);
+            if (pos == null || pos.getLastPassingTimeMs() <= 0) {
+                return "Both drivers must have crossed the line. For a driver who hasn't, move the number with Change instead";
+            }
+            if (soleNumber(entryId) == null || pos.lastManualPassingMs > 0 || !pos.getManualLapIndexes().isEmpty()
+                    || adjustedLaps.contains(entryId) || flagged.contains(entryId)) {
+                return LAPS_CANT_BE_SEPARATED;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gives each of two drivers the laps the other's transponder made, for two cars that carried each other's
+     * numbers (#1034). Both are rebuilt from the passings in the history, and each number is linked to the other
+     * driver so later crossings follow. Check {@link #swapRefusal} first; this does not.
+     *
+     * @return the new running order
+     */
+    public synchronized List<LiveTimingRowDto> swapTransponders(long entryA, long entryB) {
+        if (swapRefusal(entryA, entryB) != null) {
+            return calculatePositions();
+        }
+        String numberA = soleNumber(entryA);
+        String numberB = soleNumber(entryB);
+        for (long entryId : new long[] {entryA, entryB}) {
+            positions.remove(entryId);
+            flagged.remove(entryId);
+            lastCountedAtMs.remove(entryId);
+            creditedNumbers.remove(entryId);
+        }
+        runtimeLinks.put(numberA, entryB);
+        runtimeLinks.put(numberB, entryA);
+        for (LapPassingEvent event : lapHistory) {
+            if (ignoredPassings.contains(event)) {
+                continue;
+            }
+            if (numberA.equals(event.transponderNumber())) {
+                applyPositionUpdate(event, entryB);
+            } else if (numberB.equals(event.transponderNumber())) {
+                applyPositionUpdate(event, entryA);
+            }
+        }
+        overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
+                .filter(Objects::nonNull).min(Long::compare).orElse(null);
+        return calculatePositions();
+    }
+
+    /**
      * Counts lapHistory entries for a given transponder number.
      * Used by TransponderLinkService to report lapsCredited before linking.
      */
     public synchronized int countPassingsForTransponder(String transponderNumber) {
-        return (int) lapHistory.stream()
-                .filter(e -> transponderNumber.equals(e.transponderNumber()))
-                .count();
+        return passingCounts.getOrDefault(transponderNumber, 0);
     }
 
     /**
@@ -1038,6 +1281,7 @@ public class LiveRaceState {
             p.setEntryId(id);
             return p;
         });
+        creditedNumbers.computeIfAbsent(entryId, id -> new HashSet<>()).add(event.transponderNumber());
         if (creditLap(pos, passingTimeMs)) {
             // Judged for a stop from the latest passing handled, so a linked car that then breaks down is not waited
             // for until the timeout: it has no counted lap of its own on this clock, and would never be stalled

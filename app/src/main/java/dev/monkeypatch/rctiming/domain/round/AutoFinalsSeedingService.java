@@ -177,14 +177,24 @@ public class AutoFinalsSeedingService {
                 .collect(Collectors.groupingBy(f -> Objects.requireNonNullElse(f.getFinalsRound(), 1),
                         Collectors.counting()))
                 .values().stream().mapToInt(Long::intValue).min().orElse(0);
-        // Finals an earlier calculation dropped as unused come back, so fewer cars per final can use them again
-        int finalsCount = eventClass.getFinalsCount() != null && eventClass.getFinalsCount() > existing
-                ? bumpUpSeedingService.restoreFinals(eventClassId, eventClass.getFinalsCount(),
+        RaceFormatConfig config = raceFormatService.getEffectiveConfig(eventClass);
+        // The cars per final the official asked for (or the format fixes) can need more finals than the class was
+        // generated with, so the count grows to fit them rather than the grid growing to hold every driver in one final
+        int intended = Math.max(Objects.requireNonNullElse(eventClass.getFinalsCount(), 0),
+                finalsNeeded(config, standings.size(), carsPerFinal));
+        // Finals an earlier calculation dropped as unused, or the class never had, come back, so fewer cars per final
+        // can use them
+        int finalsCount = intended > existing
+                ? bumpUpSeedingService.restoreFinals(eventClassId, intended,
                         raceFormatService.startType(eventClass, RoundType.FINAL),
                         event.getFinalLegsScope() == FinalLegsScope.ALL ? raceFormatService.finalLegs(eventClass) : 1)
                 : existing;
-        int[] layout = layout(raceFormatService.getEffectiveConfig(eventClass), standings.size(), finalsCount, carsPerFinal);
-        boolean fillTopFirst = raceFormatService.getEffectiveConfig(eventClass) instanceof PointsFinalsConfig points
+        if (finalsCount > Objects.requireNonNullElse(eventClass.getFinalsCount(), 0)) {
+            eventClass.setFinalsCount(finalsCount);
+            eventClassRepository.save(eventClass);
+        }
+        int[] layout = layout(config, standings.size(), finalsCount, carsPerFinal);
+        boolean fillTopFirst = config instanceof PointsFinalsConfig points
                 && points.fillTopFirst();
         bumpUpSeedingService.seedFinals(eventClassId, standings, finalsCount, layout[0], layout[1], fillTopFirst);
 
@@ -202,6 +212,60 @@ public class AutoFinalsSeedingService {
                 .summary("Calculated the finals from " + standings.size() + " qualifiers ("
                         + finalsCount + " finals, " + layout[0] + " cars each, " + layout[1] + " bumping up)")
                 .after(after).record();
+    }
+
+    /**
+     * The cars per final the class's format fixes, for the finals screen to start its "Cars per final" box at (the
+     * manual says the box starts at the format's setting). Zero when the format sets none, and the screen then falls
+     * back to the largest qualifying heat.
+     *
+     * @return the Points Finals cars per final, a bump-up format's grid size or a Shikabane format's main grid size
+     */
+    public int formatCarsPerFinal(EventClass eventClass) {
+        try {
+            return formatGrid(raceFormatService.getEffectiveConfig(eventClass));
+        } catch (RuntimeException e) {
+            // A class whose format override cannot be read must not break the line-up of every other class
+            return 0;
+        }
+    }
+
+    /** The cars per final a format fixes, or 0 for none. */
+    static int formatGrid(RaceFormatConfig config) {
+        if (config instanceof PointsFinalsConfig points) {
+            return Math.max(0, points.carsPerFinal());
+        }
+        if (config instanceof BumpUpConfig bumpUp) {
+            return Math.max(0, bumpUp.gridSize());
+        }
+        if (config instanceof ShikabaneConfig shikabane) {
+            return Math.max(0, shikabane.mainGridSize());
+        }
+        return 0;
+    }
+
+    /**
+     * How many finals a field needs at the cars per final that apply: the official's {@code cars}, else a Points
+     * Finals format's own. A bump-up or Shikabane format counts its bump spots, since each final above the lowest
+     * gives some of its places to the one below. Zero when no grid size is fixed, so the class keeps its count.
+     * Capped at 26, one per letter.
+     */
+    static int finalsNeeded(RaceFormatConfig config, int field, Integer cars) {
+        int grid = cars != null ? cars : config instanceof PointsFinalsConfig points ? points.carsPerFinal() : 0;
+        if (grid < 1) {
+            return 0;
+        }
+        int bump = 0;
+        if (config instanceof BumpUpConfig bumpUp && bumpUp.gridSize() > 0) {
+            bump = Math.min(bumpUp.bumpSpots(), grid - 1);
+        } else if (config instanceof ShikabaneConfig shikabane && shikabane.mainGridSize() > 0) {
+            bump = Math.min(shikabane.promotionSpots(), grid - 1);
+        }
+        int finals = 1;
+        while (finals < 26 && grid + (finals - 1) * (grid - bump) < field) {
+            finals++;
+        }
+        return finals;
     }
 
     /**

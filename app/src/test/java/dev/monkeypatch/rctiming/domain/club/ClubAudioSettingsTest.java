@@ -173,4 +173,49 @@ class ClubAudioSettingsTest {
         assertThat(read.tuning().firstNamesOnly()).isTrue();
         assertThat(standard.clipsDifferFrom(read)).isTrue();
     }
+
+    @Test
+    void voiceSettingsSurviveBeingSavedAndReadAndKeepOnlyWhatIsValid() throws Exception {
+        ObjectMapper mapper = TestJson.mapper();
+        ClubAudioSettings.Voice voice = new ClubAudioSettings.Voice(1.34,
+                java.util.Map.of("carFinish", 1.55, "bogus", 1.5, "countdown", 9.0),
+                java.util.Map.of("stagger", "FIRST", "carFinish", "WRONG", "unknown", "FULL"));
+        ClubAudioSettings own = new ClubAudioSettings(true, true, true, true, true, 3, null, null, null, null,
+                null, null, ClubAudioSettings.HornSounds.NONE, null, null, false, false, null,
+                new ClubAudioSettings.Tuning(null, null, null, null, null, null, null, voice));
+
+        ClubAudioSettings read = mapper.readValue(mapper.writeValueAsString(own), ClubAudioSettings.class);
+
+        assertThat(read.tuning().voice().masterSpeed()).isEqualTo(1.3);
+        assertThat(read.tuning().voice().speeds()).containsOnlyKeys("carFinish", "countdown")
+                .containsEntry("carFinish", 1.6).containsEntry("countdown", 2.0);
+        assertThat(read.tuning().voice().names()).containsOnlyKeys("stagger");
+    }
+
+    @Test
+    void aNameStyleSetForACallBeatsTheOlderFirstNamesSwitch() {
+        ClubAudioSettings.Voice none = ClubAudioSettings.Voice.STANDARD;
+        ClubAudioSettings.Voice full = new ClubAudioSettings.Voice(null, null, java.util.Map.of("stagger", "FULL"));
+
+        assertThat(none.nameStyle("stagger", true)).isEqualTo(ClubAudioSettings.NameStyle.FIRST);
+        assertThat(none.nameStyle("stagger", false)).isEqualTo(ClubAudioSettings.NameStyle.FULL);
+        assertThat(full.nameStyle("stagger", true)).isEqualTo(ClubAudioSettings.NameStyle.FULL);
+    }
+
+    @Test
+    void changingANameStyleChangesTheClipsButChangingASpeedDoesNot() {
+        ClubAudioSettings standard = ClubAudioSettings.defaults();
+        ClubAudioSettings named = withVoice(new ClubAudioSettings.Voice(null, null,
+                java.util.Map.of("carFinish", "NUMBER")));
+        ClubAudioSettings faster = withVoice(new ClubAudioSettings.Voice(1.5, null, null));
+
+        assertThat(standard.clipsDifferFrom(named)).isTrue();
+        assertThat(standard.clipsDifferFrom(faster)).isFalse();
+    }
+
+    private static ClubAudioSettings withVoice(ClubAudioSettings.Voice voice) {
+        return new ClubAudioSettings(true, true, true, true, true, 3, null, null, null, null, null, null,
+                ClubAudioSettings.HornSounds.NONE, null, null, false, false, null,
+                new ClubAudioSettings.Tuning(null, null, null, null, null, null, null, voice));
+    }
 }

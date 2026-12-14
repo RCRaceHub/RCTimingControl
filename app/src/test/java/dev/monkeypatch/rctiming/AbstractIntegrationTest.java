@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming;
 
+import dev.monkeypatch.rctiming.domain.competitor.SpokenAbbreviations;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -31,6 +33,12 @@ public abstract class AbstractIntegrationTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The spoken abbreviations are a JVM-wide list; a test that saves its own must not leak it into the next. */
+    @AfterEach
+    void restoreBuiltInAbbreviations() {
+        SpokenAbbreviations.use(SpokenAbbreviations.DEFAULTS);
     }
 
     @Autowired

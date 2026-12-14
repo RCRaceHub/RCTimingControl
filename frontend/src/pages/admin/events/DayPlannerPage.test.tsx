@@ -7,7 +7,6 @@ import DayPlannerPage from './DayPlannerPage';
 vi.mock('@/hooks/admin/useAdminDefaults', async () => (await import('@/test/defaultsMock')).defaultsHooksMock);
 
 const mocks = vi.hoisted(() => ({
-  prefill: vi.fn(),
   event: vi.fn(),
   plan: vi.fn(),
   generate: vi.fn(),
@@ -27,7 +26,6 @@ vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useGeneratePreview: () => ({ mutate: vi.fn(), isPending: false, isError: false, data: mocks.preview() }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
-vi.mock('@/hooks/admin/useAdminExperimental', () => ({ useExperimentFlag: () => mocks.prefill() }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
 
 function renderPage() {
@@ -46,7 +44,6 @@ function openQualifying() {
 
 describe('DayPlannerPage', () => {
   beforeEach(() => {
-    mocks.prefill.mockReturnValue(false);
     mocks.preview.mockReturnValue(undefined);
     mocks.event.mockReturnValue({ isLoading: false, isError: false, data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5 }] } });
     mocks.plan.mockReturnValue({
@@ -81,8 +78,7 @@ describe('DayPlannerPage', () => {
     expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
   });
 
-  it('starts a new span with every class in a group when the prefill switch is on', () => {
-    mocks.prefill.mockReturnValue(true);
+  it('starts a new span with every class in a group', () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Finals' }));
@@ -92,7 +88,6 @@ describe('DayPlannerPage', () => {
   });
 
   it('does not prefill a second qualifying span with a class qualifying elsewhere', () => {
-    mocks.prefill.mockReturnValue(true);
     renderPage();
 
     const timeline = screen.getByRole('group', { name: 'Day timeline' });
@@ -102,21 +97,11 @@ describe('DayPlannerPage', () => {
     expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
   });
 
-  it('starts a new break with no groups when the prefill switch is on', () => {
-    mocks.prefill.mockReturnValue(true);
+  it('starts a new break with no groups', () => {
     renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Break' }));
     fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Break' }));
-
-    expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
-  });
-
-  it('starts a new span empty when the prefill switch is off', () => {
-    renderPage();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Finals' }));
-    fireEvent.click(within(screen.getByRole('group', { name: 'Day timeline' })).getByRole('button', { name: 'Finals' }));
 
     expect(screen.queryByLabelText('2WD 10th')).not.toBeInTheDocument();
   });

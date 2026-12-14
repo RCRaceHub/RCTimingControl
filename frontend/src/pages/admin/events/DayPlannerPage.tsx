@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import PageLoading from '@/components/PageLoading';
 import { QueryError } from '@/components/QueryError';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,7 +17,6 @@ import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
 import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
-import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
@@ -55,7 +53,6 @@ export default function DayPlannerPage() {
   const estimateMutation = useEstimateDayPlan(eventId);
   // What a new span starts with comes from the server, so adding one waits until it has loaded
   const planDefaults = useDayPlanDefaults();
-  const plannerPrefill = useExperimentFlag('plannerPrefill');
   // The last estimate of the whole plan, one entry per span in plan order across the days
   const [estimates, setEstimates] = useState<SpanEstimateDto[] | null>(null);
   const autoRan = useRef(false);
@@ -63,6 +60,14 @@ export default function DayPlannerPage() {
   // Blank: each class heats to the most cars its own format allows
   const [maxCars, setMaxCars] = useState<number | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  // Race control's Generate and Regenerate land here with ?review=1 and the review open once the plan has loaded (#1030)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wantsReview = searchParams.get('review') === '1';
+  const reviewShown = reviewOpen || (wantsReview && !!plan.data);
+  const setReview = (open: boolean) => {
+    setReviewOpen(open);
+    if (!open && wantsReview) setSearchParams({}, { replace: true });
+  };
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -142,7 +147,7 @@ export default function DayPlannerPage() {
   const addSpan = (type: DaySpanType) => {
     const spanDefaults = planDefaults.data;
     if (!spanDefaults) return;
-    // With the plannerPrefill switch a new span starts with one group holding the event's classes. A qualifying or
+    // A new span starts with one group holding the event's classes. A qualifying or
     // finals span takes only the classes no span of that type holds yet, since a class has one continuous set of
     // each; a second span can still carry it over to the next day.
     const base: DayPlanSpanDto = {
@@ -154,7 +159,7 @@ export default function DayPlannerPage() {
     const needing = type === 'QUALIFYING' || type === 'FINALS'
       ? classesNeedingAGroup(base, everyClass, [...days.flatMap(d => d.spans), base], classFormats)
       : everyClass;
-    const prefilled = plannerPrefill && type !== 'BREAK' && needing.length > 0;
+    const prefilled = type !== 'BREAK' && needing.length > 0;
     changeDay({
       spans: [...day.spans, prefilled ? {
         ...base,
@@ -209,7 +214,7 @@ export default function DayPlannerPage() {
   const runGenerate = (replace: boolean, heatLineups: HeatLineupDto[]) => {
     generate.mutate({ maxCarsPerHeat: maxCars, replace, heatLineups }, {
       onSuccess: result => {
-        setReviewOpen(false);
+        setReview(false);
         toast.success(`Made ${result.races} races. Race control runs them from the event's run order.`);
       },
       onError: error => toast.error(getApiErrorData(error)?.detail ?? 'Could not make the heats.'),
@@ -235,10 +240,7 @@ export default function DayPlannerPage() {
         <Button asChild variant="ghost" size="sm" className="-ml-1 mb-2">
           <Link to={`/admin/events/${eventId}`}><ArrowLeft className="h-4 w-4 mr-1" />Back to event</Link>
         </Button>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">Day planner</h1>
-          <Badge variant="secondary">Experimental</Badge>
-        </div>
+        <h1 className="text-2xl font-bold">Day planner</h1>
         <p className="text-muted-foreground">{event.data.name}</p>
       </div>
 
@@ -371,7 +373,7 @@ export default function DayPlannerPage() {
         </div>
       )}
       <GenerateReviewDialog
-        eventId={eventId} open={reviewOpen} onOpenChange={setReviewOpen} days={plan.data?.days ?? []}
+        eventId={eventId} open={reviewShown} onOpenChange={setReview} days={plan.data?.days ?? []}
         eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending} />
       {confirmDialog}
     </div>

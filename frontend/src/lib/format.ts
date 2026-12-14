@@ -29,6 +29,13 @@ export function fmtMs(ms: number | null | undefined): string {
   return m > 0 ? `${m}:${String(secs).padStart(2, '0')}.${fraction}` : `${secs}.${fraction}`;
 }
 
+/** A time on the race clock as m:ss, for example 5:19, where a window ends; '—' when missing. */
+export function fmtClock(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || ms < 0) return '—';
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /**
  * A gap as every screen shows it: "+1 lap" or "+2 laps" for a car laps down, else "+" and the time behind, and a
  * dash for the leader and for a car with no gap yet. Use this on any screen that shows a gap so they all agree.

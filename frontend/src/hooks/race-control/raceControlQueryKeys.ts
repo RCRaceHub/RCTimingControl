@@ -19,6 +19,7 @@ export const raceControlQueryKeys = {
   raceEntries: (raceId: number | null) => ['race-control', 'race-entries', raceId] as const,
   transponderHints: (raceId: number | null, number: string) =>
     ['race-control', 'transponder-hints', raceId, number] as const,
+  linkedTransponders: (raceId: number | null) => ['race-control', 'linked-transponders', raceId] as const,
   jumpStarts: (raceId: number | null) => ['race-control', 'jump-starts', raceId] as const,
   wrongHeat: (raceId: number | null) => ['race-control', 'wrong-heat', raceId] as const,
   liveTimingSnapshot: (raceId: number | null) => ['race-control', 'live-timing-snapshot', raceId] as const,

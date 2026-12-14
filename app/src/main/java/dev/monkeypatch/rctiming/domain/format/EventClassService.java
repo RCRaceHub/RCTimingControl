@@ -12,12 +12,14 @@ import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,6 +47,9 @@ public class EventClassService {
     private final EntryService entryService;
     private final RaceRepository raceRepository;
 
+    private final Clock clock;
+
+    @Autowired
     public EventClassService(EventClassRepository eventClassRepository,
                              EventRepository eventRepository,
                              RaceFormatTemplateRepository templateRepository,
@@ -55,6 +60,21 @@ public class EventClassService {
                              EntryRepository entryRepository,
                              EntryService entryService,
                              RaceRepository raceRepository) {
+        this(eventClassRepository, eventRepository, templateRepository, racingClassRepository, raceFormatService,
+             objectMapper, audit, entryRepository, entryService, raceRepository, Clock.systemUTC());
+    }
+
+    EventClassService(EventClassRepository eventClassRepository,
+                      EventRepository eventRepository,
+                      RaceFormatTemplateRepository templateRepository,
+                      RacingClassRepository racingClassRepository,
+                      RaceFormatService raceFormatService,
+                      ObjectMapper objectMapper,
+                      AuditService audit,
+                      EntryRepository entryRepository,
+                      EntryService entryService,
+                      RaceRepository raceRepository,
+                      Clock clock) {
         this.eventClassRepository = eventClassRepository;
         this.eventRepository = eventRepository;
         this.templateRepository = templateRepository;
@@ -65,6 +85,7 @@ public class EventClassService {
         this.entryRepository = entryRepository;
         this.entryService = entryService;
         this.raceRepository = raceRepository;
+        this.clock = clock;
     }
 
     /** Every class entered in the event; a 404 if there is no such event. */
@@ -211,6 +232,92 @@ public class EventClassService {
     }
 
     /**
+     * Copies the class's template again, as its format now stands, onto the class (#1029). Editing a template never
+     * reaches an event on its own (FORMAT-06); this is the explicit step that does. Records {@code
+     * EVENT_CLASS_FORMAT_CHANGED}. Refused once a race has been generated for the class, as in {@link
+     * #changeFormat}. The override is kept or cleared as asked; a kept one is checked against the new format first, so
+     * it cannot break race generation later.
+     *
+     * @param keepOverrides true to keep the class's override, false to clear it
+     * @throws dev.monkeypatch.rctiming.domain.EntityNotFoundException if the class or its template does not exist
+     * @throws IllegalArgumentException if the class belongs to another event, or the kept override does not fit
+     * @throws StateConflictException if races exist for the class, or its template has been deleted (HTTP 409)
+     */
+    public EventClass updateFromTemplate(Actor actor, Long eventId, Long classId, boolean keepOverrides) {
+        EventClass ec = eventClassRepository.getOrThrow(classId);
+        if (!eventId.equals(ec.getEventId())) {
+            throw new IllegalArgumentException("EventClass " + classId + " does not belong to event " + eventId);
+        }
+        String name = describe(ec);
+        if (ec.getTemplateId() == null) {
+            throw new StateConflictException(name + " has no format template to update from.");
+        }
+        if (raceRepository.existsByEventClassId(classId)) {
+            throw new StateConflictException("Races have been generated for " + name
+                    + ". Delete the event's run order before updating its format.");
+        }
+        RaceFormatTemplate template = templateRepository.getOrThrow(ec.getTemplateId());
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("templateId", ec.getTemplateId());
+        before.put("override", ec.getConfigOverride());
+        ec.setConfigSnapshot(raceFormatService.assignTemplateToEventClass(template).getConfigSnapshot());
+        if (!keepOverrides) {
+            ec.setConfigOverride(null);
+        } else if (ec.getConfigOverride() != null) {
+            raceFormatService.requireValid(effectiveConfig(ec));
+        }
+        EventClass saved = eventClassRepository.save(ec);
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("templateId", template.getId());
+        after.put("templateName", template.getName());
+        after.put("override", saved.getConfigOverride());
+        audit.entry(actor, "EVENT_CLASS_FORMAT_CHANGED").entity("event_class", classId).event(eventId)
+                .summary("Updated the format of " + name + " from " + template.getName())
+                .before(before).after(after).record();
+        return saved;
+    }
+
+    /**
+     * Where each class's format stands against its template, for an event's class list (#1029): the template's name
+     * and whether the class's own copy no longer matches the template as it is saved now. Keyed by event class id;
+     * a class with no template (deleted since) is left out. Read only; it runs on the write connection with the rest of the class service, as the event page that calls it is a read of current data.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, TemplateStatus> templateStatuses(List<EventClass> classes) {
+        Map<Long, TemplateStatus> out = new LinkedHashMap<>();
+        for (EventClass ec : classes) {
+            if (ec.getTemplateId() == null) {
+                continue;
+            }
+            templateRepository.findById(ec.getTemplateId()).ifPresent(t -> out.put(ec.getId(), new TemplateStatus(
+                    t.getName(),
+                    !raceFormatService.assignTemplateToEventClass(t).getConfigSnapshot().equals(ec.getConfigSnapshot()),
+                    raceRepository.existsByEventClassId(ec.getId()))));
+        }
+        return out;
+    }
+
+    /** A class's template name, whether its copy differs from the template, and whether races exist for it. */
+    public record TemplateStatus(String templateName, boolean differs, boolean hasRaces) {}
+
+    /**
+     * Which events use a format template (#1029), so the Formats page can say what a saved edit does not change:
+     * the events and classes holding a copy of it, and how many classes can still be updated (no races yet). Read
+     * only; 404 for an unknown template.
+     */
+    @Transactional(readOnly = true)
+    public TemplateUsage templateUsage(Long templateId) {
+        templateRepository.getOrThrow(templateId);
+        List<EventClass> classes = eventClassRepository.findByTemplateId(templateId);
+        long events = classes.stream().map(EventClass::getEventId).distinct().count();
+        long updatable = classes.stream().filter(ec -> !raceRepository.existsByEventClassId(ec.getId())).count();
+        return new TemplateUsage((int) events, classes.size(), (int) updatable);
+    }
+
+    /** How many events and classes use a template, and how many of those classes have no races yet. */
+    public record TemplateUsage(int events, int classes, int updatableClasses) {}
+
+    /**
      * EVENT-06: Assigns the same non-null combined_race_group to every supplied event class
      * so they race together but score separately.
      *
@@ -222,7 +329,7 @@ public class EventClassService {
         }
         // The current time in milliseconds is the shared group id. Two combines would collide only if they
         // landed in the same millisecond, which officials clicking a button do not manage.
-        long groupId = Instant.now().toEpochMilli();
+        long groupId = Instant.now(clock).toEpochMilli();
 
         List<EventClass> result = new ArrayList<>();
         List<String> names = new ArrayList<>();

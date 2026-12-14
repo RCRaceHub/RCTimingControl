@@ -171,26 +171,119 @@ public record ClubAudioSettings(
         }
     }
 
+
+    /** How a spoken line names a driver. */
+    public enum NameStyle {
+        /** The whole spoken name. */
+        FULL,
+        /** The first name; two drivers sharing one in a heat get their surname initial too. */
+        FIRST,
+        /** The car number alone, for a call that has numbers; a car with none is called by first name. */
+        NUMBER,
+        /** No name, only the time: open practice, which has no car numbers. */
+        NONE
+    }
+
+    /**
+     * How fast and how each call is spoken. {@code masterSpeed} multiplies every call's own speed in
+     * {@code speeds}; each is 1.0 to 2.0 in steps of 0.1 (1 is normal). {@code names} holds a {@link NameStyle} name
+     * for the calls that name drivers. Both maps are keyed by the call's sound route: {@code stagger},
+     * {@code carFinish}, {@code nextRace} (the marshals), {@code runningOrder} and {@code practiceLaps} take a name
+     * style; {@code raceCalls}, {@code startLeadIn}, {@code countdown}, {@code raceFinished} and the rest take a
+     * speed. Anything out of range or unknown is dropped, so a hand-edited setting cannot break a call. A call with no
+     * name style set is called as before: whole names, or first names for the stagger call while the older
+     * {@code firstNamesOnly} switch is on.
+     */
+    public record Voice(Double masterSpeed, java.util.Map<String, Double> speeds, java.util.Map<String, String> names) {
+        public static final Voice STANDARD = new Voice(null, null, null);
+        /** The calls that can be given a speed. */
+        public static final java.util.Set<String> SPEED_ROUTES = java.util.Set.of("raceCalls", "startLeadIn",
+                "stagger", "countdown", "raceFinished", "carFinish", "nextRace", "runningOrder", "practiceLaps");
+        /** The calls that can be given a name style. */
+        public static final java.util.Set<String> NAME_ROUTES = java.util.Set.of("stagger", "carFinish", "nextRace",
+                "runningOrder", "practiceLaps");
+
+        public Voice {
+            masterSpeed = clampSpeed(masterSpeed);
+            java.util.Map<String, Double> cleanSpeeds = new java.util.TreeMap<>();
+            if (speeds != null) {
+                speeds.forEach((route, speed) -> {
+                    if (SPEED_ROUTES.contains(route) && speed != null) {
+                        cleanSpeeds.put(route, clampSpeed(speed));
+                    }
+                });
+            }
+            speeds = java.util.Collections.unmodifiableMap(cleanSpeeds);
+            java.util.Map<String, String> cleanNames = new java.util.TreeMap<>();
+            if (names != null) {
+                names.forEach((route, style) -> {
+                    if (NAME_ROUTES.contains(route) && style != null && isStyle(style)) {
+                        cleanNames.put(route, style);
+                    }
+                });
+            }
+            names = java.util.Collections.unmodifiableMap(cleanNames);
+        }
+
+        private static double clampSpeed(Double speed) {
+            if (speed == null || speed.isNaN()) {
+                return 1.0;
+            }
+            return Math.min(2.0, Math.max(1.0, Math.round(speed * 10) / 10.0));
+        }
+
+        private static boolean isStyle(String style) {
+            for (NameStyle candidate : NameStyle.values()) {
+                if (candidate.name().equals(style)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * How the call on {@code route} names drivers: the style set for it, else {@code firstNamesOnlyFallback} (the
+         * older switch, which only the stagger call used) makes it first names, else whole names.
+         */
+        public NameStyle nameStyle(String route, boolean firstNamesOnlyFallback) {
+            String set = names.get(route);
+            if (set != null) {
+                return NameStyle.valueOf(set);
+            }
+            return firstNamesOnlyFallback ? NameStyle.FIRST : NameStyle.FULL;
+        }
+    }
+
     /**
      * Timings and tones: how often the running order is called (every {@code runningOrderEarlyEveryMinutes} for
      * the first {@code runningOrderEarlyPeriodMinutes} of a race, then every {@code runningOrderLaterEveryMinutes}),
      * how many of the last seconds get a count, and the lap beep's pitch (the beep for an improved lap is an
      * octave higher) and length. {@code firstNamesOnly} makes the grid call say each driver's first name only
-     * (#482); results, car-finish calls and the running order keep the whole name.
+     * (#482); results, car-finish calls and the running order keep the whole name. {@code voice} holds each call's
+     * speed and name style; a name style set there wins over
+     * {@code firstNamesOnly}.
      */
     public record Tuning(@Min(0) @Max(120) Integer runningOrderEarlyPeriodMinutes,
                          @Min(1) @Max(60) Integer runningOrderEarlyEveryMinutes,
                          @Min(1) @Max(60) Integer runningOrderLaterEveryMinutes,
                          @Min(0) @Max(10) Integer finalSeconds, @Min(100) @Max(2000) Integer lapBeepHz,
-                         @Min(50) @Max(1000) Integer lapBeepMs, Boolean firstNamesOnly) {
-        public static final Tuning STANDARD = new Tuning(null, null, null, null, null, null, null);
+                         @Min(50) @Max(1000) Integer lapBeepMs, Boolean firstNamesOnly, Voice voice) {
+        public static final Tuning STANDARD = new Tuning(null, null, null, null, null, null, null, null);
 
         /** A tuning with the grid call naming whole names, as before the option existed. */
         public Tuning(Integer runningOrderEarlyPeriodMinutes, Integer runningOrderEarlyEveryMinutes,
                       Integer runningOrderLaterEveryMinutes, Integer finalSeconds, Integer lapBeepHz,
                       Integer lapBeepMs) {
             this(runningOrderEarlyPeriodMinutes, runningOrderEarlyEveryMinutes, runningOrderLaterEveryMinutes,
-                    finalSeconds, lapBeepHz, lapBeepMs, null);
+                    finalSeconds, lapBeepHz, lapBeepMs, null, null);
+        }
+
+        /** A tuning from before each call could have its own speed and name style, which take their defaults. */
+        public Tuning(Integer runningOrderEarlyPeriodMinutes, Integer runningOrderEarlyEveryMinutes,
+                      Integer runningOrderLaterEveryMinutes, Integer finalSeconds, Integer lapBeepHz,
+                      Integer lapBeepMs, Boolean firstNamesOnly) {
+            this(runningOrderEarlyPeriodMinutes, runningOrderEarlyEveryMinutes, runningOrderLaterEveryMinutes,
+                    finalSeconds, lapBeepHz, lapBeepMs, firstNamesOnly, null);
         }
 
         public Tuning {
@@ -204,6 +297,7 @@ public record ClubAudioSettings(
             lapBeepHz = lapBeepHz == null ? 440 : lapBeepHz;
             lapBeepMs = lapBeepMs == null ? 200 : lapBeepMs;
             firstNamesOnly = firstNamesOnly != null && firstNamesOnly;
+            voice = voice == null ? Voice.STANDARD : voice;
         }
     }
 
@@ -282,7 +376,8 @@ public record ClubAudioSettings(
                 || !wording.carFinish().equals(other.wording.carFinish())
                 || !wording.raceFinished().equals(other.wording.raceFinished())
                 || !announceCarFinish.equals(other.announceCarFinish)
-                || !tuning.firstNamesOnly().equals(other.tuning.firstNamesOnly());
+                || !tuning.firstNamesOnly().equals(other.tuning.firstNamesOnly())
+                || !tuning.voice().names().equals(other.tuning.voice().names());
     }
 
     /**

@@ -4,6 +4,8 @@ import dev.monkeypatch.rctiming.timing.LapOrder.LapClock;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.tuple;
+
 import java.util.List;
 import java.util.Map;
 
@@ -58,7 +60,7 @@ class LapOrderTest {
     }
 
     @Test
-    void placesListsEveryCarForEveryLapItCompleted() {
+    void placesListsEveryCarThatHasRunForEveryLapOfTheLeader() {
         List<LiveTimingRowDto> rows = List.of(row(1, 1, 2, 22_000), row(2, 2, 1, 15_000));
 
         // No live state: the places fall back to the final order and the lap times are unknown
@@ -66,7 +68,8 @@ class LapOrderTest {
 
         assertThat(order.leaderLaps()).isEqualTo(2);
         assertThat(order.places()).containsExactly(
-                new LapOrder.Place(1, 1, 1), new LapOrder.Place(1, 2, 2), new LapOrder.Place(2, 1, 1));
+                new LapOrder.Place(1, 1, 1), new LapOrder.Place(1, 2, 2),
+                new LapOrder.Place(2, 1, 1), new LapOrder.Place(2, 2, 2));
         assertThat(order.lapTimeMs(1, 1)).isNull();
     }
 
@@ -125,5 +128,68 @@ class LapOrderTest {
         LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(10_000L, 12_000L), 2L, List.of(9_000L, 9_000L)), true);
 
         assertThat(order.placesAfterLap(2)).containsEntry(2L, 1).containsEntry(1L, 2);
+    }
+
+    @Test
+    void aLeaderWhoStopsAndIsPassedStepsDownSoNoTwoCarsShareFirst() {
+        long start = 1_000_000;
+        // Car 1 leads lap 1 (10 s v 11 s) then stops; car 2 completes laps 2 and 3. Car 1 is a lap or more down.
+        List<LiveTimingRowDto> rows = List.of(
+                row(2, 1, 3, start + 11_000 + 11_000 + 11_000),
+                row(1, 2, 1, start + 10_000));
+        LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(10_000L), 2L, List.of(11_000L, 11_000L, 11_000L)));
+
+        assertThat(order.places()).contains(
+                new LapOrder.Place(1, 1, 1), new LapOrder.Place(1, 2, 2),
+                new LapOrder.Place(2, 2, 1), new LapOrder.Place(2, 1, 2),
+                new LapOrder.Place(3, 2, 1), new LapOrder.Place(3, 1, 2));
+        assertThat(order.places()).filteredOn(p -> p.lap() > 0).hasSize(6);
+    }
+
+    @Test
+    void aLappedCarIsRankedBehindCarsOnTheLeadersLapEvenIfItCrossedMoreRecently() {
+        long start = 1_000_000;
+        // Car 3 is a lap down but its last crossing (lap 1, 21 s) is later than car 1's lap 1 (10 s); at the
+        // moment car 1 completes lap 2 (20 s) it is behind car 2 (one lap done at 12 s) only if laps count first
+        List<LiveTimingRowDto> rows = List.of(
+                row(1, 1, 2, start + 20_000),
+                row(2, 2, 2, start + 24_000),
+                row(3, 3, 1, start + 21_000));
+        LapOrder order = LapOrder.of(rows, Map.of(
+                1L, List.of(10_000L, 10_000L), 2L, List.of(12_000L, 12_000L), 3L, List.of(21_000L)));
+
+        assertThat(order.places()).filteredOn(p -> p.lap() == 2)
+                .extracting(LapOrder.Place::entryId, LapOrder.Place::position)
+                .containsExactlyInAnyOrder(tuple(1L, 1), tuple(2L, 2), tuple(3L, 3));
+    }
+
+    @Test
+    void aCarWithNoLapsIsNotOnTheChart() {
+        List<LiveTimingRowDto> rows = List.of(row(1, 1, 2, 20_000), row(2, 2, 0, 0));
+        LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(10_000L, 10_000L)));
+
+        assertThat(order.places()).extracting(LapOrder.Place::entryId).containsOnly(1L);
+    }
+
+    @Test
+    void whenTheCrossingOrderIsUnusableEveryCarKeepsItsCurrentPositionAtEveryLap() {
+        // Car 2 has two laps counted but one lap time (a marshal adjustment)
+        List<LiveTimingRowDto> rows = List.of(row(1, 1, 2, 5), row(2, 2, 2, 6));
+        LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(2L, 3L), 2L, List.of(6L)));
+
+        assertThat(order.places()).containsExactly(
+                new LapOrder.Place(1, 1, 1), new LapOrder.Place(1, 2, 2),
+                new LapOrder.Place(2, 1, 1), new LapOrder.Place(2, 2, 2));
+    }
+
+    @Test
+    void inAStaggerTheLiveChartRanksOnEachCarsOwnTime() {
+        // Car 1 crossed first but car 2 was quicker over its own laps
+        List<LiveTimingRowDto> rows = List.of(row(2, 1, 2, 40_000), row(1, 2, 2, 20_000));
+        LapOrder order = LapOrder.of(rows, Map.of(1L, List.of(10_000L, 12_000L), 2L, List.of(9_000L, 9_000L)), true);
+
+        assertThat(order.places()).filteredOn(p -> p.lap() == 2)
+                .extracting(LapOrder.Place::entryId, LapOrder.Place::position)
+                .containsExactlyInAnyOrder(tuple(2L, 1), tuple(1L, 2));
     }
 }

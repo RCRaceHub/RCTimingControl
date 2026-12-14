@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.timing.dto.LiveTimingDerivedDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Works out the live timing values that used to be calculated in the browser (#966): pace, the lap in progress, no
@@ -33,8 +34,15 @@ public final class LiveTimingDerived {
      * @param remainingMs the race time left, or null for a race with no length (predicted laps are then left out)
      * @param lateMarginMs how far past its average a lap runs before it counts as late, the club's setting
      * @param closeGapMs  how near the car ahead counts as close; 0 or less switches the flag off
+     * @param windowEndsMs each car's window end on the race clock by entry id, for a stagger start; empty otherwise
      */
-    public record Context(long nowMs, Long runningSinceMs, Long remainingMs, long lateMarginMs, long closeGapMs) {
+    public record Context(long nowMs, Long runningSinceMs, Long remainingMs, long lateMarginMs, long closeGapMs,
+                          Map<Long, Long> windowEndsMs) {
+
+        /** A race with no stagger windows to show. */
+        public Context(long nowMs, Long runningSinceMs, Long remainingMs, long lateMarginMs, long closeGapMs) {
+            this(nowMs, runningSinceMs, remainingMs, lateMarginMs, closeGapMs, Map.of());
+        }
     }
 
     /**
@@ -74,7 +82,8 @@ public final class LiveTimingDerived {
         }
         Long gap = closeCandidateGapMs(row);
         return new LiveTimingDerivedDto(pace, lapState, elapsed, signalLost, predicted, placesGained(row, rows),
-                gap != null && ctx.closeGapMs() > 0 && gap <= ctx.closeGapMs(), gap);
+                gap != null && ctx.closeGapMs() > 0 && gap <= ctx.closeGapMs(), gap,
+                ctx.windowEndsMs().get(row.entryId()));
     }
 
     /**

@@ -45,6 +45,26 @@ cd frontend && npx playwright install chromium && npm run test:e2e
 
 They use `http://localhost:8080` unless `BASE_URL` says otherwise. Delete `/tmp/rctiming-e2e` afterwards for a fresh demo club next time.
 
+#### Meeting-flow tests
+
+`frontend/e2e/flows/` holds whole-meeting flows: each one makes its own event, sets it up, runs races and asserts every stage on the screens, so that finals and run-order bugs that only show across several steps cannot come back. Run them with `npm run test:flows` (`npm run test:e2e` runs only the quick page checks).
+
+- **Setup through the API, checks through the screens.** `e2e/support/api.ts` creates the event, class and entries and runs heats through the same REST API the screens use. The flow then opens the screen that matters and asserts what an official sees.
+- **Exact laps, no decoder.** Heats are run with marshal laps, so every run gives the same result. The simulator's live laps vary, so they are never asserted on.
+- **Own data.** A flow never uses a demo event and never relies on another flow's data.
+- **In CI** they run as a separate step after the page checks with `continue-on-error`: a failure shows as a warning on the run and does not block a merge. The step's time is written to the job summary.
+
+| Flow | What it guards |
+|------|----------------|
+| `finals-sizes.spec.ts` | Cars per final fills the finals from the top, the lowest final is smallest, and finals are added when a class has fewer than the cars need |
+| `single-class-meeting.spec.ts` | One class from creating the meeting on the admin screens, through the day planner, a qualifier run in the cockpit, the finals line-up, the finals, to the public results. Checks that an unused lowest final is not left in the run order |
+| `bump-up-finals.spec.ts` | Bump-up format: A starts with places held, and the B winners fill them, winner first |
+| `triple-a-main.spec.ts` | The A final as three legs: leg points, best two counted, final order |
+| `two-classes.spec.ts` | Two classes in one meeting keep their own heats and finals |
+| `walk-in-and-swap.spec.ts` | A walk-in is put in a heat and a transponder swap keeps the driver in theirs |
+
+Add a flow when a meeting bug is found that only showed across several steps: reproduce it as a flow first, then fix it.
+
 ---
 
 ## Test conventions

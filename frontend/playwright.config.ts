@@ -13,9 +13,20 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
+    // The quick page checks; these gate merges
     {
       name: 'chromium',
+      testIgnore: /flows[\\/]/,
       use: { ...devices['Desktop Chrome'] },
+    },
+    // Whole meeting flows (e2e/flows): slower, and run as a separate CI step that reports but does not block
+    {
+      name: 'flows',
+      testMatch: /flows[\\/].*\.spec\.ts/,
+      // One at a time: the flows run races on one app, and the simulator-free timing is exact only if they do not overlap
+      fullyParallel: false,
+      workers: 1,
+      use: { ...devices['Desktop Chrome'], actionTimeout: 15_000 },
     },
   ],
 });

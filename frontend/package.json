@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=chromium",
+    "test:flows": "playwright test --project=flows",
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {

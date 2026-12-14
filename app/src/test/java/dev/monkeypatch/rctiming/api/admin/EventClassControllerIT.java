@@ -2,7 +2,9 @@ package dev.monkeypatch.rctiming.api.admin;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.api.admin.dto.EventClassDto;
+import dev.monkeypatch.rctiming.api.admin.dto.EventDetailDto;
 import dev.monkeypatch.rctiming.api.admin.dto.EventDto;
+import dev.monkeypatch.rctiming.api.admin.dto.FormatUsageDto;
 import dev.monkeypatch.rctiming.api.auth.AuthResponse;
 import dev.monkeypatch.rctiming.api.auth.LoginRequest;
 import dev.monkeypatch.rctiming.domain.event.Event;
@@ -298,6 +300,102 @@ class EventClassControllerIT extends AbstractIntegrationTest {
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(eventClassRepository.getOrThrow(classId).getTemplateId()).isEqualTo(templateId);
+    }
+
+    @Test
+    void templateEdit_leavesTheClassAloneUntilItIsUpdatedFromTheTemplate() {
+        Long eventId = createEventInDb();
+        Long templateId = createTemplateInDb(10);
+        Long classId = addClassToEvent(eventId, templateId, createRacingClassInDb());
+        RaceFormatTemplate template = templateRepository.getOrThrow(templateId);
+        template.setConfig(new TimedRaceConfig(25, StartType.ROLLING, QualifyingType.FASTEST_LAP, 5, 5));
+        templateRepository.save(template);
+
+        // The copy is untouched, and the event's class list says it now differs
+        assertThat(((TimedRaceConfig) eventClassRepository.getOrThrow(classId).getConfigSnapshot())
+                .durationMinutes()).isEqualTo(10);
+        EventClassDto listed = eventDetail(eventId).classes().get(0);
+        assertThat(listed.templateName()).isEqualTo(template.getName());
+        assertThat(listed.differsFromTemplate()).isTrue();
+        assertThat(listed.hasRaces()).isFalse();
+        FormatUsageDto usage = restTemplate.exchange("/api/v1/admin/formats/" + templateId + "/usage",
+                HttpMethod.GET, new HttpEntity<>(adminHeaders()), FormatUsageDto.class).getBody();
+        assertThat(usage).isEqualTo(new FormatUsageDto(1, 1, 1));
+
+        ResponseEntity<EventClassDto> resp = restTemplate.exchange(
+                "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/update-from-template", HttpMethod.POST,
+                new HttpEntity<>(Map.of("keepOverrides", false), adminHeaders()), EventClassDto.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(((TimedRaceConfig) eventClassRepository.getOrThrow(classId).getConfigSnapshot())
+                .durationMinutes()).isEqualTo(25);
+        assertThat(eventDetail(eventId).classes().get(0).differsFromTemplate()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action = 'EVENT_CLASS_FORMAT_CHANGED'"
+                + " AND entity_id = ?", Integer.class, String.valueOf(classId))).isEqualTo(1);
+    }
+
+    @Test
+    void updateFromTemplate_canKeepOrClearTheOverride() {
+        Long eventId = createEventInDb();
+        Long classId = addClassToEvent(eventId, createTemplateInDb(10), createRacingClassInDb());
+        restTemplate.exchange(
+                "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/overrides", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("override", Map.of("durationMinutes", 15)), adminHeaders()),
+                EventClassDto.class);
+
+        restTemplate.exchange(
+                "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/update-from-template", HttpMethod.POST,
+                new HttpEntity<>(Map.of("keepOverrides", true), adminHeaders()), EventClassDto.class);
+        assertThat(eventClassRepository.getOrThrow(classId).getConfigOverride()).containsEntry("durationMinutes", 15);
+
+        restTemplate.exchange(
+                "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/update-from-template", HttpMethod.POST,
+                new HttpEntity<>(Map.of("keepOverrides", false), adminHeaders()), EventClassDto.class);
+        assertThat(eventClassRepository.getOrThrow(classId).getConfigOverride()).isNull();
+    }
+
+    @Test
+    void updateFromTemplate_afterRacesAreGenerated_isRefusedWithConflict() {
+        Long eventId = createEventInDb();
+        Long templateId = createTemplateInDb(10);
+        Long classId = addClassToEvent(eventId, templateId, createRacingClassInDb());
+        Round round = new Round();
+        round.setEventId(eventId);
+        round.setType(RoundType.QUALIFIER);
+        round.setRoundNumber(1);
+        round.setSequenceInEvent(1);
+        round.setCreatedAt(Instant.now());
+        round.setUpdatedAt(Instant.now());
+        Long roundId = roundRepository.save(round).getId();
+        Race race = new Race();
+        race.setRoundId(roundId);
+        race.setEventClassId(classId);
+        race.setHeatNumber(1);
+        race.setSequenceInRound(1);
+        race.setStartType(StartType.GRID);
+        race.setStatus(RaceStatus.PENDING);
+        race.setCreatedAt(Instant.now());
+        race.setUpdatedAt(Instant.now());
+        raceRepository.save(race);
+        RaceFormatTemplate template = templateRepository.getOrThrow(templateId);
+        template.setConfig(new TimedRaceConfig(25, StartType.ROLLING, QualifyingType.FASTEST_LAP, 5, 5));
+        templateRepository.save(template);
+
+        ResponseEntity<String> resp = restTemplate.exchange(
+                "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/update-from-template", HttpMethod.POST,
+                new HttpEntity<>(Map.of("keepOverrides", false), adminHeaders()), String.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(((TimedRaceConfig) eventClassRepository.getOrThrow(classId).getConfigSnapshot())
+                .durationMinutes()).isEqualTo(10);
+        assertThat(eventDetail(eventId).classes().get(0).hasRaces()).isTrue();
+        assertThat(restTemplate.exchange("/api/v1/admin/formats/" + templateId + "/usage", HttpMethod.GET,
+                new HttpEntity<>(adminHeaders()), FormatUsageDto.class).getBody().updatableClasses()).isZero();
+    }
+
+    private EventDetailDto eventDetail(Long eventId) {
+        return restTemplate.exchange("/api/v1/admin/events/" + eventId, HttpMethod.GET,
+                new HttpEntity<>(adminHeaders()), EventDetailDto.class).getBody();
     }
 
     @Test

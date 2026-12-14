@@ -17,6 +17,7 @@ public class Track implements CreatedAt, UpdatedAt, Identified {
     private String name;
     private String venueNotes;
     private Double trackLength;
+    private double startLineToLoopSeconds;
     private List<DecoderLoop> decoderLoops = new ArrayList<>();
     private List<TrackLapThreshold> lapThresholds = new ArrayList<>();
     private Instant createdAt;
@@ -33,6 +34,15 @@ public class Track implements CreatedAt, UpdatedAt, Identified {
 
     public Double getTrackLength() { return trackLength; }
     public void setTrackLength(Double trackLength) { this.trackLength = trackLength; }
+
+    /**
+     * Seconds a car takes from the start line to the timing loop (#1038); 0, the default, when the loop is at the
+     * line. In a stagger start a crossing is a jump start only if it is earlier than the car's slot plus this time.
+     */
+    public double getStartLineToLoopSeconds() { return startLineToLoopSeconds; }
+    public void setStartLineToLoopSeconds(double startLineToLoopSeconds) {
+        this.startLineToLoopSeconds = startLineToLoopSeconds;
+    }
 
     public List<DecoderLoop> getDecoderLoops() { return decoderLoops; }
     public void setDecoderLoops(List<DecoderLoop> decoderLoops) { this.decoderLoops = decoderLoops; }

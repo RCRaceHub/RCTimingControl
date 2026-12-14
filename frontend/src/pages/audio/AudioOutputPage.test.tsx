@@ -8,10 +8,12 @@ vi.mock('@/lib/audioRouting', () => ({
 }));
 vi.mock('@/lib/audioOutput', () => ({
   listenForCues: () => () => undefined,
+  silenceSpeech: vi.fn(),
   playCueHere: vi.fn(),
   setThisDevice: vi.fn(),
   setThisOutput: () => () => undefined,
 }));
+
 
 function renderPage() {
   render(

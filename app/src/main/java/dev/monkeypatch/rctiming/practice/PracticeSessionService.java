@@ -19,13 +19,16 @@ import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.practice.dto.PracticeSessionDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -57,6 +60,9 @@ public class PracticeSessionService {
     private final DaySpanRepository daySpans;
     private final DayPlanRepository dayPlans;
 
+    private final Clock clock;
+
+    @Autowired
     public PracticeSessionService(PracticeSessionRepository sessionRepository,
                                   EventRepository eventRepository,
                                   UserRepository userRepository,
@@ -66,6 +72,20 @@ public class PracticeSessionService {
                                   PracticeDriverRepository driverRepository,
                                   DaySpanRepository daySpans,
                                   DayPlanRepository dayPlans) {
+        this(sessionRepository, eventRepository, userRepository, timingService, audit, raceRepository,
+             driverRepository, daySpans, dayPlans, Clock.systemUTC());
+    }
+
+    PracticeSessionService(PracticeSessionRepository sessionRepository,
+                           EventRepository eventRepository,
+                           UserRepository userRepository,
+                           PracticeTimingService timingService,
+                           AuditService audit,
+                           RaceRepository raceRepository,
+                           PracticeDriverRepository driverRepository,
+                           DaySpanRepository daySpans,
+                           DayPlanRepository dayPlans,
+                           Clock clock) {
         this.sessionRepository = sessionRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
@@ -75,6 +95,7 @@ public class PracticeSessionService {
         this.driverRepository = driverRepository;
         this.daySpans = daySpans;
         this.dayPlans = dayPlans;
+        this.clock = clock;
     }
 
     /**
@@ -153,6 +174,40 @@ public class PracticeSessionService {
         return toDto(session);
     }
 
+    /**
+     * Sets or clears the event a session's cars are matched against, for a session that was started without one or
+     * with the wrong one. Allowed in any state except for a session run from a day plan span, whose event is fixed by
+     * its span. A running session starts naming its unknown cars from the new event's entries straight away, and a
+     * stopped one names them when it is next read; names an official gave are kept, and so are names a car already got from the previous event until the session stops. Setting the event it already has changes nothing and writes no audit row. Audited.
+     *
+     * @param eventId the event, or null for none
+     * @throws EntityNotFoundException (404) for an unknown session or event
+     * @throws StateConflictException (409) for a session run from a day plan span
+     */
+    @Transactional
+    public PracticeSessionDto setEvent(Actor actor, Long sessionId, Long eventId) {
+        PracticeSession session = sessionRepository.getOrThrow(sessionId);
+        if (session.getDaySpanId() != null) {
+            throw new StateConflictException("This session runs a day plan span, so its event can't be changed");
+        }
+        if (eventId != null && eventRepository.findById(eventId).isEmpty()) {
+            throw new EntityNotFoundException("Event not found: " + eventId);
+        }
+        Long before = session.getEventId();
+        if (java.util.Objects.equals(before, eventId)) {
+            return toDto(session);
+        }
+        session.setEventId(eventId);
+        session = sessionRepository.save(session);
+        audit.entry(actor, "PRACTICE_SESSION_EVENT_CHANGED").entity("practice_session", sessionId)
+                .event(eventId)
+                .summary("Set the event of the practice session " + session.getName())
+                .before(before).after(eventId).record();
+        PracticeSession saved = session;
+        AfterCommit.run(() -> timingService.refreshNames(saved));
+        return toDto(session);
+    }
+
     public Optional<PracticeSessionDto> findById(Long id) {
         return sessionRepository.findById(id).map(this::toDto);
     }
@@ -184,7 +239,7 @@ public class PracticeSessionService {
                     "A race is running, so practice can't start until it has finished or been stopped");
         }
 
-        session.start();
+        session.start(Instant.now(clock));
         session = sessionRepository.save(session);
         audit.entry(actor, "PRACTICE_SESSION_STARTED").entity("practice_session", sessionId)
                 .event(session.getEventId())
@@ -201,7 +256,7 @@ public class PracticeSessionService {
      * the session starting, where an official can still change it. Runs in the start transaction.
      */
     private void carryOverDrivers(PracticeSession session) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         Map<String, Long> latest = new LinkedHashMap<>();
         for (PracticeSession earlier : sessionRepository.findStartedBetween(now.minus(CARRY_OVER_WINDOW), now)) {
             if (earlier.getId().equals(session.getId())) {
@@ -239,7 +294,7 @@ public class PracticeSessionService {
             throw new StateConflictException("Session must be RUNNING to stop; current: " + session.getStatus());
         }
 
-        session.stop();
+        session.stop(Instant.now(clock));
         session = sessionRepository.save(session);
         audit.entry(actor, "PRACTICE_SESSION_STOPPED").entity("practice_session", sessionId)
                 .event(session.getEventId()).race(causedByRaceId)

@@ -34,6 +34,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
@@ -241,6 +242,10 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>experimental_settings</code>.
      */
     public final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
+    /**
+     * The table <code>spoken_abbreviations</code>.
+     */
+    public final SpokenAbbreviations SPOKEN_ABBREVIATIONS = SpokenAbbreviations.SPOKEN_ABBREVIATIONS;
 
     /**
      * The table <code>governing_body_affiliations</code>.
@@ -463,6 +468,7 @@ public class DefaultSchema extends SchemaImpl {
             EventSponsors.EVENT_SPONSORS,
             Events.EVENTS,
             ExperimentalSettings.EXPERIMENTAL_SETTINGS,
+            SpokenAbbreviations.SPOKEN_ABBREVIATIONS,
             GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS,
             IncidentReports.INCIDENT_REPORTS,
             LapSectors.LAP_SECTORS,

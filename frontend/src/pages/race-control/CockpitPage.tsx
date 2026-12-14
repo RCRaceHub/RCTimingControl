@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useHelpContent } from '@/context/HelpContext';
 import { RaceControlHelp } from '@/help/RaceControlHelp';
 import { useRunOrder } from '@/hooks/race-control/useRunOrder';
+import { useVoiceSpeeds } from '@/hooks/race-control/useVoiceSpeeds';
+import { useSilenceOnLeave } from '@/hooks/race-control/useSilenceOnLeave';
 import { useRaceStateMutations } from '@/hooks/race-control/useRaceStateMutations';
 import { useStomp } from '@/hooks/race-control/useStomp';
 import { useLiveTiming } from '@/hooks/race-control/useLiveTiming';
@@ -62,6 +64,7 @@ import { MoreMenu } from '@/components/MoreMenu';
 import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useRoles } from '@/hooks/useRoles';
+import { LinkedTransponderPanel } from './panels/LinkedTransponderPanel';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
 /** Statuses of a race that has results worth reading. */
@@ -105,30 +108,25 @@ function commandFailed(command: string) {
 
 function CockpitView() {
   const { confirm, dialog: confirmDialog } = useConfirm();
-  // Experiments, each with its own switch: next-heat button, key shortcuts, finish without a question, wrong-heat clean-up
-  const nextHeatButton = useExperimentFlag('nextHeatButton');
-  const raceKeys = useExperimentFlag('raceKeys');
   const autoRunAsk = useExperimentFlag('autoRunAsk');
-  const quickFinish = useExperimentFlag('quickFinish');
-  const wrongHeatBulk = useExperimentFlag('wrongHeatBulk');
-  const reportDialog = useExperimentFlag('reportDialog');
-  const underResults = useExperimentFlag('wrongHeatUnderResults');
-  // Under the results wins over the pinned-at-the-top switch when both are on
-  const pinnedWrongHeat = useExperimentFlag('pinnedWrongHeat') && !underResults;
-  const walkInDrawer = useExperimentFlag('walkInDrawer');
-  const swapPopover = useExperimentFlag('swapPopover');
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [reportEntryId, setReportEntryId] = useState<number | null>(null);
   const { eventId: eventIdStr } = useParams<{ eventId: string }>();
   const eventId = Number(eventIdStr);
+  const navigate = useNavigate();
 
   useHelpContent(RaceControlHelp);
 
   const autoRun = useAutoRun(eventId || null);
   const autoRunArmed = autoRun.state?.armed === true;
   const sections = useCockpitSections();
-  const { data: dayProgress } = useDayProgress(eventId || null, autoRunArmed);
+  const { data: dayProgress, isLoading: dayProgressLoading } = useDayProgress(eventId || null, autoRunArmed);
+  // A planned event builds its run order from the day plan, so Generate and Regenerate open the planner's review
+  // (#1030) instead of the flat wizard, which would replace the plan's structure with a different one
+  const planned = dayProgress?.planned === true;
+  const openGenerator = (regenerate: boolean) =>
+    planned ? navigate(`/admin/events/${eventId}/planner?review=1`) : (regenerate ? setRegenerateOpen(true) : setGeneratorOpen(true));
   // Which day plan span each race belongs to, so the run order can group its heats under the span's name
   const spanOfRace = useMemo(() => {
     const map = new Map<number, RaceSpanPlace>();
@@ -199,9 +197,14 @@ function CockpitView() {
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkTransponderNumber, setLinkTransponderNumber] = useState<string>('');
   // Unknown transponders seen in the selected race
-  const [unknown, setUnknown] = useState<{ raceId: number | null; numbers: string[] }>({
+  const [unknown, setUnknown] = useState<{
+    raceId: number | null;
+    numbers: string[];
+    seen: Record<string, UnknownSighting>;
+  }>({
     raceId: null,
     numbers: [],
+    seen: {},
   });
 
   // Auto-select first non-FINISHED race on load (adjusting state while rendering rather than in an effect)
@@ -241,6 +244,8 @@ function CockpitView() {
   // Audio announcements (AUDIO-02, AUDIO-03, AUDIO-04, AUDIO-05, AUDIO-06, AUDIO-11)
   // Auto run's lead-in cue arrives through the announcements, but the count itself is below
   const leadInRef = useRef<(seconds: number) => void>(() => undefined);
+  useVoiceSpeeds(audioSettings);
+  useSilenceOnLeave();
   const { playBeep, setClipMap, recentCalls } = useAnnouncements({
     raceId: selectedRaceId,
     onStartCountdown: (seconds) => leadInRef.current(seconds),
@@ -288,19 +293,33 @@ function CockpitView() {
     selectedRace?.status === 'RUNNING'
       ? `/topic/race/${selectedRace.raceId}/unknown-transponder`
       : null;
-  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string }>(unknownTopic);
+  const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string; passings?: number; seenAtMs?: number }>(
+    unknownTopic,
+  );
 
   // Clear unknown transponders when the race changes, then add each new one reported. Both adjust state while
   // rendering rather than in an effect.
   if (unknown.raceId !== selectedRaceId) {
-    setUnknown({ raceId: selectedRaceId, numbers: [] });
+    setUnknown({ raceId: selectedRaceId, numbers: [], seen: {} });
   }
   const [seenUnknownEvent, setSeenUnknownEvent] = useState(unknownTransponderEvent);
   if (unknownTransponderEvent !== seenUnknownEvent) {
     setSeenUnknownEvent(unknownTransponderEvent);
     const number = unknownTransponderEvent?.transponderNumber;
     if (number) {
-      setUnknown((prev) => (prev.numbers.includes(number) ? prev : { ...prev, numbers: [...prev.numbers, number] }));
+      // Every crossing of an unknown number arrives (#1035): the box flashes; boxes keep their order so a Link button never moves under the cursor
+      setUnknown((prev) => ({
+        ...prev,
+        numbers: prev.numbers.includes(number) ? prev.numbers : [...prev.numbers, number],
+        seen: {
+          ...prev.seen,
+          [number]: {
+            passings: unknownTransponderEvent.passings ?? (prev.seen[number]?.passings ?? 0) + 1,
+            seenAtMs: unknownTransponderEvent.seenAtMs ?? 0,
+            flash: (prev.seen[number]?.flash ?? 0) + 1,
+          },
+        },
+      }));
     }
   }
   const unknownTransponders = unknown.raceId === selectedRaceId ? unknown.numbers : [];
@@ -403,9 +422,9 @@ function CockpitView() {
   }
 
   async function onFinish() {
-    // Experiment: when every car has taken the flag the race is already ending itself, so there is nothing to ask
-    const allHaveFlag = quickFinish && liveRows.length > 0 && liveRows.every((r) => r.finished === true);
-    const behind = quickFinish ? liveRows.filter((r) => r.finished !== true).length : 0;
+    // When every car has taken the flag the race is already ending itself, so there is nothing to ask
+    const allHaveFlag = liveRows.length > 0 && liveRows.every((r) => r.finished === true);
+    const behind = liveRows.filter((r) => r.finished !== true).length;
     if (!allHaveFlag) {
       const confirmed = await confirm({
         title: 'Finish this race?',
@@ -449,7 +468,7 @@ function CockpitView() {
   const lastSpaceAt = useRef(0);
   const keyActionRef = useRef<(key: string) => boolean>(() => false);
   const keyAction = (key: string) => {
-    if (!raceKeys || !canControlRace || !selectedRace) return false;
+    if (!canControlRace || !selectedRace) return false;
     const status = selectedRace.status;
     // Another race is on the grid or track: Space and N never act on a waiting race meanwhile
     const otherActive = runOrder.some((r) => r.raceId !== selectedRace.raceId && ['GRID', 'RUNNING', 'STOPPED'].includes(r.status));
@@ -463,7 +482,7 @@ function CockpitView() {
       else if (status === 'GRID' && startCountdown.remaining == null && !finalBlocked && !mutations.start.isPending) startCountdown.begin();
       else if (status === 'RUNNING' && !mutations.finish.isPending) void onFinish();
       else if (status === 'STOPPED' && !mutations.start.isPending) onStart();
-      else if (status === 'FINISHED' && nextItem && nextHeatButton && !nextBlocked) openNextAndCallGrid();
+      else if (status === 'FINISHED' && nextItem && !nextBlocked) openNextAndCallGrid();
       else return false;
       return true;
     }
@@ -483,7 +502,6 @@ function CockpitView() {
   };
   useEffect(() => { keyActionRef.current = keyAction; });
   useEffect(() => {
-    if (!raceKeys) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -493,7 +511,7 @@ function CockpitView() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [raceKeys]);
+  }, []);
 
   async function onAbandon() {
     const confirmed = await confirm({
@@ -533,15 +551,14 @@ function CockpitView() {
     });
   }
 
-  /** The wrong-heat alert; above, directly under or further below the live table, by the pinnedWrongHeat and
-   *  wrongHeatUnderResults switches. */
+  /** The wrong-heat alert, listed straight under the live results while a race is running or stopped. */
   const wrongHeatAlert = (
     <WrongHeatAlert
       flags={wrongHeat}
       onApprove={(n) => decideWrongHeat('approve', n)}
       onDisapprove={(n) => decideWrongHeat('disapprove', n)}
       busy={mutations.approveWrongHeat.isPending || mutations.disapproveWrongHeat.isPending}
-      onDisapproveAll={wrongHeatBulk ? disapproveAllWrongHeat : undefined}
+      onDisapproveAll={disapproveAllWrongHeat}
     />
   );
   /** Restart and Abandon live behind a More button (#769), away from Stop and Finish; each still asks to confirm. */
@@ -597,8 +614,8 @@ function CockpitView() {
               : 'A race director or admin needs to generate the rounds for this event first.'}
           </p>
           {canControlRace && (
-            <Button onClick={() => setGeneratorOpen(true)} className="w-fit">
-              Generate Rounds
+            <Button onClick={() => openGenerator(false)} disabled={dayProgressLoading} className="w-fit">
+              {planned ? 'Generate from the plan' : 'Generate Rounds'}
             </Button>
           )}
         </div>
@@ -734,13 +751,12 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
-            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
-                rowActions={reportDialog && canControlRace ? (row) => (
+                rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
                     size="sm"
@@ -752,10 +768,10 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
-            {underResults && wrongHeatAlert}
+            {wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
+            {canControlRace && <LinkedTransponderPanel raceId={selectedRace.raceId} />}
             {unknownTransponders.length > 0 && (
               <div className="mt-2 space-y-2">
                 <p className="text-sm font-medium text-muted-foreground">Unknown Transponders</p>
@@ -763,9 +779,22 @@ function CockpitView() {
                   {unknownTransponders.map((t) => (
                     <div
                       key={t}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-destructive/10 border border-destructive/20"
+                      className="relative flex items-center gap-2 px-3 py-1.5 pointer-coarse:py-3 rounded-md bg-destructive/10 border border-destructive/20"
                     >
+                      {unknown.seen[t] && (
+                        <span
+                          key={unknown.seen[t].flash}
+                          aria-hidden="true"
+                          className="unknown-flash pointer-events-none absolute inset-0 rounded-md bg-destructive/50 ring-2 ring-destructive"
+                        />
+                      )}
                       <span className="font-mono text-sm">{t}</span>
+                      {unknown.seen[t] && (
+                        <span className="text-xs text-muted-foreground">
+                          seen {unknown.seen[t].passings} {unknown.seen[t].passings === 1 ? 'time' : 'times'}
+                          {unknown.seen[t].seenAtMs > 0 && `, last ${new Date(unknown.seen[t].seenAtMs).toLocaleTimeString()}`}
+                        </span>
+                      )}
                       <UnknownTransponderHintText raceId={selectedRace.raceId} transponderNumber={t} />
                       <Button
                         variant="ghost"
@@ -802,13 +831,12 @@ function CockpitView() {
                 {moreMenu}
               </div>
             </div>
-            {pinnedWrongHeat && wrongHeatAlert}
             {sections.isShown('liveTiming') && (
               <LiveTimingPanel
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
-                rowActions={reportDialog && canControlRace ? (row) => (
+                rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
                     size="sm"
@@ -820,17 +848,16 @@ function CockpitView() {
                 ) : undefined}
               />
             )}
-            {underResults && wrongHeatAlert}
+            {wrongHeatAlert}
             {sections.isShown('liveTiming') && <FeaturedDriverPanel key={selectedRace.raceId} raceId={selectedRace.raceId} />}
             <DriverVoicePanel key={`voice-${selectedRace.raceId}`} raceId={selectedRace.raceId} />
-            {!pinnedWrongHeat && !underResults && wrongHeatAlert}
           </div>
         );
 
       case 'FINISHED':
         return (
           <div className="flex flex-col gap-4">
-            {nextHeatButton && canControlRace && (
+            {canControlRace && (
               <NextHeatBanner
                 next={nextItem ?? null}
                 blocked={nextBlocked}
@@ -910,20 +937,20 @@ function CockpitView() {
 
         {canControlRace && !isLoading && runOrder.length > 0 && runOrder.every((r) => r.status === 'PENDING') && (
           <div className="px-3 pb-3">
-            <Button size="sm" variant="outline" className="w-full text-xs" onClick={() => setRegenerateOpen(true)}>
-              Regenerate rounds
+            <Button size="sm" variant="outline" className="w-full text-xs" disabled={dayProgressLoading} onClick={() => openGenerator(true)}>
+              {planned ? 'Regenerate from plan' : 'Regenerate rounds'}
             </Button>
           </div>
         )}
 
-        {((canControlRace && walkInDrawer) || (isOfficial && swapPopover)) && (
+        {(canControlRace || isOfficial) && (
           <div className="flex gap-2 px-3 pb-3">
-            {canControlRace && walkInDrawer && (
+            {canControlRace && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setWalkInOpen(true)}>
                 Add walk-in
               </Button>
             )}
-            {isOfficial && swapPopover && (
+            {isOfficial && (
               <Button size="sm" variant="outline" className="flex-1 text-xs" onClick={() => setSwapOpen(true)}>
                 Swap transponder
               </Button>
@@ -1003,8 +1030,9 @@ function CockpitView() {
         open={linkDialogOpen}
         onOpenChange={setLinkDialogOpen}
         onLinked={handleLinked}
+        crossedEntryIds={liveRows.filter((row) => row.lastPassingTimeMs).map((row) => row.entryId)}
       />
-      {reportDialog && canControlRace && selectedRace && (
+      {canControlRace && selectedRace && (
         <ReportDialog
           key={selectedRace.raceId}
           open={reportEntryId !== null}
@@ -1015,10 +1043,10 @@ function CockpitView() {
           defaultEntryId={reportEntryId ?? undefined}
         />
       )}
-      {walkInDrawer && canControlRace && (
+      {canControlRace && (
         <WalkInDrawer eventId={eventId} open={walkInOpen} onOpenChange={setWalkInOpen} />
       )}
-      {swapPopover && isOfficial && (
+      {isOfficial && (
         <SwapTransponderDialog eventId={eventId} open={swapOpen} onOpenChange={setSwapOpen} />
       )}
       {confirmDialog}
@@ -1035,6 +1063,13 @@ function CockpitView() {
       )}
     </div>
   );
+}
+
+/** What race control has seen of an unknown transponder number: crossings, when last, and a counter that restarts its flash. */
+interface UnknownSighting {
+  passings: number;
+  seenAtMs: number;
+  flash: number;
 }
 
 /**

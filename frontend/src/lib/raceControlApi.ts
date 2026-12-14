@@ -149,6 +149,8 @@ export type LiveTimingDerivedDto = {
   close: boolean;
   /** The gap to the car ahead where the car could count as close (same lap, not the leader), else null; a board compares it with its own close gap. */
   closeGapMs: number | null;
+  /** In a stagger start, when this car's own window ends on the race clock, in milliseconds; null otherwise (#1038). */
+  windowEndsMs?: number | null;
 };
 
 export type RaceStateChangeDto = {
@@ -240,7 +242,7 @@ export async function featureDriver(raceId: number, entryId: number): Promise<vo
   await api.post(`/api/v1/race-control/race/${raceId}/featured-driver`, { entryId });
 }
 
-/** Turns spoken driver cues on or off for one race (driver voice experiment, #1007); the server answers with the state. */
+/** Turns spoken driver cues on or off for one race (#1007); the server answers with the state. */
 export async function setDriverVoice(raceId: number, enabled: boolean): Promise<{ enabled: boolean }> {
   const { data } = await api.put<{ enabled: boolean }>(`/api/v1/race-control/race/${raceId}/driver-voice`, { enabled });
   return data;
@@ -307,6 +309,9 @@ export type LapReviewLapDto = {
   suggestedFirstPartMs: number | null;
   medianMs: number | null;
   canSplit: boolean;
+  /** Much shorter than the car's usual lap and, with the next lap, one normal lap: probably counted twice (#1037). */
+  shortLap: boolean;
+  combinedMs: number | null;
 };
 
 export type LapReviewCarDto = {
@@ -325,6 +330,7 @@ export type LapReviewDto = {
   raceLabel: string;
   roundLocked: boolean;
   candidateCount: number;
+  shortLapCount: number;
   cars: LapReviewCarDto[];
 };
 
@@ -373,6 +379,8 @@ export type RaceEntryDto = {
   entryId: number;
   racerName: string;
   carNumber: string | null;
+  /** The place on the grid, 1 to N; null when the race has no grid places. */
+  gridPosition: number | null;
 };
 
 export type LinkTransponderRequest = {
@@ -443,6 +451,14 @@ export async function moveEntryToHeat(
   await api.post(`/api/v1/race-control/race/${raceId}/move-entry`, req);
 }
 
+/** Puts a driver at a grid place in a pending heat; the heat's car numbers are renumbered to match. */
+export async function moveGridPosition(
+  raceId: number,
+  req: { entryId: number; targetPosition: number; allRounds: boolean },
+): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/move-grid`, req);
+}
+
 /** Adds an entry that is in no heat yet to the back of a pending heat (and, with allRounds, later pending rounds). */
 export async function addEntryToHeat(
   raceId: number,
@@ -479,6 +495,38 @@ export async function linkUnknownTransponder(
     { transponderNumber, entryId },
   );
   return data;
+}
+
+/** A number linked to an entry in this race, for the Linked this race list (#1034). */
+export type LinkedTransponderDto = {
+  transponderNumber: string;
+  entryId: number;
+  driverName: string | null;
+  carNumber: string | null;
+  laps: number;
+};
+
+export async function getLinkedTransponders(raceId: number): Promise<LinkedTransponderDto[]> {
+  const { data } = await api.get<LinkedTransponderDto[]>(`/api/v1/race-control/race/${raceId}/transponders/linked`);
+  return data;
+}
+
+/** Moves a linked number to another entry with its laps, or unlinks it when `entryId` is null. */
+export async function relinkTransponder(
+  raceId: number,
+  transponderNumber: string,
+  entryId: number | null,
+): Promise<{ lapsMoved: number }> {
+  const { data } = await api.post<{ lapsMoved: number }>(
+    `/api/v1/race-control/race/${raceId}/transponders/relink`,
+    { transponderNumber, entryId },
+  );
+  return data;
+}
+
+/** Swaps the laps of two drivers whose cars carried each other's transponders. */
+export async function swapTransponderDrivers(raceId: number, entryIdA: number, entryIdB: number): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/transponders/swap`, { entryIdA, entryIdB });
 }
 
 // ── Public (no-auth) API functions ───────────────────────────────────────────
@@ -527,12 +575,6 @@ export type EventScheduleDto = {
 
 export async function getEventSchedule(): Promise<EventScheduleDto[]> {
   const { data } = await api.get<EventScheduleDto[]>('/api/v1/events');
-  return data;
-}
-
-/** The experimental switches that are on; open to anyone, for the spectator pages. */
-export async function getPublicExperiments(): Promise<{ on: string[] }> {
-  const { data } = await api.get<{ on: string[] }>('/api/v1/public/experimental');
   return data;
 }
 
@@ -733,7 +775,7 @@ export type DayProgressRaceSpanDto = {
   raceIds: number[];
 };
 
-/** Where the day is against its plan. `planned` is false when there is no plan or the experiment is off. */
+/** Where the day is against its plan. `planned` is false when there is no plan. */
 export type DayProgressDto = {
   planned: boolean;
   started: boolean;
@@ -746,6 +788,14 @@ export type DayProgressDto = {
   spans: DayProgressSpanDto[];
   /** Every span of every day with its races, in plan order. */
   raceSpans: DayProgressRaceSpanDto[];
+  /** When the plan starts the day, minutes after midnight; null without a plan. */
+  plannedStartMinute: number | null;
+  /** When the first race actually started; null before it does. */
+  actualStartMinute: number | null;
+  /** Minutes after the planned start the first race started; negative when early. */
+  startOffsetMinutes: number | null;
+  /** How the estimated end was worked out: PLAN, RUN_ORDER (no plan) or NONE (no estimate to show). */
+  estimateBasis: 'PLAN' | 'RUN_ORDER' | 'NONE';
 };
 
 export async function getDayProgress(eventId: number): Promise<DayProgressDto> {

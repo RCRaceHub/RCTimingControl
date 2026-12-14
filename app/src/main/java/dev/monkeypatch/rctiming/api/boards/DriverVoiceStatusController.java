@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * What the Listen page on a driver's phone reads (the driver voice experiment, #1007), under {@code /api/v1/boards}.
+ * What the Listen page on a driver's phone reads (driver voice, #1007), under {@code /api/v1/boards}.
  * Public like the other boards: it holds names the boards already show and an on/off flag. Read only.
  */
 @RestController

@@ -118,7 +118,9 @@ switch.
   or average lap, because a tap is not accurate enough, and neither does the lap after it, which starts at the tap.
 - A tap within the **hand tap duplicate window** (3 seconds by default, set with the live timing settings; 0 turns it
   off) of that car's decoder passing, or of an earlier tap on it, is ignored and the button says so. A decoder passing
-  that arrives just after a tap is the same crossing and is not counted again.
+  that arrives just after a tap is the same crossing and is not counted again. The window is the larger of that
+  setting and 40 percent of the car's typical lap (the median of its last five laps), so on a 13 second lap a tap
+  up to 5 seconds either side of the decoder crossing is the same crossing (#1037).
 - **Undo last tap** takes back the latest counted tap, until the car has another passing. It cannot take back the tap that finished the heat; use a marshal lap
   adjustment for that. Every tap and undo is
   recorded in the audit log.
@@ -263,11 +265,11 @@ The grid of each final follows qualifying order. The layout depends on the forma
 The number of finals is the number the round generator made for the class.
 
 If the field is too small to fill every final, the lowest finals are left empty rather than one in the middle: 8 drivers
-with 4 cars a final and three finals gives an A final (ranks 1 to 4) and a B final (5 to 8), and the C final is removed from the run order. Calculating again with fewer cars per final puts a removed final back, as long as it is one the class was generated with.
+with 4 cars a final and three finals gives an A final (ranks 1 to 4) and a B final (5 to 8), and the C final is removed from the run order. Calculating again with fewer cars per final puts a removed final back. If the cars per final need more finals than the class was generated with (7 drivers at 4 cars a final, on a class generated with one final), the missing finals are added too, so the field is never left in one big A final.
 
 A Points Finals format can set **cars per final** and **fill A first**. With fill A first every final above the lowest takes a full
 grid: the A final is ranks 1 to the cars per final, B the next block, and the lowest final
-takes whoever is left, so with 25 drivers and 10 cars each the C final has 5. Nobody bumps up. If the field would not
+takes whoever is left, so with 25 drivers and 10 cars each the C final has 5. Nobody bumps up. A lowest final nobody is left for is removed from the run order, as above: 7 drivers at 4 cars a final over three finals gives A with 4 and B with 3. If the field would not
 fit, the grid grows as above.
 
 Example (bump-up, grid size 10, bump spots 2, two finals, 18 drivers):

@@ -1,4 +1,4 @@
-// What a meeting still needs before race day, on the event's Overview tab (experimental switch meetingChecklist). A
+// What a meeting still needs before race day, on the event's Overview tab. A
 // Draft event shows nothing else about what is missing, so each line says what is set and takes the official to
 // where it is set.
 import type { ReactNode } from 'react';

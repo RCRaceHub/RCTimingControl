@@ -233,10 +233,11 @@ export default function MeetingGuidePage() {
             the number.
           </li>
           <li>
-            <span className="font-semibold">Taking laps off:</span> To take whole laps off a
-            driver, use <span className="font-semibold">Apply Penalty</span> in the Referee View
-            and choose Lap deduction (see section 7). There is no on-screen +1 or &minus;1 marshal
-            lap button at present.
+            <span className="font-semibold">Marshal laps:</span> While a race is running or
+            stopped, the Laps column of the live timing has a + and a &minus; button either side of
+            each car. One press adds or takes off a lap and positions recalculate. To take off a
+            whole lap as a penalty, use <span className="font-semibold">Report</span> in the
+            Referee View (see section 7).
           </li>
           <li>
             <span className="font-semibold">Stop the race temporarily:</span> Click
@@ -274,7 +275,7 @@ export default function MeetingGuidePage() {
             <span className="font-semibold"> RaceHub</span> in Admin). Corrections made
             before the race was last restarted belong to the earlier run and are left out. To give a
             penalty after the finish, open the Referee View, choose the finished race in the run
-            order and click Apply Penalty: the driver list holds everyone entered in that race.
+            order and click Report: the driver list holds everyone entered in that race.
           </li>
           <li>
             <span className="font-semibold">Restart if needed:</span> If timing data is
@@ -295,8 +296,8 @@ export default function MeetingGuidePage() {
       <section className="mb-8">
         <h2 className="text-xl font-semibold mb-3">7. Handling Incidents</h2>
         <p className="text-sm mb-3">
-          The Referee View provides tools for raising incident reports and applying
-          time or lap penalties during or after a race.
+          The Referee View has one place to report a driver and, if needed, penalise them
+          with a time or a lap, during or after a race.
         </p>
         <ol className="list-decimal list-inside space-y-2 text-sm">
           <li>
@@ -306,16 +307,16 @@ export default function MeetingGuidePage() {
             with a Battles panel for drivers running close together.
           </li>
           <li>
-            <span className="font-semibold">Raise an incident report:</span> Click
-            <span className="font-semibold"> Raise Incident</span> in the top-right of
-            the Referee View. The incident dialog lets you select the driver involved
-            and add a description. Reports are logged with timestamp and race position.
+            <span className="font-semibold">Report a driver:</span> Click
+            <span className="font-semibold"> Report a driver</span> in the top-right of
+            the Referee View, or <span className="font-semibold">Report</span> beside the driver.
+            Pick the driver and tap a reason (Contact, Cut track, Jump start, Dangerous driving
+            or Other). Reports are logged with timestamp and race position.
           </li>
           <li>
-            <span className="font-semibold">Apply a penalty:</span> Click
-            <span className="font-semibold"> Apply Penalty</span> to open the penalty
-            dialog. Select the driver and specify whether the penalty is a time addition
-            or a lap deduction. A lap deduction takes laps off straight away and positions
+            <span className="font-semibold">Apply a penalty:</span> In the same dialog tap what
+            happens: <span className="font-semibold">No penalty, note only</span>, 5 s, 10 s,
+            &minus;1 lap or a custom time, then press Record. A lap deduction takes laps off straight away and positions
             recalculate. A time penalty is added to the driver&apos;s total time straight away, so live
             timing orders and gaps include it, and the result when the race finishes shows the same time.
           </li>
@@ -331,7 +332,7 @@ export default function MeetingGuidePage() {
             <span className="font-semibold">Jump starts:</span> In a stagger start, a red{' '}
             <span className="font-semibold">Jump start</span> alert appears on the Referee View when a car
             crosses the line before it has been called, with how early it left. Click{' '}
-            <span className="font-semibold">Apply Penalty</span> on the alert to open the penalty form for
+            <span className="font-semibold">Apply Penalty</span> on the alert to open the report for
             that driver. Nothing is applied automatically; the referee decides.
           </li>
         </ol>

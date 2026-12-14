@@ -5,7 +5,6 @@ import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
-import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -14,8 +13,10 @@ import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
+import dev.monkeypatch.rctiming.infrastructure.audio.SpokenNames;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+
+import java.time.Clock;
 
 /**
  * Pre-generates all predictable audio clips for a race when it transitions to {@code GRID} state.
@@ -75,18 +78,33 @@ public class AudioPreGenerationService {
         return thread;
     });
 
+    private final Clock clock;
+
+    @Autowired
     public AudioPreGenerationService(TtsClipService clipService,
                                      RaceRepository raceRepository,
                                      RaceEntryRepository raceEntryRepository,
                                      EntryRepository entryRepository,
                                      CompetitorRepository competitorRepository,
                                      ClubProfileService clubProfileService) {
+        this(clipService, raceRepository, raceEntryRepository, entryRepository, competitorRepository,
+             clubProfileService, Clock.systemUTC());
+    }
+
+    AudioPreGenerationService(TtsClipService clipService,
+                              RaceRepository raceRepository,
+                              RaceEntryRepository raceEntryRepository,
+                              EntryRepository entryRepository,
+                              CompetitorRepository competitorRepository,
+                              ClubProfileService clubProfileService,
+                              Clock clock) {
         this.clipService = clipService;
         this.raceRepository = raceRepository;
         this.raceEntryRepository = raceEntryRepository;
         this.entryRepository = entryRepository;
         this.competitorRepository = competitorRepository;
         this.clubProfileService = clubProfileService;
+        this.clock = clock;
     }
 
     /**
@@ -154,7 +172,7 @@ public class AudioPreGenerationService {
      */
     private void regenerateIfLost(Long raceId) {
         if (clipCache.containsKey(raceId)
-                || System.currentTimeMillis() < retryAfter.getOrDefault(raceId, 0L)) {
+                || clock.millis() < retryAfter.getOrDefault(raceId, 0L)) {
             return;
         }
         Race race = raceRepository.findById(raceId).orElse(null);
@@ -198,7 +216,7 @@ public class AudioPreGenerationService {
             log.warn("Making the audio clips for race {} failed", raceId, e);
         }
         if (!clipCache.containsKey(raceId)) {
-            retryAfter.put(raceId, System.currentTimeMillis() + RETRY_AFTER_MS);
+            retryAfter.put(raceId, clock.millis() + RETRY_AFTER_MS);
         }
     }
 
@@ -232,15 +250,29 @@ public class AudioPreGenerationService {
 
         // 2. Grid calls (AUDIO-03): one per entry, keyed by entry id so the browser can find it
         List<RaceEntry> entries = raceEntryRepository.findByRaceIdOrderByGridPosition(raceId);
+        // Everyone's spoken name, so two drivers sharing a first name are told apart by a surname initial
+        List<String> everyone = entries.stream()
+                .map(e -> entryRepository.findById(e.getEntryId()).orElse(null))
+                .filter(e -> e != null && e.getCompetitorId() != null)
+                .map(e -> competitorRepository.findById(e.getCompetitorId()).orElse(null))
+                .filter(c -> c != null)
+                .map(Competitor::speechName)
+                .toList();
         for (RaceEntry raceEntry : entries) {
             Entry entry = entryRepository.findById(raceEntry.getEntryId()).orElse(null);
             if (entry == null || entry.getCompetitorId() == null) continue;
             Competitor competitor = competitorRepository.findById(entry.getCompetitorId()).orElse(null);
             if (competitor == null) continue;
 
-            String firstName = SpeechName.firstName(competitor.speechName());
-            String gridName = settings.tuning().firstNamesOnly() && !firstName.isEmpty()
-                    ? firstName : competitor.speechName();
+            String carNumber = raceEntry.getCarNumber() == null ? null : String.valueOf(raceEntry.getCarNumber());
+            ClubAudioSettings.NameStyle staggerStyle = settings.tuning().voice()
+                    .nameStyle("stagger", settings.tuning().firstNamesOnly());
+            boolean byNumber = (staggerStyle == ClubAudioSettings.NameStyle.NUMBER
+                    || staggerStyle == ClubAudioSettings.NameStyle.NONE) && carNumber != null;
+            String gridName = byNumber ? "Car " + carNumber
+                    : SpokenNames.name(staggerStyle == ClubAudioSettings.NameStyle.NUMBER
+                            || staggerStyle == ClubAudioSettings.NameStyle.NONE
+                            ? ClubAudioSettings.NameStyle.FIRST : staggerStyle, competitor.speechName(), everyone);
             String url = clipService.generateGridCallClip(raceId, entry.getId(), gridName + ".", voiceId);
             if (url != null) {
                 clips.put("grid-" + entry.getId(), url);
@@ -250,11 +282,18 @@ public class AudioPreGenerationService {
             if (settings.announceCarFinish()) {
                 // A car with no number is called by name alone, as the browser does
                 String template = settings.wording().carFinish();
-                String finishCall = raceEntry.getCarNumber() == null && template.contains("{car}")
-                        ? competitor.speechName() + "."
-                        : ClubAudioSettings.Wording.fill(template, "car",
-                                raceEntry.getCarNumber() == null ? "" : String.valueOf(raceEntry.getCarNumber()),
-                                "name", competitor.speechName());
+                ClubAudioSettings.NameStyle finishStyle = settings.tuning().voice().nameStyle("carFinish", false);
+                String finishName = SpokenNames.name(finishStyle, competitor.speechName(), everyone);
+                String finishCall;
+                if (finishStyle == ClubAudioSettings.NameStyle.NUMBER || finishStyle == ClubAudioSettings.NameStyle.NONE) {
+                    finishCall = SpokenNames.numberedCall(ClubAudioSettings.NameStyle.NUMBER, carNumber,
+                            competitor.speechName(), everyone);
+                } else {
+                    finishCall = carNumber == null && template.contains("{car}")
+                            ? finishName + "."
+                            : ClubAudioSettings.Wording.fill(template, "car", carNumber == null ? "" : carNumber,
+                                    "name", finishName);
+                }
                 String finishCallUrl = clipService.generateCarFinishClip(raceId, entry.getId(), finishCall, voiceId);
                 if (finishCallUrl != null) {
                     clips.put("car-finish-" + entry.getId(), finishCallUrl);

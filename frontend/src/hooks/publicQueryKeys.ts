@@ -6,7 +6,6 @@ export const publicQueryKeys = {
   about: () => ['public', 'about'] as const,
   privacyNotice: () => ['public', 'privacy-notice'] as const,
   events: () => ['public', 'events'] as const,
-  experimental: () => ['public', 'experimental'] as const,
   results: (raceId: number) => ['public', 'results', raceId] as const,
   championship: (id: number) => ['public', 'championships', id] as const,
   championshipInfo: (id: number) => ['public', 'championships', id, 'info'] as const,
@@ -35,6 +34,7 @@ export const publicQueryKeys = {
     roundFastest: (raceId: number | null) => ['boards', 'round-fastest', raceId] as const,
     highlights: (raceId: number | null) => ['boards', 'highlights', raceId] as const,
     driverVoiceStatus: (raceId: number | null) => ['boards', 'driver-voice-status', raceId] as const,
+    practice: () => ['boards', 'practice'] as const,
     driverVoiceDrivers: (eventId: number | null) => ['boards', 'driver-voice-drivers', eventId] as const,
   },
 };

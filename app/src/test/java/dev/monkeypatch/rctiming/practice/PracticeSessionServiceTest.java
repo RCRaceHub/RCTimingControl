@@ -29,8 +29,9 @@ class PracticeSessionServiceTest {
     private final PracticeDriverRepository drivers = mock(PracticeDriverRepository.class);
     private final RaceRepository races = mock(RaceRepository.class);
     private final AuditService audit = mock(AuditService.class, Answers.RETURNS_DEEP_STUBS);
+    private final EventRepository events = mock(EventRepository.class);
     private final PracticeSessionService service = new PracticeSessionService(sessions,
-            mock(EventRepository.class), mock(UserRepository.class), mock(PracticeTimingService.class), audit, races,
+            events, mock(UserRepository.class), mock(PracticeTimingService.class), audit, races,
             drivers, mock(dev.monkeypatch.rctiming.domain.dayplan.DaySpanRepository.class),
             mock(dev.monkeypatch.rctiming.domain.dayplan.DayPlanRepository.class));
 
@@ -46,6 +47,39 @@ class PracticeSessionServiceTest {
         d.setTransponderNumber(transponder);
         d.setCompetitorId(competitorId);
         return d;
+    }
+
+    @Test
+    void setEvent_savesTheEventAndAuditsIt() {
+        PracticeSession s = new PracticeSession();
+        s.setName("Morning");
+        when(sessions.getOrThrow(5L)).thenReturn(s);
+        when(sessions.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(events.findById(7L)).thenReturn(Optional.of(mock(dev.monkeypatch.rctiming.domain.event.Event.class)));
+
+        service.setEvent(Actor.system("test"), 5L, 7L);
+
+        assertThat(s.getEventId()).isEqualTo(7L);
+        verify(audit).entry(any(), org.mockito.ArgumentMatchers.eq("PRACTICE_SESSION_EVENT_CHANGED"));
+    }
+
+    @Test
+    void setEvent_unknownEvent_isNotFound() {
+        when(sessions.getOrThrow(5L)).thenReturn(new PracticeSession());
+        when(events.findById(99L)).thenReturn(Optional.empty());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.setEvent(Actor.system("test"), 5L, 99L))
+                .isInstanceOf(dev.monkeypatch.rctiming.domain.EntityNotFoundException.class);
+    }
+
+    @Test
+    void setEvent_sessionOfADaySpan_isRefused() {
+        PracticeSession s = new PracticeSession();
+        s.setDaySpanId(3L);
+        when(sessions.getOrThrow(5L)).thenReturn(s);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.setEvent(Actor.system("test"), 5L, 7L))
+                .isInstanceOf(dev.monkeypatch.rctiming.domain.StateConflictException.class);
     }
 
     @Test

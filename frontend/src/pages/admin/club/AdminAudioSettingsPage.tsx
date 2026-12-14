@@ -26,12 +26,13 @@ import {
 import { AudioDetailFields } from '@/components/audio/AudioDetailFields';
 import { AudioTemplatesBar } from '@/components/audio/AudioTemplatesBar';
 import { HornSoundsCard } from './HornSoundsCard';
+import { SpokenAbbreviationsCard } from './SpokenAbbreviationsCard';
 import { AudioRoutingCard } from './AudioRoutingCard';
 import { QueryError } from '@/components/QueryError';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { adminQueryKeys } from '@/hooks/admin/adminQueryKeys';
 
-const AUDIO_TABS = ['announcements','wording','timings','outputs','sounds'] as const;
+const AUDIO_TABS = ['announcements','wording','timings','outputs','sounds','abbreviations'] as const;
 
 export default function AdminAudioSettingsPage() {
   const [tab, setTab] = useTabParam(AUDIO_TABS, 'announcements');
@@ -114,6 +115,7 @@ export default function AdminAudioSettingsPage() {
               <TabsTrigger value="timings">Timings and tones</TabsTrigger>
               <TabsTrigger value="outputs">Outputs</TabsTrigger>
               <TabsTrigger value="sounds">Horn sounds</TabsTrigger>
+              <TabsTrigger value="abbreviations">Abbreviations</TabsTrigger>
             </TabsList>
 
             <TabsContent value="announcements" forceMount className="data-[state=inactive]:hidden">
@@ -235,6 +237,10 @@ export default function AdminAudioSettingsPage() {
 
             <TabsContent value="sounds" forceMount className="data-[state=inactive]:hidden">
               <HornSoundsCard sounds={settings?.hornSounds} />
+            </TabsContent>
+
+            <TabsContent value="abbreviations" forceMount className="data-[state=inactive]:hidden">
+              <SpokenAbbreviationsCard />
             </TabsContent>
           </Tabs>
 
