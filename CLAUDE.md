@@ -23,6 +23,8 @@ See `docs/PROJECT.md` for the requirements summary, `docs/REQUIREMENTS.md` for t
 - **Read side (query module):** type-safe SQL for all projections and aggregations: scoring calculations, championship standings, lap aggregates, results views.
 - Writes run in Spring transactions on the write connection. Reads outside a transaction use the read pool and see only committed data. Read-side query classes use `@ReadTransaction` (`persistence/`): one snapshot on the read pool, so they never queue behind the writer. A read that must wait for a write in progress needs `@Transactional(readOnly = true)`, which runs on the write connection.
 
+**API description:** springdoc generates OpenAPI 3 from the controllers (`api/openapi/OpenApiConfig`): `/api/v1/openapi/public` (anonymous endpoints, pinned by `PublicOpenApiContractIT` to `docs/openapi/public.json`) and `/official` (officials only). A new public endpoint must be added to `OpenApiConfig.PUBLIC_PATHS` as well as `SecurityConfig`; change a public DTO and regenerate the snapshot (see `docs/api.md`).
+
 **Race format config:** Stored as JSON text (`CHECK (json_valid(...))`) with a `type` discriminator, converted by a `JsonTextConverter` subclass in its repository. Validated against a sealed Java class hierarchy on write. Override patches (FORMAT-07) stored as a second JSON column and merged at read time. Supports JSON import/export (FORMAT-14).
 
 **Auth:** Spring Security + JWT (stateless). JJWT 0.13.x with its Gson module (`jjwt-gson`; JJWT has no Jackson 3 module yet, so no Jackson 2 is on the classpath). JWT in `Authorization: Bearer` header for REST; passed in STOMP `CONNECT` frame for WebSocket.

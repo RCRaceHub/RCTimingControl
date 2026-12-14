@@ -4,6 +4,22 @@ Base URL: `http://localhost:8080/api/v1`
 
 All protected endpoints require `Authorization: Bearer <access_token>`.
 
+## OpenAPI description
+
+The API describes itself as OpenAPI 3, generated from the controllers and DTOs, so it cannot drift from the code:
+
+| Document | Address | Who may fetch it |
+|---|---|---|
+| Public | `GET /api/v1/openapi/public` | Anyone on the network. Lists only the anonymous read endpoints (events, results, championships, boards, about). |
+| Official | `GET /api/v1/openapi/official` | A signed-in official. Lists every other `/api/v1` endpoint. |
+
+The public document is also committed as [`docs/openapi/public.json`](openapi/public.json), and a test fails when a
+public endpoint or DTO changes without it, so a change to the contract shows up in review. After a deliberate change,
+regenerate it with `./gradlew :app:test --tests '*PublicOpenApiContractIT' -Dopenapi.update=true -x generateJooq` and
+commit the file. Operation ids are `<controller><Method>` (for example `publicResultsGet`) and are what a generated client
+names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
+reference for field names and types. No RaceHub connection is needed for any of it.
+
 ---
 
 ## Auth

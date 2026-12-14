@@ -52,6 +52,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // #1050: describes the REST API as OpenAPI 3 (spec only, no Swagger UI bundled into the installer)
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
     implementation("org.jmdns:jmdns:3.6.5")
     // #503: makes the club certificate authority and the HTTPS certificate it signs
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
@@ -96,6 +98,8 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // `-Dopenapi.update=true` lets PublicOpenApiContractIT rewrite docs/openapi/public.json (#1050)
+    System.getProperty("openapi.update")?.let { systemProperty("openapi.update", it) }
 }
 
 // ---------------------------------------------------------------------------

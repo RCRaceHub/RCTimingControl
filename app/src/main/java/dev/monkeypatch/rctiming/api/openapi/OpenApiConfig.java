@@ -1,0 +1,87 @@
+package dev.monkeypatch.rctiming.api.openapi;
+
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.customizers.GlobalOperationCustomizer;
+import org.springdoc.core.models.GroupedOpenApi;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Describes the REST API as OpenAPI 3 documents, generated from the controllers and DTOs so the contract cannot drift
+ * from the code (#1050). Two documents are served under {@code /api/v1/openapi}:
+ *
+ * <ul>
+ *   <li>{@code public}: the anonymous read endpoints a spectator board or an outside tool may call without signing in
+ *       (events, results, championships, boards, about). Anyone on the venue network may fetch it, matching the
+ *       endpoints it lists ({@code SecurityConfig}). {@code PublicOpenApiContractIT} pins it to the committed
+ *       {@code docs/openapi/public.json}.</li>
+ *   <li>{@code official}: every other {@code /api/v1} endpoint, which needs an official's bearer token, and so does
+ *       the document that lists them.</li>
+ * </ul>
+ *
+ * <p>Built once at start-up on a request thread's first call; no database access, no RaceHub connection.
+ */
+@Configuration
+public class OpenApiConfig {
+
+    /** Path prefixes of the anonymous endpoints, kept in step with the {@code permitAll} rules in SecurityConfig. */
+    static final String[] PUBLIC_PATHS = {
+            "/api/v1/events/**", "/api/v1/events",
+            "/api/v1/results/**",
+            "/api/v1/championships/**",
+            "/api/v1/boards/**",
+            "/api/v1/about", "/api/v1/about/ca.crt",
+            "/api/v1/privacy-notice"
+    };
+
+    /** The version of the API's URL space ({@code /api/v1}); not the app's release number, so releases do not churn it. */
+    static final String API_VERSION = "v1";
+
+    /** The OpenAPI 'info' block and the bearer-token scheme shared by both documents. */
+    @Bean
+    OpenAPI rcTimingOpenApi() {
+        return new OpenAPI()
+                .info(new Info()
+                        .title("RCTimingControl API")
+                        .version(API_VERSION)
+                        .description("REST API of RCTimingControl, the race timing and race control program that runs "
+                                + "at the venue. Only officials sign in; spectator and results endpoints are anonymous."))
+                .components(new Components().addSecuritySchemes("bearerAuth",
+                        new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
+    }
+
+    /**
+     * Names each operation after its controller and method ({@code publicResultsGet}), not just the method name
+     * ({@code get}, {@code get_1}), because a generated client names its methods from this id. A controller class and
+     * method name is unique within the app, so the ids are stable and never need a numeric suffix.
+     */
+    @Bean
+    GlobalOperationCustomizer operationIds() {
+        return (operation, handlerMethod) -> {
+            String controller = handlerMethod.getBeanType().getSimpleName().replaceFirst("Controller$", "");
+            String method = handlerMethod.getMethod().getName();
+            operation.setOperationId(Character.toLowerCase(controller.charAt(0)) + controller.substring(1)
+                    + Character.toUpperCase(method.charAt(0)) + method.substring(1));
+            return operation;
+        };
+    }
+
+    /** The anonymous read endpoints. */
+    @Bean
+    GroupedOpenApi publicApi() {
+        return GroupedOpenApi.builder().group("public").pathsToMatch(PUBLIC_PATHS).build();
+    }
+
+    /** All other {@code /api/v1} endpoints, for signed-in officials. */
+    @Bean
+    GroupedOpenApi officialApi() {
+        return GroupedOpenApi.builder().group("official")
+                .pathsToMatch("/api/v1/**").pathsToExclude(PUBLIC_PATHS)
+                .addOpenApiCustomizer(api -> api.addSecurityItem(
+                        new io.swagger.v3.oas.models.security.SecurityRequirement().addList("bearerAuth")))
+                .build();
+    }
+}
