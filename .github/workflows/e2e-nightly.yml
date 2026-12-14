@@ -7,7 +7,7 @@ on:
     - cron: '17 2 * * *'
   workflow_dispatch:
 
-# Two runs at once would both start the app on port 8080.
+# A manual run during the nightly one waits for it, so a failure is reported once.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -21,12 +21,10 @@ jobs:
     # ubuntu-latest is now 26.04, which Playwright does not support yet
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      # Only to open or update the failure issue below
-      issues: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v6
         with:
@@ -77,6 +75,7 @@ jobs:
       - name: Run the page checks
         id: pages
         continue-on-error: true
+        timeout-minutes: 20
         run: npm run test:e2e
         working-directory: frontend
         env:
@@ -113,27 +112,45 @@ jobs:
             frontend/playwright-report-flows/
           retention-days: 14
 
-      # One open issue for a failing night, with a comment for each further night, so a run of failures is one thread
-      - name: Open or update the failure issue
-        if: (steps.pages.outcome == 'failure' || steps.flows.outcome == 'failure') && github.event_name == 'schedule'
+      - name: Fail the run if a suite failed
+        if: steps.pages.outcome == 'failure' || steps.flows.outcome == 'failure'
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PAGES: ${{ steps.pages.outcome }}
           FLOWS: ${{ steps.flows.outcome }}
         run: |
+          echo "Page checks: $PAGES; meeting flows: $FLOWS"
+          exit 1
+
+  # Its own job, so the only token that can write issues never sees the build, the app or the tests. It also covers a
+  # night that fails before the tests run (build, start-up, a timeout).
+  report:
+    name: Report the result
+    needs: ui-tests
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.ui-tests.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # One open issue for a failing night, a comment for each further failing night, and closed again on a green one
+      - name: Open, update or close the issue
+        run: |
           title="Nightly UI tests are failing"
-          body="Page checks: $PAGES. Meeting flows: $FLOWS. Run and Playwright report: $RUN_URL"
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\"))[0].number // empty")
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body "$body"
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "The nightly run passed again: $RUN_URL"
+            fi
           else
-            gh issue create --title "$title" --body "$body"
+            body="The nightly run ended as: $RESULT. Run and Playwright report: $RUN_URL"
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
           fi
-
-      - name: Fail the run if a suite failed
-        if: steps.pages.outcome == 'failure' || steps.flows.outcome == 'failure'
-        run: |
-          echo "Page checks: ${{ steps.pages.outcome }}; meeting flows: ${{ steps.flows.outcome }}"
-          exit 1
