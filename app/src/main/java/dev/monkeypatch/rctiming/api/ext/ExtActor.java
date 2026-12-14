@@ -11,7 +11,9 @@ final class ExtActor {
     }
 
     static Actor of(Authentication authentication) {
-        ApiTokenPrincipal token = (ApiTokenPrincipal) authentication.getPrincipal();
+        if (!(authentication.getPrincipal() instanceof ApiTokenPrincipal token)) {
+            throw new IllegalStateException("An outside-tool action without an API token");
+        }
         return Actor.system("api-token:" + token.name() + " (" + token.prefix() + ")");
     }
 }

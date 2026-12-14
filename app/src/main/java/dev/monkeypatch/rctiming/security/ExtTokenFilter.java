@@ -42,7 +42,8 @@ import java.util.Optional;
  * a missing, unknown, revoked or expired token leaves the request anonymous, and the rules answer 401. A valid token
  * is limited to {@code rctiming.public-api.token-requests-per-minute} requests a minute, and to
  * {@code token-actions-per-minute} of those that change something (429 with {@code Retry-After} beyond that, and
- * {@code X-RateLimit-Limit} and {@code X-RateLimit-Remaining} on every answer), counted before the rules so a refused
+ * {@code X-RateLimit-Limit} and {@code X-RateLimit-Remaining} on every answer, and {@code X-RateLimit-Actions-Remaining}
+ * on one that changes something), counted before the rules so a refused
  * scope still counts.
  */
 @Component
@@ -97,6 +98,7 @@ public class ExtTokenFilter extends OncePerRequestFilter {
                 if (decision.allowed() && changesState(request)) {
                     // Actions are limited harder than reads: a loop of announcements is worse than a loop of reads
                     ApiTokenRateLimiter.Decision action = actionLimiter.acquire(principal.get().id());
+                    response.setHeader("X-RateLimit-Actions-Remaining", String.valueOf(action.remaining()));
                     if (!action.allowed()) {
                         decision = action;
                     }

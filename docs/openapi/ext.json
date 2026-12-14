@@ -130,7 +130,7 @@
               "format" : "int64",
               "type" : "integer"
             },
-            "maxItems" : 100,
+            "maxItems" : 20,
             "minItems" : 0,
             "type" : "array"
           },
@@ -166,7 +166,7 @@
               "format" : "int64",
               "type" : "integer"
             },
-            "maxItems" : 100,
+            "maxItems" : 20,
             "minItems" : 0,
             "type" : "array"
           }
@@ -186,7 +186,7 @@
               "format" : "int64",
               "type" : "integer"
             },
-            "maxItems" : 100,
+            "maxItems" : 20,
             "minItems" : 0,
             "type" : "array"
           },

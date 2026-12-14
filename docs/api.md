@@ -58,7 +58,7 @@ unknown race and 400 for empty or long text. It is the same message the server's
 an announcer page for that race is open, and it is spoken by the browser's voice, with no pre-made clip.
 
 Every action is recorded in the audit log as `system:api-token:<name> (<prefix>)`. Actions have a tighter limit on top
-of the one above: 10 a minute per token (`rctiming.public-api.token-actions-per-minute`, `0` for no extra limit).
+of the one above: 10 a minute per token (`rctiming.public-api.token-actions-per-minute`, `0` for no extra limit); `X-RateLimit-Actions-Remaining` says how many are left. The limits are fixed one-minute windows, so a burst can straddle a minute boundary. A request to screens names at most 20 screens.
 
 The same switch as the public data API controls it: while `rctiming.public-api.enabled` is off, every address under
 `/api/ext/v1` answers 404, even with a valid token. Admins can still make and revoke tokens while it is off.

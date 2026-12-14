@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled                whether {@code /api/v1/public/**} answers; when off every GET address under it is 404
  * @param tokenRequestsPerMinute how many requests one API token may make to {@code /api/ext/v1} in a minute, the
  *                               rest being answered 429; 0 means no limit
- * @param tokenActionsPerMinute   how many of those may change something (a screen message, an announcement), a
+ * @param tokenActionsPerMinute how many of those may change something (a screen message, an announcement), a
  *                               stricter limit on top; 0 means no extra limit
  */
 @ConfigurationProperties(prefix = "rctiming.public-api")

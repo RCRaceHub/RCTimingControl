@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** A strip along the bottom of the screens listed (#750). {@code seconds} left out means until cleared. */
-public record ExtScreenBannerRequest(@NotEmpty @Size(max = 100) List<@NotNull Long> screenIds,
+public record ExtScreenBannerRequest(@NotEmpty @Size(max = 20) List<@NotNull Long> screenIds,
                                      @Size(max = 500) String text, @Size(max = 20) String level, Integer seconds) {
 
     /** The banner in the form the service takes. */

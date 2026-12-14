@@ -7,5 +7,5 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** The screens a command is for (#750), by the ids {@code GET /api/ext/v1/screens} lists. */
-public record ExtScreenIdsRequest(@NotEmpty @Size(max = 100) List<@NotNull Long> screenIds) {
+public record ExtScreenIdsRequest(@NotEmpty @Size(max = 20) List<@NotNull Long> screenIds) {
 }

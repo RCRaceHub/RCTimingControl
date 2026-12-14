@@ -3,8 +3,21 @@ package dev.monkeypatch.rctiming.api.ext;
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.TestAuth;
 import dev.monkeypatch.rctiming.TestHttp;
+import dev.monkeypatch.rctiming.domain.event.Event;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.event.EventStatus;
+import dev.monkeypatch.rctiming.domain.format.StartType;
+import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.race.Round;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
+import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
 import dev.monkeypatch.rctiming.domain.user.Role;
 import dev.monkeypatch.rctiming.screens.FakeScreen;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,10 +30,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EVENT_CLASSES;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -34,6 +50,11 @@ class ExtActionsIT extends AbstractIntegrationTest {
     @Autowired TestHttp http;
     @Autowired TestAuth auth;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EventRepository events;
+    @Autowired RacingClassRepository classes;
+    @Autowired RoundRepository rounds;
+    @Autowired RaceRepository races;
+    @Autowired DSLContext dsl;
 
     private String admin;
     private FakeScreen screen;
@@ -115,6 +136,69 @@ class ExtActionsIT extends AbstractIntegrationTest {
         assertThat(post("/announcements", announcement, reader).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(post("/announcements", announcement, screens).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(screen.message()).isNull();
+    }
+
+    /** A pending race in a new meeting. */
+    private long aRace() {
+        Instant now = Instant.now();
+        Event event = new Event();
+        event.setName("Ext actions " + UUID.randomUUID());
+        event.setEventDate(LocalDate.of(2026, 6, 1));
+        event.setStatus(EventStatus.IN_PROGRESS);
+        event.setCreatedAt(now);
+        event.setUpdatedAt(now);
+        Long eventId = events.save(event).getId();
+        RacingClass racingClass = new RacingClass();
+        racingClass.setName("EA-" + UUID.randomUUID());
+        racingClass.setCreatedAt(now);
+        racingClass.setUpdatedAt(now);
+        Long classId = classes.save(racingClass).getId();
+        Long eventClassId = dsl.transactionResult(tx -> tx.dsl().insertInto(EVENT_CLASSES)
+                .set(EVENT_CLASSES.EVENT_ID, eventId)
+                .set(EVENT_CLASSES.RACING_CLASS_ID, classId)
+                .set(EVENT_CLASSES.CONFIG_SNAPSHOT, "{\"type\":\"TIMED\"}")
+                .returning(EVENT_CLASSES.ID).fetchOne().get(EVENT_CLASSES.ID));
+        Round round = new Round();
+        round.setEventId(eventId);
+        round.setType(RoundType.QUALIFIER);
+        round.setRoundNumber(1);
+        round.setSequenceInEvent(1);
+        round.setCreatedAt(now);
+        round.setUpdatedAt(now);
+        round = rounds.save(round);
+        Race race = new Race();
+        race.setRoundId(round.getId());
+        race.setEventClassId(eventClassId);
+        race.setHeatNumber(1);
+        race.setSequenceInRound(1);
+        race.setStartType(StartType.GRID);
+        race.setStatus(RaceStatus.PENDING);
+        race.setCreatedAt(now);
+        race.setUpdatedAt(now);
+        return races.save(race).getId();
+    }
+
+    @Test
+    void anAnnouncementIsAcceptedSentAndAuditedAsTheToken() {
+        long raceId = aRace();
+        String bearer = token("AUDIO_ANNOUNCE");
+
+        ResponseEntity<Map> sent = http.exchange("/api/ext/v1/announcements", HttpMethod.POST,
+                new HttpEntity<>(Map.of("raceId", raceId, "text", "Lunch is ready"), bearerHeaders(bearer)), Map.class);
+
+        assertThat(sent.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(sent.getBody().get("id")).isNotNull();
+        assertThat(jdbc.queryForList("select summary, actor_label from audit_log where action = 'AUDIO_ANNOUNCED' "
+                + "and race_id = ?", raceId)).singleElement().satisfies(row -> {
+            assertThat((String) row.get("summary")).contains("Lunch is ready");
+            assertThat((String) row.get("actor_label")).startsWith("system:api-token:Actions");
+        });
+    }
+
+    private static HttpHeaders bearerHeaders(String bearer) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(bearer);
+        return headers;
     }
 
     @Test

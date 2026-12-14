@@ -12,7 +12,7 @@ import java.util.List;
  * {@code info}, {@code warning} or {@code urgent}; {@code seconds} left out means until cleared. The service checks the
  * values again and answers 400 with the reason.
  */
-public record ExtScreenMessageRequest(@NotEmpty @Size(max = 100) List<@NotNull Long> screenIds,
+public record ExtScreenMessageRequest(@NotEmpty @Size(max = 20) List<@NotNull Long> screenIds,
                                       @Size(max = 200) String title, @Size(max = 500) String text,
                                       @Size(max = 20) String style, @Size(max = 20) String level, Integer seconds) {
 
