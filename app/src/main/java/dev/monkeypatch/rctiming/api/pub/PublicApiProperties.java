@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * read through it; the spectator boards and the older public endpoints are not affected either way. It is read
  * once at start-up, so a change needs a restart. In a container set {@code RCTIMING_PUBLICAPI_ENABLED}.
  *
- * @param enabled whether {@code /api/v1/public/**} answers; when off every address under it is 404
+ * @param enabled whether {@code /api/v1/public/**} answers; when off every GET address under it is 404
  */
 @ConfigurationProperties(prefix = "rctiming.public-api")
 public record PublicApiProperties(@DefaultValue("false") boolean enabled) {

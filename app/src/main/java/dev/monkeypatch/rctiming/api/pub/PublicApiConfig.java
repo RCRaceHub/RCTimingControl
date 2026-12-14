@@ -11,9 +11,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Applies the {@link PublicApiProperties#enabled() public API switch}: while it is off, any request under
+ * Applies the {@link PublicApiProperties#enabled() public API switch}: while it is off, any GET under
  * {@code /api/v1/public} is refused with a 404 problem detail before it reaches {@link PublicDataController}, so a
- * switched-off API looks like one that does not exist. The check is per request on the request thread and reads
+ * switched-off API looks like one that does not exist. It runs after the security filter chain, which only opens GET
+ * there, so another method from an anonymous caller is 401 as it is for any unknown {@code /api} path. The check is per request on the request thread and reads
  * only the start-up setting.
  */
 @Configuration
