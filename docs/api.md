@@ -34,7 +34,7 @@ change is in the audit log, without the token.
 
 A tool sends it as `Authorization: Bearer rct_...` to `/api/ext/v1`, and nowhere else: on any other address the token
 means nothing, and an official's sign-in means nothing on `/api/ext/v1`. `GET /api/ext/v1/whoami` says which token a
-request carries and what it may do. The two actions follow in a later step.
+request carries and what it may do. The two actions are described below.
 
 **`READ` scope.** A token with `READ` may call the data of the public API under `/api/ext/v1` instead: `events`,
 `events/{id}`, `events/{id}/races`, `events/{id}/qualifying`, `races/{id}`, `races/{id}/results`, `races/{id}/live`,
@@ -44,6 +44,21 @@ to [`docs/openapi/ext.json`](openapi/ext.json) by a test (rerun with `-Dopenapi.
 A token may make 120 requests a minute (`rctiming.public-api.token-requests-per-minute`, `0` for no limit); beyond that
 the answer is 429 with `Retry-After` in seconds. Every answer carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 A tool that wants live data should subscribe to the STOMP topics rather than poll.
+
+**`SCREEN_MESSAGE` scope.** `GET /api/ext/v1/screens` lists the display screens (id and name only). `POST
+/api/ext/v1/screens/message` (`screenIds`, `title`, `text`, optional `style`, `level`, `seconds`) puts a full-screen
+message on the screens named, and `.../message/clear` takes it down; `.../banner` (`screenIds`, `text`, optional `level`,
+`seconds`) and `.../banner/clear` do the same for the strip along the bottom. They use the same service as race control's
+screens page, so a screen that is off or too old answers per screen (`ok: false` with the reason) while the call is 200.
+A tool cannot change playlists, settings or a screen's address.
+
+**`AUDIO_ANNOUNCE` scope.** `POST /api/ext/v1/announcements` with `raceId` and `text` (1 to 200 characters) has that
+race's announcer say the words, on the club's race-call outputs. It answers 202 with the id of the call; 404 for an
+unknown race and 400 for empty or long text. It is the same message the server's own calls use, so it plays only where
+an announcer page for that race is open, and it is spoken by the browser's voice, with no pre-made clip.
+
+Every action is recorded in the audit log as `system:api-token:<name> (<prefix>)`. Actions have a tighter limit on top
+of the one above: 10 a minute per token (`rctiming.public-api.token-actions-per-minute`, `0` for no extra limit).
 
 The same switch as the public data API controls it: while `rctiming.public-api.enabled` is off, every address under
 `/api/ext/v1` answers 404, even with a valid token. Admins can still make and revoke tokens while it is off.

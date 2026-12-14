@@ -14,9 +14,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -36,9 +40,10 @@ import java.util.Optional;
  * under the path is answered 404 as if it did not exist, and the token is never looked up. With the switch on, a
  * valid token becomes an authentication holding {@link #AUTHORITY} and one {@code SCOPE_<name>} authority per scope;
  * a missing, unknown, revoked or expired token leaves the request anonymous, and the rules answer 401. A valid token
- * is limited to {@code rctiming.public-api.token-requests-per-minute} requests a minute (429 with {@code Retry-After}
- * beyond that, and {@code X-RateLimit-Limit} and {@code X-RateLimit-Remaining} on every answer), counted before the
- * rules so a refused scope still counts.
+ * is limited to {@code rctiming.public-api.token-requests-per-minute} requests a minute, and to
+ * {@code token-actions-per-minute} of those that change something (429 with {@code Retry-After} beyond that, and
+ * {@code X-RateLimit-Limit} and {@code X-RateLimit-Remaining} on every answer), counted before the rules so a refused
+ * scope still counts.
  */
 @Component
 @EnableConfigurationProperties(PublicApiProperties.class)
@@ -52,6 +57,7 @@ public class ExtTokenFilter extends OncePerRequestFilter {
     private final ApiTokenService tokens;
     private final PublicApiProperties properties;
     private final ApiTokenRateLimiter limiter;
+    private final ApiTokenRateLimiter actionLimiter;
 
     @Autowired
     public ExtTokenFilter(ApiTokenService tokens, PublicApiProperties properties) {
@@ -62,6 +68,7 @@ public class ExtTokenFilter extends OncePerRequestFilter {
         this.tokens = tokens;
         this.properties = properties;
         this.limiter = new ApiTokenRateLimiter(properties.tokenRequestsPerMinute(), clock);
+        this.actionLimiter = new ApiTokenRateLimiter(properties.tokenActionsPerMinute(), clock);
     }
 
     @Override
@@ -87,6 +94,13 @@ public class ExtTokenFilter extends OncePerRequestFilter {
                     tokens.authenticate(header.substring(7).strip()).map(ApiTokenPrincipal::of);
             if (principal.isPresent()) {
                 ApiTokenRateLimiter.Decision decision = limiter.acquire(principal.get().id());
+                if (decision.allowed() && changesState(request)) {
+                    // Actions are limited harder than reads: a loop of announcements is worse than a loop of reads
+                    ApiTokenRateLimiter.Decision action = actionLimiter.acquire(principal.get().id());
+                    if (!action.allowed()) {
+                        decision = action;
+                    }
+                }
                 if (decision.limit() > 0) {
                     response.setHeader("X-RateLimit-Limit", String.valueOf(decision.limit()));
                     response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
@@ -106,9 +120,21 @@ public class ExtTokenFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    private static boolean changesState(HttpServletRequest request) {
+        String method = request.getMethod();
+        return !(method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS"));
+    }
+
     /** The authority a token holds for a scope, which {@code SecurityConfig} asks for on each address. */
     public static String authorityOf(ApiTokenScope scope) {
         return "SCOPE_" + scope.name();
+    }
+
+    /** A rule for an address: a valid API token that also holds {@code scope}. */
+    public static AuthorizationManager<RequestAuthorizationContext> needing(ApiTokenScope scope) {
+        return AuthorizationManagers.allOf(
+                AuthorityAuthorizationManager.hasAuthority(AUTHORITY),
+                AuthorityAuthorizationManager.hasAuthority(authorityOf(scope)));
     }
 
     private static void signIn(ApiTokenPrincipal principal) {
