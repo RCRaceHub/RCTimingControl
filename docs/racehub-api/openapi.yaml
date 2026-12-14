@@ -351,6 +351,8 @@ components:
               type:
               - string
               - 'null'
+        temp_optional_note:
+          type: string
         revision:
           description: Increases each time the source exports this event.
           type: integer
