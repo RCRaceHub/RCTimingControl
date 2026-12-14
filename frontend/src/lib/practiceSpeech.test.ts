@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { clampSpeechRate, lapCallText, newLapCalls, spokenLapTime } from './practiceSpeech';
+import {
+  clampBusyTrack, clampSpeechRate, DEFAULT_BUSY_TRACK, lapCallText, namesForBusyTrack, newLapCalls, spokenLapTime,
+} from './practiceSpeech';
 import { firstNameOf } from './speechNames';
 import type { PracticeTimingRowDto } from './practiceApi';
 
@@ -52,5 +54,34 @@ describe('practice speech', () => {
     expect(clampSpeechRate(0.5)).toBe(1);
     expect(clampSpeechRate(3)).toBe(2);
     expect(clampSpeechRate('x')).toBe(1);
+  });
+
+  it('says the transponder number and the time at the quietest step, and nothing for an unknown driver', () => {
+    expect(lapCallText(row({}), 12340, 'number')).toBe('Number 1 0 0 1, 12.34');
+    expect(lapCallText(row({ isUnknown: true }), 12340, 'number')).toBeNull();
+    expect(lapCallText(row({ racerName: ' ' }), 12340, 'number')).toBeNull();
+  });
+
+  it('steps names down by the cars on track, backlog and the base choice, and does nothing when off', () => {
+    const on = { ...DEFAULT_BUSY_TRACK, on: true };
+    expect(namesForBusyTrack(3, on, 'full', false)).toBe('full');
+    expect(namesForBusyTrack(4, on, 'full', false)).toBe('first');
+    expect(namesForBusyTrack(6, on, 'full', false)).toBe('first');
+    expect(namesForBusyTrack(7, on, 'full', false)).toBe('number');
+    expect(namesForBusyTrack(2, on, 'full', true)).toBe('first');
+    expect(namesForBusyTrack(5, on, 'full', true)).toBe('number');
+    expect(namesForBusyTrack(1, on, 'first', false)).toBe('first');
+    expect(namesForBusyTrack(20, DEFAULT_BUSY_TRACK, 'full', true)).toBe('full');
+  });
+
+  it('keeps the cut-offs whole, within 1 to 40, and the first-name limit at least the full-name one', () => {
+    expect(clampBusyTrack({ on: true, fullUpTo: 8, firstUpTo: 4 })).toEqual({ on: true, fullUpTo: 8, firstUpTo: 8 });
+    expect(clampBusyTrack({ fullUpTo: 0, firstUpTo: 99 })).toEqual({ on: false, fullUpTo: 1, firstUpTo: 40 });
+    expect(clampBusyTrack(null)).toEqual(DEFAULT_BUSY_TRACK);
+  });
+
+  it('chooses the name step for each call from a function', () => {
+    const rows = [row({ laps: 2 })];
+    expect(newLapCalls(new Map([['1001', 1]]), rows, () => 'number')).toEqual(['Number 1 0 0 1, 12.34']);
   });
 });

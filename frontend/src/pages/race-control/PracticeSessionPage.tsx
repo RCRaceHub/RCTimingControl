@@ -12,9 +12,11 @@ import { PracticeEventSelect } from './panels/PracticeEventSelect';
 import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { silenceSpeech } from '@/lib/audioOutput';
 import { SPEECH_RATES } from '@/lib/practiceSpeech';
 import {
@@ -75,7 +77,9 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
-  const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading);
+  const busyTrack = useExperimentFlag('busyTrack');
+  const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading,
+                                busyTrack);
 
   const eventMutation = useSetPracticeEvent(id);
 
@@ -215,6 +219,33 @@ export function PracticeSessionPage() {
               </select>
             </div>
           )}
+          {speech.prefs.on && busyTrack && (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="busy-track">
+              <Switch
+                id="busy-track"
+                checked={speech.prefs.busy.on}
+                onCheckedChange={(on) => speech.update({ busy: { ...speech.prefs.busy, on } })}
+              />
+              <Label htmlFor="busy-track" className="text-xs">Step names down when busy</Label>
+              {speech.prefs.busy.on && (
+                <>
+                  <Label htmlFor="busy-full" className="text-xs">Full names up to</Label>
+                  <CarCountInput
+                    id="busy-full"
+                    value={speech.prefs.busy.fullUpTo}
+                    onCommit={(n) => speech.update({ busy: { ...speech.prefs.busy, fullUpTo: n } })}
+                  />
+                  <Label htmlFor="busy-first" className="text-xs">cars, first names up to</Label>
+                  <CarCountInput
+                    id="busy-first"
+                    value={speech.prefs.busy.firstUpTo}
+                    onCommit={(n) => speech.update({ busy: { ...speech.prefs.busy, firstUpTo: n } })}
+                  />
+                  <span className="text-xs text-muted-foreground">cars, then the number</span>
+                </>
+              )}
+            </div>
+          )}
           {speech.prefs.on && (
             <Button size="sm" variant="outline" onClick={() => silenceSpeech()}
                     title="Stop what is being said and drop every call waiting">
@@ -333,5 +364,25 @@ export function PracticeSessionPage() {
         onCreated={(s) => navigate(`/race-control/practice/${s.id}`)}
       />
     </div>
+  );
+}
+
+/** A car-count box for the busy-track cut-offs: typed freely, and kept to 1 to 40 only when the box loses focus. */
+function CarCountInput({ id, value, onCommit }: { id: string; value: number; onCommit: (n: number) => void }) {
+  return (
+    <Input
+      id={id}
+      key={value}
+      type="number"
+      min={1}
+      max={40}
+      className="h-8 w-16 text-xs"
+      defaultValue={value}
+      onBlur={(e) => {
+        const typed = Number(e.target.value);
+        if (e.target.value !== '' && typed !== value) onCommit(typed);
+        else e.target.value = String(value);
+      }}
+    />
   );
 }
