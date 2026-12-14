@@ -17,6 +17,13 @@ spring:
       pool:
         size: 3
 
+springdoc:
+  api-docs:
+    # The OpenAPI documents, one per group (api/openapi/OpenApiConfig): /api/v1/openapi/public and /official
+    path: /api/v1/openapi
+  swagger-ui:
+    enabled: false
+
 rctiming:
   database:
     # The database the app runs on. DatabaseConfig applies it to the connection pools, Flyway

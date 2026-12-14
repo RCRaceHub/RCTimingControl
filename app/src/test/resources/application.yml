@@ -2,6 +2,13 @@ spring:
   flyway:
     enabled: true
 
+# This file replaces the main application.yml in tests, so the OpenAPI paths are repeated here
+springdoc:
+  api-docs:
+    path: /api/v1/openapi
+  swagger-ui:
+    enabled: false
+
 rctiming:
   https:
     # On by default; tests would otherwise each try to bind 8443
