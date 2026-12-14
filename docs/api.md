@@ -20,6 +20,10 @@ commit the file. Operation ids are `<controller><Method>` (for example `publicRe
 names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
 reference for field names and types. No RaceHub connection is needed for any of it.
 
+## Live updates (STOMP)
+
+The live topics, who may subscribe to each and what they carry are in [stomp-contract.md](stomp-contract.md); a test keeps that page in step with the code.
+
 ## API tokens and `/api/ext/v1`
 
 For tools that need more than the public data API, an admin makes an API token (see `docs/plans/api-tokens/README.md`
