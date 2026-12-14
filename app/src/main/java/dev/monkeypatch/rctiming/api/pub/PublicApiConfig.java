@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.api.pub;
 
+import dev.monkeypatch.rctiming.config.PublicApiProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

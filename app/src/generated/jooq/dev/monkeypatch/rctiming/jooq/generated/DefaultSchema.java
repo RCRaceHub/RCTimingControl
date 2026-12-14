@@ -5,6 +5,7 @@ package dev.monkeypatch.rctiming.jooq.generated;
 
 
 import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ApiTokens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.AuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.BoardViews;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
@@ -97,6 +98,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>audio_templates</code>.
      */
     public final AudioTemplates AUDIO_TEMPLATES = AudioTemplates.AUDIO_TEMPLATES;
+
+    /**
+     * The table <code>api_tokens</code>.
+     */
+    public final ApiTokens API_TOKENS = ApiTokens.API_TOKENS;
 
     /**
      * The table <code>audit_log</code>.
@@ -439,6 +445,7 @@ public class DefaultSchema extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             AudioTemplates.AUDIO_TEMPLATES,
+            ApiTokens.API_TOKENS,
             AuditLog.AUDIT_LOG,
             BoardViews.BOARD_VIEWS,
             ChampionshipClasses.CHAMPIONSHIP_CLASSES,

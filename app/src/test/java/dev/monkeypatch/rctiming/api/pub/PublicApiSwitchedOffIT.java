@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.pub;
 
 import dev.monkeypatch.rctiming.AbstractIntegrationTest;
 import dev.monkeypatch.rctiming.TestHttp;
+import dev.monkeypatch.rctiming.config.PublicApiProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.Binder;

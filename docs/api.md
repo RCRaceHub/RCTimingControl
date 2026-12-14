@@ -20,6 +20,21 @@ commit the file. Operation ids are `<controller><Method>` (for example `publicRe
 names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
 reference for field names and types. No RaceHub connection is needed for any of it.
 
+## API tokens and `/api/ext/v1`
+
+For tools that need more than the public data API, an admin makes an API token (see `docs/plans/api-tokens/README.md`
+for the plan and the steps still to come). A token has a name, one or more scopes (`READ`, `SCREEN_MESSAGE`,
+`AUDIO_ANNOUNCE`) and an optional expiry. It is shown once, when it is made; the app keeps only a hash, so a lost token
+is replaced, not recovered. Tokens are made, listed and revoked at `/api/v1/admin/api-tokens` (admin only) and every
+change is in the audit log, without the token.
+
+A tool sends it as `Authorization: Bearer rct_...` to `/api/ext/v1`, and nowhere else: on any other address the token
+means nothing, and an official's sign-in means nothing on `/api/ext/v1`. `GET /api/ext/v1/whoami` says which token a
+request carries and what it may do. The `READ` endpoints and the two actions follow in later steps.
+
+The same switch as the public data API controls it: while `rctiming.public-api.enabled` is off, every address under
+`/api/ext/v1` answers 404, even with a valid token. Admins can still make and revoke tokens while it is off.
+
 ## Public data API
 
 For outside tools, club websites and the small client: read-only, no sign-in, under `/api/v1/public`. It is the stable

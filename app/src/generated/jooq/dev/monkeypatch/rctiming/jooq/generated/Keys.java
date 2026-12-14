@@ -5,6 +5,7 @@ package dev.monkeypatch.rctiming.jooq.generated;
 
 
 import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ApiTokens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.AuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.BoardViews;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
@@ -71,6 +72,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UserRoles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Users;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.AudioTemplatesRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.ApiTokensRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.AuditLogRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.BoardViewsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ChampionshipClassesRecord;
@@ -157,6 +159,8 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<AudioTemplatesRecord> AUDIO_TEMPLATES__PK_AUDIO_TEMPLATES = Internal.createUniqueKey(AudioTemplates.AUDIO_TEMPLATES, DSL.name("pk_audio_templates"), new TableField[] { AudioTemplates.AUDIO_TEMPLATES.ID }, true);
+    public static final UniqueKey<ApiTokensRecord> API_TOKENS__API_TOKENS_TOKEN_HASH_KEY = Internal.createUniqueKey(ApiTokens.API_TOKENS, DSL.name("api_tokens_token_hash_key"), new TableField[] { ApiTokens.API_TOKENS.TOKEN_HASH }, true);
+    public static final UniqueKey<ApiTokensRecord> API_TOKENS__PK_API_TOKENS = Internal.createUniqueKey(ApiTokens.API_TOKENS, DSL.name("pk_api_tokens"), new TableField[] { ApiTokens.API_TOKENS.ID }, true);
     public static final UniqueKey<AuditLogRecord> AUDIT_LOG__PK_AUDIT_LOG = Internal.createUniqueKey(AuditLog.AUDIT_LOG, DSL.name("pk_audit_log"), new TableField[] { AuditLog.AUDIT_LOG.ID }, true);
     public static final UniqueKey<BoardViewsRecord> BOARD_VIEWS__BOARD_VIEWS_SLUG_KEY = Internal.createUniqueKey(BoardViews.BOARD_VIEWS, DSL.name("board_views_slug_key"), new TableField[] { BoardViews.BOARD_VIEWS.SLUG }, true);
     public static final UniqueKey<BoardViewsRecord> BOARD_VIEWS__PK_BOARD_VIEWS = Internal.createUniqueKey(BoardViews.BOARD_VIEWS, DSL.name("pk_board_views"), new TableField[] { BoardViews.BOARD_VIEWS.ID }, true);

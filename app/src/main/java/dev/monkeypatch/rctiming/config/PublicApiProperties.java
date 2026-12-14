@@ -1,4 +1,4 @@
-package dev.monkeypatch.rctiming.api.pub;
+package dev.monkeypatch.rctiming.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

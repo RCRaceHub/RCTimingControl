@@ -38,7 +38,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     /** Skips the sign-in and refresh endpoints, which carry no access token. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getServletPath().startsWith("/api/v1/auth/");
+        String path = request.getServletPath();
+        // API tokens (rct_...) are not JWTs; ExtTokenFilter reads them
+        return path.startsWith("/api/v1/auth/") || path.startsWith("/api/ext/");
     }
 
     /**
