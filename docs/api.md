@@ -28,6 +28,8 @@ only with a new API version. Names are shown as the club has set them for the pu
 same as on the boards. A meeting that is still a draft does not exist to this API: every address for it answers 404.
 Everything is described, with its fields, in the public OpenAPI document.
 
+It is **off by default**. Switch it on with `rctiming.public-api.enabled=true` in `application.properties` in the data folder (in Docker, `RCTIMING_PUBLICAPI_ENABLED=true`) and restart; while it is off every address under `/api/v1/public` answers 404. The spectator boards and the older public endpoints do not depend on it.
+
 Notes for clients:
 
 - Only the older spectator addresses (`/api/v1/boards`, `/api/v1/results`) are unfiltered by meeting status; this API is the one that hides drafts. A championship's standings count every finished race, so a meeting moved back to draft after racing still counts there.
