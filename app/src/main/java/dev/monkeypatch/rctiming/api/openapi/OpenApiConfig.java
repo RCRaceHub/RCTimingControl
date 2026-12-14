@@ -37,6 +37,7 @@ public class OpenApiConfig {
             "/api/v1/events/**", "/api/v1/events",
             "/api/v1/results/**",
             "/api/v1/championships/**",
+            "/api/v1/public/**",
             "/api/v1/boards/**",
             "/api/v1/about", "/api/v1/about/ca.crt",
             "/api/v1/privacy-notice"

@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.query.RunOrderSort;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Record;
+import org.jooq.SelectLimitStep;
 import org.jooq.SortField;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Component;
@@ -231,6 +232,23 @@ public class BoardQuery {
     }
 
     private Optional<BoardRaceDto> first(long eventId, Condition status, List<SortField<?>> order) {
+        return raceSelect(ROUNDS.EVENT_ID.eq(eventId).and(status), order)
+                .limit(1)
+                .fetchOptional(this::toDto);
+    }
+
+    /** Every race of the event in run order (round, then race in round, then heat), whatever its status. */
+    public List<BoardRaceDto> racesOfEvent(long eventId) {
+        return raceSelect(ROUNDS.EVENT_ID.eq(eventId), runOrder()).fetch(this::toDto);
+    }
+
+    /** One race, empty when there is none with the id. */
+    public Optional<BoardRaceDto> race(long raceId) {
+        return raceSelect(RACES.ID.eq(raceId), runOrder()).limit(1).fetchOptional(this::toDto);
+    }
+
+    /** The select every race lookup here shares: a race with its round, class and colour. */
+    private SelectLimitStep<? extends Record> raceSelect(Condition where, List<SortField<?>> order) {
         return dsl
                 .select(
                         RACES.ID,
@@ -247,11 +265,8 @@ public class BoardQuery {
                 .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
                 .join(RACING_CLASSES).on(RACING_CLASSES.ID.eq(EVENT_CLASSES.RACING_CLASS_ID))
-                .where(ROUNDS.EVENT_ID.eq(eventId))
-                .and(status)
-                .orderBy(order)
-                .limit(1)
-                .fetchOptional(this::toDto);
+                .where(where)
+                .orderBy(order);
     }
 
     /**
