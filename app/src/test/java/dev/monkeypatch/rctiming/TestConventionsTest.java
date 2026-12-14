@@ -52,6 +52,51 @@ class TestConventionsTest {
                 .isEmpty();
     }
 
+    private static final Path MAIN_SOURCES = Path.of("src/main/java");
+
+    /**
+     * Main files, relative to {@code dev/monkeypatch/rctiming/}, that still read the wall clock directly, each with
+     * why. Everything else takes an injected {@code Clock} (CLAUDE.md, "Time comes from an injected Clock", #1053).
+     */
+    private static final Set<String> WALL_CLOCK_ALLOWED = Set.of(
+            // Stamps created/updated times in a static helper shared by every repository; needs a Clock threaded through them all.
+            "persistence/JooqRepository.java",
+            // Names a pre-restore file when the app is not running, with no Spring context.
+            "persistence/vendor/DatabaseVendor.java",
+            // The restore command runs before the app starts.
+            "backup/RestoreNote.java",
+            // The live timing thread compares against decoder passings in wall-clock milliseconds; moving it to a Clock is its own change.
+            "timing/LapTimingService.java",
+            "timing/LiveRaceState.java",
+            "timing/LastLapTimeout.java");
+
+    @Test
+    void mainCodeTakesTimeFromAnInjectedClock() throws IOException {
+        List<String> violations;
+        try (Stream<Path> files = Files.walk(MAIN_SOURCES)) {
+            violations = files.filter(p -> p.toString().endsWith(".java"))
+                    .filter(p -> !p.toString().contains("/generated/"))
+                    .filter(p -> WALL_CLOCK_ALLOWED.stream().noneMatch(allowed -> p.endsWith(PACKAGE.resolve(allowed))))
+                    .filter(TestConventionsTest::readsWallClock)
+                    .map(p -> MAIN_SOURCES.relativize(p).toString())
+                    .toList();
+        }
+        assertThat(violations)
+                .as("main code that calls Instant.now(), System.currentTimeMillis() or LocalDate.now() without a Clock: "
+                        + "inject a Clock, or add the file to WALL_CLOCK_ALLOWED with a reason")
+                .isEmpty();
+    }
+
+    private static boolean readsWallClock(Path file) {
+        try {
+            String text = Files.readString(file);
+            return text.contains("Instant." + "now()") || text.contains("System." + "currentTimeMillis()")
+                    || text.contains("LocalDate." + "now()") || text.contains("LocalDateTime." + "now()");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static boolean sleeps(Path file) {
         try {
             return Files.readString(file).contains("Thread." + "sleep(");

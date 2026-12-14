@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.backup;
 import dev.monkeypatch.rctiming.persistence.DatabaseProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +13,7 @@ import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -41,9 +43,17 @@ public class BackupService {
     private final DatabaseProperties database;
     private final BackupProperties properties;
 
+    private final Clock clock;
+
+    @Autowired
     public BackupService(DatabaseProperties database, BackupProperties properties) {
+        this(database, properties, Clock.systemUTC());
+    }
+
+    BackupService(DatabaseProperties database, BackupProperties properties, Clock clock) {
         this.database = database;
         this.properties = properties;
+        this.clock = clock;
     }
 
     /** The backup folder; {@code backups} inside the data directory unless configured. */
@@ -66,7 +76,7 @@ public class BackupService {
         Path partial = null;
         try {
             Path folder = backupFolder();
-            Path target = uniqueTarget(folder, Instant.now(), reason);
+            Path target = uniqueTarget(folder, Instant.now(clock), reason);
             partial = target.resolveSibling(target.getFileName() + ".partial");
             Files.deleteIfExists(partial);
             database.vendor().backup(database.effectiveDataDirectory(), partial);

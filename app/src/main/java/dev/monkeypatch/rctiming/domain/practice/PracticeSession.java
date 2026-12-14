@@ -80,26 +80,28 @@ public class PracticeSession implements InsertOnlyCreatedAt, UpdatedAt, Identifi
     /**
      * Starts the session and stamps the start time. The entity changes in memory; the caller saves it.
      *
+     * @param at the start time, from the caller's injected clock
      * @throws StateConflictException if it is not IDLE (HTTP 409)
      */
-    public void start() {
+    public void start(Instant at) {
         if (this.status != PracticeStatus.IDLE) {
             throw new StateConflictException("Cannot start session in " + this.status + " state");
         }
         this.status = PracticeStatus.RUNNING;
-        this.startedAt = Instant.now();
+        this.startedAt = at;
     }
 
     /**
      * Stops the session and stamps the stop time. The entity changes in memory; the caller saves it.
      *
+     * @param at the stop time, from the caller's injected clock
      * @throws StateConflictException if it is not RUNNING (HTTP 409)
      */
-    public void stop() {
+    public void stop(Instant at) {
         if (this.status != PracticeStatus.RUNNING) {
             throw new StateConflictException("Cannot stop session in " + this.status + " state");
         }
         this.status = PracticeStatus.STOPPED;
-        this.stoppedAt = Instant.now();
+        this.stoppedAt = at;
     }
 }

@@ -19,7 +19,6 @@ import dev.monkeypatch.rctiming.infrastructure.tts.TtsClipService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -52,13 +51,15 @@ class AudioPreGenerationServiceTest {
     @Mock CompetitorRepository competitorRepository;
     @Mock ClubProfileService clubProfileService;
 
-    @InjectMocks AudioPreGenerationService service;
+    AudioPreGenerationService service;
 
     private Race race;
     private ClubProfile clubProfile;
 
     @BeforeEach
     void setUp() {
+        service = new AudioPreGenerationService(clipService, raceRepository, raceEntryRepository, entryRepository,
+                competitorRepository, clubProfileService);
         race = new Race();
         race.setId(1L);
         race.setHeatNumber(3);

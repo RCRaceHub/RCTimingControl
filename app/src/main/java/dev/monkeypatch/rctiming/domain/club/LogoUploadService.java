@@ -3,12 +3,15 @@ package dev.monkeypatch.rctiming.domain.club;
 import dev.monkeypatch.rctiming.infrastructure.storage.ObjectStorageService;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Set;
+
+import java.time.Clock;
 
 /**
  * Stores the club's logo image in object storage and points the club profile at it. It accepts PNG, JPEG or WebP
@@ -28,12 +31,23 @@ public class LogoUploadService {
     private final ClubProfileRepository clubProfileRepository;
     private final AuditService audit;
 
+    private final Clock clock;
+
+    @Autowired
     public LogoUploadService(ObjectStorageService storage,
-                              ClubProfileRepository clubProfileRepository,
-                              AuditService audit) {
+                             ClubProfileRepository clubProfileRepository,
+                             AuditService audit) {
+        this(storage, clubProfileRepository, audit, Clock.systemUTC());
+    }
+
+    LogoUploadService(ObjectStorageService storage,
+                      ClubProfileRepository clubProfileRepository,
+                      AuditService audit,
+                      Clock clock) {
         this.storage = storage;
         this.clubProfileRepository = clubProfileRepository;
         this.audit = audit;
+        this.clock = clock;
     }
 
     /**
@@ -63,7 +77,7 @@ public class LogoUploadService {
             case "image/webp" -> "webp";
             default -> "bin";
         };
-        String key = "club-logos/" + clubProfileId + "-" + System.currentTimeMillis() + "." + extension;
+        String key = "club-logos/" + clubProfileId + "-" + clock.millis() + "." + extension;
 
         byte[] bytes;
         try {

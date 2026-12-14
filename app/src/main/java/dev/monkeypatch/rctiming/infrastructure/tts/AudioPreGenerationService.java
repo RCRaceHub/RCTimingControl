@@ -16,6 +16,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.infrastructure.audio.SpokenNames;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+
+import java.time.Clock;
 
 /**
  * Pre-generates all predictable audio clips for a race when it transitions to {@code GRID} state.
@@ -75,18 +78,32 @@ public class AudioPreGenerationService {
         return thread;
     });
 
+    private final Clock clock;
+
+    @Autowired
     public AudioPreGenerationService(TtsClipService clipService,
                                      RaceRepository raceRepository,
                                      RaceEntryRepository raceEntryRepository,
                                      EntryRepository entryRepository,
                                      CompetitorRepository competitorRepository,
                                      ClubProfileService clubProfileService) {
+        this(clipService, raceRepository, raceEntryRepository, entryRepository, competitorRepository, clubProfileService, Clock.systemUTC());
+    }
+
+    AudioPreGenerationService(TtsClipService clipService,
+                              RaceRepository raceRepository,
+                              RaceEntryRepository raceEntryRepository,
+                              EntryRepository entryRepository,
+                              CompetitorRepository competitorRepository,
+                              ClubProfileService clubProfileService,
+                              Clock clock) {
         this.clipService = clipService;
         this.raceRepository = raceRepository;
         this.raceEntryRepository = raceEntryRepository;
         this.entryRepository = entryRepository;
         this.competitorRepository = competitorRepository;
         this.clubProfileService = clubProfileService;
+        this.clock = clock;
     }
 
     /**
@@ -154,7 +171,7 @@ public class AudioPreGenerationService {
      */
     private void regenerateIfLost(Long raceId) {
         if (clipCache.containsKey(raceId)
-                || System.currentTimeMillis() < retryAfter.getOrDefault(raceId, 0L)) {
+                || clock.millis() < retryAfter.getOrDefault(raceId, 0L)) {
             return;
         }
         Race race = raceRepository.findById(raceId).orElse(null);
@@ -198,7 +215,7 @@ public class AudioPreGenerationService {
             log.warn("Making the audio clips for race {} failed", raceId, e);
         }
         if (!clipCache.containsKey(raceId)) {
-            retryAfter.put(raceId, System.currentTimeMillis() + RETRY_AFTER_MS);
+            retryAfter.put(raceId, clock.millis() + RETRY_AFTER_MS);
         }
     }
 

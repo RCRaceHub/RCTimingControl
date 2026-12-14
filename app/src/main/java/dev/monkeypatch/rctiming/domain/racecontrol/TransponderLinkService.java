@@ -23,13 +23,17 @@ import dev.monkeypatch.rctiming.timing.dto.LinkedTransponderDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
 
 /**
  * Links an unknown transponder to an entry during a live race (TIMING-08), crediting every passing it has
@@ -54,6 +58,9 @@ public class TransponderLinkService {
     private final EntryRepository entryRepository;
     private final TransponderSwapService swapService;
 
+    private final Clock clock;
+
+    @Autowired
     public TransponderLinkService(RaceRepository raceRepository,
                                   RaceEntryRepository raceEntryRepository,
                                   LapTimingService lapTimingService,
@@ -62,6 +69,18 @@ public class TransponderLinkService {
                                   RaceAuditLabels labels,
                                   EntryRepository entryRepository,
                                   TransponderSwapService swapService) {
+        this(raceRepository, raceEntryRepository, lapTimingService, linkAuditRepository, audit, labels, entryRepository, swapService, Clock.systemUTC());
+    }
+
+    TransponderLinkService(RaceRepository raceRepository,
+                           RaceEntryRepository raceEntryRepository,
+                           LapTimingService lapTimingService,
+                           UnknownTransponderLinkAuditRepository linkAuditRepository,
+                           AuditService audit,
+                           RaceAuditLabels labels,
+                           EntryRepository entryRepository,
+                           TransponderSwapService swapService,
+                           Clock clock) {
         this.raceRepository = raceRepository;
         this.raceEntryRepository = raceEntryRepository;
         this.lapTimingService = lapTimingService;
@@ -70,6 +89,7 @@ public class TransponderLinkService {
         this.labels = labels;
         this.entryRepository = entryRepository;
         this.swapService = swapService;
+        this.clock = clock;
     }
 
     /**
@@ -119,7 +139,7 @@ public class TransponderLinkService {
         // Counted before linking, since linking credits them. The first passing only starts timing a lap
         int lapsCredited = Math.max(0, lapTimingService.countPassingsForTransponder(raceId, transponderNumber) - 1);
 
-        linkAuditRepository.save(new UnknownTransponderLinkAudit(raceId, transponderNumber, entryId, userId));
+        linkAuditRepository.save(new UnknownTransponderLinkAudit(raceId, transponderNumber, entryId, userId, Instant.now(clock)));
         Long eventId = labels.eventOf(raceId);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("transponderNumber", transponderNumber);
