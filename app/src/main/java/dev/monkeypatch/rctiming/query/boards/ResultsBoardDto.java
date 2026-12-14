@@ -1,7 +1,6 @@
-package dev.monkeypatch.rctiming.api.boards.dto;
+package dev.monkeypatch.rctiming.query.boards;
 
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
-import dev.monkeypatch.rctiming.query.boards.BoardRaceDto;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
 
 import java.util.List;
