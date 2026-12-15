@@ -12,8 +12,8 @@ import java.util.Map;
  * penalties) and added time (time penalties), then ranks the drivers again.
  *
  * <p>Pure: no Spring and no database, so the ranking can be tested on its own. Ranking is {@link RaceOrder}, the
- * same rule as live timing: most laps first, then the shortest total time. A driver with no recorded time (no passings, credited laps
- * only by a marshal) goes behind everyone on the same laps who has one.
+ * same rule as live timing: most laps first, then the shortest total time. A driver with no recorded time (no
+ * passings, credited laps only by a marshal) goes behind everyone on the same laps who has one.
  */
 public final class ResultCorrections {
 
