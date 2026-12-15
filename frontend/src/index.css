@@ -278,6 +278,20 @@
   100% { opacity: 0; }
 }
 .unknown-flash { opacity: 0; animation: unknown-flash 1.5s ease-out; }
+
+/* A car's row flashes once after an unknown transponder is linked to it, so an official sees where it went (#1035). */
+@keyframes link-flash {
+  0% { background-color: color-mix(in oklab, var(--success) 50%, transparent); }
+  100% { background-color: transparent; }
+}
+@keyframes link-flash-still {
+  0%, 99% { background-color: color-mix(in oklab, var(--success) 50%, transparent); }
+  100% { background-color: transparent; }
+}
+.link-flash > td { animation: link-flash 2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .link-flash > td { animation: link-flash-still 2s steps(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   .unknown-flash { animation: unknown-flash-still 1.5s steps(1); }
 }

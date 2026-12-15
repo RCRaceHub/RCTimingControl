@@ -49,6 +49,8 @@ type Props = {
   showArrows?: boolean;
   /** Extra controls for each row, shown in a last column; the referee screen's Incident and Penalty buttons (#771). */
   rowActions?: (row: ReturnType<typeof useLiveTiming>['rows'][number]) => ReactNode;
+  /** The entry whose row flashes once, after an unknown transponder was linked to it (#1035). */
+  flashEntryId?: number | null;
 };
 
 /**
@@ -64,7 +66,7 @@ function flashTint(flash: ReturnType<ReturnType<typeof useLapFlash>['get']>): st
   );
 }
 
-export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions }: Props) {
+export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions, flashEntryId = null }: Props) {
   const { rows: liveRows, wsStatus, snapshotFailed } = useLiveTiming(raceId);
   const lappedEntryIds = useLappedBadge(liveRows);
   const lapFlash = useLapFlash(liveRows);
@@ -148,6 +150,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                   highlightEntryIds?.has(row.entryId) && 'bg-chart-3/20',
                   !highlightEntryIds?.has(row.entryId) && close && 'bg-warning/15',
                   jumpStartEntryIds?.has(row.entryId) && 'bg-destructive/20',
+                  flashEntryId === row.entryId && 'link-flash',
                 )}
               >
                 <TableCell className="font-mono font-semibold">{row.position}{showArrows && <PositionArrow row={row} />}</TableCell>
@@ -204,7 +207,16 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                     : row.lapsCompleted}
                 </TableCell>
                 <TableCell className="hidden text-right font-mono xl:table-cell">{fmtMs(row.totalTimeMs)}</TableCell>
-                <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.lastLapMs)}</TableCell>
+                <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.lastLapMs)}
+                  {row.handLap && (
+                    <span
+                      title="This lap was counted by hand"
+                      className="ml-1 rounded-full bg-warning/20 px-1.5 text-[10px] font-sans font-medium text-warning"
+                    >
+                      hand
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.bestLapMs)}</TableCell>
                 {Array.from({ length: sectors.sectorCount }, (_, i) => {
                   const sectorRow = sectorRows.get(row.entryId);

@@ -196,6 +196,10 @@ function CockpitView() {
   // Unknown transponder link dialog state
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkTransponderNumber, setLinkTransponderNumber] = useState<string>('');
+  // The car a transponder was just linked to: its live row flashes for a moment (#1035)
+  const [linkedEntryId, setLinkedEntryId] = useState<number | null>(null);
+  const linkedFlashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(linkedFlashTimer.current), []);
   // Unknown transponders seen in the selected race
   const [unknown, setUnknown] = useState<{
     raceId: number | null;
@@ -370,7 +374,10 @@ function CockpitView() {
     setLinkDialogOpen(true);
   }
 
-  function handleLinked() {
+  function handleLinked(_lapsCredited: number, entryId: number) {
+    setLinkedEntryId(entryId);
+    window.clearTimeout(linkedFlashTimer.current);
+    linkedFlashTimer.current = window.setTimeout(() => setLinkedEntryId(null), 2500);
     setUnknown((prev) => ({ ...prev, numbers: prev.numbers.filter((t) => t !== linkTransponderNumber) }));
     setLinkTransponderNumber('');
   }
@@ -756,6 +763,7 @@ function CockpitView() {
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
+                flashEntryId={linkedEntryId}
                 rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
@@ -836,6 +844,7 @@ function CockpitView() {
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
+                flashEntryId={linkedEntryId}
                 rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"

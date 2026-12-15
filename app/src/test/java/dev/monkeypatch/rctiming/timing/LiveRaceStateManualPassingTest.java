@@ -52,6 +52,22 @@ class LiveRaceStateManualPassingTest {
     }
 
     @Test
+    void aRowIsMarkedAsHandCountedOnlyWhileItsLatestLapWasCountedByHand() {
+        decoder(1L, 100);
+        decoder(1L, 130);
+        assertThat(state.calculatePositions()).singleElement().satisfies(r -> assertThat(r.handLap()).isFalse());
+
+        tap(1L, 155);
+        assertThat(state.calculatePositions()).singleElement().satisfies(r -> assertThat(r.handLap()).isTrue());
+
+        // The lap after a tap is timed from it, so it is a hand lap too; the one after that is the decoder's own
+        decoder(1L, 185);
+        assertThat(state.calculatePositions()).singleElement().satisfies(r -> assertThat(r.handLap()).isTrue());
+        decoder(1L, 215);
+        assertThat(state.calculatePositions()).singleElement().satisfies(r -> assertThat(r.handLap()).isFalse());
+    }
+
+    @Test
     void theLapAfterAHandTapCountsButIsNotUsedForBestOrAverage() {
         decoder(1L, 100);
         tap(1L, 120);

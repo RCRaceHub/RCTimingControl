@@ -17,7 +17,8 @@ package dev.monkeypatch.rctiming.timing.dto;
  * {@code derived} holds the values worked out from the row and the race clock on the server (#966): pace, no signal,
  * predicted laps, places gained, the close flag and the lap's elapsed time. Null on rows that did not come from live
  * timing (a stored result). Where it is set, {@code lapsDown} and {@code intervalLapsDown} are already held at 0 until
- * every car has crossed the line once.
+ * every car has crossed the line once. {@code handLap} is true while the car's latest lap was counted by hand (a hand
+ * tap or a marshal's lap), so race control tags it until the car's next lap (#1037); it is not shown on the boards.
  */
 public record LiveTimingRowDto(
         long entryId,
@@ -40,8 +41,20 @@ public record LiveTimingRowDto(
         long timePenaltyMs,
         Integer startPosition,
         boolean flyingLap,
-        LiveTimingDerivedDto derived
+        LiveTimingDerivedDto derived,
+        boolean handLap
 ) {
+
+    /** A row whose latest lap was not counted by hand. */
+    public LiveTimingRowDto(long entryId, String driverName, String carNumber, int position, int lapsCompleted,
+                            long lastPassingTimeMs, Long lastLapMs, Long bestLapMs, Long avgLapMs,
+                            Long overallFastestLapMs, int lapsDown, int intervalLapsDown, Long gapToLeaderMs,
+                            Long gapToAheadMs, Long totalTimeMs, boolean finished, long timePenaltyMs,
+                            Integer startPosition, boolean flyingLap, LiveTimingDerivedDto derived) {
+        this(entryId, driverName, carNumber, position, lapsCompleted, lastPassingTimeMs, lastLapMs, bestLapMs,
+                avgLapMs, overallFastestLapMs, lapsDown, intervalLapsDown, gapToLeaderMs, gapToAheadMs,
+                totalTimeMs, finished, timePenaltyMs, startPosition, flyingLap, derived, false);
+    }
 
     /** A row with no derived values yet. */
     public LiveTimingRowDto(long entryId, String driverName, String carNumber, int position, int lapsCompleted,
@@ -58,7 +71,7 @@ public record LiveTimingRowDto(
     public LiveTimingRowDto withDerived(LiveTimingDerivedDto derived, int lapsDown, int intervalLapsDown) {
         return new LiveTimingRowDto(entryId, driverName, carNumber, position, lapsCompleted, lastPassingTimeMs,
                 lastLapMs, bestLapMs, avgLapMs, overallFastestLapMs, lapsDown, intervalLapsDown, gapToLeaderMs,
-                gapToAheadMs, totalTimeMs, finished, timePenaltyMs, startPosition, flyingLap, derived);
+                gapToAheadMs, totalTimeMs, finished, timePenaltyMs, startPosition, flyingLap, derived, handLap);
     }
 
     /** A row whose latest lap is not a flying lap. */

@@ -128,6 +128,8 @@ export type LiveTimingRowDto = {
   startPosition?: number | null;
   /** The car's latest lap was a flying lap (beat the average of its earlier laps); shows a flame until its next lap. */
   flyingLap?: boolean;
+  /** The car's latest lap was counted by hand (a hand tap or a marshal's lap); race control tags it until the next lap (#1037). */
+  handLap?: boolean;
   /**
    * Values the server works out for the row (#966): pace, lap in progress, no signal, predicted laps, places gained
    * and the close flag. Absent on rows that did not come from live timing. Laps down are already held at 0 until
