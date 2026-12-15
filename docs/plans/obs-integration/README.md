@@ -136,7 +136,7 @@ Core's `RaceStatusChangedEvent` is the starting point, but it carries only the r
 - **Restarting a race raises `RaceRestartedEvent` instead.** The module must listen for it too. The event carries only the race's id, after the race has been reset, so the module keeps each race's last status, and reads the grid, running and stopped races back after an app restart or a switch-on. A restart raises `CALLED_OFF` only for a race that was on the grid or on track (running or stopped), not for a finished one.
 - The state table lets a grid call go back to `PENDING`, but no command does that today. If one is added, it raises `CALLED_OFF`.
 
-`TIME_UP` exists only as a timer inside `AnnouncerCueService`, and only when the finish horn or countdown is on. Core would publish it as an application event for every timed race. **The timer cannot be lifted as it is:**
+`TIME_UP` was only a timer inside `AnnouncerCueService`, and only when the finish horn or countdown was on. Built in #1066: the one timer is always set for a timed race and publishes a `RaceTimeUpEvent`. **The timer could not be lifted as it was, and these are fixed:**
 
 - With a rolling start the race clock is held until the first car crosses (`RaceClockService.startOrHold`), but the timer is set from the start command, so it fires early. It must follow the clock.
 - It is not cancelled on a restart, so it can fire for a run that was thrown away.

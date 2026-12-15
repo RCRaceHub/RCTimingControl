@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,8 +39,10 @@ class RaceClockServiceTest {
     private final EventClassRepository eventClassRepository = mock(EventClassRepository.class);
     private final RaceFormatService raceFormatService = mock(RaceFormatService.class);
     private final MutableClock clock = new MutableClock(Instant.parse("2026-10-18T14:00:00Z"));
+    private final List<Object> published = new ArrayList<>();
     private final RaceClockService service = new RaceClockService(raceRepository, roundRepository,
-            eventClassRepository, raceFormatService, mock(EventRepository.class), mock(TrackRepository.class), clock);
+            eventClassRepository, raceFormatService, mock(EventRepository.class), mock(TrackRepository.class), clock,
+            published::add);
     private final Race race = new Race();
 
     @BeforeEach
@@ -185,6 +189,28 @@ class RaceClockServiceTest {
         RaceClockDto counting = service.clock(RACE_ID).orElseThrow();
         assertThat(counting.elapsedMs()).isEqualTo(12_000);
         assertThat(counting.running()).isTrue();
+    }
+
+    @Test
+    void theClockStartingOnTheFirstCarIsPublishedOnceAndOnlyForAHeldClock() {
+        race.setStartType(StartType.ROLLING);
+        status(RaceStatus.GRID);
+        status(RaceStatus.RUNNING);
+
+        service.onFirstPassing(RACE_ID);
+        service.onFirstPassing(RACE_ID);
+
+        assertThat(published).containsExactly(new RaceClockStartedEvent(RACE_ID));
+    }
+
+    @Test
+    void aClockThatStartsWithTheCommandPublishesNothingOnTheFirstCar() {
+        status(RaceStatus.GRID);
+        status(RaceStatus.RUNNING);
+
+        service.onFirstPassing(RACE_ID);
+
+        assertThat(published).isEmpty();
     }
 
     @Test
