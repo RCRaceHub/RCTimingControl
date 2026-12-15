@@ -7,7 +7,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The one rule that orders a timed race (#1055): laps, then time, no time last, dead heats. */
+/** The one rule that orders a timed race (#1055): laps, then time, no time last. */
 class RaceOrderTest {
 
     private record Car(String name, int laps, long timeMs) {}
@@ -39,13 +39,5 @@ class RaceOrderTest {
     void equalCarsKeepTheirEarlierOrder() {
         assertThat(order(new Car("first", 10, 300_000), new Car("second", 10, 300_000)))
                 .containsExactly("first", "second");
-    }
-
-    @Test
-    void deadHeatNeedsTheSameLapsAndTheSameRecordedTime() {
-        assertThat(RaceOrder.deadHeat(10, 300_000, 10, 300_000)).isTrue();
-        assertThat(RaceOrder.deadHeat(10, 300_000, 9, 300_000)).isFalse();
-        assertThat(RaceOrder.deadHeat(10, 300_000, 10, 300_010)).isFalse();
-        assertThat(RaceOrder.deadHeat(0, 0, 0, 0)).isFalse();
     }
 }

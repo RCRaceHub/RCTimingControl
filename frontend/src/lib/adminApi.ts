@@ -897,6 +897,34 @@ export interface BackupsDto {
   backups: BackupFileDto[];
 }
 
+// API tokens for outside tools (#750)
+export type ApiTokenScope = 'READ' | 'SCREEN_MESSAGE' | 'AUDIO_ANNOUNCE';
+
+export interface ApiTokenDto {
+  id: number;
+  name: string;
+  /** The first characters of the token, to tell tokens apart; never the token. */
+  prefix: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface CreateApiTokenRequest {
+  name: string;
+  scopes: ApiTokenScope[];
+  /** ISO instant, or null for a token that does not expire. */
+  expiresAt: string | null;
+}
+
+export interface CreatedApiTokenDto {
+  token: ApiTokenDto;
+  /** The token itself: shown once, when it is made, and never again. */
+  value: string;
+}
+
 // Officials (#61)
 export type OfficialRole = 'ADMIN' | 'RACE_DIRECTOR' | 'REFEREE';
 
@@ -1721,6 +1749,14 @@ export const adminApi = {
       api
         .get<Blob>(`/api/v1/admin/backups/${encodeURIComponent(name)}/download`, { responseType: 'blob' })
         .then(r => ({ blob: r.data, filename: filenameFrom(r.headers['content-disposition']) ?? name })),
+  },
+
+  // API tokens for outside tools (#750)
+  apiTokens: {
+    list: () => api.get<ApiTokenDto[]>('/api/v1/admin/api-tokens').then(r => r.data),
+    create: (body: CreateApiTokenRequest) =>
+      api.post<CreatedApiTokenDto>('/api/v1/admin/api-tokens', body).then(r => r.data),
+    revoke: (id: number) => api.delete(`/api/v1/admin/api-tokens/${id}`).then(() => undefined),
   },
 
   // Officials (#61)

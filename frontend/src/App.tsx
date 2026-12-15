@@ -42,6 +42,7 @@ const RaceControlSelectPage = lazy(() => import('@/pages/admin/race-control/Race
 const DecoderSettingsPage = lazy(() => import('@/pages/admin/decoder/DecoderSettingsPage'));
 const PrintPage = lazy(() => import('@/pages/admin/PrintPage'));
 const BackupsPage = lazy(() => import('@/pages/admin/backups/BackupsPage'));
+const ApiTokensPage = lazy(() => import('@/pages/admin/api-tokens/ApiTokensPage'));
 const ResultsExportsPage = lazy(() => import('@/pages/admin/results-exports/ResultsExportsPage'));
 const CompetitorsPage = lazy(() => import('@/pages/admin/competitors/CompetitorsPage'));
 const WalkInPage = lazy(() => import('@/pages/race-control/walk-in/WalkInPage'));
@@ -143,6 +144,7 @@ const router = createBrowserRouter([
           { path: 'decoder', element: <ProtectedRoute roles={['ADMIN']}><DecoderSettingsPage /></ProtectedRoute> },
           { path: 'print', element: <PrintPage /> },
           { path: 'backups', element: <ProtectedRoute roles={['ADMIN']}><BackupsPage /></ProtectedRoute> },
+          { path: 'api-tokens', element: <ProtectedRoute roles={['ADMIN']}><ApiTokensPage /></ProtectedRoute> },
           { path: 'racehub', element: <ProtectedRoute roles={['ADMIN']}><ResultsExportsPage /></ProtectedRoute> },
           { path: 'officials', element: <ProtectedRoute roles={['ADMIN']}><OfficialsPage /></ProtectedRoute> },
           { path: 'audio', element: <ProtectedRoute roles={['ADMIN', 'RACE_DIRECTOR']}><AdminAudioSettingsPage /></ProtectedRoute> },

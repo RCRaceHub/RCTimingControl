@@ -6,8 +6,8 @@ import java.util.function.ToLongFunction;
 
 /**
  * The one rule that puts the cars of a timed race in order: the most laps first, then the shortest total time, and
- * a car with no recorded time behind every car on its laps that has one. Two cars on the same laps and the same
- * time are a dead heat.
+ * a car with no recorded time behind every car on its laps that has one. Whether two cars share a place is
+ * {@code DeadHeat}'s rule.
  *
  * <p>Pure, with no Spring and no database. Live timing ({@code LiveRaceState}) and the corrected result
  * ({@code ResultCorrections}) both rank through it, so a race cannot be ordered one way on the screen and another
@@ -30,14 +30,6 @@ public final class RaceOrder {
     public static <T> Comparator<T> comparator(ToIntFunction<T> laps, ToLongFunction<T> timeMs) {
         return Comparator.comparingInt(laps).reversed()
                 .thenComparingLong(item -> rankTime(timeMs.applyAsLong(item)));
-    }
-
-    /**
-     * Whether two cars side by side in the order are a dead heat: the same laps and the same recorded time. A
-     * car with no recorded time never shares a place. Symmetric: the order of the two cars does not matter.
-     */
-    public static boolean deadHeat(int lapsA, long timeAMs, int lapsB, long timeBMs) {
-        return timeBMs > 0 && lapsA == lapsB && timeAMs == timeBMs;
     }
 
     /** A time to sort by: a car with no recorded time sorts after every real time. */
