@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
+import dev.monkeypatch.rctiming.domain.race.RaceOrder;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
@@ -13,7 +14,6 @@ import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -965,9 +965,8 @@ public class LiveRaceState {
 
     private List<LiveTimingRowDto> calculatePositions(boolean withPenalties) {
         List<LiveRacePosition> sorted = positions.values().stream()
-                .sorted(Comparator
-                        .comparingInt(LiveRacePosition::getLapsCompleted).reversed()
-                        .thenComparingLong(pos -> rankedTimeMs(pos, withPenalties))
+                .sorted(RaceOrder.<LiveRacePosition>comparator(LiveRacePosition::getLapsCompleted,
+                                pos -> rankedTimeMs(pos, withPenalties))
                         .thenComparingLong(pos -> rankedPassingMs(pos, withPenalties)))
                 .toList();
 
@@ -984,8 +983,8 @@ public class LiveRaceState {
                 LiveRacePosition ahead = sorted.get(i - 1);
                 long time = rankedTimeMs(pos, withPenalties);
                 // A dead heat: same laps, same time to the hundredth, and a car that has crossed at all
-                if (time > 0 && ahead.getLapsCompleted() == pos.getLapsCompleted()
-                        && rankedTimeMs(ahead, withPenalties) == time) {
+                if (RaceOrder.deadHeat(ahead.getLapsCompleted(), rankedTimeMs(ahead, withPenalties),
+                        pos.getLapsCompleted(), time)) {
                     position = result.get(i - 1).position();
                 }
             }

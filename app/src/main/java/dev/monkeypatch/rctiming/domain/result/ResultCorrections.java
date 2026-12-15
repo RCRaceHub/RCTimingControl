@@ -1,9 +1,9 @@
 package dev.monkeypatch.rctiming.domain.result;
 
+import dev.monkeypatch.rctiming.domain.race.RaceOrder;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto.ResultRow;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -11,8 +11,8 @@ import java.util.Map;
  * Applies corrections to a race's result as timed (#63): lap changes (marshal lap adjustments and lap
  * penalties) and added time (time penalties), then ranks the drivers again.
  *
- * <p>Pure: no Spring and no database, so the ranking can be tested on its own. Ranking matches live timing:
- * most laps first, then the shortest total time. A driver with no recorded time (no passings, credited laps
+ * <p>Pure: no Spring and no database, so the ranking can be tested on its own. Ranking is {@link RaceOrder}, the
+ * same rule as live timing: most laps first, then the shortest total time. A driver with no recorded time (no passings, credited laps
  * only by a marshal) goes behind everyone on the same laps who has one.
  */
 public final class ResultCorrections {
@@ -55,8 +55,7 @@ public final class ResultCorrections {
         }
 
         // Ties keep their timed order, which the stable sort preserves
-        corrected.sort(Comparator.comparingInt(ResultRow::lapsCompleted).reversed()
-                .thenComparingLong(r -> r.totalTimeMs() > 0 ? r.totalTimeMs() : Long.MAX_VALUE));
+        corrected.sort(RaceOrder.comparator(ResultRow::lapsCompleted, ResultRow::totalTimeMs));
 
         List<ResultRow> ranked = new ArrayList<>(corrected.size());
         ResultRow leader = corrected.isEmpty() ? null : corrected.get(0);
@@ -69,8 +68,8 @@ public final class ResultCorrections {
             int position = i + 1;
             if (shareTies && i > 0) {
                 ResultRow ahead = corrected.get(i - 1);
-                if (row.totalTimeMs() > 0 && row.lapsCompleted() == ahead.lapsCompleted()
-                        && row.totalTimeMs() == ahead.totalTimeMs()) {
+                if (RaceOrder.deadHeat(ahead.lapsCompleted(), ahead.totalTimeMs(),
+                        row.lapsCompleted(), row.totalTimeMs())) {
                     position = ranked.get(i - 1).position();
                 }
             }
