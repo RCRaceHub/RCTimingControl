@@ -716,6 +716,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "handLap" : {
+            "type" : "boolean"
+          },
           "intervalLapsDown" : {
             "format" : "int32",
             "type" : "integer"

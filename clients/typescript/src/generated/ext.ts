@@ -371,6 +371,7 @@ export interface components {
             gapToAheadMs?: number;
             /** Format: int64 */
             gapToLeaderMs?: number;
+            handLap?: boolean;
             /** Format: int32 */
             intervalLapsDown?: number;
             /** Format: int32 */

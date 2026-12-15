@@ -200,7 +200,7 @@ describe('UnknownTransponderLinkDialog', () => {
         'Transponder linked. 5 lap(s) credited retroactively.'
       );
     });
-    expect(onLinked).toHaveBeenCalledWith(5);
+    expect(onLinked).toHaveBeenCalledWith(5, 2);
   });
 
   it('shows error toast on API failure', async () => {

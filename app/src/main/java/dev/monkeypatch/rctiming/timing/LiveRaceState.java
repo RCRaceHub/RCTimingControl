@@ -1018,7 +1018,9 @@ public class LiveRaceState {
                     flagged.contains(pos.getEntryId()),
                     withPenalties ? timePenaltyMs.getOrDefault(pos.getEntryId(), 0L) : 0L,
                     entryStartPositions.get(pos.getEntryId()),
-                    RaceHighlights.lastLapFlying(pos.getLapTimes())
+                    RaceHighlights.lastLapFlying(pos.getLapTimes()),
+                    null,
+                    pos.getManualLapIndexes().contains(pos.getLapTimes().size() - 1)
             ));
             prevLastPassing = rankedTimeMs(pos, withPenalties);
             prevLaps = pos.getLapsCompleted();

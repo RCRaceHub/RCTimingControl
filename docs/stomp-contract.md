@@ -51,7 +51,7 @@ The server only publishes: no topic accepts messages from a client.
 
 A live row has: `entryId, driverName, carNumber` (a string), `position, lapsCompleted, lastPassingTimeMs` (epoch), `lastLapMs,
 bestLapMs, avgLapMs, overallFastestLapMs, lapsDown, intervalLapsDown, gapToLeaderMs, gapToAheadMs, totalTimeMs, finished,
-timePenaltyMs, startPosition, flyingLap` and `derived` (nullable: `pace, lapState, lapElapsedMs, signalLost,
+timePenaltyMs, startPosition, flyingLap, handLap` (the latest lap was counted by hand, or timed from a hand tap) and `derived` (nullable: `pace, lapState, lapElapsedMs, signalLost,
 predictedLaps, placesGained, close, closeGapMs, windowEndsMs`).
 
 `driverName` is the club's public name, for officials as well as spectators (this topic is the same frame for both). The

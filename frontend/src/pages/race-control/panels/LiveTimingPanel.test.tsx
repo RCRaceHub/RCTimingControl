@@ -28,11 +28,13 @@ const row = (entryId: number, position: number, driverName: string) => ({
 
 let sectors: SectorBoard = NO_SECTORS;
 let windowEnds: Record<number, number | null> = {};
+let handLapEntries: number[] = [];
 
 vi.mock('@/hooks/race-control/useLiveTiming', () => ({
   useLiveTiming: () => ({
     rows: [row(1, 1, 'Ann Racer'), row(2, 2, 'Bob Racer')].map(r => ({
       ...r,
+      handLap: handLapEntries.includes(r.entryId),
       derived: windowEnds[r.entryId] === undefined ? null : {
         pace: null, lapState: null, lapElapsedMs: null, signalLost: false, predictedLaps: null, placesGained: null,
         close: false, closeGapMs: null, windowEndsMs: windowEnds[r.entryId],
@@ -51,11 +53,11 @@ vi.mock('@/hooks/useBoardSettings', () => ({
   useBoardSettings: () => ({ closeGapMs: 0, lateMarginMs: 5000, truncateToHundredths: false, hiddenRowIcons: [] }),
 }));
 
-function renderPanel() {
+function renderPanel(flashEntryId: number | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <LiveTimingPanel raceId={9} status="RUNNING" />
+      <LiveTimingPanel raceId={9} status="RUNNING" flashEntryId={flashEntryId} />
     </QueryClientProvider>,
   );
 }
@@ -102,5 +104,30 @@ describe('LiveTimingPanel stagger windows', () => {
     renderPanel();
 
     expect(screen.queryByText(/window ends/)).not.toBeInTheDocument();
+  });
+});
+
+describe('LiveTimingPanel hand laps and link flash', () => {
+  it('tags a lap counted by hand and no other', () => {
+    handLapEntries = [2];
+    renderPanel();
+
+    expect(screen.getAllByText('hand')).toHaveLength(1);
+    expect(screen.getByText('Bob Racer').closest('tr')).toContainElement(screen.getByText('hand'));
+  });
+
+  it('shows no tag when no lap was counted by hand', () => {
+    handLapEntries = [];
+    renderPanel();
+
+    expect(screen.queryByText('hand')).not.toBeInTheDocument();
+  });
+
+  it('flashes the row of the car a transponder was just linked to', () => {
+    handLapEntries = [];
+    renderPanel(2);
+
+    expect(screen.getByText('Bob Racer').closest('tr')).toHaveClass('link-flash');
+    expect(screen.getByText('Ann Racer').closest('tr')).not.toHaveClass('link-flash');
   });
 });

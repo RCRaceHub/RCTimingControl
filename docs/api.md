@@ -93,7 +93,7 @@ Notes for clients:
 | `GET /api/v1/public/events/{eventId}/qualifying` | The overall qualifying order of each class. |
 | `GET /api/v1/public/races/{raceId}` | One race with its status. |
 | `GET /api/v1/public/races/{raceId}/results` | A finished race's result: positions, and the lap history (every lap of every car with its time and the car's place at the end of it). 404 until the race has a result. |
-| `GET /api/v1/public/races/{raceId}/live` | The live table of a race on track, one row per car; empty when the race is not live. For updates as they happen, subscribe to the race's STOMP topics. |
+| `GET /api/v1/public/races/{raceId}/live` | The live table of a race on track, one row per car; empty when the race is not live. A row's `handLap` is true while the car's latest lap was counted by hand or timed from a hand tap. For updates as they happen, subscribe to the race's STOMP topics. |
 | `GET /api/v1/public/championships/{championshipId}` | A championship's name and the classes it scores. |
 | `GET /api/v1/public/championships/{championshipId}/standings` | Its standings, ranked. |
 

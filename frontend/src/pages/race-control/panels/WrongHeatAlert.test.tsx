@@ -67,4 +67,16 @@ describe('WrongHeatAlert', () => {
 
     expect(screen.queryByRole('button', { name: 'Disapprove all' })).not.toBeInTheDocument();
   });
+
+  it('flashes a waiting driver each time their passings grow, and not on first sight', () => {
+    const { rerender } = render(<WrongHeatAlert flags={[open]} onApprove={vi.fn()} onDisapprove={vi.fn()} />);
+    expect(document.querySelector('.unknown-flash')).toBeNull();
+
+    rerender(<WrongHeatAlert flags={[{ ...open, passings: 4 }]} onApprove={vi.fn()} onDisapprove={vi.fn()} />);
+    const first = document.querySelector('.unknown-flash');
+    expect(first).not.toBeNull();
+
+    rerender(<WrongHeatAlert flags={[{ ...open, passings: 5 }]} onApprove={vi.fn()} onDisapprove={vi.fn()} />);
+    expect(document.querySelector('.unknown-flash')).not.toBe(first);
+  });
 });

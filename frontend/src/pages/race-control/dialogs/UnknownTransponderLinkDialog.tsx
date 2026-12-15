@@ -28,7 +28,7 @@ type Props = {
   raceId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onLinked: (lapsCredited: number) => void;
+  onLinked: (lapsCredited: number, entryId: number) => void;
   /** Entries that have crossed the line in this race, so the dialog can offer the ones that have not (#1035). */
   crossedEntryIds?: number[];
 };
@@ -65,11 +65,11 @@ export function UnknownTransponderLinkDialog({
   const linkMutation = useMutation({
     mutationFn: (entryId: number) =>
       linkUnknownTransponder(raceId, transponderNumber, entryId),
-    onSuccess: (result) => {
+    onSuccess: (result, entryId) => {
       toast.success(
         `Transponder linked. ${result.lapsCredited} lap(s) credited retroactively.`
       );
-      onLinked(result.lapsCredited);
+      onLinked(result.lapsCredited, entryId);
       onOpenChange(false);
     },
     onError: (error: Error) => {

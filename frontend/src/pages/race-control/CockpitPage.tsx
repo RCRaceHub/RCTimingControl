@@ -196,6 +196,10 @@ function CockpitView() {
   // Unknown transponder link dialog state
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkTransponderNumber, setLinkTransponderNumber] = useState<string>('');
+  // The car a transponder was just linked to: its live row flashes for a moment (#1035)
+  const [linkedFlash, setLinkedFlash] = useState<{ entryId: number; n: number } | null>(null);
+  const linkedFlashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(linkedFlashTimer.current), []);
   // Unknown transponders seen in the selected race
   const [unknown, setUnknown] = useState<{
     raceId: number | null;
@@ -370,7 +374,11 @@ function CockpitView() {
     setLinkDialogOpen(true);
   }
 
-  function handleLinked() {
+  function handleLinked(_lapsCredited: number, entryId: number) {
+    // A new count each time, so linking the same car again restarts its flash
+    setLinkedFlash((prev) => ({ entryId, n: (prev?.n ?? 0) + 1 }));
+    window.clearTimeout(linkedFlashTimer.current);
+    linkedFlashTimer.current = window.setTimeout(() => setLinkedFlash(null), 2500);
     setUnknown((prev) => ({ ...prev, numbers: prev.numbers.filter((t) => t !== linkTransponderNumber) }));
     setLinkTransponderNumber('');
   }
@@ -756,6 +764,8 @@ function CockpitView() {
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
+                flashEntryId={linkedFlash?.entryId ?? null}
+                flashKey={linkedFlash?.n}
                 rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
@@ -836,6 +846,8 @@ function CockpitView() {
                 raceId={selectedRace.raceId}
                 status={selectedRace.status}
                 showArrows={selectedRace.finalLetter !== null}
+                flashEntryId={linkedFlash?.entryId ?? null}
+                flashKey={linkedFlash?.n}
                 rowActions={canControlRace ? (row) => (
                   <Button
                     variant="outline"
