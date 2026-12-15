@@ -20,6 +20,11 @@ commit the file. Operation ids are `<controller><Method>` (for example `publicRe
 names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
 reference for field names and types. No RaceHub connection is needed for any of it.
 
+## Clients
+
+A TypeScript client and a Java client, both generated from the two OpenAPI documents, are in [`clients/`](../clients/README.md)
+in the source. They are not published anywhere yet.
+
 ## Live updates (STOMP)
 
 The live topics, who may subscribe to each and what they carry are in [stomp-contract.md](stomp-contract.md); a test keeps that page in step with the code.
