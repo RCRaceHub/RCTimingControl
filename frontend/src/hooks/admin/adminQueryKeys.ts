@@ -92,6 +92,9 @@ export const adminQueryKeys = {
   backups: {
     all: () => ['admin', 'backups'] as const,
   },
+  apiTokens: {
+    all: () => ['admin', 'api-tokens'] as const,
+  },
   resultsExports: {
     all: () => ['admin', 'results-exports'] as const,
   },
