@@ -15,6 +15,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class RaceClockService {
     private final TrackRepository trackRepository;
     private final RaceFormatService raceFormatService;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
     private final Map<Long, RaceClock> clocks = new ConcurrentHashMap<>();
 
     /** A start time this recent belongs to the start command that is being handled (see {@link #startedJustNow}). */
@@ -57,14 +59,25 @@ public class RaceClockService {
     @Autowired
     public RaceClockService(RaceRepository raceRepository, RoundRepository roundRepository,
                             EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
-                            EventRepository eventRepository, TrackRepository trackRepository) {
+                            EventRepository eventRepository, TrackRepository trackRepository,
+                            ApplicationEventPublisher eventPublisher) {
         this(raceRepository, roundRepository, eventClassRepository, raceFormatService, eventRepository,
-                trackRepository, Clock.systemUTC());
+                trackRepository, Clock.systemUTC(), eventPublisher);
+    }
+
+    /** As the main constructor, for tests, which have nobody listening for the clock starting. */
+    public RaceClockService(RaceRepository raceRepository, RoundRepository roundRepository,
+                            EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
+                            EventRepository eventRepository, TrackRepository trackRepository, Clock clock) {
+        this(raceRepository, roundRepository, eventClassRepository, raceFormatService, eventRepository,
+                trackRepository, clock, event -> { });
     }
 
     public RaceClockService(RaceRepository raceRepository, RoundRepository roundRepository,
                             EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
-                            EventRepository eventRepository, TrackRepository trackRepository, Clock clock) {
+                            EventRepository eventRepository, TrackRepository trackRepository, Clock clock,
+                            ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
         this.eventRepository = eventRepository;
         this.trackRepository = trackRepository;
         this.raceRepository = raceRepository;
@@ -102,12 +115,13 @@ public class RaceClockService {
     /**
      * Starts the clock of a rolling start race that is waiting for its first car: called by {@code LapTimingService}
      * on the timing thread for each passing that resolves to an entry in the race. Does nothing for any other race, or
-     * once the clock is counting, so it is cheap to call on every passing.
+     * once the clock is counting, so it is cheap to call on every passing. When it starts a held clock it publishes
+     * a {@link RaceClockStartedEvent}, for the announcer's end-of-time timer.
      */
     public void onFirstPassing(long raceId) {
         RaceClock raceClock = clocks.get(raceId);
-        if (raceClock != null) {
-            raceClock.onPassing(clock.instant());
+        if (raceClock != null && raceClock.onPassing(clock.instant())) {
+            eventPublisher.publishEvent(new RaceClockStartedEvent(raceId));
         }
     }
 
@@ -348,13 +362,19 @@ public class RaceClockService {
             }
         }
 
-        /** A car crossed: starts a held clock, or makes a hold that is about to be set unnecessary. */
-        synchronized void onPassing(Instant now) {
+        /**
+         * A car crossed: starts a held clock, or makes a hold that is about to be set unnecessary.
+         *
+         * @return true if this passing started a held clock
+         */
+        synchronized boolean onPassing(Instant now) {
             if (held) {
                 start(now);
+                return true;
             } else if (!hasRun) {
                 passingSeen = true;
             }
+            return false;
         }
 
         synchronized void stop(Instant now) {

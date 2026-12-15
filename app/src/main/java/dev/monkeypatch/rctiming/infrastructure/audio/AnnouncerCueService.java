@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceRestartedEvent;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
@@ -18,10 +19,14 @@ import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.CarFinishedEvent;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.RaceClockService;
+import dev.monkeypatch.rctiming.timing.RaceClockStartedEvent;
+import dev.monkeypatch.rctiming.timing.RaceTimeUpEvent;
+import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -68,6 +73,7 @@ public class AnnouncerCueService {
     private final RunOrderQuery runOrderQuery;
     private final TaskScheduler scheduler;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** The last status seen for each race, to tell a resume from a start. */
     private final Map<Long, RaceStatus> lastStatus = new ConcurrentHashMap<>();
@@ -86,9 +92,10 @@ public class AnnouncerCueService {
     @Autowired
     public AnnouncerCueService(ClubProfileService clubProfileService, LiveTimingHub liveTimingHub,
                                RaceControlService raceControlService, RaceRepository raceRepository,
-                               RaceClockService raceClockService, RunOrderQuery runOrderQuery) {
+                               RaceClockService raceClockService, RunOrderQuery runOrderQuery,
+                               ApplicationEventPublisher eventPublisher) {
         this(clubProfileService, liveTimingHub, raceControlService, raceRepository, raceClockService, runOrderQuery,
-                ownScheduler(), Clock.systemUTC());
+                ownScheduler(), Clock.systemUTC(), eventPublisher);
     }
 
     /**
@@ -115,7 +122,8 @@ public class AnnouncerCueService {
     AnnouncerCueService(ClubProfileService clubProfileService, LiveTimingHub liveTimingHub,
                         RaceControlService raceControlService, RaceRepository raceRepository,
                         RaceClockService raceClockService, RunOrderQuery runOrderQuery, TaskScheduler scheduler,
-                        Clock clock) {
+                        Clock clock, ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
         this.clubProfileService = clubProfileService;
         this.liveTimingHub = liveTimingHub;
         this.raceControlService = raceControlService;
@@ -163,6 +171,32 @@ public class AnnouncerCueService {
             send(event.raceId(), "carFinish", text, "car-finish-" + event.entryId(), "carFinish", null, null);
         } catch (RuntimeException e) {
             log.warn("Could not announce car {} finishing race {}", event.entryId(), event.raceId(), e);
+        }
+    }
+
+    /**
+     * A race put back to pending: drops what was waiting for the run that was thrown away, so no time-up, countdown
+     * or beep fires for it (#1066). The restart publishes no status event, so the next grid call starts afresh.
+     */
+    @EventListener
+    public void onRaceRestarted(RaceRestartedEvent event) {
+        cancel(event.raceId());
+        lastStatus.remove(event.raceId());
+        timeUpHornSounded.remove(event.raceId());
+    }
+
+    /**
+     * The clock of a rolling-start race has started, on its first car crossing: sets the end-of-time timer from the
+     * clock now it is counting (#1066). Runs on the timing thread; only reads the race's plan and the club's settings.
+     */
+    @EventListener
+    public void onClockStarted(RaceClockStartedEvent event) {
+        try {
+            if (lastStatus.get(event.raceId()) == RaceStatus.RUNNING) {
+                scheduleEndOfRace(event.raceId(), clubProfileService.audioSettings());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not set the end of time for race {}", event.raceId(), e);
         }
     }
 
@@ -255,14 +289,22 @@ public class AnnouncerCueService {
 
     /**
      * The calls that count down to the end of a timed race, from the race clock's remaining time: the club's call
-     * times, the beeps for its last seconds if on, and at zero the finish horn and "time" ({@link #timeUp}). Nothing for a race with no length.
+     * times, the beeps for its last seconds if on, and at zero the finish horn and "time" ({@link #timeUp}), which
+     * also publishes the {@link RaceTimeUpEvent}. Nothing for a race with no length, and nothing yet for a rolling start still waiting
+     * for its first car ({@link #onClockStarted}).
      */
     private void scheduleEndOfRace(long raceId, ClubAudioSettings settings) {
         RaceClockService.RacePlan plan = raceClockService.planOf(raceId).orElse(RaceClockService.RacePlan.NONE);
         if (plan.durationMs() == null) {
             return;
         }
-        long remainingMs = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs()).remainingMs();
+        RaceClockDto raceClock = raceClockService.clockOf(raceId, RaceStatus.RUNNING, plan.durationMs());
+        if (!raceClock.running()) {
+            // A rolling start waiting for its first car: the clock reads zero, so every timer would fire early. Set
+            // again from onClockStarted when the car crosses.
+            return;
+        }
+        long remainingMs = raceClock.remainingMs();
         if (remainingMs > 0) {
             timeUpHornSounded.remove(raceId);
         }
@@ -285,7 +327,8 @@ public class AnnouncerCueService {
                 }
             }
         }
-        if (remainingMs > 0 && (settings.finishHorn() || settings.announceCountdown())) {
+        if (remainingMs > 0) {
+            // Always set, even with the horn and countdown off: the end of time is published for other listeners
             later(raceId, Duration.ofMillis(remainingMs), () -> timeUp(raceId));
         }
     }
@@ -309,6 +352,8 @@ public class AnnouncerCueService {
                 send(raceId, "timeUp", now.timeUpText(), null, "countdown", null, now.finishHorn() ? "finish" : null);
             }
         }
+        // Outside the lock, so a slow listener cannot hold up a finish; sent whatever the horn and countdown settings
+        eventPublisher.publishEvent(new RaceTimeUpEvent(raceId));
     }
 
     /**

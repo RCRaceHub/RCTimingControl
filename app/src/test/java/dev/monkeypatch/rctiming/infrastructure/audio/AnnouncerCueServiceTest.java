@@ -13,11 +13,15 @@ import dev.monkeypatch.rctiming.query.racecontrol.RunOrderQuery;
 import dev.monkeypatch.rctiming.timing.CarFinishedEvent;
 import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.RaceClockService;
+import dev.monkeypatch.rctiming.timing.RaceClockStartedEvent;
+import dev.monkeypatch.rctiming.timing.RaceTimeUpEvent;
+import dev.monkeypatch.rctiming.domain.race.RaceRestartedEvent;
 import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.TaskScheduler;
 
 import java.time.Clock;
@@ -48,13 +52,14 @@ class AnnouncerCueServiceTest {
     private final ClubProfileService profile = mock(ClubProfileService.class);
     private final TaskScheduler scheduler = mock(TaskScheduler.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-03T10:00:00Z"), ZoneOffset.UTC);
+    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     private AnnouncerCueService service;
 
     @BeforeEach
     void setUp() {
         when(profile.audioSettings()).thenReturn(ClubAudioSettings.defaults());
         service = new AnnouncerCueService(profile, hub, raceControl, raceRepository, clockService,
-                mock(RunOrderQuery.class), scheduler, clock);
+                mock(RunOrderQuery.class), scheduler, clock, publisher);
         when(clockService.planOf(RACE)).thenReturn(Optional.of(RaceClockService.RacePlan.NONE));
     }
 
@@ -158,6 +163,79 @@ class AnnouncerCueServiceTest {
         assertThat(sent).filteredOn(c -> "finishHorn".equals(c.kind())).hasSize(1);
         assertThat(sent).filteredOn(c -> "raceFinished".equals(c.kind())).singleElement()
                 .satisfies(c -> assertThat(c.afterHorn()).isNull());
+    }
+
+    /** Sets up a 5 minute timed race on a running clock and returns what the scheduler was given, in order. */
+    private ArgumentCaptor<Runnable> startTimedRace(ClubAudioSettings settings, boolean clockRunning) {
+        when(profile.audioSettings()).thenReturn(settings);
+        when(raceControl.preRaceReadiness(RACE)).thenReturn(readiness("GRID", 1, slot(1, "1", "Ann")));
+        when(clockService.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, 0)));
+        when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
+                .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, clockRunning));
+        scheduling();
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.RUNNING));
+        return ArgumentCaptor.forClass(Runnable.class);
+    }
+
+    private static ClubAudioSettings noHornNoCountdown() {
+        ClubAudioSettings quiet = org.mockito.Mockito.spy(ClubAudioSettings.defaults());
+        doReturn(false).when(quiet).finishHorn();
+        doReturn(false).when(quiet).announceCountdown();
+        doReturn(false).when(quiet).finalBeeps();
+        return quiet;
+    }
+
+    @Test
+    void timeUpIsPublishedForATimedRaceWithTheFinishHornAndCountdownOff() {
+        ArgumentCaptor<Runnable> work = startTimedRace(noHornNoCountdown(), true);
+        verify(scheduler, org.mockito.Mockito.atLeastOnce()).schedule(work.capture(), any(Instant.class));
+
+        work.getAllValues().get(work.getAllValues().size() - 1).run();
+
+        verify(publisher).publishEvent(new RaceTimeUpEvent(RACE));
+    }
+
+    @Test
+    void timeUpIsNotPublishedOnceTheRaceHasFinished() {
+        ArgumentCaptor<Runnable> work = startTimedRace(noHornNoCountdown(), true);
+        verify(scheduler, org.mockito.Mockito.atLeastOnce()).schedule(work.capture(), any(Instant.class));
+        when(raceRepository.findById(RACE)).thenReturn(Optional.of(newRace()));
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.FINISHED));
+
+        work.getAllValues().get(work.getAllValues().size() - 1).run();
+
+        verify(publisher, never()).publishEvent(any(RaceTimeUpEvent.class));
+    }
+
+    @Test
+    void aRollingStartWaitingForItsFirstCarSetsNoTimerUntilTheClockStarts() {
+        startTimedRace(noHornNoCountdown(), false);
+        verify(scheduler, never()).schedule(any(Runnable.class), any(Instant.class));
+
+        when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
+                .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, true));
+        service.onClockStarted(new RaceClockStartedEvent(RACE));
+
+        ArgumentCaptor<Instant> at = ArgumentCaptor.forClass(Instant.class);
+        verify(scheduler).schedule(any(Runnable.class), at.capture());
+        assertThat(at.getValue()).isEqualTo(clock.instant().plusSeconds(300));
+    }
+
+    @Test
+    void aRestartCancelsTheWaitingTimerSoNoTimeUpFires() {
+        ScheduledFuture<?> waiting = mock(ScheduledFuture.class);
+        doReturn(waiting).when(scheduler).schedule(any(Runnable.class), any(Instant.class));
+        ClubAudioSettings quiet = noHornNoCountdown();
+        when(profile.audioSettings()).thenReturn(quiet);
+        when(raceControl.preRaceReadiness(RACE)).thenReturn(readiness("GRID", 1, slot(1, "1", "Ann")));
+        when(clockService.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, 0)));
+        when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
+                .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, true));
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.RUNNING));
+
+        service.onRaceRestarted(new RaceRestartedEvent(RACE));
+
+        verify(waiting).cancel(false);
     }
 
     @Test
