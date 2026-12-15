@@ -51,6 +51,8 @@ type Props = {
   rowActions?: (row: ReturnType<typeof useLiveTiming>['rows'][number]) => ReactNode;
   /** The entry whose row flashes once, after an unknown transponder was linked to it (#1035). */
   flashEntryId?: number | null;
+  /** Changes each time a flash starts, so the same car flashing again restarts its animation. */
+  flashKey?: number;
 };
 
 /**
@@ -66,7 +68,7 @@ function flashTint(flash: ReturnType<ReturnType<typeof useLapFlash>['get']>): st
   );
 }
 
-export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions, flashEntryId = null }: Props) {
+export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEntryIds, showArrows = false, rowActions, flashEntryId = null, flashKey }: Props) {
   const { rows: liveRows, wsStatus, snapshotFailed } = useLiveTiming(raceId);
   const lappedEntryIds = useLappedBadge(liveRows);
   const lapFlash = useLapFlash(liveRows);
@@ -144,7 +146,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
               const close = isClose(row, settings.closeGapMs);
               return (
               <TableRow
-                key={row.entryId}
+                key={flashEntryId === row.entryId ? `${row.entryId}-${flashKey}` : row.entryId}
                 className={cn(
                   'transition-colors duration-500',
                   highlightEntryIds?.has(row.entryId) && 'bg-chart-3/20',

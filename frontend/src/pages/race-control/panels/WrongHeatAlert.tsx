@@ -33,16 +33,17 @@ function useFlashCounts(flags: WrongHeatDto[]): Record<string, number> {
     counts: {},
   });
   // Adjusting state while rendering, as the link dialog does, so the count and the list agree in one pass
-  const grown = flags.filter((f) => state.seen[f.transponderNumber] !== undefined && f.passings > state.seen[f.transponderNumber]);
-  const changed = grown.length > 0 || flags.some((f) => state.seen[f.transponderNumber] !== f.passings);
+  const latest: Record<string, number> = {};
+  for (const f of flags) latest[f.transponderNumber] = f.passings;
+  const numbers = Object.keys(latest);
+  const changed =
+    numbers.length !== Object.keys(state.seen).length || numbers.some((n) => state.seen[n] !== latest[n]);
   if (changed) {
     const counts = { ...state.counts };
-    const seen: Record<string, number> = {};
-    for (const f of flags) {
-      seen[f.transponderNumber] = f.passings;
-      if (grown.includes(f)) counts[f.transponderNumber] = (counts[f.transponderNumber] ?? 0) + 1;
+    for (const n of numbers) {
+      if (state.seen[n] !== undefined && latest[n] > state.seen[n]) counts[n] = (counts[n] ?? 0) + 1;
     }
-    setState({ seen, counts });
+    setState({ seen: latest, counts });
   }
   return state.counts;
 }

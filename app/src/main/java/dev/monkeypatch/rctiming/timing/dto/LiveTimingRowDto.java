@@ -18,7 +18,9 @@ package dev.monkeypatch.rctiming.timing.dto;
  * predicted laps, places gained, the close flag and the lap's elapsed time. Null on rows that did not come from live
  * timing (a stored result). Where it is set, {@code lapsDown} and {@code intervalLapsDown} are already held at 0 until
  * every car has crossed the line once. {@code handLap} is true while the car's latest lap was counted by hand (a hand
- * tap or a marshal's lap), so race control tags it until the car's next lap (#1037); it is not shown on the boards.
+ * tap, or the lap timed from one), so race control tags it until the car's next lap (#1037). It rides on the same row
+ * as the public data API and the boards, which do not show it. A tap made before the race start is known adds no lap
+ * time, so it is not tagged.
  */
 public record LiveTimingRowDto(
         long entryId,
