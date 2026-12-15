@@ -87,6 +87,26 @@ Jackson here is Jackson 3 (`tools.jackson`). `JacksonConfig` keeps the Jackson 2
 
 Override patches (FORMAT-07) are stored in a second `configOverride` JSON column and merged at read time — base config from the template snapshot, patches applied on top. Template edits do not affect existing event classes (snapshot-at-assignment, FORMAT-06).
 
+### Integration API for outside tools
+
+A club website, a stats program or a small display can use RCTC without an official's sign-in. It is optional and
+**off by default** (`rctiming.public-api.enabled`); nothing about the existing screens, topics or audio changes when
+it is on. Two surfaces, both additive:
+
+- **Public data API** (`/api/v1/public`): anonymous, read-only, stable, the same data the spectator pages show, with
+  draft meetings hidden and names in their public form.
+- **Token API** (`/api/ext/v1`): the same data for a token with `READ`, plus two actions, screen messages
+  (`SCREEN_MESSAGE`) and spoken announcements for a race (`AUDIO_ANNOUNCE`). An admin makes a token on **Admin, API
+  tokens**; the app keeps only its SHA-256 hash. Each token is rate limited (a tighter limit for actions), and every
+  action goes through the same service as the screens and is written to the audit log. Anything under `/api/ext/v1`
+  that no rule names is refused (deny by default).
+
+Both are described by OpenAPI documents generated from the code (`/api/v1/openapi/public`, `/ext`), pinned by tests
+to [`openapi/public.json`](openapi/public.json) and [`openapi/ext.json`](openapi/ext.json) so a change cannot slip by.
+The STOMP topics are a documented contract too ([stomp-contract.md](stomp-contract.md)), and their payloads are typed
+classes whose JSON field names a test pins. Generated TypeScript and Java clients live in `clients/`, each its own
+project, ready to move to another repository. See [api.md](api.md).
+
 ### Race state machine
 
 `PENDING → GRID → RUNNING → STOPPED → RUNNING` (resume) or `RUNNING → FINISHED`. Invalid transitions return HTTP 409. Live race positions are **never persisted during a race** — calculated in memory, broadcast over STOMP, persisted only as a final result snapshot on `FINISHED`.

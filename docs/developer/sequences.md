@@ -471,6 +471,34 @@ sequenceDiagram
 
 A message, a banner and their clear calls go through the same per-screen send, so a screen that is off or an agent older than 0.6.0 (404) is one failed result and never stops the rest. The hold when qualifying ends comes from `RaceStatusChangedEvent`: after the commit `ScreenMessageHooks` asks `FinalsLineupService.review` whether the finals line-up review is now due, which is true only once every qualifying heat has finished.
 
+## An outside tool announces a line (#750)
+
+```mermaid
+sequenceDiagram
+    participant T as Outside tool
+    participant F as ExtTokenFilter
+    participant L as ApiTokenRateLimiter
+    participant C as ExtAnnouncementController
+    participant X as ExternalAnnouncementService
+    participant A as AuditService
+    participant H as LiveTimingHub
+    participant B as Announcer page
+
+    T->>F: POST /api/ext/v1/announcements (Bearer rct_...)
+    F->>F: switch on? token known, not revoked or expired
+    F->>L: count the request and the action
+    L-->>F: allowed (or 429 with Retry-After)
+    F->>C: authorities API_TOKEN, SCOPE_AUDIO_ANNOUNCE
+    C->>X: announce(actor, raceId, text)
+    X->>X: strip control characters, 1 to 200 characters, race must exist (404)
+    X->>A: record AUDIO_ANNOUNCED (same transaction)
+    X->>H: AnnouncerCue kind announcement
+    H-->>B: /topic/race/{id}/audio
+    C-->>T: 202 with the call id
+```
+
+The audit row is written before the cue is sent, so a refused call plays nothing and a played call is always on record. The cue is spoken by the browser's own voice on an announcer page for that race; the server makes no clip for it. Screen messages take the same route through `ExtScreenController` and `ScreenMessageService`, and reads call `PublicDataService`.
+
 ## Signing in and staying signed in
 
 ```mermaid

@@ -12,11 +12,12 @@ The API describes itself as OpenAPI 3, generated from the controllers and DTOs, 
 |---|---|---|
 | Public | `GET /api/v1/openapi/public` | Anyone on the network. Lists only the anonymous read endpoints (events, results, championships, boards, about). |
 | Official | `GET /api/v1/openapi/official` | A signed-in official. Lists every other `/api/v1` endpoint. |
+| Ext | `GET /api/v1/openapi/ext` | Anyone on the network (the document only; calling the endpoints needs a token). Lists `/api/ext/v1`, the token API below. |
 
-The public document is also committed as [`docs/openapi/public.json`](openapi/public.json), and a test fails when a
-public endpoint or DTO changes without it, so a change to the contract shows up in review. After a deliberate change,
-regenerate it with `./gradlew :app:test --tests '*PublicOpenApiContractIT' -Dopenapi.update=true -x generateJooq` and
-commit the file. Operation ids are `<controller><Method>` (for example `publicResultsGet`) and are what a generated client
+The public and ext documents are also committed as [`docs/openapi/public.json`](openapi/public.json) and [`docs/openapi/ext.json`](openapi/ext.json), and a test fails when a
+public or ext endpoint or DTO changes without them, so a change to the contract shows up in review. After a deliberate change,
+regenerate them with `./gradlew :app:test --tests '*OpenApiContractIT' -Dopenapi.update=true -x generateJooq` and
+commit the files, then regenerate the clients (see [`clients/README.md`](../clients/README.md)). Operation ids are `<controller><Method>` (for example `publicResultsGet`) and are what a generated client
 names its methods from. The rest of this page is the hand-written guide with examples; the OpenAPI document is the
 reference for field names and types. No RaceHub connection is needed for any of it.
 
@@ -32,7 +33,7 @@ The live topics, who may subscribe to each and what they carry are in [stomp-con
 ## API tokens and `/api/ext/v1`
 
 For tools that need more than the public data API, an admin makes an API token (see `docs/plans/api-tokens/README.md`
-for the plan and the steps still to come). A token has a name, one or more scopes (`READ`, `SCREEN_MESSAGE`,
+for the plan). A token has a name, one or more scopes (`READ`, `SCREEN_MESSAGE`,
 `AUDIO_ANNOUNCE`) and an optional expiry. It is shown once, when it is made; the app keeps only a hash, so a lost token
 is replaced, not recovered. Tokens are made, listed and revoked at `/api/v1/admin/api-tokens` (admin only) and every
 change is in the audit log, without the token.
