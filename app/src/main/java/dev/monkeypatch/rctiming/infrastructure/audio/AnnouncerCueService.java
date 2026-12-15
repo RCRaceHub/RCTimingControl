@@ -82,6 +82,13 @@ public class AnnouncerCueService {
     /** The timed cues waiting to fire for each race, cancelled when it stops or finishes. */
     private final Map<Long, List<ScheduledFuture<?>>> pending = new ConcurrentHashMap<>();
     /**
+     * The end-of-time timers of each race (countdown, beeps, time up), kept apart from {@link #pending} so they can
+     * be set again, when a rolling start's clock begins, without dropping the stagger calls.
+     */
+    private final Map<Long, List<ScheduledFuture<?>>> endTimers = new ConcurrentHashMap<>();
+    /** Held while end timers are set or dropped, so the start, a first car crossing and a stop cannot interleave. */
+    private final Object timerLock = new Object();
+    /**
      * The timed races whose horn has already sounded at the end of their time, so the finish does not sound it again:
      * one horn for the end of a heat, not one at zero and another when the last car crosses.
      */
@@ -176,27 +183,49 @@ public class AnnouncerCueService {
 
     /**
      * A race put back to pending: drops what was waiting for the run that was thrown away, so no time-up, countdown
-     * or beep fires for it (#1066). The restart publishes no status event, so the next grid call starts afresh.
+     * or beep fires for it (#1066). The restart publishes no status event, so the next grid call starts afresh. Acts
+     * after the restart commits, so a rolled-back restart leaves a running race's timers alone.
      */
     @EventListener
     public void onRaceRestarted(RaceRestartedEvent event) {
-        cancel(event.raceId());
-        lastStatus.remove(event.raceId());
-        timeUpHornSounded.remove(event.raceId());
+        AfterCommit.run(() -> {
+            synchronized (timerLock) {
+                lastStatus.remove(event.raceId());
+                cancel(event.raceId());
+            }
+            timeUpHornSounded.remove(event.raceId());
+        });
     }
 
     /**
-     * The clock of a rolling-start race has started, on its first car crossing: sets the end-of-time timer from the
-     * clock now it is counting (#1066). Runs on the timing thread; only reads the race's plan and the club's settings.
+     * The clock of a rolling-start race has started, on its first car crossing: sets the end-of-time timers from the
+     * clock now it is counting (#1066). The crossing arrives on the timing thread or a request thread (a hand-counted
+     * lap), so the work is handed to the announcer's own scheduler: it reads the race's plan and the club's settings
+     * from the database and must not hold up lap handling.
      */
     @EventListener
     public void onClockStarted(RaceClockStartedEvent event) {
-        try {
-            if (lastStatus.get(event.raceId()) == RaceStatus.RUNNING) {
-                scheduleEndOfRace(event.raceId(), clubProfileService.audioSettings());
+        scheduler.schedule(() -> {
+            try {
+                armEndOfRace(event.raceId(), clubProfileService.audioSettings());
+            } catch (RuntimeException e) {
+                log.warn("Could not set the end of time for race {}", event.raceId(), e);
             }
-        } catch (RuntimeException e) {
-            log.warn("Could not set the end of time for race {}", event.raceId(), e);
+        }, clock.instant());
+    }
+
+    /**
+     * Sets the end-of-time timers of a race that is running, replacing any already set, under one lock with the stop
+     * and restart that drop them. Called for a start, a resume and a rolling start's first car, which can race one
+     * another; only the last call's timers stay, and none are set for a race that is no longer running.
+     */
+    private void armEndOfRace(long raceId, ClubAudioSettings settings) {
+        synchronized (timerLock) {
+            if (lastStatus.get(raceId) != RaceStatus.RUNNING) {
+                return;
+            }
+            dropEndTimers(raceId);
+            scheduleEndOfRace(raceId, settings);
         }
     }
 
@@ -275,7 +304,7 @@ public class AnnouncerCueService {
                 }
             }
         }
-        scheduleEndOfRace(raceId, settings);
+        armEndOfRace(raceId, settings);
     }
 
     /** Resume after a stop: the line, and the countdown worked out again from the clock, which stood still. */
@@ -284,14 +313,15 @@ public class AnnouncerCueService {
         if (settings.announceRaceCalls()) {
             send(raceId, "resume", settings.wording().resume(), null, "raceCalls", null, null);
         }
-        scheduleEndOfRace(raceId, settings);
+        armEndOfRace(raceId, settings);
     }
 
     /**
      * The calls that count down to the end of a timed race, from the race clock's remaining time: the club's call
      * times, the beeps for its last seconds if on, and at zero the finish horn and "time" ({@link #timeUp}), which
-     * also publishes the {@link RaceTimeUpEvent}. Nothing for a race with no length, and nothing yet for a rolling start still waiting
-     * for its first car ({@link #onClockStarted}).
+     * also publishes the {@link RaceTimeUpEvent}. Nothing for a race with no length, nothing yet for a rolling start
+     * still waiting for its first car ({@link #onClockStarted}), and no event for a clock already at zero. Called
+     * only through {@link #armEndOfRace}.
      */
     private void scheduleEndOfRace(long raceId, ClubAudioSettings settings) {
         RaceClockService.RacePlan plan = raceClockService.planOf(raceId).orElse(RaceClockService.RacePlan.NONE);
@@ -312,7 +342,7 @@ public class AnnouncerCueService {
             for (int secs : settings.countdownIntervals()) {
                 long delay = remainingMs - secs * 1000L;
                 if (delay > 0) {
-                    later(raceId, Duration.ofMillis(delay), () -> send(raceId, "countdown", countdownText(secs),
+                    laterEnd(raceId, Duration.ofMillis(delay), () -> send(raceId, "countdown", countdownText(secs),
                             "countdown-" + secs, "countdown", null, null));
                 }
             }
@@ -322,14 +352,14 @@ public class AnnouncerCueService {
                 long delay = remainingMs - left * 1000L;
                 if (delay > 0) {
                     String horn = left == 1 ? "tickLast" : "tick";
-                    later(raceId, Duration.ofMillis(delay), () ->
+                    laterEnd(raceId, Duration.ofMillis(delay), () ->
                             send(raceId, "finalBeep", null, null, "tick", horn, null));
                 }
             }
         }
         if (remainingMs > 0) {
-            // Always set, even with the horn and countdown off: the end of time is published for other listeners
-            later(raceId, Duration.ofMillis(remainingMs), () -> timeUp(raceId));
+            // Always set, even with the horn and countdown off, as the end of time is published for other listeners.
+            laterEnd(raceId, Duration.ofMillis(remainingMs), () -> timeUp(raceId));
         }
     }
 
@@ -353,7 +383,11 @@ public class AnnouncerCueService {
             }
         }
         // Outside the lock, so a slow listener cannot hold up a finish; sent whatever the horn and countdown settings
-        eventPublisher.publishEvent(new RaceTimeUpEvent(raceId));
+        try {
+            eventPublisher.publishEvent(new RaceTimeUpEvent(raceId));
+        } catch (RuntimeException e) {
+            log.warn("A listener could not take the end of time of race {}", raceId, e);
+        }
     }
 
     /**
@@ -459,6 +493,15 @@ public class AnnouncerCueService {
 
     /** Runs {@code work} after {@code delay} unless the race stops or finishes first. */
     private void later(long raceId, Duration delay, Runnable work) {
+        later(pending, raceId, delay, work);
+    }
+
+    /** As {@link #later(long, Duration, Runnable)}, for the end-of-time timers. */
+    private void laterEnd(long raceId, Duration delay, Runnable work) {
+        later(endTimers, raceId, delay, work);
+    }
+
+    private void later(Map<Long, List<ScheduledFuture<?>>> into, long raceId, Duration delay, Runnable work) {
         ScheduledFuture<?> future = scheduler.schedule(() -> {
             try {
                 work.run();
@@ -467,13 +510,23 @@ public class AnnouncerCueService {
             }
         }, clock.instant().plus(delay));
         if (future != null) {
-            pending.computeIfAbsent(raceId, id -> new CopyOnWriteArrayList<>()).add(future);
+            into.computeIfAbsent(raceId, id -> new CopyOnWriteArrayList<>()).add(future);
         }
     }
 
-    /** Drops the race's waiting cues. */
+    /** Drops the race's waiting cues, end-of-time timers included. */
     private void cancel(long raceId) {
+        synchronized (timerLock) {
+            dropEndTimers(raceId);
+        }
         List<ScheduledFuture<?>> waiting = pending.remove(raceId);
+        if (waiting != null) {
+            new ArrayList<>(waiting).forEach(f -> f.cancel(false));
+        }
+    }
+
+    private void dropEndTimers(long raceId) {
+        List<ScheduledFuture<?>> waiting = endTimers.remove(raceId);
         if (waiting != null) {
             new ArrayList<>(waiting).forEach(f -> f.cancel(false));
         }

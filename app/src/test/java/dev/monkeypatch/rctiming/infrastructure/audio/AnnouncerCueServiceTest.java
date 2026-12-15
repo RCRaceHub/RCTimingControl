@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.domain.club.ClubAudioSettings;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceRestartedEvent;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.racecontrol.RaceControlService;
@@ -15,7 +16,6 @@ import dev.monkeypatch.rctiming.timing.LiveTimingHub;
 import dev.monkeypatch.rctiming.timing.RaceClockService;
 import dev.monkeypatch.rctiming.timing.RaceClockStartedEvent;
 import dev.monkeypatch.rctiming.timing.RaceTimeUpEvent;
-import dev.monkeypatch.rctiming.domain.race.RaceRestartedEvent;
 import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.RaceClockDto;
 import org.junit.jupiter.api.BeforeEach;
@@ -211,14 +211,66 @@ class AnnouncerCueServiceTest {
     void aRollingStartWaitingForItsFirstCarSetsNoTimerUntilTheClockStarts() {
         startTimedRace(noHornNoCountdown(), false);
         verify(scheduler, never()).schedule(any(Runnable.class), any(Instant.class));
-
         when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
                 .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, true));
+
         service.onClockStarted(new RaceClockStartedEvent(RACE));
+        ArgumentCaptor<Runnable> handOff = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(handOff.capture(), any(Instant.class));
+        handOff.getValue().run();
 
         ArgumentCaptor<Instant> at = ArgumentCaptor.forClass(Instant.class);
-        verify(scheduler).schedule(any(Runnable.class), at.capture());
-        assertThat(at.getValue()).isEqualTo(clock.instant().plusSeconds(300));
+        verify(scheduler, org.mockito.Mockito.times(2)).schedule(any(Runnable.class), at.capture());
+        assertThat(at.getAllValues().get(1)).isEqualTo(clock.instant().plusSeconds(300));
+    }
+
+    @Test
+    void aFirstCarCrossingJustBeforeTheStartIsHandledSetsOnlyOneSetOfTimers() {
+        ScheduledFuture<?> first = mock(ScheduledFuture.class);
+        doReturn(first).when(scheduler).schedule(any(Runnable.class), any(Instant.class));
+        ClubAudioSettings quiet = noHornNoCountdown();
+        when(profile.audioSettings()).thenReturn(quiet);
+        when(raceControl.preRaceReadiness(RACE)).thenReturn(readiness("GRID", 1, slot(1, "1", "Ann")));
+        when(clockService.planOf(RACE)).thenReturn(Optional.of(new RaceClockService.RacePlan(300_000L, 0)));
+        when(clockService.clockOf(anyLong(), eq(RaceStatus.RUNNING), any()))
+                .thenReturn(new RaceClockDto(RACE, "RUNNING", 0, 300_000L, 300_000L, true));
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.RUNNING));
+
+        service.onClockStarted(new RaceClockStartedEvent(RACE));
+        ArgumentCaptor<Runnable> work = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler, org.mockito.Mockito.atLeast(2)).schedule(work.capture(), any(Instant.class));
+        work.getAllValues().get(work.getAllValues().size() - 1).run();
+
+        // The start's timer was replaced, not left beside the new one
+        verify(first).cancel(false);
+    }
+
+    @Test
+    void aFirstCarCrossingAfterAStopSetsNoTimer() {
+        startTimedRace(noHornNoCountdown(), true);
+        service.onRaceStatusChanged(new RaceStatusChangedEvent(this, RACE, RaceStatus.STOPPED));
+        org.mockito.Mockito.clearInvocations(scheduler);
+
+        service.onClockStarted(new RaceClockStartedEvent(RACE));
+        ArgumentCaptor<Runnable> handOff = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(handOff.capture(), any(Instant.class));
+        handOff.getValue().run();
+
+        verify(scheduler, org.mockito.Mockito.times(1)).schedule(any(Runnable.class), any(Instant.class));
+    }
+
+    @Test
+    void aFirstCarCrossingAfterARestartSetsNoTimer() {
+        startTimedRace(noHornNoCountdown(), true);
+        service.onRaceRestarted(new RaceRestartedEvent(RACE));
+        org.mockito.Mockito.clearInvocations(scheduler);
+
+        service.onClockStarted(new RaceClockStartedEvent(RACE));
+        ArgumentCaptor<Runnable> handOff = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(handOff.capture(), any(Instant.class));
+        handOff.getValue().run();
+
+        verify(scheduler, org.mockito.Mockito.times(1)).schedule(any(Runnable.class), any(Instant.class));
     }
 
     @Test

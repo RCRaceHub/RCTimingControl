@@ -19,9 +19,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
-import java.util.List;
-import java.util.ArrayList;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -201,6 +201,16 @@ class RaceClockServiceTest {
         service.onFirstPassing(RACE_ID);
 
         assertThat(published).containsExactly(new RaceClockStartedEvent(RACE_ID));
+    }
+
+    @Test
+    void aClockThatStartsWithTheCommandPublishesNothingOnTheFirstCar() {
+        status(RaceStatus.GRID);
+        status(RaceStatus.RUNNING);
+
+        service.onFirstPassing(RACE_ID);
+
+        assertThat(published).isEmpty();
     }
 
     @Test
