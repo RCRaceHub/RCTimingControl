@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
+import dev.monkeypatch.rctiming.domain.result.DeadHeat;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
 import dev.monkeypatch.rctiming.timing.dto.WrongHeatDto;
@@ -982,10 +983,9 @@ public class LiveRaceState {
             int position = i + 1;
             if (sharedPlacesOnTies && i > 0) {
                 LiveRacePosition ahead = sorted.get(i - 1);
-                long time = rankedTimeMs(pos, withPenalties);
-                // A dead heat: same laps, same time to the hundredth, and a car that has crossed at all
-                if (time > 0 && ahead.getLapsCompleted() == pos.getLapsCompleted()
-                        && rankedTimeMs(ahead, withPenalties) == time) {
+                // A dead heat (see DeadHeat): the same rule as the stored result's
+                if (DeadHeat.shares(ahead.getLapsCompleted(), rankedTimeMs(ahead, withPenalties),
+                        pos.getLapsCompleted(), rankedTimeMs(pos, withPenalties))) {
                     position = result.get(i - 1).position();
                 }
             }
