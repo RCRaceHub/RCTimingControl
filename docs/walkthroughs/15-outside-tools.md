@@ -15,13 +15,22 @@ While the switch is off, every address a tool would use answers "not found", eve
 
 ## 2. Make a token
 
-1. Sign in as an admin and open **Admin, API tokens**.
+1. Sign in as an admin and open **Admin, API tokens**. The page lists the tokens made so far and has the form for a new one.
+
+   ![The API tokens page](../images/api-tokens-list.png)
+
 2. Under **Make a token**, give it a **Name** that says who uses it ("Club website"), and tick only what it needs under **What it may do**:
    - **Read**: results, live timing, the schedule and championship standings.
    - **Screen messages**: put a message or a banner on the display screens, and take it down.
    - **Announcements**: have a race's announcer say a short line.
 3. Optionally set **Stops working after**, so a token made for one season stops by itself. It ends at the end of that day.
-4. Press **Make token**. The token is shown **once**. Copy it into the tool now: RCTC keeps only a fingerprint, so a lost token cannot be shown again, only replaced.
+4. Press **Make token**.
+
+   ![Making a token](../images/api-tokens-make.png)
+
+   The token is shown **once**. Copy it into the tool now: RCTC keeps only a fingerprint, so a lost token cannot be shown again, only replaced.
+
+   ![The token, shown once](../images/api-tokens-made.png)
 
 The list shows each token's first characters, what it may do, when it was last used and whether it has expired or been revoked. Give it a name and pick at least one thing it may do, or the button stays off.
 
