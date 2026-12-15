@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.domain.format.JumpStartRule;
+import dev.monkeypatch.rctiming.domain.race.RaceOrder;
 import dev.monkeypatch.rctiming.domain.racecontrol.TransponderLinkService;
 import dev.monkeypatch.rctiming.domain.result.DeadHeat;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
@@ -14,7 +15,6 @@ import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -946,7 +946,8 @@ public class LiveRaceState {
 
     /**
      * Calculate current positions and return a sorted snapshot, with time penalties added to each car's time.
-     * Sorted by: lapsCompleted DESC, then penalised time ASC (earlier finish = better position on same lap); in a
+     * Sorted by {@link RaceOrder}: lapsCompleted DESC, then penalised time ASC (earlier finish = better position on
+     * same lap, a car with no time behind the others on its laps); in a
      * stagger start that time runs from each car's own first crossing ({@link #rankedTimeMs}).
      * Gap to leader = |leaderTime - myTime| (same-logical-clock approximation), also penalised.
      * Time gaps are only meaningful for cars on the same lap. Cars on fewer laps carry
@@ -966,15 +967,15 @@ public class LiveRaceState {
 
     private List<LiveTimingRowDto> calculatePositions(boolean withPenalties) {
         List<LiveRacePosition> sorted = positions.values().stream()
-                .sorted(Comparator
-                        .comparingInt(LiveRacePosition::getLapsCompleted).reversed()
-                        .thenComparingLong(pos -> rankedTimeMs(pos, withPenalties))
+                .sorted(RaceOrder.<LiveRacePosition>comparator(LiveRacePosition::getLapsCompleted,
+                                pos -> rankedTimeMs(pos, withPenalties))
                         .thenComparingLong(pos -> rankedPassingMs(pos, withPenalties)))
                 .toList();
 
         List<LiveTimingRowDto> result = new ArrayList<>(sorted.size());
         int leaderLaps = sorted.isEmpty() ? 0 : sorted.get(0).getLapsCompleted();
-        Long leaderLastPassing = sorted.isEmpty() ? null : rankedTimeMs(sorted.get(0), withPenalties);
+        Long leaderLastPassing = sorted.isEmpty() || rankedTimeMs(sorted.get(0), withPenalties) <= 0 ? null
+                : rankedTimeMs(sorted.get(0), withPenalties);
         Long prevLastPassing = null;
         int prevLaps = leaderLaps;
 
