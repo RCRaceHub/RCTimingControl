@@ -303,6 +303,8 @@ The rule set walkthrough's pictures (`rules-*.png`) come from `frontend/scripts/
 
 The lap split walkthrough's pictures (`lap-split-*.png`) come from `frontend/scripts/lap-split-screenshots.mjs` the same way: run `npm run dev -- --port 5199`, then `BASE_URL=http://localhost:5199 node scripts/lap-split-screenshots.mjs` from `frontend/`; it answers the API itself with made-up data.
 
+The API tokens walkthrough's pictures (`api-tokens-*.png`) come from `frontend/scripts/api-tokens-screenshots.mjs` the same way: run `npm run dev -- --port 5199`, then `BASE_URL=http://localhost:5199 node scripts/api-tokens-screenshots.mjs` from `frontend/`; it answers the API itself with made-up data (the token it shows is not a real one).
+
 The RaceHub walkthrough's pictures (`racehub-*.png`) come from `frontend/scripts/racehub-screenshots.mjs` instead. It needs no backend: run `npm run dev -- --port 5199` and then `BASE_URL=http://localhost:5199 node scripts/racehub-screenshots.mjs`, and it answers the API calls itself with made-up Wyvern RC Club data. The import part of that walkthrough (`racehub-entries-waiting`, `racehub-import-held`, `racehub-event-classes`, `racehub-change-format`) comes from `scripts/racehub-import-screenshots.mjs` the same way.
 5. Look at the pictures that changed, and commit them with the doc change. A step that fails is listed at the end; set `FAIL_DIR` to a folder to get a screenshot of where it stopped.
 
