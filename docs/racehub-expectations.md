@@ -122,7 +122,7 @@ A headshot is personal data. RCTC fetches and shows pictures only for a driver w
 ### Car colours
 
 - `car_colours` is up to four values, each exactly `#` and six hexadecimal digits (any case; RCTC stores them in lower case). Blanks and repeats are dropped.
-- **Absent or `null` leaves RCTC's colours alone.** A list replaces them, and an empty list clears them. So an official's colours are only changed by a file that gives colours.
+- **Absent or `null` leaves RCTC's colours alone.** A list replaces them, and an empty list clears them. So an official's colours are only changed by a file that gives colours. **RaceHub is the master:** colours an official set by hand are replaced by the next list RaceHub sends for that entry.
 - More than four, or a value that is not `#rrggbb`, ignores the whole list for that entry and shows a warning in the preview.
 - Colours are not personal data, so they are saved by the import itself (no fetch step) and also show for a driver whose name is hidden.
 
