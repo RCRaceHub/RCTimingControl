@@ -41,12 +41,12 @@ RaceHub now fills `headshot_url` and `car_photo_url` (RaceHub PR #399, not yet m
 - The links are signed, last 12 hours and need no RaceHub login, so RCTC's fetch works as it is. RCTC fetches right after the import, well inside that time. A link older than 12 hours (an import left unfinished overnight) fails with a 403; import again to get fresh links.
 - RaceHub re-checks consent on every download, so a driver who withdraws consent stops the next fetch.
 - `car_photo_url` is the photo of the paint scheme on the car the entry uses.
-- **RaceHub sends `car_colours`** (since RaceHub #415, 2026-11-26) for opted-in drivers whose car wears their own paint scheme. A list replaces the colours RCTC holds, including any an official set by hand; RaceHub leaves the field out, never sends an empty list, when a driver has none, so colours an official set stay then. Not yet tried against a real export (#824).
+- **RaceHub sends `car_colours`** (RaceHub's side, #415, merged 2026-11-26; this line comes from their pull request, not from RCTC's code) for opted-in drivers whose car wears their own paint scheme. A list replaces the colours RCTC holds, including any an official set by hand; RaceHub leaves the field out, never sends an empty list, when a driver has none, so colours an official set stay then. Not yet tried against a real export (#824).
 
 ### Remaining gaps
 
 1. **The automatic feed only fills missing pictures.** When it applies a revision it now fetches the pictures that revision names straight away (#811), but never replaces a picture already held, so a headshot changed later in RaceHub does not refresh by itself, and a picture an official uploaded is safe. If some cannot be fetched, the feed says how many; import the file by hand to retry or to replace.
-2. **No colours from RaceHub** (above). Colours still come from the CSV import or an official.
+2. **Colours from RaceHub are untried.** RaceHub says it now sends them (above); nobody has yet checked a real export (#824). Colours also come from the CSV import or an official.
 3. The pictures have not yet been tried with a real RaceHub export; the tests use fixture files (`entries-v1-media.json`).
 
 ## Versions

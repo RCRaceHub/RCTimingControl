@@ -23,7 +23,7 @@ While the switch is off, every address a tool would use answers "not found", eve
 3. Optionally set **Stops working after**, so a token made for one season stops by itself. It ends at the end of that day.
 4. Press **Make token**. The token is shown **once**. Copy it into the tool now: RCTC keeps only a fingerprint, so a lost token cannot be shown again, only replaced.
 
-The list shows each token's first characters, what it may do, when it was last used and whether it is active, expired or revoked. Pick at least one thing it may do, or the button stays off.
+The list shows each token's first characters, what it may do, when it was last used and whether it has expired or been revoked. Give it a name and pick at least one thing it may do, or the button stays off.
 
 ## 3. Use it
 
@@ -46,6 +46,8 @@ A few things to expect:
 
 - Every action a token takes is in **Admin, Audit log**, under the token's name.
 - If a token leaks or the tool is retired, press **Revoke** on its row and confirm. It stops at once.
-- The public results pages (`/api/v1/public`) need no token. They are read-only, show the same names the spectator boards show, and hide meetings that are still drafts.
+- The public results pages (`/api/v1/public`) need no token. They are read-only, show the same names the spectator boards show, and hide meetings that are still drafts. They sit behind the same switch, so they are "not found" until you turn it on.
+
+---
 
 [← 14. Run a Reedy meeting](14-reedy-formats.md) · [All walkthroughs](../walkthroughs.md)

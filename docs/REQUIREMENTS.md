@@ -452,7 +452,7 @@ Competitors have no account, so most of the old racer items are removed; the kep
 | API-05 | #1056 | Complete |
 
 **Coverage:**
-- Requirements: 137 total (109 from the original v1 plan, 23 in the local-only timing section)
+- Requirements: 137 total (109 from the original v1 plan, 28 in the local-only and later sections)
 - Complete: 94, stored only and not applied: 2 (TRACK-02, TRACK-03), changed and complete: 16, removed: 25, planned: 0
 
 ---

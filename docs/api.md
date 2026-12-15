@@ -33,7 +33,7 @@ The live topics, who may subscribe to each and what they carry are in [stomp-con
 ## API tokens and `/api/ext/v1`
 
 For tools that need more than the public data API, an admin makes an API token (see `docs/plans/api-tokens/README.md`
-for the plan and the steps still to come). A token has a name, one or more scopes (`READ`, `SCREEN_MESSAGE`,
+for the plan). A token has a name, one or more scopes (`READ`, `SCREEN_MESSAGE`,
 `AUDIO_ANNOUNCE`) and an optional expiry. It is shown once, when it is made; the app keeps only a hash, so a lost token
 is replaced, not recovered. Tokens are made, listed and revoked at `/api/v1/admin/api-tokens` (admin only) and every
 change is in the audit log, without the token.
