@@ -1,0 +1,22 @@
+{
+  "name": "rctiming-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Typed client for the RCTimingControl public data API and the token API, generated from the OpenAPI documents",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../docs/openapi/public.json -o src/generated/public.ts && openapi-typescript ../../docs/openapi/ext.json -o src/generated/ext.ts",
+    "check-generated": "npm run generate && git diff --exit-code -- src/generated",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.14.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.9.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
