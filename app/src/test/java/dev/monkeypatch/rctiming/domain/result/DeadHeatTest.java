@@ -22,5 +22,8 @@ class DeadHeatTest {
     void carsThatHaveNotCrossedNeverShare() {
         assertThat(DeadHeat.shares(0, 0, 0, 0)).isFalse();
         assertThat(DeadHeat.shares(3, -1, 3, -1)).isFalse();
+        // The guard is on this car's own time
+        assertThat(DeadHeat.shares(3, 100, 3, 0)).isFalse();
+        assertThat(DeadHeat.shares(3, 0, 3, 100)).isFalse();
     }
 }
