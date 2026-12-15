@@ -29,6 +29,8 @@ See `docs/PROJECT.md` for the requirements summary, `docs/REQUIREMENTS.md` for t
 
 **Auth:** Spring Security + JWT (stateless). JJWT 0.13.x with its Gson module (`jjwt-gson`; JJWT has no Jackson 3 module yet, so no Jackson 2 is on the classpath). JWT in `Authorization: Bearer` header for REST; passed in STOMP `CONNECT` frame for WebSocket.
 
+**Integration API (optional, off by default):** `rctiming.public-api.enabled` gates everything an outside system can reach, and every piece is additive, so existing endpoints, topics, payloads and audio never change for it. `/api/v1/public` is the anonymous stable data API. `/api/ext/v1` is for scoped API tokens (`apitoken/`, `api/ext/`; `ExtTokenFilter` checks the token, `SecurityConfig` has one rule per address and scope with `denyAll` for the rest): `READ` mirrors the public data, `SCREEN_MESSAGE` and `AUDIO_ANNOUNCE` are the two actions, each audited as the token and rate limited per token. An admin makes tokens on Admin, API tokens. `docs/openapi/public.json` and `ext.json` are pinned by contract tests, the STOMP topics and their typed payloads are in `docs/stomp-contract.md`, and `clients/typescript` and `clients/java` are generated clients that can move to their own repository. See `docs/api.md`.
+
 **Real-time:** Spring WebSocket with STOMP in-memory broker. STOMP topics:
 - `/topic/race/{raceId}/timing` — live lap passings, positions, gaps
 - `/topic/race/{raceId}/state` — race lifecycle changes
@@ -89,6 +91,7 @@ See `docs/PROJECT.md` for the requirements summary, `docs/REQUIREMENTS.md` for t
 | **Live feed** | Live Feed v1 to a relay for remote viewers (`livefeed/`): one outbound WebSocket, on its own thread, per-event switch, display names only; see `docs/live-feed-v1.md` |
 | **Practice** | Open practice sessions outside any heat: one long session, laps grouped into runs by a pause, a day view across sessions (`practice/`, `docs/user-manual.md`) |
 | **Split timing** | Optional split-loop decoders giving sector times, shown on race control, the boards and the overlay (`timing/split/`, `docs/plans/split-timing`) |
+| **Integration API** | Optional, off by default: the public data API and token-secured `/api/ext/v1` (read, screen messages, announcements) for outside tools, with OpenAPI snapshots and generated clients (`api/ext/`, `apitoken/`, `clients/`) |
 | **Screens manager** | Raspberry Pi display screens: discovery, tokens, messages and banners, playlists (`screens/`) |
 | **Overlay and custom views** | Overlay designer themes, sponsors and the club's own board views (`domain/overlaytheme`, `domain/sponsor`, `domain/boardview`) |
 | **Announcer audio** | Spoken race calls with Piper text-to-speech, the club's own horn sounds, audio outputs and templates (`infrastructure/tts`, `infrastructure/audio`) |

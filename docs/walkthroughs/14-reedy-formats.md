@@ -32,3 +32,5 @@ The Invitational template already carries its settings. To use them on your own 
 - The class is on the right format (Open: Bump Up with the Reedy scoring system; Invitational: the heats-only template).
 - Invitational classes have a qualifying span and no finals span.
 - The review screen shows the rotated heats in round 1; later rounds are fixed when you press Generate.
+
+[← 13. Fix a missed lap](13-split-a-lap.md) · [All walkthroughs](../walkthroughs.md) · [15. Let an outside tool use RCTC →](15-outside-tools.md)

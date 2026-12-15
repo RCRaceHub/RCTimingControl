@@ -13,7 +13,13 @@ Within a heat or final, drivers are ordered by:
 2. earliest finish (the lower total time). In a staggered start the total time runs from each car's own first
    counted crossing, so a car that left later is not put behind for the wait.
 
-Ties on laps and total time keep the timed order. Corrections are applied before the result is stored:
+A car with no recorded time (it never crossed the line) is placed behind every car on its laps that has one, in the
+live order and in the stored result alike: both use one rule (`RaceOrder`), so the screen and the result sheet cannot
+order a race differently. Ties on laps and total time keep the timed order, except where the club has switched on
+[time to hundredths](#time-precision): then two cars with the same laps and the same time, both having crossed the
+line, share a place (a dead heat), again in the live order and the stored result (`DeadHeat`). Qualifying rounds have
+their own tie setting (see section 2), and championship points share places by points and countback, not by this rule.
+Corrections are applied before the result is stored:
 
 - A **lap penalty** (referee) or a marshal lap adjustment takes laps off (or adds them).
 - A **split lap** adds one lap (see "Splitting a missed lap" below).

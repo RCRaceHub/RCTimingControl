@@ -227,6 +227,11 @@ Competitors have no account, so most of the old racer items are removed; the kep
 - [x] **RESULTS-EXPORT-01**: Results Export v1 is pushed to RaceHub through an outbound queue that waits for a connection (#27)
 - [x] **LIVE-FEED-01**: A live feed relay lets remote viewers follow timing (#28)
 - [x] **OVERLAY-01**: A streaming overlay page shows live timing in OBS (#29)
+- [x] **API-01**: An optional public data API under `/api/v1/public` gives other systems the schedule, live and final results and championship standings, anonymously and read-only, with draft meetings hidden and names in their public form. It is off by default (`rctiming.public-api.enabled`), is additive (the boards and STOMP topics are untouched) and is pinned by a contract test (#1051, #1072)
+- [x] **API-02**: An admin makes, lists and revokes API tokens (Admin, API tokens). A token has a name, scopes (`READ`, `SCREEN_MESSAGE`, `AUDIO_ANNOUNCE`) and an optional last day, is shown once and kept only as a hash, and works only on `/api/ext/v1` while the integration switch is on. Every change is audited without the token (#750)
+- [x] **API-03**: `/api/ext/v1` offers the public data as `READ`, rate limited per token (120 a minute by default, headers say what is left), with its own OpenAPI document pinned to `docs/openapi/ext.json`; an address no rule names is refused (#750, #1078)
+- [x] **API-04**: A token with `SCREEN_MESSAGE` puts a message or banner on the display screens and clears it; a token with `AUDIO_ANNOUNCE` has a race's announcer say a short line. Both go through the same services as the UI, are audited as the token, and have a tighter per-token limit (10 a minute by default) (#750, #800)
+- [x] **API-05**: The integration is documented as a contract: the STOMP topics and their typed payloads (`docs/stomp-contract.md`, #1052), the two OpenAPI documents, and generated TypeScript and Java clients in `clients/` that can move to their own repository (#1056)
 
 
 ## v2 Requirements
@@ -440,14 +445,20 @@ Competitors have no account, so most of the old racer items are removed; the kep
 | RESULTS-EXPORT-01 | #27 | Complete |
 | LIVE-FEED-01 | #28 | Complete |
 | OVERLAY-01 | #29 | Complete |
+| API-01 | #1051, #1072 | Complete |
+| API-02 | #750 | Complete |
+| API-03 | #750 | Complete |
+| API-04 | #750, #800 | Complete |
+| API-05 | #1056 | Complete |
 
 **Coverage:**
-- Requirements: 132 total (109 from the original v1 plan, 23 in the local-only timing section)
-- Complete: 89, stored only and not applied: 2 (TRACK-02, TRACK-03), changed and complete: 16, removed: 25, planned: 0
+- Requirements: 137 total (109 from the original v1 plan, 23 in the local-only timing section)
+- Complete: 94, stored only and not applied: 2 (TRACK-02, TRACK-03), changed and complete: 16, removed: 25, planned: 0
 
 ---
 *Requirements defined: 2026-04-15*
-*Last updated: 2026-10-15 — CHECKIN-02 removed with the check-in desk; RESULT-04 removed, as no results show car tags (#92)*
+*Last updated: 2026-12-15 — API-01 to API-05 added for the integration API (#1056)*
+*Previously updated: 2026-10-15 — CHECKIN-02 removed with the check-in desk; RESULT-04 removed, as no results show car tags (#92)*
 *Previously updated: 2026-10-05 — IMPORT-06 added for the RC-Timing CSV entry import (#39)*
 *Previously updated: 2026-10-05 — AUTH-06 and AUTH-07 added for managing officials and the command-line admin password reset (#61)*
 *Previously updated: 2026-10-05 — AUDIO-14 removed with the profanity blocklist (#30)*
