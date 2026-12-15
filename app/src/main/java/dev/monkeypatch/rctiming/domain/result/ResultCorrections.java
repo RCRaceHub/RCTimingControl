@@ -69,8 +69,7 @@ public final class ResultCorrections {
             int position = i + 1;
             if (shareTies && i > 0) {
                 ResultRow ahead = corrected.get(i - 1);
-                if (row.totalTimeMs() > 0 && row.lapsCompleted() == ahead.lapsCompleted()
-                        && row.totalTimeMs() == ahead.totalTimeMs()) {
+                if (DeadHeat.shares(ahead.lapsCompleted(), ahead.totalTimeMs(), row.lapsCompleted(), row.totalTimeMs())) {
                     position = ranked.get(i - 1).position();
                 }
             }
