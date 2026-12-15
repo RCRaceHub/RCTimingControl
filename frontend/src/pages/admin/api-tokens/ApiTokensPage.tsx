@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -46,21 +46,27 @@ export default function ApiTokensPage() {
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<ApiTokenScope[]>(['READ']);
   const [expiry, setExpiry] = useState('');
-  const [made, setMade] = useState<string | null>(null);
+  // The value is read from the mutation's own result, and cleared with it when the dialog closes or the page leaves
+  const made = create.data?.value ?? null;
+  const { reset: resetCreate } = create;
+  useEffect(() => resetCreate, [resetCreate]);
   // Read when the page opens: the list does not need to flip a token to expired while it is up
   const [now] = useState(() => Date.now());
+  const today = new Date(now - new Date(now).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
   function toggle(scope: ApiTokenScope, on: boolean) {
     setScopes(current => (on ? [...current, scope] : current.filter(s => s !== scope)));
   }
 
+  const canCreate = name.trim().length > 0 && scopes.length > 0 && !create.isPending;
+
   function onCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (!canCreate) return;
     create.mutate(
       { name: name.trim(), scopes, expiresAt: expiry ? new Date(`${expiry}T23:59:59`).toISOString() : null },
       {
-        onSuccess: created => {
-          setMade(created.value);
+        onSuccess: () => {
           setName('');
           setExpiry('');
         },
@@ -92,7 +98,6 @@ export default function ApiTokensPage() {
     }
   }
 
-  const canCreate = name.trim().length > 0 && scopes.length > 0 && !create.isPending;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -129,13 +134,16 @@ export default function ApiTokensPage() {
           ))}
         </fieldset>
         <div className="space-y-1.5">
-          <Label htmlFor="token-expiry">Stops working after (optional)</Label>
-          <Input id="token-expiry" type="date" value={expiry} onChange={e => setExpiry(e.target.value)} className="w-48" />
+          <Label htmlFor="token-expiry">Stops working after (optional, end of that day)</Label>
+          <Input id="token-expiry" type="date" min={today} value={expiry} onChange={e => setExpiry(e.target.value)} className="w-48" />
         </div>
         <Button type="submit" disabled={!canCreate}>
           {create.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           Make token
         </Button>
+        {!canCreate && !create.isPending && (
+          <p className="text-xs text-muted-foreground">Give it a name and pick at least one scope.</p>
+        )}
       </form>
 
       {isLoading && (
@@ -187,8 +195,9 @@ export default function ApiTokensPage() {
         </ul>
       )}
 
-      <Dialog open={made !== null} onOpenChange={open => { if (!open) setMade(null); }}>
-        <DialogContent>
+      <Dialog open={made !== null} onOpenChange={open => { if (!open) resetCreate(); }}>
+        {/* Only Done or the close button close it: a stray click outside must not lose the only copy */}
+        <DialogContent onInteractOutside={e => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>Copy the token now</DialogTitle>
             <DialogDescription>
@@ -196,13 +205,14 @@ export default function ApiTokensPage() {
               recovered. Give it only to the tool it is for.
             </DialogDescription>
           </DialogHeader>
-          <code className="block rounded bg-muted p-3 text-xs break-all select-all" aria-label="The new token">{made}</code>
+          <Label htmlFor="new-token-value">The new token</Label>
+          <Input id="new-token-value" readOnly value={made ?? ''} className="font-mono text-xs" onFocus={e => e.currentTarget.select()} />
           <DialogFooter>
             <Button variant="outline" onClick={() => made && copy(made)}>
-              <Copy className="h-4 w-4 mr-1" aria-hidden="true" />
+              <Copy className="h-4 w-4" aria-hidden="true" />
               Copy
             </Button>
-            <Button onClick={() => setMade(null)}>Done</Button>
+            <Button onClick={() => resetCreate()}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
