@@ -20,9 +20,17 @@ also needs a token from **Admin → API tokens**. See [`docs/api.md`](../docs/ap
 Each client is a project of its own and does not use any of the application's code. The only link is the two spec files:
 
 1. Copy `typescript/` and `java/` out, and copy `public.json` and `ext.json` next to them (for example into a `spec/` folder).
-2. TypeScript: change the two paths in the `generate` script of `typescript/package.json`.
-3. Java: pass `-Prctiming.specDir=<folder>` or change the default `specDir` in `java/build.gradle.kts`.
-4. Copy `.github/workflows/clients.yml` and fix its `paths` and the spec location.
+2. Add a `.gitignore` with `node_modules/`, `build/`, `.gradle/` (the repository's root one does this today), and copy
+   `gradlew`, `gradlew.bat` and `gradle/wrapper/` from the repository root into `java/` (the build uses the root wrapper
+   here). The Java build needs a JDK 21 installed; it does not download one.
+3. TypeScript: change the two paths in the `generate` script of `typescript/package.json`.
+4. Java: pass `-Prctiming.specDir=<folder>` or change the default `specDir` in `java/build.gradle.kts`.
+5. Copy `.github/workflows/clients.yml`, change its `paths` filters, the `working-directory: clients/typescript` and
+   the `-p clients/java` to the new layout.
+6. Copy the `clients/` entries of `.github/dependabot.yaml` so the dependencies keep being updated.
+
+The TypeScript generated code is pinned by `package-lock.json`: updating `openapi-typescript` can change it, which
+`npm run check-generated` then reports; regenerate and commit.
 
 The app side stays as it is: the contract test (`PublicOpenApiContractIT`, `ExtOpenApiContractIT`) rewrites the two
 spec files when an endpoint changes (`-Dopenapi.update=true`). Run `npm run generate` in `typescript/` and commit the
@@ -33,6 +41,7 @@ result in the same change.
 TypeScript:
 
 ```ts
+// from clients/typescript
 import { createExtClient, createPublicClient } from './src';
 
 const pub = createPublicClient({ baseUrl: 'http://192.168.1.20:8080' });

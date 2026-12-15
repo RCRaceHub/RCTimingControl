@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.client.ext.api.ExtWhoAmIControllerApi;
 import dev.monkeypatch.rctiming.client.pub.api.PublicDataControllerApi;
 
 import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Objects;
 
 /**
@@ -22,9 +23,14 @@ import java.util.Objects;
  *
  * <p>Both parts need the club to have switched the integration on ({@code rctiming.public-api.enabled}); while it is
  * off every call answers 404. Token calls are limited per token and answer 429 with {@code Retry-After} beyond that.
- * Errors arrive as the generated {@code ApiException}, carrying the HTTP status.
+ * Errors arrive as the generated {@code ApiException}, carrying the HTTP status and response headers (so
+ * {@code Retry-After}). Needs Java 21. Reads time out after 30 seconds. The token client sets its own request
+ * interceptor to add the bearer; do not replace it on the generated client.
  */
 public final class RcTimingClient {
+
+    /** How long to wait for an answer before giving up; change it on the generated client where a call needs longer. */
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
 
     private RcTimingClient() {
     }
@@ -33,6 +39,7 @@ public final class RcTimingClient {
     public static PublicDataControllerApi publicData(String baseUrl) {
         var client = new dev.monkeypatch.rctiming.client.pub.invoker.ApiClient();
         client.updateBaseUri(trimmed(baseUrl));
+        client.setReadTimeout(READ_TIMEOUT);
         return new PublicDataControllerApi(client);
     }
 
@@ -43,6 +50,7 @@ public final class RcTimingClient {
                 HttpClient.newBuilder(), dev.monkeypatch.rctiming.client.ext.invoker.ApiClient.createDefaultObjectMapper(),
                 trimmed(baseUrl));
         client.setRequestInterceptor(request -> request.setHeader("Authorization", "Bearer " + token));
+        client.setReadTimeout(READ_TIMEOUT);
         return new Token(client);
     }
 
@@ -71,6 +79,7 @@ public final class RcTimingClient {
     }
 
     private static String trimmed(String baseUrl) {
+        Objects.requireNonNull(baseUrl, "baseUrl");
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 }

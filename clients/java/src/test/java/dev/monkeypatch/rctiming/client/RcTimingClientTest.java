@@ -31,6 +31,12 @@ class RcTimingClientTest {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             seen.add(new Seen(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                     exchange.getRequestHeaders().getFirst("Authorization"), body));
+            if (exchange.getRequestURI().getPath().endsWith("/whoami")) {
+                exchange.getResponseHeaders().add("Retry-After", "7");
+                exchange.sendResponseHeaders(429, -1);
+                exchange.close();
+                return;
+            }
             byte[] reply = exchange.getRequestURI().getPath().endsWith("/announcements")
                     ? "{\"id\":\"c1\",\"raceId\":12}".getBytes(StandardCharsets.UTF_8)
                     : "[]".getBytes(StandardCharsets.UTF_8);
@@ -74,6 +80,18 @@ class RcTimingClientTest {
             assertThat(s.authorization()).isEqualTo("Bearer rct_secret");
             assertThat(s.body()).contains("\"raceId\":12").contains("Lunch is ready");
         });
+    }
+
+    @Test
+    void aRefusalComesBackAsAnApiExceptionWithItsStatusAndRetryAfter() {
+        var rc = RcTimingClient.withToken(baseUrl, "rct_x");
+
+        var thrown = org.assertj.core.api.Assertions.catchThrowableOfType(
+                dev.monkeypatch.rctiming.client.ext.invoker.ApiException.class, () -> rc.whoAmI().extWhoAmIWhoAmI());
+
+        assertThat(thrown).isNotNull();
+        assertThat(thrown.getCode()).isEqualTo(429);
+        assertThat(thrown.getResponseHeaders().firstValue("Retry-After")).contains("7");
     }
 
     @Test

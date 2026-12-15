@@ -7,7 +7,7 @@
   "main": "src/index.ts",
   "scripts": {
     "generate": "openapi-typescript ../../docs/openapi/public.json -o src/generated/public.ts && openapi-typescript ../../docs/openapi/ext.json -o src/generated/ext.ts",
-    "check-generated": "npm run generate && git diff --exit-code -- src/generated",
+    "check-generated": "npm run generate && git add -N src/generated && git diff --exit-code -- src/generated",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

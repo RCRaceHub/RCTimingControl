@@ -12,8 +12,12 @@ java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
-repositories { mavenCentral() }
+repositories {
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+    mavenCentral()
+}
 
+// Needs a JDK 21 installed: no toolchain download is configured, so this folder builds the same anywhere it is moved to.
 // Where the OpenAPI documents are. In this repository they are the committed contract snapshots; when this folder
 // moves out, point these at copies of public.json and ext.json (or at a running server's /api/v1/openapi/... address).
 val specDir = providers.gradleProperty("rctiming.specDir").orElse(layout.projectDirectory.dir("../../docs/openapi").asFile.path)

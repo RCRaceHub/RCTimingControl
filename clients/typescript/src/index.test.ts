@@ -37,6 +37,17 @@ describe('createExtClient', () => {
     expect(await seen[0].json()).toEqual({ raceId: 12, text: 'Lunch is ready' });
   });
 
+  it('hands back a refusal as an error, not a throw', async () => {
+    const { fetch } = fakeFetch({ title: 'Too Many Requests', status: 429 }, 429);
+    const rc = createExtClient({ baseUrl: 'http://club.local:8080/', token: 'rct_x', fetch });
+
+    const { data, error, response } = await rc.GET('/api/ext/v1/whoami');
+
+    expect(response.status).toBe(429);
+    expect(data).toBeUndefined();
+    expect(error).toBeDefined();
+  });
+
   it('puts path parameters in the address', async () => {
     const { fetch, seen } = fakeFetch([]);
     const rc = createExtClient({ baseUrl: 'http://club.local:8080', token: 'rct_x', fetch });

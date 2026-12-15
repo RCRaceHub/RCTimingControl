@@ -23,6 +23,24 @@ updates:
       - dependency-name: "com.networknt:json-schema-validator"
         update-types: ["version-update:semver-major"]
 
+  # The clients are builds of their own (clients/README.md)
+  - package-ecosystem: "gradle"
+    directory: "/clients/java"
+    schedule:
+      interval: "monthly"
+    groups:
+      client-java-dependencies:
+        patterns:
+          - "*"
+  - package-ecosystem: "npm"
+    directory: "/clients/typescript"
+    schedule:
+      interval: "monthly"
+    groups:
+      client-typescript-dependencies:
+        patterns:
+          - "*"
+
   # 2. GitHub Actions Workflow Updates (Optional but recommended)
   - package-ecosystem: "github-actions"
     directory: "/"
