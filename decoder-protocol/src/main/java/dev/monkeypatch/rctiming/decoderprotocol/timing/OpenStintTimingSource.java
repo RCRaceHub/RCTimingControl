@@ -55,6 +55,8 @@ public class OpenStintTimingSource implements TimingSource {
     private final EpochAnchor epochAnchor = new EpochAnchor();
     private final ClockMonitor clockMonitor = new ClockMonitor();
 
+    private volatile Consumer<DecoderHealth> healthListener = h -> { };
+    private volatile Consumer<PassingSignal> signalListener = s -> { };
     private volatile boolean stopped;
     private volatile Thread thread;
     private ConnectionState state;
@@ -80,6 +82,18 @@ public class OpenStintTimingSource implements TimingSource {
         this.onPassing = onPassing;
         this.onStatus = onStatus;
         this.millis = millis;
+    }
+
+    /** {@inheritDoc} Called on the receive thread for each status message. */
+    @Override
+    public void setHealthListener(Consumer<DecoderHealth> listener) {
+        healthListener = listener;
+    }
+
+    /** {@inheritDoc} Called on the receive thread for each passing, just before it is delivered. */
+    @Override
+    public void setPassingSignalListener(Consumer<PassingSignal> listener) {
+        signalListener = listener;
     }
 
     /** Who hears when the decoder's clock status changes, see {@link ClockMonitor}. Called on the receive thread. */
@@ -215,7 +229,13 @@ public class OpenStintTimingSource implements TimingSource {
             highestDecoderMs = -1;
         }
         highestDecoderMs = Math.max(highestDecoderMs, m.timestampMs());
+        if (m instanceof OpenStintMessage.Status s) {
+            healthListener.accept(new DecoderHealth(s.noiseDbfs(), s.dcOffset(), s.framesReceived(),
+                    s.framesProcessed(), s.jitterP95Ms()));
+        }
         if (m instanceof OpenStintMessage.Passing p) {
+            signalListener.accept(new PassingSignal(p.transponderId(), p.rssiDb(), p.merDb(), p.hitCount(),
+                    p.passDurationUs()));
             long decoderMicros = p.timestampMs() * 1000L;
             clockMonitor.observeNow(decoderMicros);
             long rtcMicros = epochAnchor.toRtcTimeMicrosExact(decoderMicros);

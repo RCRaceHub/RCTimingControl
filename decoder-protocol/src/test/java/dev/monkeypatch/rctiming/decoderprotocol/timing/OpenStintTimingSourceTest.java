@@ -151,6 +151,30 @@ class OpenStintTimingSourceTest {
     }
 
     @Test
+    void healthAndSignalReadingsGoToTheirListeners() throws Exception {
+        BlockingQueue<DecoderHealth> health = new LinkedBlockingQueue<>();
+        BlockingQueue<PassingSignal> signals = new LinkedBlockingQueue<>();
+        source.setHealthListener(health::add);
+        source.setPassingSignalListener(signals::add);
+        source.start();
+        pumped = "S 1000 -41.0 5.08 77 52 2.95";
+        startPump();
+        DecoderHealth h = health.poll(5, TimeUnit.SECONDS);
+        assertThat(h).isNotNull();
+        assertThat(h.noiseDbfs()).isEqualTo(-41.0);
+        assertThat(h.framesProcessed()).isEqualTo(52);
+        assertThat(h.jitterP95Ms()).isEqualTo(2.95);
+        settle();
+        publisher.send("P 2000 OPN 7 -3.5 64 89113 12.4");
+        PassingSignal s = signals.poll(5, TimeUnit.SECONDS);
+        assertThat(s).isNotNull();
+        assertThat(s.transponderNumber()).isEqualTo("7");
+        assertThat(s.rssiDb()).isEqualTo(-3.5);
+        assertThat(s.merDb()).isEqualTo(12.4);
+        assertThat(s.passDurationUs()).isEqualTo(89113L);
+    }
+
+    @Test
     void junkMessagesAreIgnoredAndDoNotShowTheDecoderAsThere() throws Exception {
         source.start();
         pumped = "garbage that is not a message";

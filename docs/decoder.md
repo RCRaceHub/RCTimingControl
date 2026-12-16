@@ -123,7 +123,8 @@ To capture real race data as test data, or to share one decoder between several 
 - **Only the number is used.** OpenStint says whether a transponder is an OpenStint (`OPN`) or an older AMB one (`AMB`); RCTC ignores that, so a club mixing both with the same number would see a clash.
 - **Anyone on the network can listen.** OpenStint's port has no password (the AMB decoder's port is the same), so keep the decoder on the venue network.
 - **Restarts:** if OpenStint is restarted its clock starts again from zero. RCTC notices and carries on; lap times across the restart are not mixed up.
-- Signal quality and decoder health readings are not shown yet, and split loops still read RC-4 decoders only.
+- **A Signal card** appears on Admin → Decoder once OpenStint is sending: the decoder's noise level, how many of the transponder messages it decoded, its timing jitter, and for the last car how strongly and how cleanly it was heard (Bad, Meh, Good or Golden, as OpenStint rates it). Use it when setting up the loop and gain. It changes no lap time.
+- Split loops still read RC-4 decoders only.
 
 Several programs can listen to one OpenStint decoder at once, because it publishes rather than being dialled into, so the warning above about two programs on one decoder does not apply.
 

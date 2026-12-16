@@ -30,6 +30,14 @@ public interface TimingSource {
     default void setTimeTruncationMicros(long micros) {
     }
 
+    /** Sets who hears the decoder's own health reading; only a decoder that sends one (OpenStint) calls it. */
+    default void setHealthListener(Consumer<DecoderHealth> listener) {
+    }
+
+    /** Sets who hears how well each passing was heard; only a decoder that reports it (OpenStint) calls it. */
+    default void setPassingSignalListener(Consumer<PassingSignal> listener) {
+    }
+
     /** Sets who hears when the decoder's clock status changes, see {@link ClockMonitor}; default: nobody. */
     default void setClockHealthListener(Consumer<ClockHealth> listener) {
     }

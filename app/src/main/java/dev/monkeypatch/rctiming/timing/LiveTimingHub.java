@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
 import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
+import dev.monkeypatch.rctiming.timing.dto.DecoderSignalDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.FeaturedDriverDto;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
@@ -146,6 +147,14 @@ public class LiveTimingHub {
      */
     public void broadcastDecoderStatus(DecoderStatusDto dto) {
         messagingTemplate.convertAndSend("/topic/system/decoder-status", dto);
+    }
+
+    /**
+     * Broadcasts what a decoder says about how well it hears to /topic/system/decoder-signal (officials only). Only an
+     * OpenStint decoder produces readings; an RC-4 club only gets the "cleared" message when settings change.
+     */
+    public void broadcastDecoderSignal(DecoderSignalDto dto) {
+        messagingTemplate.convertAndSend("/topic/system/decoder-signal", dto);
     }
 
     /**
