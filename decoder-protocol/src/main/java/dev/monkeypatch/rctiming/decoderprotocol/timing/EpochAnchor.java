@@ -17,7 +17,8 @@ import java.time.Instant;
  *
  * <h3>Decoder restart detection</h3>
  * If {@code timeSinceStart_s} regresses by more than 10 seconds from the last seen value,
- * the decoder is assumed to have restarted. The epoch is reset so the next call re-anchors.
+ * the decoder is assumed to have restarted. The epoch is reset so the next call re-anchors. A source that sees a
+ * restart some other way calls {@link #reset()}.
  *
  * <p>The decoder's time is read exactly, to the microsecond, from the digits it sent. The anchor is the server's
  * arrival time of the first passing, so every time is that much later than the true crossing; differences between

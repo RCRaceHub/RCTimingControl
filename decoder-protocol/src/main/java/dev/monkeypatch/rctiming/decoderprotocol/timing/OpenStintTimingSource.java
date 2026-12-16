@@ -6,8 +6,10 @@ import org.zeromq.SocketType;
 import org.zeromq.ZContext;
 import org.zeromq.ZMQ;
 import org.zeromq.ZMQException;
+import zmq.ZError;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
@@ -17,17 +19,20 @@ import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource.Connec
  * Reads an OpenStint decoder: a ZeroMQ SUB socket on the decoder's pub-sub port (5556 by default), one text message
  * per frame, see {@link OpenStintParser}.
  *
- * <p>ZeroMQ connects and reconnects by itself, so unlike the RC-4 source there is no backoff here. The link is
+ * <p>ZeroMQ connects and reconnects by itself (1 to 8 s), so unlike the RC-4 source there is no backoff of ours; only a failed socket is rebuilt, after a growing pause. The link is
  * <b>connected</b> while any message arrived in the last {@value #SILENCE_MS} ms (the decoder sends a status about
  * once a second even with no cars) and <b>reconnecting</b> after that; the callback hears only changes.
  *
- * <p>The decoder's clock restarts at zero when its process restarts, so a message whose timestamp is lower than the
- * one before it means a restart: the anchor is reset and the clock monitor told. Unlike the RC-4 stream there are no
+ * <p>The decoder's clock restarts at zero when its process restarts, so a message more than {@value #RESTART_DROP_MS} ms
+ * below the highest seen means a restart: the anchor is reset and the clock monitor told. A restart that happens while
+ * RCTC is not connected, with the new clock already past the old one, cannot be seen. Unlike the RC-4 stream there are no
  * sequence numbers and the publisher keeps no backlog, so a passing missed while the link was down or RCTC was not
  * running cannot be detected.
  *
  * <p>Threading: one receive thread does the reading, parsing and both callbacks; {@link #stop()} may be called from
- * any thread and reports DISCONNECTED itself. Passing times are cut as set by {@link #setTimeTruncationMicros}.
+ * any thread and reports DISCONNECTED itself; after {@code stop()} the source cannot be started again, and a callback
+ * that throws is logged without ending the loop. Anyone who answers on the port is trusted: ZeroMQ PUB/SUB has no
+ * authentication, so frames over 1 KB are refused by the socket. Passing times are cut as set by {@link #setTimeTruncationMicros}.
  */
 public class OpenStintTimingSource implements TimingSource {
 
@@ -36,6 +41,9 @@ public class OpenStintTimingSource implements TimingSource {
     /** How long without any message before the link counts as lost; the decoder's status comes about every second. */
     static final long SILENCE_MS = 5_000;
     private static final int POLL_MS = 500;
+    private static final int MAX_FRAME_BYTES = 1024;
+    /** How far the decoder's clock must fall back to count as a restart, not a passing stamped before a status. */
+    static final long RESTART_DROP_MS = 2_000;
 
     private final String host;
     private final int port;
@@ -50,7 +58,8 @@ public class OpenStintTimingSource implements TimingSource {
     private volatile boolean stopped;
     private volatile Thread thread;
     private ConnectionState state;
-    private long lastDecoderMs = -1;
+    /** Highest decoder clock seen this run; receive thread only. */
+    private long highestDecoderMs = -1;
 
     /**
      * @param host      the machine running OpenStint
@@ -60,7 +69,7 @@ public class OpenStintTimingSource implements TimingSource {
      */
     public OpenStintTimingSource(String host, int port, Consumer<EpochCorrectedPassing> onPassing,
                                  Consumer<ConnectionState> onStatus) {
-        this(host, port, onPassing, onStatus, System::currentTimeMillis);
+        this(host, port, onPassing, onStatus, () -> System.nanoTime() / 1_000_000L);
     }
 
     /** As above with the clock used to judge silence, for tests. */
@@ -120,38 +129,72 @@ public class OpenStintTimingSource implements TimingSource {
     }
 
     private void run() {
-        try (ZContext context = new ZContext(1)) {
-            ZMQ.Socket socket = context.createSocket(SocketType.SUB);
-            socket.setReceiveTimeOut(POLL_MS);
-            socket.setLinger(0);
-            socket.subscribe(new byte[0]);
-            socket.connect("tcp://" + host + ":" + port);
-            setState(ConnectionState.RECONNECTING);
-            long lastHeard = 0;
-            while (!stopped) {
-                byte[] frame;
-                try {
-                    frame = socket.recv();
-                } catch (ZMQException e) {
-                    if (!stopped) log.warn("OpenStint socket error: {}", e.getMessage());
-                    break;
-                }
-                long now = millis.getAsLong();
-                if (frame != null) {
-                    lastHeard = now;
-                    setState(ConnectionState.CONNECTED);
-                    handle(new String(frame, StandardCharsets.US_ASCII));
-                } else if (lastHeard == 0 || now - lastHeard > SILENCE_MS) {
-                    setState(ConnectionState.RECONNECTING);
-                }
+        long retryMs = 1_000;
+        while (!stopped) {
+            try (ZContext context = new ZContext(1)) {
+                ZMQ.Socket socket = context.createSocket(SocketType.SUB);
+                socket.setReceiveTimeOut(POLL_MS);
+                socket.setLinger(0);
+                // A real message is under 100 bytes; anything bigger is junk from an unauthenticated network port
+                socket.setMaxMsgSize(MAX_FRAME_BYTES);
+                socket.setIPv6(true);
+                socket.setReconnectIVL(1_000);
+                socket.setReconnectIVLMax(8_000);
+                socket.subscribe(new byte[0]);
+                socket.connect("tcp://" + (host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host)
+                        + ":" + port);
+                setState(ConnectionState.RECONNECTING);
+                receive(socket);
+                retryMs = 1_000;
+            } catch (RuntimeException e) {
+                // A bad address or a failed socket: say so and try again rather than leave the source dead
+                log.error("OpenStint socket failed: {}", e.getMessage());
+                setState(ConnectionState.RECONNECTING);
+                sleepUnlessStopped(retryMs);
+                retryMs = Math.min(retryMs * 2, 16_000);
             }
-        } catch (RuntimeException e) {
-            log.error("OpenStint receive thread failed: {}", e.getMessage(), e);
         }
     }
 
+    private void receive(ZMQ.Socket socket) {
+        long lastHeard = -1;
+        while (!stopped) {
+            byte[] frame = socket.recv();
+            if (frame == null && socket.errno() != ZError.EAGAIN) {
+                throw new ZMQException(socket.errno());
+            }
+            long now = millis.getAsLong();
+            if (frame != null) {
+                Optional<OpenStintMessage> message = parser.parse(new String(frame, StandardCharsets.US_ASCII));
+                // Only a message that parsed shows a decoder is there; junk on the port does not
+                if (message.isPresent()) {
+                    lastHeard = now;
+                    setState(ConnectionState.CONNECTED);
+                    try {
+                        handle(message.get());
+                    } catch (RuntimeException e) {
+                        log.error("OpenStint message handler failed: {}", e.getMessage(), e);
+                    }
+                }
+            }
+            if (lastHeard < 0 || now - lastHeard > SILENCE_MS) {
+                setState(ConnectionState.RECONNECTING);
+            }
+        }
+    }
+
+    private void sleepUnlessStopped(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            stopped = true;
+        }
+    }
+
+    /** Only the receive thread touches {@code state}, so it needs no lock; a stopped source reports nothing more. */
     private void setState(ConnectionState next) {
-        if (next != state) {
+        if (next != state && !stopped) {
             state = next;
             if (next == ConnectionState.CONNECTED) {
                 // Whatever came in a burst while we were away is not a fault in the clock
@@ -161,23 +204,24 @@ public class OpenStintTimingSource implements TimingSource {
         }
     }
 
-    private void handle(String text) {
-        parser.parse(text).ifPresent(m -> {
-            if (lastDecoderMs >= 0 && m.timestampMs() < lastDecoderMs) {
-                log.warn("OpenStint decoder restarted (its clock went back) - anchoring again");
-                epochAnchor.reset();
-                clockMonitor.restarted();
-            }
-            lastDecoderMs = m.timestampMs();
-            if (m instanceof OpenStintMessage.Passing p) {
-                long decoderMicros = p.timestampMs() * 1000L;
-                clockMonitor.observeNow(decoderMicros);
-                long rtcMicros = epochAnchor.toRtcTimeMicrosExact(decoderMicros);
-                // No sequence numbers and no decoder id on this stream; signal strength comes with the health
-                // reading in a later change
-                onPassing.accept(new EpochCorrectedPassing(p.transponderId(), rtcMicros, 0, 0, 0,
-                        (int) Math.min(p.hitCount(), Integer.MAX_VALUE)));
-            }
-        });
+    private void handle(OpenStintMessage m) {
+        // A passing is stamped with the moment of the crossing and a status with the moment it was sent, so they can
+        // arrive a little out of order; only a drop of more than RESTART_DROP_MS means the decoder started again
+        if (highestDecoderMs >= 0 && m.timestampMs() < highestDecoderMs - RESTART_DROP_MS) {
+            log.warn("OpenStint decoder restarted (its clock went back) - anchoring again");
+            epochAnchor.reset();
+            clockMonitor.restarted();
+            highestDecoderMs = -1;
+        }
+        highestDecoderMs = Math.max(highestDecoderMs, m.timestampMs());
+        if (m instanceof OpenStintMessage.Passing p) {
+            long decoderMicros = p.timestampMs() * 1000L;
+            clockMonitor.observeNow(decoderMicros);
+            long rtcMicros = epochAnchor.toRtcTimeMicrosExact(decoderMicros);
+            // No sequence numbers and no decoder id on this stream; signal strength comes with the health reading
+            // in a later change
+            onPassing.accept(new EpochCorrectedPassing(p.transponderId(), rtcMicros, 0, 0, 0,
+                    (int) Math.min(p.hitCount(), Integer.MAX_VALUE)));
+        }
     }
 }

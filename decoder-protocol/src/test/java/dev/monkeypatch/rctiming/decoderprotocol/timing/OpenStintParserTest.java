@@ -79,7 +79,7 @@ class OpenStintParserTest {
             "P 1 OPN -7 3.5 10 100 8.0", "P -1 OPN 7 3.5 10 100 8.0", "P 1 OPN 7 NaN 10 100 8.0",
             "P 1 OPN 7 3.5f 10 100 8.0", "P 1 OPN 7 1e3 10 100 8.0", "P 1 OPN 7 3.5 -10 100 8.0",
             "P 1 OPN 7 3.5 99999999999999999999 100 8.0", "P 1 OPN +7 3.5 10 100 8.0",
-            "P 1 OPN 7 Infinity 10 100 8.0", "S 1 -41.0 5.0 0 0", "S 1 Infinity 5.0 0 0 1.0", "T 1 OPN 7",
+            "P 1 OPN 7 Infinity 10 100 8.0", "P 99999999999999 OPN 7 3.5 10 100 8.0", "S 1 -41.0 5.0 0 0", "S 1 Infinity 5.0 0 0 1.0", "T 1 OPN 7",
             "T 1 XYZ 7 5", "L 1 BOGUS", "L 1"};
 
     @Test

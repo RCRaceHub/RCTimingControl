@@ -14,6 +14,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -110,41 +112,92 @@ class OpenStintTimingSourceTest {
         assertThat(second - first).isEqualTo(12_345_000L);
     }
 
+    private void settle() throws InterruptedException {
+        pumping.set(false);
+        pump.join();
+        // Frames the pump already sent may still be on their way to the receive thread
+        TimeUnit.MILLISECONDS.sleep(300);
+    }
+
     @Test
-    void aClockThatGoesBackAnchorsAgain() throws Exception {
+    void aClockThatGoesBackFarAnchorsAgain() throws Exception {
         source.start();
         startPump();
         awaitState(ConnectionState.CONNECTED);
-        pumping.set(false);
-        pump.join();
+        settle();
         publisher.send("P 900000 OPN 7 3.5 10 100 8.0");
         long before = next().rtcTimeMicros();
+        TimeUnit.MILLISECONDS.sleep(20);
         publisher.send("P 3000 OPN 7 3.5 10 100 8.0");
         long after = next().rtcTimeMicros();
-        // Anchored to the server clock again, not 897 s earlier than the first passing
+        // Anchored to the server clock again, not 897 s before the first passing
         assertThat(after).isGreaterThan(before);
     }
 
     @Test
-    void junkMessagesAreIgnored() throws Exception {
+    void aStatusStampedAfterAPassingIsNotARestart() throws Exception {
+        source.start();
+        startPump();
+        awaitState(ConnectionState.CONNECTED);
+        settle();
+        publisher.send("P 10000 OPN 7 3.5 10 100 8.0");
+        publisher.send("S 10900 -41.0 5.0 0 0 2.0");
+        publisher.send("P 10500 OPN 8 3.5 10 100 8.0");
+        publisher.send("P 22000 OPN 7 3.5 10 100 8.0");
+        long first = next().rtcTimeMicros();
+        next();
+        long third = next().rtcTimeMicros();
+        assertThat(third - first).isEqualTo(12_000_000L);
+    }
+
+    @Test
+    void junkMessagesAreIgnoredAndDoNotShowTheDecoderAsThere() throws Exception {
         source.start();
         pumped = "garbage that is not a message";
         startPump();
-        awaitState(ConnectionState.CONNECTED);
+        TimeUnit.MILLISECONDS.sleep(1_000);
         assertThat(passings).isEmpty();
+        assertThat(states).doesNotContain(ConnectionState.CONNECTED);
+    }
+
+    @Test
+    void anOversizedFrameIsRefused() throws Exception {
+        source.start();
+        pumped = "P 5000 OPN 7 3.5 10 100 8.0 " + "x".repeat(4000);
+        startPump();
+        TimeUnit.MILLISECONDS.sleep(1_000);
+        assertThat(passings).isEmpty();
+        assertThat(states).doesNotContain(ConnectionState.CONNECTED);
+    }
+
+    @Test
+    void aThrowingCallbackDoesNotEndTheLoop() throws Exception {
+        source.stop();
+        AtomicInteger calls = new AtomicInteger();
+        source = new OpenStintTimingSource("127.0.0.1", port, p -> {
+            if (calls.incrementAndGet() == 1) throw new IllegalStateException("boom");
+            passings.add(p);
+        }, states::add);
+        source.start();
+        startPump();
+        awaitState(ConnectionState.CONNECTED);
+        settle();
+        publisher.send("P 1000 OPN 7 3.5 10 100 8.0");
+        publisher.send("P 2000 OPN 7 3.5 10 100 8.0");
+        assertThat(next().transponderNumber()).isEqualTo("7");
     }
 
     @Test
     void silenceReportsReconnecting() throws Exception {
-        long[] now = {1_000_000};
+        AtomicLong now = new AtomicLong(1_000_000);
         source.stop();
-        source = new OpenStintTimingSource("127.0.0.1", port, passings::add, states::add, () -> now[0]);
+        states.clear();
+        source = new OpenStintTimingSource("127.0.0.1", port, passings::add, states::add, now::get);
         source.start();
         startPump();
         awaitState(ConnectionState.CONNECTED);
-        pumping.set(false);
-        pump.join();
-        now[0] += OpenStintTimingSource.SILENCE_MS + 1_000;
+        settle();
+        now.addAndGet(OpenStintTimingSource.SILENCE_MS + 1_000);
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (states.get(states.size() - 1) != ConnectionState.RECONNECTING && System.nanoTime() < end) {
             TimeUnit.MILLISECONDS.sleep(20);
