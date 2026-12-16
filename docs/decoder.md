@@ -45,7 +45,7 @@ make dev    # Spring Boot on :8080
 In the app, go to **Admin → Decoder** (`/admin/decoder`), or use the setup wizard on first run.
 
 - **Decoder Host:** the decoder's IP address on your venue LAN, or `localhost` for the simulator.
-- **Protocol:** `RC4` for firmware below 4.5 (port 5100). Most club decoders use this.
+- **Protocol:** `RC4` for firmware below 4.5 (port 5100). Most club decoders use this. `OpenStint` is for the open-source OpenStint decoder (port 5556), see [OpenStint](#openstint-decoder-optional).
 - **Port:** fills in from the protocol. Change it only if your decoder uses another port.
 
 Click **Test Connection**. It shows **Connected** once the decoder is streaming.
@@ -76,7 +76,7 @@ Generative mode options (pass them with `--args` if you run the module directly)
 
 Playback mode options: `--file=capture.dump` (default: a bundled sample), `--speed=4` (a multiple of real time, default 1). Both modes take `--port` (default 5100).
 
-`--protocol=openstint` makes the generative and track modes imitate an OpenStint decoder instead: a ZeroMQ publisher on port 5556 (or `--port`) sending the `P` and `S` text messages. It exists for developers and tests; RCTC cannot yet be pointed at it from the Decoder settings (a later change adds that). Playback mode replays RC-4 captures, so it has no OpenStint version.
+`--protocol=openstint` makes the generative and track modes imitate an OpenStint decoder instead: a ZeroMQ publisher on port 5556 (or `--port`) sending the `P` and `S` text messages. Point **Admin → Decoder** at it with the `OpenStint` protocol to try the whole path without hardware. Playback mode replays RC-4 captures, so it has no OpenStint version.
 
 The simulator prints each PASSING record to stdout.
 
@@ -104,6 +104,28 @@ Point the main decoder at `localhost:5100` under **Admin → Decoder**, and add 
 ### Recording a real decoder to a file
 
 To capture real race data as test data, or to share one decoder between several programs, see [recording-the-decoder.md](recording-the-decoder.md). For a checklist covering the first run on a real decoder, from connecting to checking laps against a recording, see [live-testing.md](live-testing.md).
+
+---
+
+## OpenStint decoder (optional)
+
+[OpenStint](https://openstint.org) is a cheap, open-source lap decoder: an RTL-SDR dongle (about $30) or a HackRF on a Raspberry Pi or a laptop reads the transponder's radio signal. RCTC can use it instead of an AMB decoder. **It has not been tried on real hardware yet**; it was built from OpenStint's published protocol and tested against a simulator, so try it at a practice day before relying on it for a race.
+
+**To use it:**
+
+1. Run OpenStint on the Pi or laptop, with its ZeroMQ output on (the default, port 5556).
+2. In **Admin → Decoder**, set **Decoder Host** to that machine's address, **Protocol** to `OpenStint` and the port to `5556`.
+3. Click **Test Connection**. It shows **Connected** when OpenStint's status messages (about one a second) arrive. The port must be open on that machine's firewall.
+
+**What is different from an AMB decoder:**
+
+- **A missed passing cannot be noticed.** OpenStint sends no sequence numbers and keeps no backlog, so a passing sent while RCTC was restarting or the link was down is lost, and RCTC cannot tell. Check lap counts against what you saw on track, and use marshal lap adjustments as you do today.
+- **Only the number is used.** OpenStint says whether a transponder is an OpenStint (`OPN`) or an older AMB one (`AMB`); RCTC ignores that, so a club mixing both with the same number would see a clash.
+- **Anyone on the network can listen.** OpenStint's port has no password (the AMB decoder's port is the same), so keep the decoder on the venue network.
+- **Restarts:** if OpenStint is restarted its clock starts again from zero. RCTC notices and carries on; lap times across the restart are not mixed up.
+- Signal quality and decoder health readings are not shown yet, and split loops still read RC-4 decoders only.
+
+Several programs can listen to one OpenStint decoder at once, because it publishes rather than being dialled into, so the warning above about two programs on one decoder does not apply.
 
 ---
 

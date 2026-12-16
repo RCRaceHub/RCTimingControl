@@ -273,7 +273,7 @@ Competitors have no account, so most of the old racer items are removed; the kep
 | Internet deployment (Docker, nginx, public TLS) | **Removed** in #24: the app stays on the venue network. Optional local HTTPS with the club's own certificate authority is INSTALL-03 |
 | Social / community features | Not a social platform — timing and management only |
 | Kafka / message broker | Single-club deployment; in-process STOMP broker is sufficient |
-| Timing protocols other than AMB/MyLaps | RC-4 text is the supported protocol; a new protocol would be a new parser in `decoder-protocol/` |
+| Timing protocols other than AMB/MyLaps RC-4 text and OpenStint | RC-4 text and OpenStint (ZeroMQ, untried on real hardware) are supported; the AMB P3 binary protocol is not. A new protocol would be a new source in `decoder-protocol/` |
 | Reedy race format | Specialist pairing-schedule and scoring rules require expert input from an active organizer; deferred to post-v1 |
 
 ## Traceability

@@ -10,10 +10,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TimingSourceTest {
 
     @Test
-    void interfaceDeclaresStartAndStop() {
+    void interfaceDeclaresStartAndStopAndTwoOptionalSettings() {
         assertThat(TimingSource.class.getDeclaredMethods())
             .extracting(Method::getName)
-            .containsExactlyInAnyOrder("start", "stop");
+            .containsExactlyInAnyOrder("start", "stop", "setTimeTruncationMicros", "setClockHealthListener");
+        // The two settings have defaults, so a source only has to implement start and stop
+        assertThat(java.util.Arrays.stream(TimingSource.class.getDeclaredMethods()).filter(Method::isDefault)
+                .map(Method::getName)).containsExactlyInAnyOrder("setTimeTruncationMicros", "setClockHealthListener");
     }
 
     @Test

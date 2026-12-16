@@ -32,14 +32,14 @@ export type AuthResponse = {
 export type DecoderConfigUpdateRequest = {
   decoderHost: string;
   decoderPort: number;
-  decoderProtocol: 'RC4' | 'P3';
+  decoderProtocol: 'RC4' | 'P3' | 'OPENSTINT';
 };
 
 /** Stored decoder settings. Fields are null until the decoder has been configured. */
 export type DecoderConfigDto = {
   decoderHost: string | null;
   decoderPort: number | null;
-  decoderProtocol: 'RC4' | 'P3' | null;
+  decoderProtocol: 'RC4' | 'P3' | 'OPENSTINT' | null;
 };
 
 export type SetupStaffRequest = {

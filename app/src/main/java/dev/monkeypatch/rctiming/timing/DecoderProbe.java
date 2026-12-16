@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.timing;
 
+import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.OpenStintTimingSource;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.Rc4TextParser;
 import org.springframework.stereotype.Component;
 
@@ -9,16 +11,19 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
  * Tests a decoder address the operator has typed in, without touching the live listener.
  *
- * <p>Opens a TCP connection and waits for one valid RC-4 record. The decoder sends a STATUS
+ * <p>For RC-4 it opens a TCP connection and waits for one valid RC-4 record. The decoder sends a STATUS
  * record every few seconds, so a valid record within the timeout means the address is a working
  * decoder on the RC-4 protocol. The deadline covers the whole wait, including partial lines, and
  * each line is capped at {@link #MAX_RECORD_CHARS}.
+ *
+ * <p>For {@code OPENSTINT} it subscribes to the decoder and waits for one valid OpenStint message instead.
  */
 @Component
 public class DecoderProbe {
@@ -54,8 +59,11 @@ public class DecoderProbe {
      * {@link Result} with an operator-readable message.
      */
     public Result probe(String host, int port, String protocol) {
+        if ("OPENSTINT".equals(protocol)) {
+            return probeOpenStint(host, port);
+        }
         if (!"RC4".equals(protocol)) {
-            return new Result(false, "Only the RC4 protocol is supported at the moment.");
+            return new Result(false, "Only the RC4 and OpenStint protocols are supported at the moment.");
         }
         InetSocketAddress address = new InetSocketAddress(host, port);
         if (address.isUnresolved()) {
@@ -83,6 +91,35 @@ public class DecoderProbe {
             return new Result(false, "Connected, but no valid decoder records arrived. Check the protocol and port.");
         } catch (IOException e) {
             return new Result(false, "The connection to " + host + ":" + port + " failed while reading.");
+        }
+    }
+
+    /**
+     * Subscribes to an OpenStint decoder and waits for one valid message (it sends a status about every second). A
+     * ZeroMQ connect never fails on its own, so silence is the only sign of a wrong address; the source reports
+     * connected only for a message that parsed.
+     */
+    private Result probeOpenStint(String host, int port) {
+        if (new InetSocketAddress(host, port).isUnresolved()) {
+            return new Result(false, "Could not find a host called " + host + ".");
+        }
+        CountDownLatch heard = new CountDownLatch(1);
+        OpenStintTimingSource source = new OpenStintTimingSource(host, port, p -> { }, state -> {
+            if (state == AmbRc4TimingSource.ConnectionState.CONNECTED) heard.countDown();
+        });
+        source.start();
+        try {
+            if (heard.await(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                return new Result(true, "OpenStint decoder found at " + host + ":" + port + ".");
+            }
+            return new Result(false, "No OpenStint messages arrived from " + host + ":" + port
+                    + ". Check the address, that OpenStint is running with its ZeroMQ output, and the port (5556).");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Result(false, "The test was interrupted.");
+        } finally {
+            // Reports DISCONNECTED to the callback above, which only listens for CONNECTED
+            source.stop();
         }
     }
 

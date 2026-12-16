@@ -83,6 +83,8 @@ dependencies {
     implementation("tools.jackson.dataformat:jackson-dataformat-yaml")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    // An in-process OpenStint publisher for the decoder probe test
+    testImplementation("org.zeromq:jeromq:0.6.0")
     testImplementation("org.springframework.boot:spring-boot-resttestclient")
     // Checks Results Export v1 documents against their published JSON schema (#27)
     testImplementation("com.networknt:json-schema-validator:3.0.9")

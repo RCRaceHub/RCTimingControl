@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.timing;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.ClockHealth;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.EpochCorrectedPassing;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.TimingSource;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.club.DecoderSettings;
 import dev.monkeypatch.rctiming.domain.club.DecoderSettingsChangedEvent;
@@ -215,6 +216,26 @@ class DecoderListenerTest {
 
         verify(statusPublisher).onDecoderStatus("DISCONNECTED");
         assertThat(statusCallbacks).isEmpty();
+    }
+
+    @Test
+    void start_openStintProtocol_buildsTheOpenStintSourceNotTheRc4One() {
+        List<String> built = new ArrayList<>();
+        DecoderListener both = new DecoderListener(clubProfileService, raceRepository, eventPublisher,
+                statusPublisher, Runnable::run,
+                (host, port, onPassing, onStatus) -> {
+                    built.add("rc4");
+                    return mock(AmbRc4TimingSource.class);
+                },
+                (host, port, onPassing, onStatus) -> {
+                    built.add("openstint:" + host + ":" + port);
+                    return mock(TimingSource.class);
+                });
+        when(clubProfileService.getDecoderSettings()).thenReturn(new DecoderSettings("pi.local", 5556, "OPENSTINT"));
+
+        both.start();
+
+        assertThat(built).containsExactly("openstint:pi.local:5556");
     }
 
     @Test

@@ -2,12 +2,18 @@ package dev.monkeypatch.rctiming.timing;
 
 import org.junit.jupiter.api.Test;
 
+import org.zeromq.SocketType;
+import org.zeromq.ZContext;
+import org.zeromq.ZMQ;
+
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -119,6 +125,40 @@ class DecoderProbeTest {
 
         assertThat(result.ok()).isFalse();
         assertThat(result.message()).startsWith("Could not connect");
+    }
+
+    @Test
+    void openStint_aValidMessageIsAFoundDecoder() throws Exception {
+        try (ZContext context = new ZContext(1)) {
+            ZMQ.Socket publisher = context.createSocket(SocketType.PUB);
+            int port = publisher.bindToRandomPort("tcp://127.0.0.1");
+            AtomicBoolean sending = new AtomicBoolean(true);
+            // ZeroMQ drops what is sent before the subscriber has joined, so keep the status coming
+            Thread feed = new Thread(() -> {
+                while (sending.get()) {
+                    publisher.send("S 1000 -41.0 5.0 0 0 2.0");
+                    LockSupport.parkNanos(50_000_000L);
+                }
+            });
+            feed.start();
+            try {
+                DecoderProbe.Result result = new DecoderProbe(Duration.ofSeconds(5), Duration.ofMillis(500))
+                        .probe("127.0.0.1", port, "OPENSTINT");
+                assertThat(result.ok()).isTrue();
+                assertThat(result.message()).contains("OpenStint");
+            } finally {
+                sending.set(false);
+                feed.join();
+            }
+        }
+    }
+
+    @Test
+    void openStint_nothingSendingIsAFailureWithAHelpfulMessage() {
+        DecoderProbe.Result result = probe.probe("127.0.0.1", 1, "OPENSTINT");
+
+        assertThat(result.ok()).isFalse();
+        assertThat(result.message()).contains("OpenStint");
     }
 
     @Test

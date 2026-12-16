@@ -30,7 +30,7 @@ import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource.Connec
  * running cannot be detected.
  *
  * <p>Threading: one receive thread does the reading, parsing and both callbacks; {@link #stop()} may be called from
- * any thread and reports DISCONNECTED itself; after {@code stop()} the source cannot be started again, and a callback
+ * any thread, does not wait, and reports DISCONNECTED itself; after {@code stop()} the source cannot be started again, and a callback
  * that throws is logged without ending the loop. Anyone who answers on the port is trusted: ZeroMQ PUB/SUB has no
  * authentication, so frames over 1 KB are refused by the socket. Passing times are cut as set by {@link #setTimeTruncationMicros}.
  */
@@ -83,6 +83,7 @@ public class OpenStintTimingSource implements TimingSource {
     }
 
     /** Who hears when the decoder's clock status changes, see {@link ClockMonitor}. Called on the receive thread. */
+    @Override
     public void setClockHealthListener(Consumer<ClockHealth> listener) {
         clockMonitor.setListener(listener);
     }
@@ -93,6 +94,7 @@ public class OpenStintTimingSource implements TimingSource {
      *
      * @param micros 1000 for whole milliseconds (the default), 10000 for hundredths of a second
      */
+    @Override
     public void setTimeTruncationMicros(long micros) {
         epochAnchor.setTruncationMicros(micros);
     }
@@ -108,21 +110,16 @@ public class OpenStintTimingSource implements TimingSource {
         t.start();
     }
 
-    /** {@inheritDoc} Stops the receive thread and closes the socket; reports DISCONNECTED. Idempotent. */
+    /**
+     * {@inheritDoc} Asks the receive thread to finish and reports DISCONNECTED; does not wait for it, so it is safe
+     * to call while holding a lock the receive thread's callbacks take. The thread closes its socket and ends within
+     * about half a second. Idempotent.
+     */
     @Override
     public void stop() {
-        Thread t;
         synchronized (this) {
             if (stopped) return;
             stopped = true;
-            t = thread;
-        }
-        if (t != null && t != Thread.currentThread()) {
-            try {
-                t.join(2_000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
         }
         log.info("OpenStintTimingSource stopped");
         onStatus.accept(ConnectionState.DISCONNECTED);
@@ -183,12 +180,16 @@ public class OpenStintTimingSource implements TimingSource {
         }
     }
 
+    /** Sleeps in short slices so a stop is seen quickly. */
     private void sleepUnlessStopped(long ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            stopped = true;
+        long end = System.nanoTime() + ms * 1_000_000L;
+        while (!stopped && System.nanoTime() < end) {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                stopped = true;
+            }
         }
     }
 

@@ -50,4 +50,17 @@ describe('DecoderSettingsForm', () => {
     expect(p3).toHaveTextContent('not supported yet');
     expect(screen.getByRole('option', { name: /RC4/ })).toBeEnabled();
   });
+
+  it('offers OpenStint, marked untried on real hardware', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <DecoderSettingsForm />
+      </QueryClientProvider>,
+    );
+
+    const openStint = screen.getByRole('option', { name: /OpenStint/ });
+    expect(openStint).toBeEnabled();
+    expect(openStint).toHaveTextContent('untried');
+  });
 });
