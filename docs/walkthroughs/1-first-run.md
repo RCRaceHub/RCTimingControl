@@ -28,7 +28,7 @@ Part of the [walkthroughs](../walkthroughs.md), which follow one imaginary club 
 
    ![Staff account step of the setup wizard](../images/setup-staff.png)
 
-6. **Decoder** takes the decoder's address. Leave the protocol on RC4 for firmware below 4.5 and press **Test Connection** if the decoder is on the network. You can skip this and do it later under **Decoder** in the sidebar.
+6. **Decoder** takes the decoder's address. Leave the protocol on RC4 for firmware below 4.5 (or choose [OpenStint](../decoder.md#openstint-decoder-optional) if you use that decoder) and press **Test Connection** if the decoder is on the network. You can skip this and do it later under **Decoder** in the sidebar.
 
    ![Decoder step of the setup wizard](../images/setup-decoder.png)
 
