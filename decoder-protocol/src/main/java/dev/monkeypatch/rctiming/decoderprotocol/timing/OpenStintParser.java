@@ -18,6 +18,8 @@ public class OpenStintParser {
     /** Longest message read; real ones are under 100 characters, so anything longer is junk from the network. */
     static final int MAX_MESSAGE_LENGTH = 256;
 
+    /** A decoder timestamp: up to 13 digits of milliseconds (over 300 years of uptime), so times 1000 cannot overflow. */
+    private static final Pattern TIMESTAMP = Pattern.compile("[0-9]{1,13}");
     private static final Pattern UINT = Pattern.compile("[0-9]{1,18}");
     private static final Pattern ID = Pattern.compile("[0-9]{1,20}");
     private static final Pattern DECIMAL = Pattern.compile("-?[0-9]{1,15}(\\.[0-9]{1,15})?");
@@ -65,25 +67,25 @@ public class OpenStintParser {
 
     private static OpenStintMessage passing(String[] f) {
         if (f.length < 8 || !validType(f[2]) || !ID.matcher(f[3]).matches() || !decimal(f[4]) || !decimal(f[7])
-                || !uint(f[1]) || !uint(f[5]) || !uint(f[6])) return null;
+                || !ts(f[1]) || !uint(f[5]) || !uint(f[6])) return null;
         return new OpenStintMessage.Passing(Long.parseLong(f[1]), f[2], id(f[3]), Double.parseDouble(f[4]),
                 Long.parseLong(f[5]), Long.parseLong(f[6]), Double.parseDouble(f[7]));
     }
 
     private static OpenStintMessage status(String[] f) {
-        if (f.length < 7 || !uint(f[1]) || !decimal(f[2]) || !decimal(f[3]) || !uint(f[4]) || !uint(f[5])
+        if (f.length < 7 || !ts(f[1]) || !decimal(f[2]) || !decimal(f[3]) || !uint(f[4]) || !uint(f[5])
                 || !decimal(f[6])) return null;
         return new OpenStintMessage.Status(Long.parseLong(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3]),
                 Long.parseLong(f[4]), Long.parseLong(f[5]), Double.parseDouble(f[6]));
     }
 
     private static OpenStintMessage timeSync(String[] f) {
-        if (f.length < 5 || !validType(f[2]) || !uint(f[1]) || !ID.matcher(f[3]).matches() || !uint(f[4])) return null;
+        if (f.length < 5 || !validType(f[2]) || !ts(f[1]) || !ID.matcher(f[3]).matches() || !uint(f[4])) return null;
         return new OpenStintMessage.TimeSync(Long.parseLong(f[1]), f[2], id(f[3]), Long.parseLong(f[4]));
     }
 
     private static OpenStintMessage learning(String[] f) {
-        if (f.length < 3 || !uint(f[1])) return null;
+        if (f.length < 3 || !ts(f[1])) return null;
         return switch (f[2]) {
             case "START", "INTERRUPTED", "DONE", "RESET" -> new OpenStintMessage.Learning(Long.parseLong(f[1]), f[2]);
             default -> null;
@@ -92,6 +94,10 @@ public class OpenStintParser {
 
     private static boolean validType(String type) {
         return "OPN".equals(type) || "AMB".equals(type);
+    }
+
+    private static boolean ts(String s) {
+        return TIMESTAMP.matcher(s).matches();
     }
 
     private static boolean uint(String s) {
