@@ -17,13 +17,13 @@ public sealed interface OpenStintMessage {
      *
      * @param timestampMs     the decoder's clock in ms since its process started
      * @param transponderType {@code OPN} (OpenStint) or {@code AMB} (legacy, RC3); the two ranges can overlap
-     * @param transponderId   the id as the decoder sent it, kept as text so a single {@code 0} or a wider id works
+     * @param transponderId   the id as text, leading zeros dropped, so a single {@code 0} or a wider id works
      * @param rssiDb          signal strength in dB, about -3 at full scale (positive means clipping)
      * @param hitCount        transponder messages decoded during the passing
      * @param passDurationUs  time inside the loop in microseconds, {@code 0} when it could not be estimated
      * @param merDb           signal quality (modulation error ratio) in dB; below 3 is bad, above 9 is golden
      */
-    record Passing(long timestampMs, String transponderType, String transponderId, double rssiDb, int hitCount,
+    record Passing(long timestampMs, String transponderType, String transponderId, double rssiDb, long hitCount,
                    long passDurationUs, double merDb) implements OpenStintMessage { }
 
     /**

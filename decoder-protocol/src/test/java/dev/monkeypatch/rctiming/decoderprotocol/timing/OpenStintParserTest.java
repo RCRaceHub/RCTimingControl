@@ -74,15 +74,48 @@ class OpenStintParserTest {
         assertThat(parser.parse("P  1 OPN 7 3.5 10 100 8.0\n")).isPresent();
     }
 
+    private static final String[] BAD = {
+            "", "   ", "P", "P 1 OPN 7 3.5 10 100", "P abc OPN 7 3.5 10 100 8.0", "P 1 XYZ 7 3.5 10 100 8.0",
+            "P 1 OPN -7 3.5 10 100 8.0", "P -1 OPN 7 3.5 10 100 8.0", "P 1 OPN 7 NaN 10 100 8.0",
+            "P 1 OPN 7 3.5f 10 100 8.0", "P 1 OPN 7 1e3 10 100 8.0", "P 1 OPN 7 3.5 -10 100 8.0",
+            "P 1 OPN 7 3.5 99999999999999999999 100 8.0", "P 1 OPN +7 3.5 10 100 8.0",
+            "P 1 OPN 7 Infinity 10 100 8.0", "S 1 -41.0 5.0 0 0", "S 1 Infinity 5.0 0 0 1.0", "T 1 OPN 7",
+            "T 1 XYZ 7 5", "L 1 BOGUS", "L 1"};
+
     @Test
     void skipsAndCountsMalformedMessages() {
-        for (String bad : new String[] {
-                "", "   ", "X 1 2 3", "P", "P 1 OPN 7 3.5 10 100", "P abc OPN 7 3.5 10 100 8.0",
-                "P 1 XYZ 7 3.5 10 100 8.0", "P 1 OPN -7 3.5 10 100 8.0", "P -1 OPN 7 3.5 10 100 8.0",
-                "P 1 OPN 7 NaN 10 100 8.0", "S 1 -41.0 5.0 0 0", "T 1 OPN 7", "L 1 BOGUS"}) {
+        for (String bad : BAD) {
             assertThat(parser.parse(bad)).as(bad).isEmpty();
         }
-        assertThat(parser.skippedCount()).isEqualTo(13);
+        assertThat(parser.skippedCount()).isEqualTo(BAD.length);
+        assertThat(parser.unknownCount()).isZero();
+    }
+
+    @Test
+    void anUnknownTypeIsCountedApartFromJunk() {
+        assertThat(parser.parse("X 1 2 3")).isEmpty();
+        assertThat(parser.skippedCount()).isZero();
+        assertThat(parser.unknownCount()).isEqualTo(1);
+    }
+
+    @Test
+    void readsNegativeRssiAndHitCountsAboveIntRange() {
+        var m = (OpenStintMessage.Passing) parser.parse("P 1 OPN 7 -3.0 4294967295 100 -8.5").orElseThrow();
+        assertThat(m.rssiDb()).isEqualTo(-3.0);
+        assertThat(m.hitCount()).isEqualTo(4294967295L);
+        assertThat(m.merDb()).isEqualTo(-8.5);
+    }
+
+    @Test
+    void dropsLeadingZerosFromAnId() {
+        var m = (OpenStintMessage.Passing) parser.parse("P 1 OPN 007 3.5 10 100 8.0").orElseThrow();
+        assertThat(m.transponderId()).isEqualTo("7");
+    }
+
+    @Test
+    void rejectsAnOversizedFrame() {
+        assertThat(parser.parse("P 1 OPN 7 3.5 10 100 8.0 " + "x".repeat(300))).isEmpty();
+        assertThat(parser.skippedCount()).isEqualTo(1);
     }
 
     @Test
