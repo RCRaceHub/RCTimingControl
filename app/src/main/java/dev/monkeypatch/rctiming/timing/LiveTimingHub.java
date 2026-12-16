@@ -6,6 +6,7 @@ import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
 import dev.monkeypatch.rctiming.timing.dto.AudioMessage;
 import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
+import dev.monkeypatch.rctiming.timing.dto.DecoderSignalDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.FeaturedDriverDto;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
@@ -39,6 +40,7 @@ import java.util.List;
  * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (driver voice, #1007)
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
+ * - /topic/system/decoder-signal — OpenStint decoder health and passing signal quality (officials only)
  */
 @Component
 public class LiveTimingHub {
@@ -146,6 +148,14 @@ public class LiveTimingHub {
      */
     public void broadcastDecoderStatus(DecoderStatusDto dto) {
         messagingTemplate.convertAndSend("/topic/system/decoder-status", dto);
+    }
+
+    /**
+     * Broadcasts what a decoder says about how well it hears to /topic/system/decoder-signal (officials only). Only an
+     * OpenStint decoder produces readings; an RC-4 club only gets the "cleared" message when settings change.
+     */
+    public void broadcastDecoderSignal(DecoderSignalDto dto) {
+        messagingTemplate.convertAndSend("/topic/system/decoder-signal", dto);
     }
 
     /**

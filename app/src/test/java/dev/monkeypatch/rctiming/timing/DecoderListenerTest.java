@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.ClockHealth;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.DecoderHealth;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.EpochCorrectedPassing;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.TimingSource;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
@@ -236,6 +237,45 @@ class DecoderListenerTest {
         both.start();
 
         assertThat(built).containsExactly("openstint:pi.local:5556");
+    }
+
+    @Test
+    void healthAndSignalReadings_fromTheCurrentSourceAreBroadcast_butNotFromARetiredOne() {
+        List<Consumer<DecoderHealth>> healthCallbacks = new ArrayList<>();
+        DecoderListener l = new DecoderListener(clubProfileService, raceRepository, eventPublisher, statusPublisher,
+                Runnable::run,
+                (host, port, onPassing, onStatus) -> mock(AmbRc4TimingSource.class),
+                (host, port, onPassing, onStatus) -> {
+                    TimingSource source = mock(TimingSource.class);
+                    org.mockito.Mockito.doAnswer(i -> {
+                        healthCallbacks.add(i.getArgument(0));
+                        return null;
+                    })
+                            .when(source).setHealthListener(any());
+                    return source;
+                });
+        when(clubProfileService.getDecoderSettings()).thenReturn(new DecoderSettings("pi", 5556, "OPENSTINT"));
+        l.start();
+        DecoderHealth reading = new DecoderHealth(-41, 5, 10, 9, 2);
+
+        healthCallbacks.get(0).accept(reading);
+        verify(statusPublisher).onDecoderHealth(reading);
+
+        l.onSettingsChanged(new DecoderSettingsChangedEvent(new DecoderSettings("pi2", 5556, "OPENSTINT")));
+        healthCallbacks.get(0).accept(reading);   // the retired source's late reading
+        verify(statusPublisher, org.mockito.Mockito.times(1)).onDecoderHealth(reading);
+        verify(statusPublisher, org.mockito.Mockito.times(2)).onSignalCleared();
+    }
+
+    @Test
+    void aDroppedDecoder_clearsTheSignalReadings() {
+        listener.start();
+        configure("localhost", 5100, "RC4");
+        org.mockito.Mockito.clearInvocations(statusPublisher);
+
+        statusCallbacks.get(0).accept(AmbRc4TimingSource.ConnectionState.RECONNECTING);
+
+        verify(statusPublisher).onSignalCleared();
     }
 
     @Test

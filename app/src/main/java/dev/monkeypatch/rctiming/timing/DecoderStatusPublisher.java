@@ -1,7 +1,10 @@
 package dev.monkeypatch.rctiming.timing;
 
 import dev.monkeypatch.rctiming.decoderprotocol.timing.ClockHealth;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.DecoderHealth;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.PassingSignal;
 import dev.monkeypatch.rctiming.timing.dto.DecoderClockDto;
+import dev.monkeypatch.rctiming.timing.dto.DecoderSignalDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderStatusDto;
 import org.springframework.stereotype.Component;
 
@@ -40,6 +43,21 @@ public class DecoderStatusPublisher {
             clock = null;
         }
         liveTimingHub.broadcastDecoderStatus(new DecoderStatusDto(state, clock));
+    }
+
+    /** Broadcasts a decoder health reading; called on the source's thread. Not cached: the next comes in a second, and a page opened between passings shows the last car from the next crossing. */
+    public void onDecoderHealth(DecoderHealth health) {
+        liveTimingHub.broadcastDecoderSignal(DecoderSignalDto.of(health));
+    }
+
+    /** Broadcasts how well one passing was heard; called on the source's thread. */
+    public void onPassingSignal(PassingSignal signal) {
+        liveTimingHub.broadcastDecoderSignal(DecoderSignalDto.of(signal));
+    }
+
+    /** Tells screens to forget the readings, when the decoder settings change and a new source starts. */
+    public void onSignalCleared() {
+        liveTimingHub.broadcastDecoderSignal(DecoderSignalDto.cleared());
     }
 
     /**

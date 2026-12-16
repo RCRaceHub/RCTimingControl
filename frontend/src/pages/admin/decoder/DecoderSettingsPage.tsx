@@ -1,4 +1,5 @@
 import { DecoderSettingsForm } from '@/components/decoder/DecoderSettingsForm';
+import { DecoderSignalCard } from '@/components/decoder/DecoderSignalCard';
 import { SplitDecodersCard } from '@/components/decoder/SplitDecodersCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useHelpContent } from '@/context/HelpContext';
@@ -23,6 +24,8 @@ export default function DecoderSettingsPage() {
           <DecoderSettingsForm saveLabel="Save" />
         </CardContent>
       </Card>
+
+      <DecoderSignalCard />
 
       <SplitDecodersCard />
     </div>

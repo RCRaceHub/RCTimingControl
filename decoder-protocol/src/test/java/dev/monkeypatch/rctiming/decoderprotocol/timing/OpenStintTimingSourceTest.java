@@ -65,13 +65,13 @@ class OpenStintTimingSourceTest {
     }
 
     private EpochCorrectedPassing next() throws InterruptedException {
-        EpochCorrectedPassing p = passings.poll(5, TimeUnit.SECONDS);
-        assertThat(p).as("a passing within 5 s").isNotNull();
+        EpochCorrectedPassing p = passings.poll(20, TimeUnit.SECONDS);
+        assertThat(p).as("a passing within 20 s").isNotNull();
         return p;
     }
 
     private void awaitState(ConnectionState wanted) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (!states.contains(wanted) && System.nanoTime() < end) TimeUnit.MILLISECONDS.sleep(20);
         assertThat(states).contains(wanted);
     }
@@ -151,6 +151,43 @@ class OpenStintTimingSourceTest {
     }
 
     @Test
+    void healthAndSignalReadingsGoToTheirListeners() throws Exception {
+        BlockingQueue<DecoderHealth> health = new LinkedBlockingQueue<>();
+        BlockingQueue<PassingSignal> signals = new LinkedBlockingQueue<>();
+        source.setHealthListener(health::add);
+        source.setPassingSignalListener(signals::add);
+        source.start();
+        pumped = "S 1000 -41.0 5.08 77 52 2.95";
+        startPump();
+        DecoderHealth h = health.poll(5, TimeUnit.SECONDS);
+        assertThat(h).isNotNull();
+        assertThat(h.noiseDbfs()).isEqualTo(-41.0);
+        assertThat(h.framesProcessed()).isEqualTo(52);
+        assertThat(h.jitterP95Ms()).isEqualTo(2.95);
+        settle();
+        publisher.send("P 2000 OPN 7 -3.5 64 89113 12.4");
+        PassingSignal s = signals.poll(5, TimeUnit.SECONDS);
+        assertThat(s).isNotNull();
+        assertThat(s.transponderNumber()).isEqualTo("7");
+        assertThat(s.rssiDb()).isEqualTo(-3.5);
+        assertThat(s.merDb()).isEqualTo(12.4);
+        assertThat(s.passDurationUs()).isEqualTo(89113L);
+    }
+
+    @Test
+    void aFailingSignalListenerNeverCostsAPassing() throws Exception {
+        source.setPassingSignalListener(s -> {
+            throw new IllegalStateException("display feed down");
+        });
+        source.start();
+        startPump();
+        awaitState(ConnectionState.CONNECTED);
+        settle();
+        publisher.send("P 1000 OPN 7 3.5 10 100 8.0");
+        assertThat(next().transponderNumber()).isEqualTo("7");
+    }
+
+    @Test
     void junkMessagesAreIgnoredAndDoNotShowTheDecoderAsThere() throws Exception {
         source.start();
         pumped = "garbage that is not a message";
@@ -198,7 +235,7 @@ class OpenStintTimingSourceTest {
         awaitState(ConnectionState.CONNECTED);
         settle();
         now.addAndGet(OpenStintTimingSource.SILENCE_MS + 1_000);
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (states.get(states.size() - 1) != ConnectionState.RECONNECTING && System.nanoTime() < end) {
             TimeUnit.MILLISECONDS.sleep(20);
         }

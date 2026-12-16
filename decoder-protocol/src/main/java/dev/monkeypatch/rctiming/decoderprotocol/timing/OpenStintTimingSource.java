@@ -5,8 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.zeromq.SocketType;
 import org.zeromq.ZContext;
 import org.zeromq.ZMQ;
-import org.zeromq.ZMQException;
-import zmq.ZError;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -55,6 +53,8 @@ public class OpenStintTimingSource implements TimingSource {
     private final EpochAnchor epochAnchor = new EpochAnchor();
     private final ClockMonitor clockMonitor = new ClockMonitor();
 
+    private volatile Consumer<DecoderHealth> healthListener = h -> { };
+    private volatile Consumer<PassingSignal> signalListener = s -> { };
     private volatile boolean stopped;
     private volatile Thread thread;
     private ConnectionState state;
@@ -80,6 +80,18 @@ public class OpenStintTimingSource implements TimingSource {
         this.onPassing = onPassing;
         this.onStatus = onStatus;
         this.millis = millis;
+    }
+
+    /** {@inheritDoc} Called on the receive thread for each status message. */
+    @Override
+    public void setHealthListener(Consumer<DecoderHealth> listener) {
+        healthListener = listener;
+    }
+
+    /** {@inheritDoc} Called on the receive thread for each passing, just before it is delivered. */
+    @Override
+    public void setPassingSignalListener(Consumer<PassingSignal> listener) {
+        signalListener = listener;
     }
 
     /** Who hears when the decoder's clock status changes, see {@link ClockMonitor}. Called on the receive thread. */
@@ -157,9 +169,8 @@ public class OpenStintTimingSource implements TimingSource {
         long lastHeard = -1;
         while (!stopped) {
             byte[] frame = socket.recv();
-            if (frame == null && socket.errno() != ZError.EAGAIN) {
-                throw new ZMQException(socket.errno());
-            }
+            // A null is the receive timeout (nothing arrived in 500 ms) or the socket closing as we stop; either way the
+            // loop's checks below decide what happens next. Rebuilding the socket on it made a slow start look dead.
             long now = millis.getAsLong();
             if (frame != null) {
                 Optional<OpenStintMessage> message = parser.parse(new String(frame, StandardCharsets.US_ASCII));
@@ -215,14 +226,29 @@ public class OpenStintTimingSource implements TimingSource {
             highestDecoderMs = -1;
         }
         highestDecoderMs = Math.max(highestDecoderMs, m.timestampMs());
+        if (m instanceof OpenStintMessage.Status s) {
+            optional(() -> healthListener.accept(new DecoderHealth(s.noiseDbfs(), s.dcOffset(), s.framesReceived(),
+                    s.framesProcessed(), s.jitterP95Ms())));
+        }
         if (m instanceof OpenStintMessage.Passing p) {
             long decoderMicros = p.timestampMs() * 1000L;
             clockMonitor.observeNow(decoderMicros);
             long rtcMicros = epochAnchor.toRtcTimeMicrosExact(decoderMicros);
-            // No sequence numbers and no decoder id on this stream; signal strength comes with the health reading
-            // in a later change
+            // No sequence numbers and no decoder id on this stream; signal strength is a separate reading
             onPassing.accept(new EpochCorrectedPassing(p.transponderId(), rtcMicros, 0, 0, 0,
                     (int) Math.min(p.hitCount(), Integer.MAX_VALUE)));
+            // After the passing, so a display feed that fails can never cost a lap
+            optional(() -> signalListener.accept(new PassingSignal(p.transponderId(), p.rssiDb(), p.merDb(),
+                    p.hitCount(), p.passDurationUs())));
+        }
+    }
+
+    /** Runs a reading's listener; one that fails is logged and ignored, as timing does not depend on it. */
+    private static void optional(Runnable listener) {
+        try {
+            listener.run();
+        } catch (RuntimeException e) {
+            log.warn("OpenStint reading listener failed: {}", e.getMessage());
         }
     }
 }

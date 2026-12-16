@@ -124,6 +124,7 @@ class WebSocketJwtChannelInterceptorTest {
         assertThat(interceptor.preSend(subscribe("/topic/race/7/audio", null), null)).isNull();
         assertThat(interceptor.preSend(subscribe("/topic/event/4/auto-run", null), null)).isNull();
         assertThat(interceptor.preSend(subscribe("/topic/system/decoder-status", null), null)).isNull();
+        assertThat(interceptor.preSend(subscribe("/topic/system/decoder-signal", null), null)).isNull();
         assertThat(interceptor.preSend(subscribe("/topic/practice/3/timing", null), null)).isNull();
         assertThat(interceptor.preSend(subscribe("/topic/race/7/timing/extra", null), null)).isNull();
         assertThat(interceptor.preSend(subscribe("/topic/race/*/timing", null), null)).isNull();

@@ -80,6 +80,7 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
 | `/topic/system/decoder-status` | officials | `{decoderState, clock}` | when the decoder connects or drops, and as its clock health changes |
+| `/topic/system/decoder-signal` | officials | `{health, passing}`, one of them set per message: `health` is `{noiseDbfs, dcOffset, framesReceived, framesProcessed, jitterP95Ms}`, `passing` is `{transponderNumber, rssiDb, merDb, hitCount, passDurationUs}`; both null means cleared | OpenStint decoders only: a health reading about once a second and one message per passing. An RC-4 club only ever sees the "cleared" message, sent when the decoder settings change |
 | `/topic/system/live-feed-status` | officials | `{state, relayHost, missingSettings}` | when the live feed's connection to its relay changes |
 
 ## How far the payloads are pinned

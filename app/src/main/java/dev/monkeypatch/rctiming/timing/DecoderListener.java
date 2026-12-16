@@ -172,6 +172,7 @@ public class DecoderListener implements SmartLifecycle {
         stopSource();
         currentSettings = settings;
         statusPublisher.onClockHealth(null);
+        statusPublisher.onSignalCleared();
 
         if (!settings.isConfigured()) {
             log.info("Decoder not configured — direct decoder listener idle");
@@ -197,6 +198,12 @@ public class DecoderListener implements SmartLifecycle {
                 state -> onStatus(current, state));
         source.setTimeTruncationMicros(truncationMicros(clubProfileService.liveTimingSettings()));
         source.setClockHealthListener(health -> onClockHealth(current, health));
+        source.setHealthListener(health -> {
+            if (current == generation) statusPublisher.onDecoderHealth(health);
+        });
+        source.setPassingSignalListener(signal -> {
+            if (current == generation) statusPublisher.onPassingSignal(signal);
+        });
         source.start();
     }
 
@@ -253,6 +260,10 @@ public class DecoderListener implements SmartLifecycle {
                 return;
             }
             statusPublisher.onDecoderStatus(state.name());
+            // Readings from a decoder that is no longer there would read as current
+            if (state != AmbRc4TimingSource.ConnectionState.CONNECTED) {
+                statusPublisher.onSignalCleared();
+            }
         }
     }
 
