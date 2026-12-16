@@ -16,6 +16,8 @@ repositories {
 dependencies {
     implementation("io.netty:netty-all:4.2.22.Final")
     implementation("org.slf4j:slf4j-api:2.0.20")
+    // Pure Java ZeroMQ (MPL-2.0) for the OpenStint decoder's pub-sub stream; no native library
+    implementation("org.zeromq:jeromq:0.6.0")
 
     testRuntimeOnly("ch.qos.logback:logback-classic:1.6.8")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")

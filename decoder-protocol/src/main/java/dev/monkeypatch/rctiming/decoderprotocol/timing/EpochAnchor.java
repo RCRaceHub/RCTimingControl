@@ -101,4 +101,12 @@ public class EpochAnchor {
         }
         return false;
     }
+
+    /**
+     * Forgets the anchor so the next conversion anchors again to the server clock. For a source that knows the
+     * decoder restarted without waiting for a passing to regress (the OpenStint source sees it on any message).
+     */
+    public synchronized void reset() {
+        decoderEpoch = null;
+    }
 }
