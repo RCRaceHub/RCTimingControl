@@ -72,7 +72,8 @@ const dialog = page => page.getByRole('dialog');
 // raceday: a real meeting on "Demo: Bump-up finals", from the event page to the finals
 // ---------------------------------------------------------------------------------------------------------------
 if (run('raceday')) {
-  const page = await newPage();
+  // Wider than the other pictures: at 1360 the live timing table has no room left for driver names
+  const page = await newPage(1600, 1000);
   current = page;
   await signIn(page);
   const cockpit = `${BASE}/race-control/event/${EVENT}`;
@@ -120,6 +121,8 @@ if (run('raceday')) {
   });
   await step('generate-rounds', async () => {
     await page.getByRole('button', { name: 'Generate Rounds' }).click();
+    // The dialog fills itself from the server's suggestion when that arrives; typing before then gets mixed into it
+    await page.waitForFunction(() => document.querySelector('#round-gen-maxCarsPerHeat')?.value);
     // Keep the manual's meeting short: one practice round and one qualifying round
     await dialog(page).getByLabel('Practice rounds').fill('1');
     await dialog(page).getByLabel('Qualifying rounds').fill('1');
@@ -138,6 +141,23 @@ if (run('raceday')) {
   const pick = (round, heat) =>
     page.getByText(round, { exact: true }).locator(`xpath=following::button[contains(., "${heat}")][1]`).click();
   const pickLive = () => page.locator('button', { hasText: 'LIVE' }).click();
+  /**
+   * The simulator drives every demo transponder, so each race fills with "wrong heat" alerts that a real meeting would
+   * not have. Keeps them out before a picture.
+   */
+  async function clearWrongHeat() {
+    const all = page.getByRole('button', { name: 'Disapprove all' });
+    const one = page.getByRole('button', { name: 'Disapprove', exact: true });
+    for (let i = 0; i < 30 && await one.count(); i++) {
+      await ((await all.count()) ? all : one.first()).click().catch(() => {});
+      await page.waitForTimeout(700);
+    }
+    // Hide the list of those kept out as well, and let the toast about them go
+    await page.evaluate(() => document.querySelectorAll('ul').forEach(list => {
+      if (list.textContent.includes('disapproved, passings')) list.style.display = 'none';
+    }));
+    await page.waitForTimeout(4500);
+  }
   /** Calls the grid, starts the race, lets laps happen, then finishes it. The hooks take screenshots on the way. */
   async function runSelected(seconds, { onGrid, onRunning, onFinished } = {}) {
     await page.getByRole('button', { name: 'Call Grid' }).click();
@@ -148,6 +168,7 @@ if (run('raceday')) {
     await page.waitForTimeout(1500);
     await stopAutoRun();
     await page.waitForTimeout(seconds * 1000);
+    await clearWrongHeat();
     if (onRunning) await onRunning();
     await page.getByRole('button', { name: 'Finish Race' }).click();
     await dialog(page).getByRole('button', { name: 'Finish', exact: true }).click();
@@ -172,14 +193,18 @@ if (run('raceday')) {
       onRunning: async () => {
         await page.getByRole('link', { name: 'Referee' }).click();
         await page.getByRole('button', { name: 'Report a driver' }).waitFor();
+        await page.waitForTimeout(1500);
+        await clearWrongHeat();
         await page.getByRole('button', { name: 'Report a driver' }).click();
         const form = dialog(page);
-        await form.getByRole('button', { pressed: false }).first().click();
+        // The first driver chip. Not getByRole('button', { pressed: false }): that also matches the dialog's close button
+        await form.locator('button[aria-pressed]').first().click();
         await form.getByRole('button', { name: 'Cut track' }).click();
         await form.getByRole('button', { name: '5 s', exact: true }).click();
         await shot(page, 'referee-penalty');
         await form.getByRole('button', { name: /Record and apply/ }).click();
         await page.waitForTimeout(1200);
+        await clearWrongHeat();
         await shot(page, 'referee-view');
         await page.getByRole('link', { name: 'Cockpit' }).click();
         await pickLive();
@@ -187,10 +212,13 @@ if (run('raceday')) {
     });
   });
 
-  await step('qualifier-1-heat-2', async () => {
-    await pick('Qualifier 1', 'Heat 2');
-    await runSelected(25);
-  });
+  // Every qualifying heat has to be run before the finals can be worked out
+  for (const heat of ['Heat 2', 'Heat 3']) {
+    await step(`qualifier-1-${heat.toLowerCase().replace(' ', '-')}`, async () => {
+      await pick('Qualifier 1', heat);
+      await runSelected(25);
+    });
+  }
 
   await step('finals-line-up', async () => {
     await page.waitForTimeout(1500);
@@ -202,6 +230,10 @@ if (run('raceday')) {
     await page.getByRole('button', { name: 'Call Grid' }).waitFor();
   });
 
+  await step('final-c', async () => {
+    await pick('Finals', 'Final C');
+    await runSelected(40);
+  });
   await step('final-b', async () => {
     await pick('Finals', 'Final B');
     await runSelected(40, { onFinished: () => shot(page, 'bump-up-applied', { wait: 600 }) });
@@ -368,7 +400,11 @@ if (run('setup')) {
     await next();
   });
   await step('setup-format', async () => {
-    await page.getByRole('heading', { name: /^Race Format$/i }).waitFor();
+    // A new install already holds a built-in template, so the wizard jumps past this step (see the walkthrough);
+    // go back to it and open the form
+    await page.getByRole('heading', { name: /^Staff Account$/i }).waitFor();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Add another format' }).click();
     await page.getByLabel('Format Name').fill('5-minute timed');
     await shot(page, 'setup-format');
     await next();

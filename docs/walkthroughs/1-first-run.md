@@ -20,7 +20,7 @@ Part of the [walkthroughs](../walkthroughs.md), which follow one imaginary club 
 
    ![Track step of the setup wizard](../images/setup-track.png)
 
-4. **Race format** makes your first format, which says how a race is run. Start with a plain timed race. [race-types.md](../race-types.md) describes the others.
+4. **Race format** says how a race is run. A new install already holds one template (the Reedy invitational), so the wizard goes straight to **Staff account**: press **Back**, then **Add another format**, to make your own. Start with a plain timed race. [race-types.md](../race-types.md) describes the others.
 
    ![Race format step of the setup wizard](../images/setup-format.png)
 
