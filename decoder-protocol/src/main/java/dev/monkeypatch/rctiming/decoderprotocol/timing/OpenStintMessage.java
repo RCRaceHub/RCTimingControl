@@ -15,6 +15,7 @@ public sealed interface OpenStintMessage {
     /**
      * One crossing of the loop ({@code P}).
      *
+     * @param timestampMs     the decoder's clock in ms since its process started
      * @param transponderType {@code OPN} (OpenStint) or {@code AMB} (legacy, RC3); the two ranges can overlap
      * @param transponderId   the id as the decoder sent it, kept as text so a single {@code 0} or a wider id works
      * @param rssiDb          signal strength in dB, about -3 at full scale (positive means clipping)
@@ -28,6 +29,7 @@ public sealed interface OpenStintMessage {
     /**
      * The decoder's health reading ({@code S}), sent about once a second even with no passings.
      *
+     * @param timestampMs     the decoder's clock in ms since its process started
      * @param noiseDbfs       average level with no transponder heard, dBFS
      * @param dcOffset        magnitude of the radio's DC offset; above about 10 means lower the gain
      * @param framesReceived  transponder transmissions heard in the period
@@ -40,6 +42,9 @@ public sealed interface OpenStintMessage {
     /**
      * A time sync from an OpenStint transponder ({@code T}), used to line decoders up for sector times.
      *
+     * @param timestampMs         the decoder's clock in ms since its process started
+     * @param transponderType     {@code OPN} or {@code AMB}
+     * @param transponderId       the sending transponder's id, as text
      * @param transponderTimecode the transponder's own clock reading
      */
     record TimeSync(long timestampMs, String transponderType, String transponderId, long transponderTimecode)
@@ -48,6 +53,7 @@ public sealed interface OpenStintMessage {
     /**
      * An RC4 learning-mode event ({@code L}). RCTC does not act on it; it is parsed so it can be told apart from junk.
      *
+     * @param timestampMs the decoder's clock in ms since its process started
      * @param event {@code START}, {@code INTERRUPTED}, {@code DONE} or {@code RESET}
      */
     record Learning(long timestampMs, String event) implements OpenStintMessage { }
