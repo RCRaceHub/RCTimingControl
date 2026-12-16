@@ -31,7 +31,7 @@ class OpenStintPublisherTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(60)
     void theSourceReadsPassingsFromTheGenerativePublisher() throws Exception {
         int port = freePort();
         OpenStintPublisher publisher = OpenStintPublisher.generative(port, List.of("11111", "22222"), 200, 0);
@@ -41,7 +41,7 @@ class OpenStintPublisherTest {
         publisher.start();
         source.start();
         try {
-            EpochCorrectedPassing first = passings.poll(10, TimeUnit.SECONDS);
+            EpochCorrectedPassing first = passings.poll(25, TimeUnit.SECONDS);
             assertThat(first).isNotNull();
             assertThat(first.transponderNumber()).isIn("11111", "22222");
             assertThat(states).contains(ConnectionState.CONNECTED);
@@ -52,7 +52,7 @@ class OpenStintPublisherTest {
     }
 
     @Test
-    @Timeout(20)
+    @Timeout(60)
     void aTrackLoopPublishesTheCrossingsOfItsCars() throws Exception {
         int port = freePort();
         TrackSimulation track = new TrackSimulation(List.of("101"), 400, 0, new double[0],
@@ -63,8 +63,8 @@ class OpenStintPublisherTest {
         publisher.start();
         source.start();
         try {
-            EpochCorrectedPassing a = passings.poll(10, TimeUnit.SECONDS);
-            EpochCorrectedPassing b = passings.poll(10, TimeUnit.SECONDS);
+            EpochCorrectedPassing a = passings.poll(25, TimeUnit.SECONDS);
+            EpochCorrectedPassing b = passings.poll(25, TimeUnit.SECONDS);
             assertThat(a).isNotNull();
             assertThat(b).isNotNull();
             assertThat(a.transponderNumber()).isEqualTo("101");

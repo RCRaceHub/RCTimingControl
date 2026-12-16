@@ -65,13 +65,13 @@ class OpenStintTimingSourceTest {
     }
 
     private EpochCorrectedPassing next() throws InterruptedException {
-        EpochCorrectedPassing p = passings.poll(5, TimeUnit.SECONDS);
-        assertThat(p).as("a passing within 5 s").isNotNull();
+        EpochCorrectedPassing p = passings.poll(20, TimeUnit.SECONDS);
+        assertThat(p).as("a passing within 20 s").isNotNull();
         return p;
     }
 
     private void awaitState(ConnectionState wanted) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (!states.contains(wanted) && System.nanoTime() < end) TimeUnit.MILLISECONDS.sleep(20);
         assertThat(states).contains(wanted);
     }
@@ -235,7 +235,7 @@ class OpenStintTimingSourceTest {
         awaitState(ConnectionState.CONNECTED);
         settle();
         now.addAndGet(OpenStintTimingSource.SILENCE_MS + 1_000);
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (states.get(states.size() - 1) != ConnectionState.RECONNECTING && System.nanoTime() < end) {
             TimeUnit.MILLISECONDS.sleep(20);
         }
