@@ -41,7 +41,11 @@ final class OpenStintModes {
         }
     }
 
-    /** The crossings of one loop of a shared track, held back {@code delayMs} before sending; status every second. */
+    /**
+     * The crossings of one loop of a shared track, held back {@code delayMs} before sending; status every second.
+     * Like {@link TrackMode}, only crossings from the moment this publisher started are sent, and each loop's clock
+     * counts from its own start, as separate decoders' would.
+     */
     static void trackLoop(OpenStintPublisher.Feed feed, TrackSimulation track, int loop, long delayMs) {
         long startMs = feed.startMs();
         long lastStatusMs = 0;

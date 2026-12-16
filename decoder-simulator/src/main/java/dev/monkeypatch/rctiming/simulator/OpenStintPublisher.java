@@ -39,8 +39,8 @@ final class OpenStintPublisher implements SimulatedDecoder {
     private final int port;
     private final String name;
     private final Mode mode;
-    private ZContext context;
-    private Thread thread;
+    private volatile ZContext context;
+    private volatile Thread thread;
 
     private OpenStintPublisher(int port, String name, Mode mode) {
         this.port = port;
@@ -61,8 +61,9 @@ final class OpenStintPublisher implements SimulatedDecoder {
     }
 
     @Override
-    public void start() throws IOException {
-        log.info("[SIMULATOR] DEV-ONLY - do not run on production hosts");
+    public synchronized void start() throws IOException {
+        if (thread != null) throw new IllegalStateException("already started");
+        log.info("[SIMULATOR] DEV-ONLY — do not run on production hosts");
         log.info("[SIMULATOR] Starting OpenStint publisher on port {} ({})", port, name);
         context = new ZContext(1);
         ZMQ.Socket socket = context.createSocket(SocketType.PUB);
@@ -84,25 +85,37 @@ final class OpenStintPublisher implements SimulatedDecoder {
                 return startMs;
             }
         };
-        thread = new Thread(() -> mode.run(feed), "openstint-publisher-" + port);
+        thread = new Thread(() -> {
+            try {
+                mode.run(feed);
+            } catch (RuntimeException e) {
+                // Stopping interrupts a send in progress; that is how the run ends, not a fault
+                if (!Thread.currentThread().isInterrupted()) log.warn("[SIMULATOR] OpenStint publisher failed: {}", e.getMessage());
+            }
+        }, "openstint-publisher-" + port);
         thread.setDaemon(true);
         thread.start();
     }
 
     @Override
-    public void stop() {
-        if (thread != null) {
-            thread.interrupt();
+    public synchronized void stop() {
+        Thread t = thread;
+        boolean ended = true;
+        if (t != null) {
+            t.interrupt();
             try {
-                thread.join(2_000);
+                t.join(2_000);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            thread = null;
+            ended = !t.isAlive();
         }
-        if (context != null) {
+        // A ZeroMQ socket is not thread-safe, so the context is only closed once the sending thread is done
+        if (context != null && ended) {
             context.close();
             context = null;
+        } else if (!ended) {
+            log.warn("[SIMULATOR] OpenStint publisher thread did not end; leaving its socket open");
         }
         log.info("[SIMULATOR] OpenStint publisher stopped (port {})", port);
     }

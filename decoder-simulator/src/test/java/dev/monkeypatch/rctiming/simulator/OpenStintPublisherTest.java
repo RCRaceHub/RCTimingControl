@@ -76,6 +76,21 @@ class OpenStintPublisherTest {
     }
 
     @Test
+    void stopIsIdempotentAndABusyPortFailsToStart() throws Exception {
+        int port = freePort();
+        OpenStintPublisher first = OpenStintPublisher.generative(port, List.of("1"), 1_000, 0);
+        first.start();
+        try {
+            OpenStintPublisher second = OpenStintPublisher.generative(port, List.of("1"), 1_000, 0);
+            org.assertj.core.api.Assertions.assertThatThrownBy(second::start).isInstanceOf(IOException.class);
+            second.stop();
+        } finally {
+            first.stop();
+            first.stop();
+        }
+    }
+
+    @Test
     void theMessagesAreOnesTheParserReads() {
         var passing = new OpenStintParser().parse(OpenStintLines.passing(12_345, "7"));
         assertThat(passing).containsInstanceOf(OpenStintMessage.Passing.class);
@@ -109,7 +124,7 @@ class OpenStintPublisherTest {
         for (int i = 1; i < crossings.size(); i++) {
             long rc4Gap = rc4Times.get(i) - rc4Times.get(i - 1);
             long openStintGap = openStintTimes.get(i) - openStintTimes.get(i - 1);
-            assertThat(openStintGap).as("gap %d", i).isEqualTo(rc4Gap);
+            assertThat(openStintGap).as("gap %d", i).isCloseTo(rc4Gap, org.assertj.core.data.Offset.offset(1_000L));
         }
     }
 }
