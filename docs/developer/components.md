@@ -5,7 +5,7 @@ One Spring Boot process, one SQLite file. The packages below are under `dev.monk
 ```mermaid
 flowchart LR
     subgraph venue[Venue network]
-        dec[AMB decoder<br/>RC-4 text, TCP 5100]
+        dec[AMB decoder<br/>RC-4 text, TCP 5100<br/>or OpenStint, ZeroMQ 5556]
         sdec[Split-loop decoders<br/>RC-4 text, optional]
         br[Browsers<br/>race control, announcer, boards]
     end

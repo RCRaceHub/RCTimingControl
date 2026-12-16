@@ -32,7 +32,7 @@ public record ProvisioningProperties(
     public record Club(String name, String email, String phone, String websiteUrl,
                        @DefaultValue("UTC") String timezone) {}
 
-    /** The decoder address; {@code protocol} is {@code RC4} (the text protocol) or {@code P3}. */
+    /** The decoder address; {@code protocol} is {@code RC4} (the text protocol), {@code P3} or {@code OPENSTINT}. */
     public record Decoder(String host, @DefaultValue("5100") Integer port, @DefaultValue("RC4") String protocol) {}
 
     /** Whether the settings ask for the first admin to be created. */

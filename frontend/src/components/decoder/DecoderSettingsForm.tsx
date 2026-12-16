@@ -33,12 +33,12 @@ import {
 import { setupQueryKeys } from '@/hooks/setup/setupQueryKeys';
 import { TextField } from '@/components/TextField';
 
-const PORT_DEFAULTS: Record<string, number> = { RC4: 5100, P3: 5403 };
+const PORT_DEFAULTS: Record<string, number> = { RC4: 5100, P3: 5403, OPENSTINT: 5556 };
 
 const schema = z.object({
   decoderHost: z.string().min(1, 'Decoder host required').max(255),
   decoderPort: z.coerce.number().int().min(1).max(65535),
-  decoderProtocol: z.enum(['RC4', 'P3']),
+  decoderProtocol: z.enum(['RC4', 'P3', 'OPENSTINT']),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -148,6 +148,7 @@ export function DecoderSettingsForm({ onSaved, onBack, onSkip, saveLabel = 'Save
                   <SelectItem value="RC4">RC4 (firmware &lt; 4.5, port 5100)</SelectItem>
                   {/* Not built yet: the app only reads RC4 text. Listed so a club can see why, but it can't be chosen. */}
                   <SelectItem value="P3" disabled>P3 binary (firmware ≥ 4.5, port 5403) — not supported yet</SelectItem>
+                  <SelectItem value="OPENSTINT">OpenStint (open-source decoder, port 5556) — untried on real hardware</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />

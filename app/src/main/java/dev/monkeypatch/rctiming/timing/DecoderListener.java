@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.timing;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.ClockHealth;
 import dev.monkeypatch.rctiming.decoderprotocol.timing.EpochCorrectedPassing;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.OpenStintTimingSource;
+import dev.monkeypatch.rctiming.decoderprotocol.timing.TimingSource;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.club.DecoderSettings;
 import dev.monkeypatch.rctiming.domain.club.DecoderSettingsChangedEvent;
@@ -41,10 +43,11 @@ import java.util.function.Consumer;
  * ({@code timingExecutor}); the race lookup, the publish and every listener run there, in decoder order.
  * Disable with {@code app.decoder.listener.enabled=false}.
  *
- * <p>Only the RC-4 text protocol is supported. Any other protocol setting leaves the listener
- * idle and reports the decoder as disconnected.
+ * <p>Two protocols are read: {@code RC4} (the AMB decoder's text stream) and {@code OPENSTINT} (the open-source
+ * OpenStint decoder, over ZeroMQ). Any other protocol setting leaves the listener idle and reports the decoder as
+ * disconnected.
  *
- * <p><strong>Retired sources:</strong> {@link AmbRc4TimingSource#stop()} is asynchronous, so a
+ * <p><strong>Retired sources:</strong> {@link TimingSource#stop()} may be asynchronous, so a
  * connection attempt in flight can still call back after the source has been replaced. Each
  * source is tagged with a generation number. Retiring a source bumps the generation first, so
  * late passings and status changes from it are ignored.
@@ -58,9 +61,9 @@ public class DecoderListener implements SmartLifecycle {
     /** Creates the TCP source. Replaceable in tests so callbacks can be driven directly. */
     @FunctionalInterface
     interface SourceFactory {
-        AmbRc4TimingSource create(String host, int port,
-                                  Consumer<EpochCorrectedPassing> onPassing,
-                                  Consumer<AmbRc4TimingSource.ConnectionState> onStatus);
+        TimingSource create(String host, int port,
+                            Consumer<EpochCorrectedPassing> onPassing,
+                            Consumer<AmbRc4TimingSource.ConnectionState> onStatus);
     }
 
     private final ClubProfileService clubProfileService;
@@ -68,10 +71,11 @@ public class DecoderListener implements SmartLifecycle {
     private final ApplicationEventPublisher eventPublisher;
     private final DecoderStatusPublisher statusPublisher;
     private final SourceFactory sourceFactory;
+    private final SourceFactory openStintSourceFactory;
     private final Executor timingExecutor;
 
     // Guarded by this. Settings changes and lifecycle calls both take the lock.
-    private volatile AmbRc4TimingSource source;
+    private volatile TimingSource source;
     private DecoderSettings currentSettings;
     private boolean running = false;
     // Written only while holding this lock. Read without it by the Netty callbacks.
@@ -84,7 +88,18 @@ public class DecoderListener implements SmartLifecycle {
                            DecoderStatusPublisher statusPublisher,
                            @Qualifier("timingExecutor") Executor timingExecutor) {
         this(clubProfileService, raceRepository, eventPublisher, statusPublisher, timingExecutor,
-                AmbRc4TimingSource::new);
+                AmbRc4TimingSource::new, OpenStintTimingSource::new);
+    }
+
+    /** As below, with the RC-4 source made by {@code sourceFactory} and the OpenStint source the real one. */
+    DecoderListener(ClubProfileService clubProfileService,
+                    RaceRepository raceRepository,
+                    ApplicationEventPublisher eventPublisher,
+                    DecoderStatusPublisher statusPublisher,
+                    Executor timingExecutor,
+                    SourceFactory sourceFactory) {
+        this(clubProfileService, raceRepository, eventPublisher, statusPublisher, timingExecutor, sourceFactory,
+                OpenStintTimingSource::new);
     }
 
     DecoderListener(ClubProfileService clubProfileService,
@@ -92,13 +107,15 @@ public class DecoderListener implements SmartLifecycle {
                     ApplicationEventPublisher eventPublisher,
                     DecoderStatusPublisher statusPublisher,
                     Executor timingExecutor,
-                    SourceFactory sourceFactory) {
+                    SourceFactory sourceFactory,
+                    SourceFactory openStintSourceFactory) {
         this.clubProfileService = clubProfileService;
         this.raceRepository = raceRepository;
         this.eventPublisher = eventPublisher;
         this.statusPublisher = statusPublisher;
         this.timingExecutor = timingExecutor;
         this.sourceFactory = sourceFactory;
+        this.openStintSourceFactory = openStintSourceFactory;
     }
 
     @Override
@@ -108,7 +125,7 @@ public class DecoderListener implements SmartLifecycle {
     }
 
     /**
-     * {@link AmbRc4TimingSource#stop()} is fire-and-forget, so SmartLifecycle's default {@code stop(Runnable)}, which
+     * {@link TimingSource#stop()} is fire-and-forget, so SmartLifecycle's default {@code stop(Runnable)}, which
      * calls this and then the callback, is all Spring needs.
      */
     @Override
@@ -161,8 +178,13 @@ public class DecoderListener implements SmartLifecycle {
             statusPublisher.onDecoderStatus(AmbRc4TimingSource.ConnectionState.DISCONNECTED.name());
             return;
         }
-        if (!"RC4".equals(settings.protocol())) {
-            log.warn("Decoder protocol {} is not supported by the direct listener yet (RC4 only) — listener idle",
+        SourceFactory factory = switch (String.valueOf(settings.protocol())) {
+            case "RC4" -> sourceFactory;
+            case "OPENSTINT" -> openStintSourceFactory;
+            default -> null;
+        };
+        if (factory == null) {
+            log.warn("Decoder protocol {} is not supported by the direct listener (RC4 or OPENSTINT) — listener idle",
                      settings.protocol());
             statusPublisher.onDecoderStatus(AmbRc4TimingSource.ConnectionState.DISCONNECTED.name());
             return;
@@ -170,7 +192,7 @@ public class DecoderListener implements SmartLifecycle {
 
         log.info("Direct decoder listener starting — decoder={}:{}", settings.host(), settings.port());
         int current = generation;
-        source = sourceFactory.create(settings.host(), settings.port(),
+        source = factory.create(settings.host(), settings.port(),
                 passing -> onPassing(current, passing),
                 state -> onStatus(current, state));
         source.setTimeTruncationMicros(truncationMicros(clubProfileService.liveTimingSettings()));
@@ -185,7 +207,7 @@ public class DecoderListener implements SmartLifecycle {
     @EventListener
     public void onLiveTimingSettingsChanged(LiveTimingSettingsChangedEvent event) {
         // No lock: the setter is a volatile write, and a save must not wait behind a decoder reconnect
-        AmbRc4TimingSource current = source;
+        TimingSource current = source;
         if (current != null) {
             current.setTimeTruncationMicros(truncationMicros(event.settings()));
         }

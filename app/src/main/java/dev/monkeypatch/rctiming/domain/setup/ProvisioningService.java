@@ -63,8 +63,8 @@ public class ProvisioningService {
         if (hasDecoder && (port < 1 || port > 65535)) {
             throw new IllegalStateException("rctiming.provisioning.decoder.port must be 1 to 65535");
         }
-        if (hasDecoder && !Set.of("RC4", "P3").contains(protocol)) {
-            throw new IllegalStateException("rctiming.provisioning.decoder.protocol must be RC4 or P3");
+        if (hasDecoder && !Set.of("RC4", "P3", "OPENSTINT").contains(protocol)) {
+            throw new IllegalStateException("rctiming.provisioning.decoder.protocol must be RC4, P3 or OPENSTINT");
         }
         if (hasClub) {
             try {
