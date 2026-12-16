@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.decoderprotocol.timing;
 
+import java.util.function.Consumer;
+
 /**
  * Timing data source interface (TIMING-05).
  *
@@ -29,6 +31,6 @@ public interface TimingSource {
     }
 
     /** Sets who hears when the decoder's clock status changes, see {@link ClockMonitor}; default: nobody. */
-    default void setClockHealthListener(java.util.function.Consumer<ClockHealth> listener) {
+    default void setClockHealthListener(Consumer<ClockHealth> listener) {
     }
 }

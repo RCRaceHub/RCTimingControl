@@ -259,7 +259,7 @@ public class ClubSettingsService {
             require(!decoder.host().isBlank() && decoder.host().length() <= 255, "The decoder address is not valid");
             require(decoder.port() != null && decoder.port() >= 1 && decoder.port() <= 65535,
                     "The decoder port must be from 1 to 65535");
-            require(java.util.Set.of("RC4", "P3", "OPENSTINT").contains(decoder.protocol()),
+            require(Set.of("RC4", "P3", "OPENSTINT").contains(decoder.protocol()),
                     "The decoder protocol must be RC4, P3 or OPENSTINT");
         }
         if (file.resultsPublishTarget() != null && !file.resultsPublishTarget().isBlank()) {

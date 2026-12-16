@@ -85,6 +85,7 @@ public class AmbRc4TimingSource implements TimingSource {
      * Sets who hears when the decoder's clock status changes (steady, jittery, drifting or restarted), see
      * {@link ClockMonitor}. Called on the Netty event-loop thread.
      */
+    @Override
     public void setClockHealthListener(Consumer<ClockHealth> listener) {
         clockMonitor.setListener(listener);
     }
@@ -95,6 +96,7 @@ public class AmbRc4TimingSource implements TimingSource {
      *
      * @param micros 1000 for whole milliseconds (the default), 10000 for hundredths of a second
      */
+    @Override
     public void setTimeTruncationMicros(long micros) {
         epochAnchor.setTruncationMicros(micros);
     }

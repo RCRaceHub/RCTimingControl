@@ -18,10 +18,12 @@ import java.util.regex.Pattern;
 /**
  * Tests a decoder address the operator has typed in, without touching the live listener.
  *
- * <p>For {@code OPENSTINT} it subscribes and waits for one valid OpenStint message instead. For RC-4 it opens a TCP connection and waits for one valid RC-4 record. The decoder sends a STATUS
+ * <p>For RC-4 it opens a TCP connection and waits for one valid RC-4 record. The decoder sends a STATUS
  * record every few seconds, so a valid record within the timeout means the address is a working
  * decoder on the RC-4 protocol. The deadline covers the whole wait, including partial lines, and
  * each line is capped at {@link #MAX_RECORD_CHARS}.
+ *
+ * <p>For {@code OPENSTINT} it subscribes to the decoder and waits for one valid OpenStint message instead.
  */
 @Component
 public class DecoderProbe {
@@ -116,6 +118,7 @@ public class DecoderProbe {
             Thread.currentThread().interrupt();
             return new Result(false, "The test was interrupted.");
         } finally {
+            // Reports DISCONNECTED to the callback above, which only listens for CONNECTED
             source.stop();
         }
     }
