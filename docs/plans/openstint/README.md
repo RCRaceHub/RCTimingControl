@@ -1,6 +1,6 @@
 # OpenStint decoder support
 
-Status: **research and plan only, nothing built.** Not yet tested on real hardware (no decoder to hand).
+Status: **PRs 1 to 5 are built and merged; PR 6 (split timing, #1098) is deferred until there is hardware.** Not yet tested on real hardware (no decoder to hand). The sections below are the plan as written before the build; "What is already in RCTC" describes the code before it.
 
 [OpenStint](https://openstint.org) ([source](https://github.com/zsellera/openstint), GPL-3.0) is a cheap, open source lap timing decoder: an RTL-SDR v4 (about $30) or HackRF One reads the transponder's radio signal on a Raspberry Pi 3 or a laptop. It reads its own open transponder and AMB/RC3 clones (MRT, Waldo, Vostok). The goal is to let a club choose it as the decoder, beside the AMB/RC-4 decoder, without changing anything that works today.
 
@@ -57,7 +57,7 @@ Each carries its own Javadoc, docs and tests (CLAUDE.md rule 5) and gets the usu
 3. **Simulator.** `simulate --protocol=openstint` in `decoder-simulator` publishing `P` and `S` (and `T`) over JeroMQ with the same generative, playback and track modes, so the demo, the Docker demo and the end-to-end tests can use it. Adds a test that the same recorded race gives the same lap times through the RC-4 and the OpenStint path.
 4. **Wire it in.** Accept `OPENSTINT` in the decoder settings (API validation, the Protocol list, default port 5556), `DecoderListener` picks the source from the protocol through its existing factory, `DecoderProbe` waits for one valid `P` or `S`, "Test connection" says so, the status light follows the source. `docs/decoder.md` gets a section (what to buy, how to run OpenStint on the Pi or the same laptop, the host and port to enter, the firewall port, the clash caveat and the "no missed passing detection" caveat); `REQUIREMENTS.md`, the Decoder walkthrough and the developer diagrams updated. Nothing changes for a club on RC4.
 5. **Signal quality and health.** Carry RSSI, MER, hit count and pass duration on the passing, and show the decoder's health (noise, dropped frames, jitter) on the Decoder page and in the existing clock-health reading, on a **new** system topic so no current payload changes (`docs/stomp-contract.md` and its test updated). Optional per-car quality flag for the referee.
-6. **Split timing with OpenStint.** Let `SplitLoopListener` use an OpenStint source, and use `T` messages to line several decoders up for sector times. This one needs real hardware to prove the sector accuracy, and stays marked untried until then.
+6. **Split timing with OpenStint.** Let `SplitLoopListener` use an OpenStint source, and use `T` messages to line several decoders up for sector times. This one needs real hardware to prove the sector accuracy, and stays marked untried until then. **Deferred:** split loops still read RC-4 decoders only, and #1098 stays open.
 
 ## Risks and things to check
 
