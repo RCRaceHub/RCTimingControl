@@ -4,8 +4,8 @@
 //   java -jar app.jar --spring.profiles.active=demo --tts.enabled=false   (in an empty data folder)
 //   java -jar app.jar simulate
 // then, from frontend/:
-//   node scripts/manual-screenshots.mjs [section ...]      sections: raceday, practice, tour, setup, provisioned
-//                                                          (all by default)
+//   node scripts/manual-screenshots.mjs [section ...]      sections: raceday, practice, tour, setup, provisioned, decoder
+//                                                          (all but decoder by default; decoder also needs the OpenStint simulator)
 // Start the demo app with --rctiming.network.addresses=192.168.1.10 and RCTIMING_DATA_DIR=/tmp/shots, so that neither
 // your own address (in the QR codes) nor your folder names (on the backups page) end up in a picture. PROVISIONED_URL
 // is the third app of the provisioned section.
@@ -376,6 +376,44 @@ if (run('tour')) {
   await visit('about', '/about');
   await visit('docs-home', '/docs/user-manual');
   await visit('public-events', '/events');
+}
+
+if (wanted.includes('decoder')) {
+  // The decoder guide (docs/decoder.md). Only run when asked for: besides the demo app and the RC-4 simulator it needs
+  // `simulate --protocol=openstint`. It leaves the app set back to the RC-4 simulator.
+  const page = await newPage(1360, 960);
+  current = page;
+  await signIn(page);
+  const choose = async (option) => {
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  const testAndShoot = async (name) => {
+    await page.getByRole('button', { name: 'Test Connection' }).click();
+    await page.getByText(/decoder found at/i).waitFor();
+    await shot(page, name);
+  };
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('Decoder configuration saved').waitFor();
+  };
+  await step('decoder-amb-connected', async () => {
+    await page.goto(`${BASE}/admin/decoder`);
+    await page.waitForLoadState('networkidle');
+    await testAndShoot('decoder-amb-connected');
+  });
+  await step('decoder-openstint', async () => {
+    await choose(/^OpenStint/);
+    await testAndShoot('decoder-openstint-connected');
+    await save();
+    await page.getByText('Signal (OpenStint)').waitFor();
+    await page.getByLabel('Last passing').waitFor({ timeout: 60000 });
+    await page.getByText('Signal (OpenStint)').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(5000); // let the toast go
+    await shot(page, 'decoder-openstint-signal');
+    await choose(/^RC4/);
+    await save();
+  });
 }
 
 if (run('setup')) {
