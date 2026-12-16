@@ -247,7 +247,10 @@ class DecoderListenerTest {
                 (host, port, onPassing, onStatus) -> mock(AmbRc4TimingSource.class),
                 (host, port, onPassing, onStatus) -> {
                     TimingSource source = mock(TimingSource.class);
-                    org.mockito.Mockito.doAnswer(i -> healthCallbacks.add(i.getArgument(0)))
+                    org.mockito.Mockito.doAnswer(i -> {
+                        healthCallbacks.add(i.getArgument(0));
+                        return null;
+                    })
                             .when(source).setHealthListener(any());
                     return source;
                 });
@@ -261,7 +264,18 @@ class DecoderListenerTest {
         l.onSettingsChanged(new DecoderSettingsChangedEvent(new DecoderSettings("pi2", 5556, "OPENSTINT")));
         healthCallbacks.get(0).accept(reading);   // the retired source's late reading
         verify(statusPublisher, org.mockito.Mockito.times(1)).onDecoderHealth(reading);
-        verify(statusPublisher, org.mockito.Mockito.atLeast(2)).onSignalCleared();
+        verify(statusPublisher, org.mockito.Mockito.times(2)).onSignalCleared();
+    }
+
+    @Test
+    void aDroppedDecoder_clearsTheSignalReadings() {
+        listener.start();
+        configure("localhost", 5100, "RC4");
+        org.mockito.Mockito.clearInvocations(statusPublisher);
+
+        statusCallbacks.get(0).accept(AmbRc4TimingSource.ConnectionState.RECONNECTING);
+
+        verify(statusPublisher).onSignalCleared();
     }
 
     @Test

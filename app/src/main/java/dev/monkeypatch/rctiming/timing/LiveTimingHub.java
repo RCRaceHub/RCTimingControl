@@ -40,6 +40,7 @@ import java.util.List;
  * - /topic/event/{eventId}/driver-cues — spoken cues for each driver's earpiece (driver voice, #1007)
  * - /topic/event/{eventId}/auto-run — an event's auto run state, for open race control pages
  * - /topic/system/decoder-status and /topic/system/live-feed-status — connection status
+ * - /topic/system/decoder-signal — OpenStint decoder health and passing signal quality (officials only)
  */
 @Component
 public class LiveTimingHub {

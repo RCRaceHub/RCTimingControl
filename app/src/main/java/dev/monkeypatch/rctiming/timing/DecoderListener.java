@@ -260,6 +260,10 @@ public class DecoderListener implements SmartLifecycle {
                 return;
             }
             statusPublisher.onDecoderStatus(state.name());
+            // Readings from a decoder that is no longer there would read as current
+            if (state != AmbRc4TimingSource.ConnectionState.CONNECTED) {
+                statusPublisher.onSignalCleared();
+            }
         }
     }
 

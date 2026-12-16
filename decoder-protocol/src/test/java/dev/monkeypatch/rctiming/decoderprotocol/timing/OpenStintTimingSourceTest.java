@@ -175,6 +175,19 @@ class OpenStintTimingSourceTest {
     }
 
     @Test
+    void aFailingSignalListenerNeverCostsAPassing() throws Exception {
+        source.setPassingSignalListener(s -> {
+            throw new IllegalStateException("display feed down");
+        });
+        source.start();
+        startPump();
+        awaitState(ConnectionState.CONNECTED);
+        settle();
+        publisher.send("P 1000 OPN 7 3.5 10 100 8.0");
+        assertThat(next().transponderNumber()).isEqualTo("7");
+    }
+
+    @Test
     void junkMessagesAreIgnoredAndDoNotShowTheDecoderAsThere() throws Exception {
         source.start();
         pumped = "garbage that is not a message";

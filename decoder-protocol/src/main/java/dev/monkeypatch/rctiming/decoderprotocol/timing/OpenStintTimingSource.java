@@ -230,19 +230,28 @@ public class OpenStintTimingSource implements TimingSource {
         }
         highestDecoderMs = Math.max(highestDecoderMs, m.timestampMs());
         if (m instanceof OpenStintMessage.Status s) {
-            healthListener.accept(new DecoderHealth(s.noiseDbfs(), s.dcOffset(), s.framesReceived(),
-                    s.framesProcessed(), s.jitterP95Ms()));
+            optional(() -> healthListener.accept(new DecoderHealth(s.noiseDbfs(), s.dcOffset(), s.framesReceived(),
+                    s.framesProcessed(), s.jitterP95Ms())));
         }
         if (m instanceof OpenStintMessage.Passing p) {
-            signalListener.accept(new PassingSignal(p.transponderId(), p.rssiDb(), p.merDb(), p.hitCount(),
-                    p.passDurationUs()));
             long decoderMicros = p.timestampMs() * 1000L;
             clockMonitor.observeNow(decoderMicros);
             long rtcMicros = epochAnchor.toRtcTimeMicrosExact(decoderMicros);
-            // No sequence numbers and no decoder id on this stream; signal strength comes with the health reading
-            // in a later change
+            // No sequence numbers and no decoder id on this stream; signal strength is a separate reading
             onPassing.accept(new EpochCorrectedPassing(p.transponderId(), rtcMicros, 0, 0, 0,
                     (int) Math.min(p.hitCount(), Integer.MAX_VALUE)));
+            // After the passing, so a display feed that fails can never cost a lap
+            optional(() -> signalListener.accept(new PassingSignal(p.transponderId(), p.rssiDb(), p.merDb(),
+                    p.hitCount(), p.passDurationUs())));
+        }
+    }
+
+    /** Runs a reading's listener; one that fails is logged and ignored, as timing does not depend on it. */
+    private static void optional(Runnable listener) {
+        try {
+            listener.run();
+        } catch (RuntimeException e) {
+            log.warn("OpenStint reading listener failed: {}", e.getMessage());
         }
     }
 }

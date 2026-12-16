@@ -45,7 +45,7 @@ public class DecoderStatusPublisher {
         liveTimingHub.broadcastDecoderStatus(new DecoderStatusDto(state, clock));
     }
 
-    /** Broadcasts a decoder health reading; called on the source's thread. Not cached: the next comes in a second. */
+    /** Broadcasts a decoder health reading; called on the source's thread. Not cached: the next comes in a second, and a page opened between passings shows the last car from the next crossing. */
     public void onDecoderHealth(DecoderHealth health) {
         liveTimingHub.broadcastDecoderSignal(DecoderSignalDto.of(health));
     }

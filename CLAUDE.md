@@ -45,6 +45,7 @@ See `docs/PROJECT.md` for the requirements summary, `docs/REQUIREMENTS.md` for t
 - `/topic/event/{eventId}/driver-cues` — spoken calls for each driver's phone (driver voice, `timing/voice/`); anonymous, filtered on the phone by entry id
 - `/topic/practice/{sessionId}/timing` and `/unknown-transponder` — open practice
 - `/topic/system/decoder-status` — whether the decoder is connected
+- `/topic/system/decoder-signal` — officials only, OpenStint decoders only: the decoder's own health and how well each passing was heard
 - `/topic/system/live-feed-status` — whether the live feed is connected to its relay
 
 **TCP decoder client:** Netty 4.1.x, in `app/`'s `DecoderListener` (a `SmartLifecycle`), which reads the decoder's host and port from the club profile. **RC-4 text** (`LineBasedFrameDecoder`, port 5100) for firmware < 4.5 decoders, the dominant club hardware, is implemented. See `docs/AMB_DECODER_PROTOCOL.md`. Protocol parsing lives in the shared `decoder-protocol/` module (pure and Spring-free), used by the decoder listener and the simulator.

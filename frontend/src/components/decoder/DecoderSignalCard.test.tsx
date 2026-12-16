@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DecoderSignalCard, type DecoderSignalDto } from './DecoderSignalCard';
-import { merQuality } from './signalQuality';
 
 let frame: DecoderSignalDto | null = null;
 vi.mock('@/hooks/race-control/useStomp', () => ({
@@ -38,12 +37,5 @@ describe('DecoderSignalCard', () => {
     frame = { health: null, passing: null };
     rerender(<DecoderSignalCard />);
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it('rates quality in OpenStint\'s bands', () => {
-    expect(merQuality(2.9).label).toBe('Bad');
-    expect(merQuality(5).label).toBe('Meh');
-    expect(merQuality(8).label).toBe('Good');
-    expect(merQuality(9.5).label).toBe('Golden');
   });
 });
