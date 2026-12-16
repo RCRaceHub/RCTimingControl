@@ -378,6 +378,44 @@ if (run('tour')) {
   await visit('public-events', '/events');
 }
 
+if (wanted.includes('decoder')) {
+  // The decoder guide (docs/decoder.md). Only run when asked for: besides the demo app and the RC-4 simulator it needs
+  // `simulate --protocol=openstint`. It leaves the app set back to the RC-4 simulator.
+  const page = await newPage(1360, 960);
+  current = page;
+  await signIn(page);
+  const choose = async (option) => {
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  const testAndShoot = async (name) => {
+    await page.getByRole('button', { name: 'Test Connection' }).click();
+    await page.getByText(/decoder found at/i).waitFor();
+    await shot(page, name);
+  };
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('Decoder configuration saved').waitFor();
+  };
+  await step('decoder-amb-connected', async () => {
+    await page.goto(`${BASE}/admin/decoder`);
+    await page.waitForLoadState('networkidle');
+    await testAndShoot('decoder-amb-connected');
+  });
+  await step('decoder-openstint', async () => {
+    await choose(/^OpenStint/);
+    await testAndShoot('decoder-openstint-connected');
+    await save();
+    await page.getByText('Signal (OpenStint)').waitFor();
+    await page.getByLabel('Last passing').waitFor({ timeout: 60000 });
+    await page.getByText('Signal (OpenStint)').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(5000); // let the toast go
+    await shot(page, 'decoder-openstint-signal');
+    await choose(/^RC4/);
+    await save();
+  });
+}
+
 if (run('setup')) {
   // A brand new database: the first-run wizard. Needs a second app, without the demo profile, at SETUP_URL.
   const page = await newPage();
