@@ -1,6 +1,6 @@
 # Multiple decoders and split times
 
-**Status: steps 2 to 4 of [Suggested order of work](#suggested-order-of-work) are built** (tracker #672): several decoders with a status each, the main decoder is the finish loop and credits laps, split decoders never do (#675), sector times saved with the results (#676, #736), the split decoder admin page (#738), and sector times on race control, the spectator boards and the OBS overlay (#734, #739). Clock drift and jitter are detected from the passings (#837). **Not built:** the measurement on two real loops (#673), gaps at splits and the battle tracker (step 5), splits in Results Export v1 and the live feed (step 6, and none are sent today), and a backup decoder on the finish line (#679). The rest of this page is the original design record, written before the build, and the build differs from it: a list of split decoders (split number 1 to 9) replaced the per-track timing points proposed below. What a club sees and does is in [Connecting the decoder](../../decoder.md); check anything else here against `main` before relying on it.
+**Status: steps 2 to 4 of [Suggested order of work](#suggested-order-of-work) are built** (tracker #672): several decoders with a status each, the main decoder is the finish loop and credits laps, split decoders never do (#675), sector times saved with the results (#676, #736), the split decoder admin page (#738), and sector times on race control, the spectator boards and the OBS overlay (#734, #739). Clock drift and jitter are detected from the passings (#837). **Not built:** the measurement on two real loops (#673), gaps at splits and the battle tracker (step 5), splits in Results Export v1 and the live feed (step 6, and none are sent today), and a backup decoder on the finish line (#679). The rest of this page is the original design record, written before the build, and the build differs from it: a list of split decoders (split number 1 to 9) replaced the per-track timing points proposed below. What a club sees and does is in [Choosing and setting up a decoder](../../decoder.md); check anything else here against `main` before relying on it.
 
 ## Decisions so far
 
@@ -190,6 +190,6 @@ A prompt that restarts the conversation cold:
 
 - [Research notes](research.md)
 
-- [Connecting the decoder](../../decoder.md)
+- [Choosing and setting up a decoder](../../decoder.md)
 - [AMB decoder protocol](../../AMB_DECODER_PROTOCOL.md)
 - [Architecture](../../architecture.md), "TCP decoder"

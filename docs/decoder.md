@@ -10,7 +10,7 @@ The decoder is the box that hears each car's transponder as it crosses the loop.
 | **With RCTC** | The main, proven choice | **Untried on real hardware.** Built from its published protocol and tested against a simulator only |
 | **Needs** | Firmware **below 4.5** and a network connection | A receiver, a loop, and a Windows laptop or Raspberry Pi |
 | **Port** | 5100 | 5556 |
-| **A missed passing** | RCTC can spot a gap in the decoder's sequence numbers | Cannot be noticed |
+| **A missed passing** | A gap in the decoder's sequence numbers is noted in the log only | Cannot be noticed |
 | **Split loops for sector times** | Yes | No |
 
 **If your club already has an AMB decoder, use it.** Consider OpenStint if you have no decoder and are prepared to build and test one, or to try it beside your current system on practice days.
@@ -23,7 +23,7 @@ RCTC reads the **RC-4 text** protocol, which decoders with firmware below 4.5 se
 
 ## Set up an AMB decoder
 
-1. Connect the loop to the decoder, and the decoder to the same network as the timing laptop. A wired connection is the safest.
+1. Connect the loop to the decoder, and the decoder to the same network as the timing laptop. A wired connection is the safest. If another timing program uses the decoder, read [this first](#never-connect-two-timing-programs-to-one-decoder).
 2. Find the decoder's IP address (your router's list of connected devices is one place to look). Give it a fixed address in the router, so it is the same next race day.
 3. In RCTC, open **Admin → Decoder** (or the **Decoder** step of the setup wizard).
 4. Enter the address in **Decoder Host**, leave **Protocol** on `RC4` and **Port** on `5100`.
@@ -42,21 +42,22 @@ Then [check it with a car](#check-it-before-race-day).
 
 ### What to get
 
-- **A receiver:** an RTL-SDR dongle (OpenStint's build guide lists the RTL-SDR Blog v4, about $40) or a HackRF One.
-- **A loop:** a wire loop across the track with a few small parts (balun, coax, resistor). OpenStint recommends a 30 cm loop for RC. Its [build guide](https://openstint.org/decoder/docs/setup-simple-rtlsdr.html) has the parts list (about $65 with the receiver, without the laptop) and its [loop page](https://openstint.org/decoder/docs/setup-tutorial.html) covers the loop.
+- **A receiver:** an RTL-SDR dongle or a HackRF One. OpenStint's build guide lists the RTL-SDR Blog v4 (about $40), but its [supported hardware](https://openstint.org/decoder/docs/supported-hardware.html) page says the v4 is no longer made and names the V4 Lite (V4L) as supported.
+- **A loop:** two wires across the track, 30 cm apart for RC, with a few small parts (balun, coax, USB extension, resistor). Its [build guide](https://openstint.org/decoder/docs/setup-simple-rtlsdr.html) has the parts list (about $65 with the receiver, without the laptop) and its [loop page](https://openstint.org/decoder/docs/setup-tutorial.html) covers the loop.
 - **A computer to run it:** a Windows laptop or a Raspberry Pi 3 B+ or newer. It can be the timing laptop.
-- **Transponders:** OpenStint lists its own open transponder, AMB RC3 and clones such as MRT and Waldo, MyLaps RC4 (the 3-wire kind needs a one-off learning step) and RC4 Hybrid, Vostok and RCHourGlass. Test the ones your drivers actually use.
+- **Transponders:** OpenStint lists its own open transponder, AMB RC3 and clones such as MRT and Waldo, MyLaps RC4 and RC4 Hybrid, Vostok and RCHourGlass. Test the ones your drivers actually use.
+- **MyLaps RC4 needs care.** Both kinds need OpenStint's [learning step](https://openstint.org/decoder/docs/rc4.html), and OpenStint says it is not actively working on RC4. A 3-wire RC4 has no number it can read, so OpenStint gives it one from 1000 upward, which **will not match** the number in your entries. Rename it to the real number as that page describes, or put OpenStint's number on the entry. A Hybrid keeps its real number.
 
 ### Install it
 
-- **Windows:** download the build from the project's releases page, install the dongle driver with Zadig as its [build guide](https://openstint.org/decoder/docs/setup-simple-rtlsdr.html) describes, and run `openstint_rtlsdr.exe`.
-- **Raspberry Pi:** follow the [Raspberry Pi guide](https://openstint.org/decoder/docs/setup-tutorial-raspberry.html).
+- **Windows:** download the build from the project's releases page and follow its [Windows guide](https://openstint.org/decoder/docs/setup-tutorial-windows.html). With an RTL-SDR you install the dongle driver with Zadig and run `openstint_rtlsdr.exe`; with a HackRF, run `openstint_hackrf.exe`.
+- **Raspberry Pi:** follow the [Raspberry Pi guide](https://openstint.org/decoder/docs/setup-tutorial-raspberry.html), which needs a 64-bit Raspberry Pi OS.
 
 OpenStint publishes passings on port **5556** while it runs.
 
 ### Connect RCTC to it
 
-1. In **Admin → Decoder**, set **Decoder Host** to the computer running OpenStint (`localhost` if it is the timing laptop).
+1. In **Admin → Decoder**, set **Decoder Host** to the computer running OpenStint (`localhost` if it is the timing laptop, unless RCTC runs in Docker, where you need that laptop's network address).
 2. Set **Protocol** to `OpenStint`. The port changes to `5556`.
 3. Press **Test Connection**. It shows **Connected** when OpenStint's status messages (about one a second) arrive. If it does not, allow port 5556 through that computer's firewall.
 4. Press **Save**.
@@ -65,7 +66,7 @@ OpenStint publishes passings on port **5556** while it runs.
 
 ### Set up the loop with the Signal card
 
-Once OpenStint is sending, a **Signal** card appears on the Decoder page: the noise level, how many transponder messages were decoded, the timing jitter, and how strongly and cleanly the last car was heard. Drive a car over the loop in several places and adjust the loop, gain and transponder position until the quality stays at 3 dB or better. A strength above -3 dB means the signal is clipping, so lower the gain. The card changes no lap time.
+Once OpenStint is sending, a **Signal** card appears on the Decoder page: the noise level, how many transponder messages were decoded, the timing jitter, and how strongly and cleanly the last car was heard. Drive a car over the loop in several places and adjust the loop, gain and transponder position until the quality stays above 3 dB; higher is better. A strength above -3 dB means the signal is clipping, so lower the gain. The card changes no lap time.
 
 ![The Signal card for an OpenStint decoder, here fed by the simulator](images/decoder-openstint-signal.png)
 
@@ -81,10 +82,10 @@ Once OpenStint is sending, a **Signal** card appears on the Decoder page: the no
 
 ## Check it before race day
 
-1. Press **Test Connection** and see the **DECODER** badge green in race control.
+1. Press **Test Connection**, then **Save**, and see the **DECODER** badge green in race control.
 2. Start an [open practice session](walkthroughs/6-open-practice.md) and drive one car round. Each lap should appear within a second or two. Count a few by hand.
 3. Try the transponders your drivers use, two cars crossing together, and a car stopping on the loop.
-4. Pull the network cable for half a minute and put it back. The badge should go amber, then green, by itself.
+4. Pull the decoder's network cable for half a minute and put it back (or, with OpenStint on the timing laptop, stop it and start it again). The badge should go amber, then green, by itself.
 
 For an AMB decoder, [live-testing.md](live-testing.md) is the full checklist, including how to record the decoder and check that every passing was credited. To try RCTC beside the timing system you use now, see [run-alongside.md](run-alongside.md).
 
@@ -119,6 +120,8 @@ A transponder that belongs to a driver who is in the event but not in the runnin
 ## Never connect two timing programs to one decoder
 
 **Never connect RCTC and another timing program (such as RCResults) to the same decoder, or the same simulator instance, at the same time.** Both dial out to the decoder's TCP port. The RC-4 text protocol's tolerance for several clients at once is unconfirmed, so one may silently stop receiving PASSING records. Neither program can detect the other. This is operator discipline. The one safe way to share a decoder is the recorder's `--listen-port` (the step-by-step setup is [run-alongside.md](run-alongside.md)): it holds the single connection and passes every record to each program ([recording-the-decoder.md](recording-the-decoder.md#share-one-decoder-between-programs)).
+
+This is about AMB decoders. Several programs can listen to one OpenStint decoder at once, because it publishes rather than being dialled into.
 
 ---
 

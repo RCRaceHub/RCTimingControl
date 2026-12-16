@@ -5,7 +5,7 @@
 //   java -jar app.jar simulate
 // then, from frontend/:
 //   node scripts/manual-screenshots.mjs [section ...]      sections: raceday, practice, tour, setup, provisioned, decoder
-//                                (all but decoder by default; decoder also needs the OpenStint simulator)
+//                                                          (all but decoder by default; decoder also needs the OpenStint simulator)
 // Start the demo app with --rctiming.network.addresses=192.168.1.10 and RCTIMING_DATA_DIR=/tmp/shots, so that neither
 // your own address (in the QR codes) nor your folder names (on the backups page) end up in a picture. PROVISIONED_URL
 // is the third app of the provisioned section.
