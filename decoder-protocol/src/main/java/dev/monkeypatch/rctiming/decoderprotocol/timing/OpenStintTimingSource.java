@@ -5,8 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.zeromq.SocketType;
 import org.zeromq.ZContext;
 import org.zeromq.ZMQ;
-import org.zeromq.ZMQException;
-import zmq.ZError;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -171,9 +169,8 @@ public class OpenStintTimingSource implements TimingSource {
         long lastHeard = -1;
         while (!stopped) {
             byte[] frame = socket.recv();
-            if (frame == null && socket.errno() != ZError.EAGAIN) {
-                throw new ZMQException(socket.errno());
-            }
+            // A null is the receive timeout (nothing arrived in 500 ms) or the socket closing as we stop; either way the
+            // loop's checks below decide what happens next. Rebuilding the socket on it made a slow start look dead.
             long now = millis.getAsLong();
             if (frame != null) {
                 Optional<OpenStintMessage> message = parser.parse(new String(frame, StandardCharsets.US_ASCII));
