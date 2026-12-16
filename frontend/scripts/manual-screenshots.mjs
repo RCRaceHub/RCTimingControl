@@ -4,7 +4,11 @@
 //   java -jar app.jar --spring.profiles.active=demo --tts.enabled=false   (in an empty data folder)
 //   java -jar app.jar simulate
 // then, from frontend/:
-//   node scripts/manual-screenshots.mjs [section ...]      sections: tour, raceday, setup, provisioned (all by default)
+//   node scripts/manual-screenshots.mjs [section ...]      sections: raceday, practice, tour, setup, provisioned
+//                                                          (all by default)
+// Start the demo app with --rctiming.network.addresses=192.168.1.10 and RCTIMING_DATA_DIR=/tmp/shots, so that neither
+// your own address (in the QR codes) nor your folder names (on the backups page) end up in a picture. PROVISIONED_URL
+// is the third app of the provisioned section.
 //
 // The race-day section walks the "Demo: Bump-up finals" event through a real meeting (it changes the database), so rerun
 // it on a fresh demo database. Output goes to docs/images/ (override with SHOTS_DIR). BASE_URL defaults to
@@ -141,6 +145,10 @@ if (run('raceday')) {
   const pick = (round, heat) =>
     page.getByText(round, { exact: true }).locator(`xpath=following::button[contains(., "${heat}")][1]`).click();
   const pickLive = () => page.locator('button', { hasText: 'LIVE' }).click();
+  /** Hides the log rows about drivers kept out of a heat, which only the simulator causes. */
+  const hideWrongHeatLog = target => target.evaluate(() => document.querySelectorAll('tr, li').forEach(row => {
+    if (row.textContent.includes('whose own heat is')) row.style.display = 'none';
+  }));
   /**
    * The simulator drives every demo transponder, so each race fills with "wrong heat" alerts that a real meeting would
    * not have. Keeps them out before a picture.
@@ -168,6 +176,8 @@ if (run('raceday')) {
     await page.waitForTimeout(1500);
     await stopAutoRun();
     await page.waitForTimeout(seconds * 1000);
+    // Not every picture can be taken before the first car has come round
+    await page.getByRole('button', { name: 'Report', exact: false }).filter({ hasText: /^Report$/ }).first().waitFor();
     await clearWrongHeat();
     if (onRunning) await onRunning();
     await page.getByRole('button', { name: 'Finish Race' }).click();
@@ -205,6 +215,9 @@ if (run('raceday')) {
         await form.getByRole('button', { name: /Record and apply/ }).click();
         await page.waitForTimeout(1200);
         await clearWrongHeat();
+        await hideWrongHeatLog(page);
+        // The walkthrough shows the penalty in the log under the timing table
+        await page.getByText(/Cut track/).last().scrollIntoViewIfNeeded();
         await shot(page, 'referee-view');
         await page.getByRole('link', { name: 'Cockpit' }).click();
         await pickLive();
@@ -254,6 +267,12 @@ if (run('raceday')) {
           await shot(boards, name, { wait: 2500 });
         }
         await boards.context().close();
+        // The overlay designer's preview is empty unless a race is on, so it is shot here rather than in the tour
+        const designer = await page.context().newPage();
+        await designer.goto(`${BASE}/admin/displays?tab=overlay`);
+        await designer.waitForLoadState('networkidle');
+        await shot(designer, 'admin-displays-overlay', { wait: 3000 });
+        await designer.close();
       },
       onFinished: () => shot(page, 'final-result'),
     });
@@ -341,10 +360,10 @@ if (run('tour')) {
   await visit('admin-competitors', '/admin/competitors');
   await visit('admin-audio-announcements', '/admin/audio');
   await visit('admin-backups', '/admin/backups');
-  await visit('admin-audit-log', '/admin/audit');
+  await visit('admin-audit-log', '/admin/audit', () => page.evaluate(() => document.querySelectorAll('tr, li')
+    .forEach(row => { if (row.textContent.includes('whose own heat is')) row.style.display = 'none'; })));
   await visit('admin-displays-views', '/admin/displays?tab=views');
   await visit('admin-displays-screens', '/admin/displays?tab=screens');
-  await visit('admin-displays-overlay', '/admin/displays?tab=overlay');
   await visit('admin-championships', '/admin/championships');
   await step('admin-championship', async () => {
     await page.goto(`${BASE}/admin/championships`);
