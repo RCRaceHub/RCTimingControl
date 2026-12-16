@@ -1,6 +1,6 @@
 # OpenStint decoder support
 
-Status: **PRs 1 to 5 are built and merged; PR 6 (split timing, #1098) is deferred until there is hardware.** Not yet tested on real hardware (no decoder to hand). The sections below are the plan as written before the build; "What is already in RCTC" describes the code before it.
+Status: **PRs 1 to 5 are built and merged (without PR 5's optional per-car quality flag); PR 6 (split timing, #1098) is deferred until there is hardware.** Not yet tested on real hardware (no decoder to hand). Apart from the deferred note on PR 6, the sections below are the plan as written before the build, so "What is already in RCTC" describes the code before it and the build may differ; check `main`.
 
 [OpenStint](https://openstint.org) ([source](https://github.com/zsellera/openstint), GPL-3.0) is a cheap, open source lap timing decoder: an RTL-SDR v4 (about $30) or HackRF One reads the transponder's radio signal on a Raspberry Pi 3 or a laptop. It reads its own open transponder and AMB/RC3 clones (MRT, Waldo, Vostok). The goal is to let a club choose it as the decoder, beside the AMB/RC-4 decoder, without changing anything that works today.
 
