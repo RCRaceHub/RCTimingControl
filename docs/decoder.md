@@ -67,7 +67,7 @@ OpenStint publishes passings on port **5556** while it runs.
 
 Once OpenStint is sending, a **Signal** card appears on the Decoder page: the noise level, how many transponder messages were decoded, the timing jitter, and how strongly and cleanly the last car was heard. Drive a car over the loop in several places and adjust the loop, gain and transponder position until the quality stays at 3 dB or better. A strength above -3 dB means the signal is clipping, so lower the gain. The card changes no lap time.
 
-![The Signal card for an OpenStint decoder](images/decoder-openstint-signal.png)
+![The Signal card for an OpenStint decoder, here fed by the simulator](images/decoder-openstint-signal.png)
 
 ### What is different from an AMB decoder
 
