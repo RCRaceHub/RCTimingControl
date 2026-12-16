@@ -76,6 +76,8 @@ Generative mode options (pass them with `--args` if you run the module directly)
 
 Playback mode options: `--file=capture.dump` (default: a bundled sample), `--speed=4` (a multiple of real time, default 1). Both modes take `--port` (default 5100).
 
+`--protocol=openstint` makes the generative and track modes imitate an OpenStint decoder instead: a ZeroMQ publisher on port 5556 (or `--port`) sending the `P` and `S` text messages. It exists for developers and tests; RCTC cannot yet be pointed at it from the Decoder settings (a later change adds that). Playback mode replays RC-4 captures, so it has no OpenStint version.
+
 The simulator prints each PASSING record to stdout.
 
 **With the installed app** there is no `make`. Run the program's `simulate` command (the paths are in [trial-quickstart.md](trial-quickstart.md#step-3-start-the-simulated-decoder)) with the same flags, for example `RCTimingControl simulate --mode=generative --transponders=101,102,103 --interval-ms=15000`. With no flags it plays the demo club's transponders 101 to 124. Set **Admin → Decoder** to `localhost` while it runs, and back to the real decoder afterwards.
