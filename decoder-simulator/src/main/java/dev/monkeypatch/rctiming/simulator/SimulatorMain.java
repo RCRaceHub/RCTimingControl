@@ -23,7 +23,9 @@ import java.util.function.Function;
  * <h3>Flags</h3>
  * <ul>
  *   <li>{@code --mode} — {@code playback}, {@code generative} or {@code track} (required)</li>
- *   <li>{@code --port} — TCP port to listen on (default: 5100)</li>
+ *   <li>{@code --protocol} — {@code rc4} (the default) or {@code openstint}, a ZeroMQ publisher like the OpenStint
+ *       decoder (generative and track modes only; default port 5556)</li>
+ *   <li>{@code --port} — TCP port to listen on (default: 5100, or 5556 for openstint)</li>
  *   <li>{@code --speed} — playback speed factor (default: 1.0; playback mode only)</li>
  *   <li>{@code --file} — the {@code .dump} file to replay (default: the bundled sample; playback mode only)</li>
  *   <li>{@code --transponders} — comma-separated transponder IDs (default: 11111,22222; generative mode only)</li>
@@ -69,19 +71,32 @@ public class SimulatorMain {
             if (!trimmed.isEmpty()) transponders.add(trimmed);
         }
 
-        List<FakeDecoderServer> servers = new ArrayList<>();
+        String protocol = flags.getOrDefault("--protocol", "rc4");
+        if (!protocol.equals("rc4") && !protocol.equals("openstint")) {
+            printUsageAndExit("--protocol must be rc4 or openstint");
+        }
+        boolean openStint = protocol.equals("openstint");
+        // The OpenStint decoder listens on 5556 unless told otherwise
+        if (openStint && !flags.containsKey("--port")) port = 5556;
+
+        List<SimulatedDecoder> servers = new ArrayList<>();
         switch (mode) {
-            case "playback"   -> servers.add(FakeDecoderServer.playback(port, flags.get("--file"), speed));
-            case "generative" -> servers.add(FakeDecoderServer.generative(port, transponders, intervalMs, jitterMs));
-            case "track"      -> servers.addAll(trackServers(flags, port, transponders, intervalMs, jitterMs));
+            case "playback" -> {
+                if (openStint) printUsageAndExit("--mode=playback replays RC-4 dumps; use generative or track with openstint");
+                servers.add(FakeDecoderServer.playback(port, flags.get("--file"), speed));
+            }
+            case "generative" -> servers.add(openStint
+                    ? OpenStintPublisher.generative(port, transponders, intervalMs, jitterMs)
+                    : FakeDecoderServer.generative(port, transponders, intervalMs, jitterMs));
+            case "track"      -> servers.addAll(trackServers(flags, port, transponders, intervalMs, jitterMs, openStint));
             default -> { printUsageAndExit("Unknown --mode: " + mode); return; }
         }
 
-        for (FakeDecoderServer server : servers) {
+        for (SimulatedDecoder server : servers) {
             server.start();
         }
 
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> servers.forEach(FakeDecoderServer::stop)));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> servers.forEach(SimulatedDecoder::stop)));
         log.info("[SIMULATOR] Running — Ctrl-C to stop");
         Thread.currentThread().join(); // block forever
     }
@@ -90,8 +105,9 @@ public class SimulatorMain {
      * The servers for {@code track} mode: the finish decoder on {@code port} and one per {@code --split-ports} entry.
      * Exits with usage if the lists disagree in length or a position is not strictly between 0 and 1 and rising.
      */
-    private static List<FakeDecoderServer> trackServers(Map<String, String> flags, int port,
-                                                        List<String> transponders, long intervalMs, long jitterMs) {
+    private static List<SimulatedDecoder> trackServers(Map<String, String> flags, int port,
+                                                       List<String> transponders, long intervalMs, long jitterMs,
+                                                       boolean openStint) {
         int[] ports = parseList(flags.get("--split-ports"), Integer::parseInt).stream().mapToInt(i -> i).toArray();
         double[] positions;
         if (flags.containsKey("--split-positions")) {
@@ -123,10 +139,12 @@ public class SimulatorMain {
         }
         TrackSimulation track = new TrackSimulation(transponders, intervalMs, jitterMs, positions,
                 System.currentTimeMillis(), System.nanoTime());
-        List<FakeDecoderServer> servers = new ArrayList<>();
-        servers.add(FakeDecoderServer.trackLoop(port, track, 0, 0));
+        List<SimulatedDecoder> servers = new ArrayList<>();
+        servers.add(openStint ? OpenStintPublisher.trackLoop(port, track, 0, 0)
+                : FakeDecoderServer.trackLoop(port, track, 0, 0));
         for (int i = 0; i < ports.length; i++) {
-            servers.add(FakeDecoderServer.trackLoop(ports[i], track, i + 1, delays.get(i)));
+            servers.add(openStint ? OpenStintPublisher.trackLoop(ports[i], track, i + 1, delays.get(i))
+                    : FakeDecoderServer.trackLoop(ports[i], track, i + 1, delays.get(i)));
         }
         return servers;
     }
@@ -179,7 +197,8 @@ public class SimulatorMain {
         System.err.println("""
             Usage:
               --mode=playback|generative|track  (required)
-              --port=5100                 TCP port (default: 5100)
+              --protocol=rc4|openstint    Decoder to imitate (default: rc4; openstint has no playback mode)
+              --port=5100                 TCP port (default: 5100; 5556 for openstint)
               --speed=1.0                 Playback speed factor (playback only)
               --file=/path/to/dump        Dump file path (playback only; default: classpath sample)
               --transponders=11111,22222  Transponder IDs (generative only)

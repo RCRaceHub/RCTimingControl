@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * a client connects. The server never reads from clients. Use it only for development, demos and tests, never
  * against a real race.
  */
-public class FakeDecoderServer {
+public class FakeDecoderServer implements SimulatedDecoder {
 
     private static final Logger log = LoggerFactory.getLogger(FakeDecoderServer.class);
 
@@ -88,6 +88,7 @@ public class FakeDecoderServer {
      *
      * @throws IOException if the port cannot be bound
      */
+    @Override
     public void start() throws IOException {
         log.info("[SIMULATOR] DEV-ONLY — do not run on production hosts");
         log.info("[SIMULATOR] Starting FakeDecoderServer on port {} ({})", port, mode);
@@ -102,6 +103,7 @@ public class FakeDecoderServer {
     }
 
     /** Stop the server and close all resources. Idempotent. */
+    @Override
     public void stop() {
         running.set(false);
         // Close all active client sockets so their serving threads exit promptly
