@@ -34,6 +34,9 @@ import java.util.Objects;
  * take the driver, add to or take from the heat, or shift a locked driver's grid place. {@link #apply} runs a list of
  * such changes as one transaction, which is how the heat organiser applies a staged draft: if any step is refused,
  * none of them is kept.
+ *
+ * <p>Locks are honoured here only: generating or reseeding rounds again does not look at them yet. The endpoints
+ * work with the {@code heatBoard} experiment off, since only the board screen is experimental.
  */
 @Service
 @Transactional
@@ -173,7 +176,8 @@ public class HeatMoveService {
                     continue;
                 }
                 Race to = heatOf(round, target);
-                if (to != null && to.getStatus() == RaceStatus.PENDING && !to.isLocked() && !inRoundAlready(to, entryId)) {
+                if (to != null && to.getStatus() == RaceStatus.PENDING && !to.isLocked()
+                        && !inRoundAlready(to, entryId)) {
                     add(entryId, to, car);
                     raceIds.add(to.getId());
                 }
@@ -325,6 +329,7 @@ public class HeatMoveService {
                 if (like != null && like.getStatus() == RaceStatus.PENDING && !like.isLocked()
                         && raceEntryRepository.findByRaceIdAndEntryId(like.getId(), entryId)
                                 .filter(e -> !e.isLocked()).isPresent()
+                        && keepsLockedPlaces(like, entryId, targetPosition)
                         && raceEntryRepository.findByRaceIdOrderByGridPosition(like.getId()).stream()
                         .allMatch(e -> e.getGridPosition() != null)) {
                     heats.add(like);
@@ -432,7 +437,7 @@ public class HeatMoveService {
                 .summary((locked ? "Locked " : "Unlocked ")
                         + (entryId == null ? "heat " + race.getHeatNumber()
                         : "entry " + entryId + " in heat " + race.getHeatNumber()))
-                .after(Map.of("locked", locked)).record();
+                .after(entryId == null ? Map.of("locked", locked) : Map.of("locked", locked, "entryId", entryId)).record();
     }
 
     /**
@@ -451,6 +456,26 @@ public class HeatMoveService {
             throw new StateConflictException("Taking that driver out would shift a driver who is locked in heat "
                     + source.getHeatNumber());
         }
+    }
+
+    /**
+     * Whether putting the driver at {@code targetPosition} in the heat would leave every locked driver on their own
+     * grid place. A sibling round where it would not is skipped quietly, as for a move between heats.
+     */
+    private boolean keepsLockedPlaces(Race heat, Long entryId, int targetPosition) {
+        List<RaceEntry> order = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId()));
+        RaceEntry moving = order.stream().filter(e -> e.getEntryId().equals(entryId)).findFirst().orElse(null);
+        if (moving == null) {
+            return false;
+        }
+        order.remove(moving);
+        order.add(Math.max(0, Math.min(targetPosition - 1, order.size())), moving);
+        for (int i = 0; i < order.size(); i++) {
+            if (order.get(i).isLocked() && !Objects.equals(order.get(i).getGridPosition(), i + 1)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether removing the driver from the heat would move the grid place of a locked driver behind them. */

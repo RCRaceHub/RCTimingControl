@@ -76,7 +76,8 @@ function apply(state: HeatDraft, layout: HeatLayout, step: HeatLayoutStep): Heat
 export function heatDraftReducer(state: HeatDraft, action: HeatDraftAction): HeatDraft {
   switch (action.type) {
     case 'load':
-      return state.steps.length > 0 ? state : newHeatDraft(action.layout);
+      // Staged changes stay as they are; the base moves on so Discard and a finished Apply show the server's layout
+      return state.steps.length > 0 ? { ...state, base: action.layout } : newHeatDraft(action.layout);
     case 'discard':
       return newHeatDraft(state.base);
     case 'undo': {

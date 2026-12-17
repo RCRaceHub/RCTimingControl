@@ -43,14 +43,6 @@ public record RunOrderItemDto(
                 sequenceInRound, startedAt, classColour, finalsRound, false, false, false);
     }
 
-    /** An item not yet marked current or next, with its lock state. */
-    public RunOrderItemDto(long raceId, long eventClassId, int sequenceInEvent, int roundNumber, String roundType,
-                           String className, int heatNumber, String finalLetter, String status, int sequenceInRound,
-                           Instant startedAt, String classColour, Integer finalsRound, boolean locked) {
-        this(raceId, eventClassId, sequenceInEvent, roundNumber, roundType, className, heatNumber, finalLetter, status,
-                sequenceInRound, startedAt, classColour, finalsRound, false, false, locked);
-    }
-
     /**
      * The run order with {@code current} and {@code next} set, from the list's order and the races' statuses, so no
      * client has to work out which race is next. Order and everything else are kept.
@@ -61,7 +53,8 @@ public record RunOrderItemDto(
                 .map(RunOrderItemDto::raceId).findFirst().orElse(null);
         return items.stream().map(i -> new RunOrderItemDto(i.raceId, i.eventClassId, i.sequenceInEvent, i.roundNumber,
                 i.roundType, i.className, i.heatNumber, i.finalLetter, i.status, i.sequenceInRound, i.startedAt,
-                i.classColour, i.finalsRound, i.onGridOrTrack(), nextId != null && nextId == i.raceId, i.locked)).toList();
+                i.classColour, i.finalsRound, i.onGridOrTrack(), nextId != null && nextId == i.raceId,
+                i.locked)).toList();
     }
 
     private boolean onGridOrTrack() {

@@ -56,7 +56,7 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
 
   const tryMove = (raceId: number, entryId: number, targetRaceId: number | null, targetPosition?: number) => {
     const why = refusal(draft.layout, lockedHeats, raceId, entryId, targetRaceId);
-    if (why && (targetRaceId != null || why !== 'Taking that driver out would shift a locked driver')) {
+    if (why) {
       toast.error(why);
       return;
     }
@@ -188,7 +188,10 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
         })}
       </div>
       {canMove && (
-        <div className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-sm" aria-label="Draft changes">
+        <div
+          className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-sm"
+          aria-label="Draft changes"
+        >
           <span>
             {staged === 0 ? 'No changes staged' : `${staged} ${staged === 1 ? 'change' : 'changes'} staged`}
             {staged > 0 && (

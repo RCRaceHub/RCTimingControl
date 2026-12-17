@@ -73,6 +73,8 @@ public class RunOrderQuery {
                         r.get(RACES.STARTED_AT),
                         r.get(RACING_CLASSES.COLOUR),
                         r.get(RACES.FINALS_ROUND),
+                        false,
+                        false,
                         r.get(RACES.LOCKED)
                 )));
     }

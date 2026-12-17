@@ -71,8 +71,11 @@ describe('heatDraftReducer', () => {
   it('keeps staged changes when fresh server data arrives, and takes it when nothing is staged', () => {
     const staged = heatDraftReducer(newHeatDraft(layout()),
       { type: 'moveHeat', raceId: 1, entryId: 11, targetRaceId: 2, allRounds: false });
-    expect(heatDraftReducer(staged, { type: 'load', layout: layout() })).toBe(staged);
+    const reloaded = heatDraftReducer(staged, { type: 'load', layout: layout() });
+    expect(reloaded.layout).toBe(staged.layout);
+    expect(reloaded.steps).toBe(staged.steps);
 
+    expect(heatDraftReducer(staged, { type: 'load', layout: layout() }).base).toEqual(layout());
     const fresh = { 1: [card(99, 1)], 2: [] };
     expect(heatDraftReducer(newHeatDraft(layout()), { type: 'load', layout: fresh }).layout).toBe(fresh);
   });

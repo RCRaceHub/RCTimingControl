@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.racecontrol.dto;
 
 import dev.monkeypatch.rctiming.domain.round.HeatMoveService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -27,7 +28,7 @@ public record HeatLayoutRequest(@NotEmpty @Size(max = 200) List<@Valid Step> ste
      * @param allRounds      also make the change in every other round where it can be made
      */
     public record Step(@NotNull HeatMoveService.Step.Kind kind, @NotNull Long raceId, @NotNull Long entryId,
-                       Long targetRaceId, Integer targetPosition, boolean allRounds) {
+                       Long targetRaceId, @Min(1) Integer targetPosition, boolean allRounds) {
         HeatMoveService.Step toStep() {
             return new HeatMoveService.Step(kind, raceId, entryId, targetRaceId, targetPosition, allRounds);
         }

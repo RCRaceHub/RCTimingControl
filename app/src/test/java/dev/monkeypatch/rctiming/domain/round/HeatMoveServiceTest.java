@@ -381,6 +381,26 @@ class HeatMoveServiceTest {
     }
 
     @Test
+    void anAllRoundsGridMoveSkipsASiblingRoundWhereALockedDriverWouldShift() {
+        Race later = race(3L, 1);
+        later.setRoundId(10L);
+        when(raceRepository.findByRoundIdOrderBySequenceInRound(10L)).thenReturn(List.of(later));
+        Round first = roundRepository.getOrThrow(9L);
+        Round next = round(10L, 2);
+        when(roundRepository.findByEventIdOrderBySequenceInEvent(3L)).thenReturn(List.of(first, next));
+        List<RaceEntry> laterRows = new ArrayList<>(List.of(
+                raceEntry(3L, 11L, 1), raceEntry(3L, 12L, 2), raceEntry(3L, 13L, 3)));
+        laterRows.get(1).setLocked(true);
+        inHeat2.addAll(laterRows);
+
+        service.moveGridPosition(Actor.system("test"), 1L, 13L, 1, true);
+
+        assertThat(inHeat1).extracting(RaceEntry::getEntryId).containsExactly(11L, 12L, 13L);
+        assertThat(inHeat1.get(2).getGridPosition()).isEqualTo(1);
+        assertThat(laterRows.get(2).getGridPosition()).isEqualTo(3);
+    }
+
+    @Test
     void aStepWithoutItsTargetIsRefused() {
         assertThatThrownBy(() -> service.apply(Actor.system("test"), List.of(
                 new HeatMoveService.Step(HeatMoveService.Step.Kind.MOVE_HEAT, 1L, 11L, null, null, false))))
