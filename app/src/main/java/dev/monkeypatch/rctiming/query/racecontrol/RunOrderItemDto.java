@@ -12,6 +12,7 @@ import java.util.List;
  * @param finalsRound     which round of finals a final is, null when its class has one (#865)
  * @param classColour     the colour the club picked for the class as {@code #rrggbb}, or null for none (#482)
  * @param current         the race is on the grid or the track (called to the grid, running or stopped) (#967)
+ * @param locked          an official locked the heat in the heat organiser (#1119)
  * @param next            the race to run next: the first pending race in the run order while no race is current, so
  *                        at most one item has it and none does while a race is current (#967)
  */
@@ -30,7 +31,8 @@ public record RunOrderItemDto(
         String classColour,
         Integer finalsRound,
         boolean current,
-        boolean next
+        boolean next,
+        boolean locked
 ) {
 
     /** An item not yet marked current or next; {@link #marked} sets the marks for a whole run order. */
@@ -38,7 +40,15 @@ public record RunOrderItemDto(
                            String className, int heatNumber, String finalLetter, String status, int sequenceInRound,
                            Instant startedAt, String classColour, Integer finalsRound) {
         this(raceId, eventClassId, sequenceInEvent, roundNumber, roundType, className, heatNumber, finalLetter, status,
-                sequenceInRound, startedAt, classColour, finalsRound, false, false);
+                sequenceInRound, startedAt, classColour, finalsRound, false, false, false);
+    }
+
+    /** An item not yet marked current or next, with its lock state. */
+    public RunOrderItemDto(long raceId, long eventClassId, int sequenceInEvent, int roundNumber, String roundType,
+                           String className, int heatNumber, String finalLetter, String status, int sequenceInRound,
+                           Instant startedAt, String classColour, Integer finalsRound, boolean locked) {
+        this(raceId, eventClassId, sequenceInEvent, roundNumber, roundType, className, heatNumber, finalLetter, status,
+                sequenceInRound, startedAt, classColour, finalsRound, false, false, locked);
     }
 
     /**
@@ -51,7 +61,7 @@ public record RunOrderItemDto(
                 .map(RunOrderItemDto::raceId).findFirst().orElse(null);
         return items.stream().map(i -> new RunOrderItemDto(i.raceId, i.eventClassId, i.sequenceInEvent, i.roundNumber,
                 i.roundType, i.className, i.heatNumber, i.finalLetter, i.status, i.sequenceInRound, i.startedAt,
-                i.classColour, i.finalsRound, i.onGridOrTrack(), nextId != null && nextId == i.raceId)).toList();
+                i.classColour, i.finalsRound, i.onGridOrTrack(), nextId != null && nextId == i.raceId, i.locked)).toList();
     }
 
     private boolean onGridOrTrack() {

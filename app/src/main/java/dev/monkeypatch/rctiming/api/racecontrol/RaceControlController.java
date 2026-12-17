@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.api.racecontrol;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.AddEntryToHeatRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.FeaturedDriverRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MarshalAdjustmentRequest;
+import dev.monkeypatch.rctiming.api.racecontrol.dto.HeatLayoutRequest;
+import dev.monkeypatch.rctiming.api.racecontrol.dto.HeatLockRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveEntryRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveGridRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.MoveFinalRequest;
@@ -293,6 +295,31 @@ public class RaceControlController {
                                                  @Valid @RequestBody MoveGridRequest request) {
         heatMoveService.moveGridPosition(CurrentOfficial.actor(), raceId, request.entryId(),
                 request.targetPosition(), request.allRounds());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Makes the changes staged in the heat organiser as one change: all of them or none. {@code POST
+     * /heat-layout/apply}; 204 on success. 400 for a step missing what its kind needs; 404 for an unknown heat or
+     * driver; 409 if a heat has been called or started or a lock refuses a step, in which case nothing is changed.
+     * Each step is audited as it would be alone.
+     */
+    @Audited("audit_log")
+    @PostMapping("/heat-layout/apply")
+    public ResponseEntity<Void> applyHeatLayout(@Valid @RequestBody HeatLayoutRequest request) {
+        heatMoveService.apply(CurrentOfficial.actor(), request.toSteps());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Locks or unlocks a pending heat, or one driver's place in it, so moves and grid changes leave it alone.
+     * {@code POST /race/{raceId}/lock}; 204 on success. 400 for a final; 404 for an unknown heat or a driver not in
+     * it; 409 if the heat has been called or started. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/race/{raceId}/lock")
+    public ResponseEntity<Void> setHeatLock(@PathVariable long raceId, @Valid @RequestBody HeatLockRequest request) {
+        heatMoveService.setLocked(CurrentOfficial.actor(), raceId, request.entryId(), request.locked());
         return ResponseEntity.noContent().build();
     }
 
