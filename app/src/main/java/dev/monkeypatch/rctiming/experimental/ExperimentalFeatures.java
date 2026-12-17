@@ -29,7 +29,13 @@ public class ExperimentalFeatures {
             new ExperimentalFeature("busyTrack", "Quieter open practice calls when busy",
                     "Open practice lap calls step down as the track fills: whole names up to a number of cars, first "
                             + "names up to a higher number, then the transponder number and the lap time with no "
-                            + "name. Open practice only; race calls are not affected."));
+                            + "name. Open practice only; race calls are not affected."),
+            new ExperimentalFeature("heatBoard", "Heat organiser board",
+                    "Race control's Heat line-ups panel gets a Board tab: a column per heat with a card for each "
+                            + "driver, showing how they did in the class's earlier rounds. Drag cards between heats "
+                            + "or to another grid place to stage changes, undo and redo them, then press Apply to "
+                            + "make them all at once. Lock a driver or a heat to keep it as it is. The list view "
+                            + "stays."));
 
     private final List<ExperimentalFeature> features;
 

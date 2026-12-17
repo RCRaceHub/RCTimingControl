@@ -67,12 +67,14 @@ classDiagram
         abandonedAt
         bumpSlots
         runRank
+        locked
     }
     class RaceEntry {
         raceId
         entryId
         gridPosition
         carNumber
+        locked
     }
     class ResultSnapshot {
         raceId

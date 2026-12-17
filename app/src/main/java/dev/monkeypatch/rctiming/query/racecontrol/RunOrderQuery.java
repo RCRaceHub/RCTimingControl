@@ -51,7 +51,8 @@ public class RunOrderQuery {
                         RACES.SEQUENCE_IN_ROUND,
                         RACES.STARTED_AT,
                         RACING_CLASSES.COLOUR,
-                        RACES.FINALS_ROUND)
+                        RACES.FINALS_ROUND,
+                        RACES.LOCKED)
                 .from(ROUNDS)
                 .join(RACES).on(RACES.ROUND_ID.eq(ROUNDS.ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
@@ -71,7 +72,10 @@ public class RunOrderQuery {
                         r.get(RACES.SEQUENCE_IN_ROUND),
                         r.get(RACES.STARTED_AT),
                         r.get(RACING_CLASSES.COLOUR),
-                        r.get(RACES.FINALS_ROUND)
+                        r.get(RACES.FINALS_ROUND),
+                        false,
+                        false,
+                        r.get(RACES.LOCKED)
                 )));
     }
 }

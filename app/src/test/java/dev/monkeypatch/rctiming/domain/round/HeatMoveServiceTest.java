@@ -291,6 +291,125 @@ class HeatMoveServiceTest {
         return round;
     }
 
+    @Test
+    void aLockedDriverIsNotMovedToAnotherHeat() {
+        inHeat1.get(2).setLocked(true);
+
+        assertThatThrownBy(() -> service.moveEntry(Actor.system("test"), 1L, 13L, 2L, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("locked");
+        assertThat(inHeat1.get(2).getRaceId()).isEqualTo(1L);
+    }
+
+    @Test
+    void takingADriverOutIsRefusedWhenItWouldShiftALockedDriverBehindThem() {
+        inHeat1.get(2).setLocked(true);
+
+        assertThatThrownBy(() -> service.moveEntry(Actor.system("test"), 1L, 11L, 2L, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("shift");
+    }
+
+    @Test
+    void aLockedHeatTakesNoDriverInOrOut() {
+        heat2.setLocked(true);
+
+        assertThatThrownBy(() -> service.moveEntry(Actor.system("test"), 1L, 13L, 2L, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("Heat 2 is locked");
+        heat2.setLocked(false);
+        heat1.setLocked(true);
+        assertThatThrownBy(() -> service.moveEntry(Actor.system("test"), 1L, 13L, 2L, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("Heat 1 is locked");
+    }
+
+    @Test
+    void aGridMoveThatWouldShiftALockedDriverIsRefusedAndChangesNothing() {
+        inHeat1.get(1).setLocked(true);
+
+        assertThatThrownBy(() -> service.moveGridPosition(Actor.system("test"), 1L, 13L, 1, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("locked at grid place 2");
+        verify(raceEntryRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void aGridMoveAroundALockedDriverThatKeepsTheirPlaceIsAllowed() {
+        inHeat1.get(0).setLocked(true);
+        inHeat1.add(raceEntry(1L, 14L, 4));
+
+        service.moveGridPosition(Actor.system("test"), 1L, 14L, 2, false);
+
+        assertThat(inHeat1).extracting(RaceEntry::getEntryId).containsExactly(11L, 12L, 13L, 14L);
+        assertThat(inHeat1.get(3).getGridPosition()).isEqualTo(2);
+        assertThat(inHeat1.get(0).getGridPosition()).isEqualTo(1);
+    }
+
+    @Test
+    void aLockedDriverCannotBeMovedOnTheGrid() {
+        inHeat1.get(0).setLocked(true);
+
+        assertThatThrownBy(() -> service.moveGridPosition(Actor.system("test"), 1L, 11L, 3, false))
+                .isInstanceOf(StateConflictException.class).hasMessageContaining("locked");
+    }
+
+    @Test
+    void lockingADriverOrAHeatIsSavedAndAudited() {
+        service.setLocked(Actor.system("test"), 1L, 12L, true);
+        service.setLocked(Actor.system("test"), 1L, null, true);
+
+        assertThat(inHeat1.get(1).isLocked()).isTrue();
+        assertThat(heat1.isLocked()).isTrue();
+        verify(raceRepository).save(heat1);
+        verify(raceEntryRepository).save(inHeat1.get(1));
+        verify(audit, times(2)).entry(any(), org.mockito.ArgumentMatchers.eq("HEAT_LOCK_CHANGED"));
+    }
+
+    @Test
+    void aHeatThatHasBeenCalledCannotBeLocked() {
+        heat1.setStatus(RaceStatus.GRID);
+
+        assertThatThrownBy(() -> service.setLocked(Actor.system("test"), 1L, null, true))
+                .isInstanceOf(StateConflictException.class);
+    }
+
+    @Test
+    void stagedStepsAreMadeInOrder() {
+        service.apply(Actor.system("test"), List.of(
+                new HeatMoveService.Step(HeatMoveService.Step.Kind.MOVE_HEAT, 1L, 11L, 2L, null, false),
+                new HeatMoveService.Step(HeatMoveService.Step.Kind.MOVE_GRID, 2L, 11L, null, 1, false)));
+
+        assertThat(inHeat1.get(0).getRaceId()).isEqualTo(2L);
+        assertThat(inHeat1.get(0).getGridPosition()).isEqualTo(1);
+        assertThat(inHeat2.get(0).getGridPosition()).isEqualTo(2);
+    }
+
+    @Test
+    void anAllRoundsGridMoveSkipsASiblingRoundWhereALockedDriverWouldShift() {
+        Race later = race(3L, 1);
+        later.setRoundId(10L);
+        when(raceRepository.findByRoundIdOrderBySequenceInRound(10L)).thenReturn(List.of(later));
+        Round first = roundRepository.getOrThrow(9L);
+        Round next = round(10L, 2);
+        when(roundRepository.findByEventIdOrderBySequenceInEvent(3L)).thenReturn(List.of(first, next));
+        List<RaceEntry> laterRows = new ArrayList<>(List.of(
+                raceEntry(3L, 11L, 1), raceEntry(3L, 12L, 2), raceEntry(3L, 13L, 3)));
+        laterRows.get(1).setLocked(true);
+        inHeat2.addAll(laterRows);
+
+        service.moveGridPosition(Actor.system("test"), 1L, 13L, 1, true);
+
+        assertThat(inHeat1).extracting(RaceEntry::getEntryId).containsExactly(11L, 12L, 13L);
+        assertThat(inHeat1.get(2).getGridPosition()).isEqualTo(1);
+        assertThat(laterRows.get(2).getGridPosition()).isEqualTo(3);
+    }
+
+    @Test
+    void aStepWithoutItsTargetIsRefused() {
+        assertThatThrownBy(() -> service.apply(Actor.system("test"), List.of(
+                new HeatMoveService.Step(HeatMoveService.Step.Kind.MOVE_HEAT, 1L, 11L, null, null, false))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.apply(Actor.system("test"), List.of(
+                new HeatMoveService.Step(HeatMoveService.Step.Kind.MOVE_GRID, 1L, 11L, null, null, false))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     /** The rows now in a race, as the repository would find them after a move changed a row's race. */
     private List<RaceEntry> inRace(long raceId) {
         List<RaceEntry> rows = new ArrayList<>();

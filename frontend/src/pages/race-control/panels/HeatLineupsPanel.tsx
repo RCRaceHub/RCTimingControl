@@ -9,6 +9,8 @@ import { roundName } from '@/lib/format';
 import { getApiErrorMessage } from '@/lib/errors';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { isEntryDrag, readEntryDrag, startEntryDrag } from '@/lib/dragEntry';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { HeatBoard } from './HeatBoard';
 
 type Props = {
   race: RunOrderItemDto;
@@ -30,6 +32,7 @@ type Props = {
  */
 export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: Props) {
   const queryClient = useQueryClient();
+  const heatBoard = useExperimentFlag('heatBoard');
   const [allRounds, setAllRounds] = useState(true);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const roundLabel = roundName(race, true);
@@ -80,6 +83,7 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
         <TabsList>
           <TabsTrigger value="next">Next heat</TabsTrigger>
           <TabsTrigger value="move">Move drivers</TabsTrigger>
+          {heatBoard && <TabsTrigger value="board">Board</TabsTrigger>}
         </TabsList>
         <TabsContent value="next" className="pt-2">
           <p className="text-sm font-medium">
@@ -99,6 +103,25 @@ export function HeatLineupsPanel({ race, runOrder, onSelect, canMove = false }: 
             ))}
           </ol>
         </TabsContent>
+        {heatBoard && (
+          <TabsContent value="board" className="pt-2 space-y-2">
+            <HeatBoard heats={heats} canMove={canMove} allRounds={allRounds} />
+            {canMove && (
+              <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <legend className="sr-only">Where a staged change applies</legend>
+                <span>Changes apply to:</span>
+                <label className="flex items-center gap-1">
+                  <input type="radio" name="board-scope" checked={!allRounds} onChange={() => setAllRounds(false)} />
+                  Just {roundLabel}
+                </label>
+                <label className="flex items-center gap-1">
+                  <input type="radio" name="board-scope" checked={allRounds} onChange={() => setAllRounds(true)} />
+                  Every round where both heats are still waiting
+                </label>
+              </fieldset>
+            )}
+          </TabsContent>
+        )}
         <TabsContent value="move" className="pt-2 space-y-2">
           <div className="grid gap-3 md:grid-cols-2">
             {heats.map((h, i) => {

@@ -130,6 +130,20 @@ public class RaceEntriesRecord extends UpdatableRecordImpl<RaceEntriesRecord> {
         return (Boolean) get(7);
     }
 
+    /**
+     * Setter for <code>race_entries.locked</code>.
+     */
+    public void setLocked(Boolean value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>race_entries.locked</code>.
+     */
+    public Boolean getLocked() {
+        return (Boolean) get(8);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -153,7 +167,7 @@ public class RaceEntriesRecord extends UpdatableRecordImpl<RaceEntriesRecord> {
     /**
      * Create a detached, initialised RaceEntriesRecord
      */
-    public RaceEntriesRecord(Long id, Long raceId, Long entryId, Integer gridPosition, Boolean bumped, Integer carNumber, Boolean dns, Boolean confirmedStarted) {
+    public RaceEntriesRecord(Long id, Long raceId, Long entryId, Integer gridPosition, Boolean bumped, Integer carNumber, Boolean dns, Boolean confirmedStarted, Boolean locked) {
         super(RaceEntries.RACE_ENTRIES);
 
         setId(id);
@@ -164,6 +178,7 @@ public class RaceEntriesRecord extends UpdatableRecordImpl<RaceEntriesRecord> {
         setCarNumber(carNumber);
         setDns(dns);
         setConfirmedStarted(confirmedStarted);
+        setLocked(locked);
         resetTouchedOnNotNull();
     }
 }

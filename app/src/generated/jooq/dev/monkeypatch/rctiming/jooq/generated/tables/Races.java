@@ -152,6 +152,11 @@ public class Races extends TableImpl<RacesRecord> {
      */
     public final TableField<RacesRecord, Integer> FINALS_ROUND = createField(DSL.name("finals_round"), SQLDataType.INTEGER, this, "");
 
+    /**
+     * The column <code>races.locked</code>.
+     */
+    public final TableField<RacesRecord, Boolean> LOCKED = createField(DSL.name("locked"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BOOLEAN)), this, "");
+
     private Races(Name alias, Table<RacesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

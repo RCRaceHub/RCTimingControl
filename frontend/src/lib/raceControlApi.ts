@@ -58,6 +58,8 @@ export type RunOrderItemDto = {
   current?: boolean;
   /** The race to run next: the first pending one while none is current; set by the server (#967). */
   next?: boolean;
+  /** An official locked the heat in the heat organiser (#1119). */
+  locked?: boolean;
 };
 
 export type ResultRow = {
@@ -383,6 +385,12 @@ export type RaceEntryDto = {
   carNumber: string | null;
   /** The place on the grid, 1 to N; null when the race has no grid places. */
   gridPosition: number | null;
+  /** An official locked this driver's place in the heat organiser (#1119). */
+  locked: boolean;
+  /** The class's earlier round this driver's latest result is from, such as Q1; null with no earlier result. */
+  previousLabel: string | null;
+  previousPosition: number | null;
+  previousBestLapMs: number | null;
 };
 
 export type LinkTransponderRequest = {
@@ -459,6 +467,21 @@ export async function moveGridPosition(
   req: { entryId: number; targetPosition: number; allRounds: boolean },
 ): Promise<void> {
   await api.post(`/api/v1/race-control/race/${raceId}/move-grid`, req);
+}
+
+/** One change staged in the heat organiser. */
+export type HeatLayoutStep =
+  | { kind: 'MOVE_HEAT'; raceId: number; entryId: number; targetRaceId: number; allRounds: boolean }
+  | { kind: 'MOVE_GRID'; raceId: number; entryId: number; targetPosition: number; allRounds: boolean };
+
+/** Makes every staged change in one go; the server keeps all of them or none (#1115). */
+export async function applyHeatLayout(steps: HeatLayoutStep[]): Promise<void> {
+  await api.post('/api/v1/race-control/heat-layout/apply', { steps });
+}
+
+/** Locks or unlocks a pending heat (no entryId) or one driver's place in it (#1119). */
+export async function setHeatLock(raceId: number, req: { entryId?: number; locked: boolean }): Promise<void> {
+  await api.post(`/api/v1/race-control/race/${raceId}/lock`, req);
 }
 
 /** Adds an entry that is in no heat yet to the back of a pending heat (and, with allRounds, later pending rounds). */

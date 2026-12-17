@@ -26,6 +26,9 @@ public class RaceEntry implements Identified {
 
     private boolean confirmedStarted = false;
 
+    /** Whether an official locked this driver's place in the heat organiser: no move or grid change touches them. */
+    private boolean locked = false;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -51,6 +54,9 @@ public class RaceEntry implements Identified {
      */
     public boolean isConfirmedStarted() { return confirmedStarted; }
     public void setConfirmedStarted(boolean confirmedStarted) { this.confirmedStarted = confirmedStarted; }
+
+    public boolean isLocked() { return locked; }
+    public void setLocked(boolean locked) { this.locked = locked; }
 
     public Integer getCarNumber() { return carNumber; }
     public void setCarNumber(Integer carNumber) { this.carNumber = carNumber; }

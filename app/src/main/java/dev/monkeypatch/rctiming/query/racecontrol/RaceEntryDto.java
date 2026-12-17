@@ -6,5 +6,11 @@ package dev.monkeypatch.rctiming.query.racecontrol;
  * @param racerName the competitor's display name, or "Unknown" when the competitor row is missing
  * @param carNumber the entry's car number for this race, or null when none was recorded
  * @param gridPosition the place on the grid (1 to N), or null when the race has no grid places
+ * @param locked an official locked this driver's place in the heat organiser (#1119)
+ * @param previousLabel the round of the driver's latest earlier result in the same class, such as "Q1", or null when
+ *                      the driver has no earlier result (#1118)
+ * @param previousPosition the driver's place in that result, or null
+ * @param previousBestLapMs the driver's best lap in that result in milliseconds, or null
  */
-public record RaceEntryDto(long entryId, String racerName, String carNumber, Integer gridPosition) {}
+public record RaceEntryDto(long entryId, String racerName, String carNumber, Integer gridPosition, boolean locked,
+                           String previousLabel, Integer previousPosition, Long previousBestLapMs) {}
