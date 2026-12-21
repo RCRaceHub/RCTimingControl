@@ -82,6 +82,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
   const operatorIcons = useOperatorRowIcons(settings.hiddenRowIcons);
   // DNS is for a car that never ran: the button shows only while it has no lap
   const canMarkDns = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
+  const showActionsColumn = canMarkDns || !!rowActions;
   // Marshal lap +/- beside the laps of a car while the race is live
   const marshalLaps = canRunEvent && (status === 'RUNNING' || status === 'STOPPED');
   const canMark = elim.shikabane && (status === 'RUNNING' || status === 'STOPPED');
@@ -136,8 +137,10 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
               <TableHead className="w-20 text-right 2xl:w-24">Interval</TableHead>
               <TableHead className="hidden w-24 text-right 2xl:table-cell">Leader</TableHead>
               {elim.shikabane && <TableHead className="w-32 text-right">Shikabane</TableHead>}
-              {(canMarkDns || rowActions) && (
-                <TableHead className={rowActions ? 'w-44' : 'w-28'}><span className="sr-only">Actions</span></TableHead>
+              {showActionsColumn && (
+                <TableHead className={cn('text-right', rowActions ? 'w-48' : 'w-28')}>
+                  {rowActions ? <span className="sr-only">Actions</span> : 'Did not start'}
+                </TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -249,7 +252,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                     {canMark && <EliminationButtons entryId={row.entryId} elim={elim} />}
                   </TableCell>
                 )}
-                {(canMarkDns || rowActions) && (
+                {showActionsColumn && (
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {canMarkDns && (row.lapsCompleted === 0 || dns.marked.has(row.entryId)) && (

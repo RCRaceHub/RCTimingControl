@@ -141,5 +141,7 @@ describe('LiveTimingPanel on a laptop screen', () => {
       expect(head.className).toContain('2xl:table-cell');
     }
     expect(screen.getByText('Last Lap').className).not.toContain('hidden');
+    const cells = screen.getAllByRole('row')[1].querySelectorAll('td');
+    expect(Array.from(cells).filter((c) => c.className.includes('2xl:table-cell') && c.className.includes('hidden'))).toHaveLength(2);
   });
 });
