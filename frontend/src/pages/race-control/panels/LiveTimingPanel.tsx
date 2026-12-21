@@ -123,21 +123,22 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
         <Table className="table-fixed short:[&_td]:py-1.5 short:[&_th]:h-8">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-14">Pos</TableHead>
-              <TableHead className="w-16">Car</TableHead>
+              <TableHead className="w-12 2xl:w-14">Pos</TableHead>
+              <TableHead className="w-12 2xl:w-16">Car</TableHead>
               <TableHead>Driver</TableHead>
-              <TableHead className={cn('text-right', marshalLaps ? 'w-28' : 'w-16')}>Laps</TableHead>
+              <TableHead className={cn('text-right', marshalLaps ? 'w-28' : 'w-14 2xl:w-16')}>Laps</TableHead>
               <TableHead className="hidden w-28 text-right xl:table-cell">Total Time</TableHead>
-              <TableHead className="w-24 text-right">Last Lap</TableHead>
-              <TableHead className="w-24 text-right">Best Lap</TableHead>
+              <TableHead className="w-20 text-right 2xl:w-24">Last Lap</TableHead>
+              <TableHead className="hidden w-24 text-right 2xl:table-cell">Best Lap</TableHead>
               {Array.from({ length: sectors.sectorCount }, (_, i) => (
                 <TableHead key={`s${i}`} className="w-20 text-right">S{i + 1}</TableHead>
               ))}
-              <TableHead className="w-24 text-right">Interval</TableHead>
-              <TableHead className="w-24 text-right">Leader</TableHead>
+              <TableHead className="w-20 text-right 2xl:w-24">Interval</TableHead>
+              <TableHead className="hidden w-24 text-right 2xl:table-cell">Leader</TableHead>
               {elim.shikabane && <TableHead className="w-32 text-right">Shikabane</TableHead>}
-              {canMarkDns && <TableHead className="w-28 text-right">Did not start</TableHead>}
-              {rowActions && <TableHead className="w-44"><span className="sr-only">Actions</span></TableHead>}
+              {(canMarkDns || rowActions) && (
+                <TableHead className={rowActions ? 'w-44' : 'w-28'}><span className="sr-only">Actions</span></TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -219,7 +220,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                     </span>
                   )}
                 </TableCell>
-                <TableCell className={cn('text-right font-mono transition-colors duration-500', flashTint(flash))}>{fmtMs(row.bestLapMs)}</TableCell>
+                <TableCell className={cn('hidden text-right font-mono transition-colors duration-500 2xl:table-cell', flashTint(flash))}>{fmtMs(row.bestLapMs)}</TableCell>
                 {Array.from({ length: sectors.sectorCount }, (_, i) => {
                   const sectorRow = sectorRows.get(row.entryId);
                   const tone = sectorRow ? sectorTone(sectorRow, sectors, i) : 'normal';
@@ -240,7 +241,7 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                 <TableCell className="text-right font-mono text-muted-foreground">
                   {gapLabel(row.position, row.intervalLapsDown, row.gapToAheadMs)}
                 </TableCell>
-                <TableCell className="text-right font-mono text-muted-foreground">
+                <TableCell className="hidden text-right font-mono text-muted-foreground 2xl:table-cell">
                   {gapLabel(row.position, row.lapsDown, row.gapToLeaderMs)}
                 </TableCell>
                 {elim.shikabane && (
@@ -248,14 +249,16 @@ export function LiveTimingPanel({ raceId, status, highlightEntryIds, jumpStartEn
                     {canMark && <EliminationButtons entryId={row.entryId} elim={elim} />}
                   </TableCell>
                 )}
-                {canMarkDns && (
+                {(canMarkDns || rowActions) && (
                   <TableCell className="text-right">
-                    {(row.lapsCompleted === 0 || dns.marked.has(row.entryId)) && (
-                      <DidNotStartButton entryId={row.entryId} dns={dns} />
-                    )}
+                    <div className="flex items-center justify-end gap-1">
+                      {canMarkDns && (row.lapsCompleted === 0 || dns.marked.has(row.entryId)) && (
+                        <DidNotStartButton entryId={row.entryId} dns={dns} />
+                      )}
+                      {rowActions?.(row)}
+                    </div>
                   </TableCell>
                 )}
-                {rowActions && <TableCell className="text-right">{rowActions(row)}</TableCell>}
               </TableRow>
               );
             })}

@@ -131,3 +131,15 @@ describe('LiveTimingPanel hand laps and link flash', () => {
     expect(screen.getByText('Ann Racer').closest('tr')).not.toHaveClass('link-flash');
   });
 });
+
+describe('LiveTimingPanel on a laptop screen', () => {
+  it('keeps the driver column wide by hiding Best Lap and Leader below the 2xl breakpoint', () => {
+    renderPanel();
+    for (const name of ['Best Lap', 'Leader']) {
+      const head = screen.getByText(name);
+      expect(head.className).toContain('hidden');
+      expect(head.className).toContain('2xl:table-cell');
+    }
+    expect(screen.getByText('Last Lap').className).not.toContain('hidden');
+  });
+});
