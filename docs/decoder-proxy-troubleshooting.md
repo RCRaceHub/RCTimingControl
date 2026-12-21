@@ -42,6 +42,8 @@ Re-serving records on port 5100
 
 No such line means the proxy was started **without `--listen-port`** (installed app) or the stack isn't the race-day one. Without it the recorder keeps the connection to itself and shares nothing.
 
+**Running the recorder with plain `docker run`?** It must have both `--listen-port=5100` and `-p 5100:5100`. Check what Docker really published with `docker ps` (the PORTS column should show `0.0.0.0:5100->5100/tcp`; empty means nothing is published) and `docker port <container>`. The race-day compose file does this for you, so with `docker-compose.raceday.yml` check `docker compose -f docker-compose.raceday.yml ps` for the same `0.0.0.0:5100->5100/tcp`.
+
 Then connect to your own proxy from the same laptop and watch records scroll:
 
 ```bash

@@ -97,3 +97,4 @@ Both services restart automatically when Docker starts. If the laptop sleeps, la
 - **"Connection failed" repeats in the recorder log:** check the address, `ping` it, and that nothing else holds the decoder's connection.
 - **RCTimingControl shows the decoder as disconnected:** check **Admin → Decoder** says host `recorder`, port `5100`, and that `docker compose ... ps` shows the recorder running.
 - **A permissions error writing to `raceday/`:** run `docker compose -f docker-compose.raceday.yml up -d` again; the `init` step fixes the folder's owner. If the folder sits on a USB stick or network share that ignores ownership, use a folder on the laptop's own disk.
+- **RCTC on a different laptop can't connect to the recorder:** follow [decoder-proxy-troubleshooting.md](decoder-proxy-troubleshooting.md). On Docker in WSL the published port is not reachable from other computers by default.
