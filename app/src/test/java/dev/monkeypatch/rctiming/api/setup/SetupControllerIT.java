@@ -168,6 +168,25 @@ class SetupControllerIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void getProgress_doesNotCountTheTemplateEveryNewDatabaseStartsWith() {
+        ResponseEntity<AuthResponse> bootstrapResp = restTemplate.postForEntity("/api/v1/setup/bootstrap",
+                new BootstrapRequest("Admin", "User", "admin@test.com", "password123"), AuthResponse.class);
+        String jwt = bootstrapResp.getBody().accessToken();
+        String config = "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":1,"
+                + "\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"GRID\","
+                + "\"finalsStartType\":\"GRID\"}";
+
+        // The template V92 puts in every new database (the cleanUp above emptied the table, so it is put back here)
+        jdbcTemplate.update("insert into race_format_templates (name, config) values (?, ?)",
+                "Reedy invitational (heats only)", config);
+        assertThat(getProgress(jwt).format()).isFalse();
+
+        // A format the club makes does count
+        jdbcTemplate.update("insert into race_format_templates (name, config) values (?, ?)", "Club format", config);
+        assertThat(getProgress(jwt).format()).isTrue();
+    }
+
+    @Test
     void getDecoderConfig_returnsStoredSettings() {
         BootstrapRequest req = new BootstrapRequest("Admin", "User", "admin@test.com", "password123");
         ResponseEntity<AuthResponse> bootstrapResp = restTemplate.postForEntity("/api/v1/setup/bootstrap", req, AuthResponse.class);

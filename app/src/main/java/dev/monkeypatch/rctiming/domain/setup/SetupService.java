@@ -53,7 +53,8 @@ public class SetupService {
     public Progress getProgress() {
         boolean club = clubProfileRepository.count() > 0;
         boolean track = trackRepository.count() > 0;
-        boolean format = raceFormatTemplateRepository.count() > 0;
+        // The template every new database starts with does not count: a new club is still asked for its first format
+        boolean format = raceFormatTemplateRepository.countExcludingSeeded() > 0;
         // Staff is complete only when a second official exists beyond the bootstrap admin
         boolean staff = userRepository.countOfficials() >= 2;
         boolean decoder = clubProfileRepository.findCurrent()

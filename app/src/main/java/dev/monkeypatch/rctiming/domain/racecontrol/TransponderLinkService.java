@@ -322,7 +322,7 @@ public class TransponderLinkService {
         audit.entry(Actor.official(userId), "WRONG_HEAT_APPROVED")
                 .entity("race", raceId).race(raceId).event(labels.eventOf(raceId))
                 .summary("Approved " + labels.driver(flag.entryId()) + " in " + labels.race(raceId)
-                        + ", whose own heat is " + flag.heat() + ", crediting " + lapsCredited + " laps")
+                        + ownHeat(flag) + ", crediting " + lapsCredited + " laps")
                 .after(after).record();
         AfterCommit.run(() -> lapTimingService.decideWrongHeat(raceId, transponderNumber,
                 WrongHeatDto.Status.APPROVED));
@@ -351,7 +351,7 @@ public class TransponderLinkService {
         audit.entry(Actor.official(userId), "WRONG_HEAT_DISAPPROVED")
                 .entity("race", raceId).race(raceId).event(labels.eventOf(raceId))
                 .summary("Disapproved " + labels.driver(flag.entryId()) + " in " + labels.race(raceId)
-                        + ", whose own heat is " + flag.heat() + "; their passings do not count")
+                        + ownHeat(flag) + "; their passings do not count")
                 .after(after).record();
         AfterCommit.run(() -> lapTimingService.decideWrongHeat(raceId, transponderNumber,
                 WrongHeatDto.Status.DISAPPROVED));
@@ -421,5 +421,10 @@ public class TransponderLinkService {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /** The audit wording for the driver's own heat, or for a driver with no heat in the round (a final, say) (#1110). */
+    static String ownHeat(WrongHeatDto flag) {
+        return flag.heat() == null ? ", who has no heat in this round" : ", whose own heat is " + flag.heat();
     }
 }

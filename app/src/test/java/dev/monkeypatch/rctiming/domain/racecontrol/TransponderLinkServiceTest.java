@@ -443,4 +443,13 @@ class TransponderLinkServiceTest {
         raceEntry.setEntryId(entryId);
         return raceEntry;
     }
+
+    @Test
+    void theAuditWordingNamesTheOwnHeatOrSaysThereIsNone() {
+        WrongHeatDto withHeat = new WrongHeatDto("2002", 12L, "Sam Ito", 4, "Heat 2", 3, WrongHeatDto.Status.OPEN);
+        WrongHeatDto noHeat = new WrongHeatDto("2002", 12L, "Sam Ito", 4, null, 3, WrongHeatDto.Status.OPEN);
+
+        assertThat(TransponderLinkService.ownHeat(withHeat)).isEqualTo(", whose own heat is Heat 2");
+        assertThat(TransponderLinkService.ownHeat(noHeat)).isEqualTo(", who has no heat in this round").doesNotContain("null");
+    }
 }

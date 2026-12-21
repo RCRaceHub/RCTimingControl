@@ -12,8 +12,8 @@ export default function DecoderSettingsPage() {
     <div>
       <h1 className="text-2xl font-semibold mb-2">Decoder</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        The AMB decoder that RCTC reads live laps from. RCTC connects to it directly over the venue
-        network.
+        The decoder that RCTC reads live laps from, an AMB decoder or an OpenStint decoder. RCTC
+        connects to it directly over the venue network.
       </p>
 
       <Card className="max-w-xl">

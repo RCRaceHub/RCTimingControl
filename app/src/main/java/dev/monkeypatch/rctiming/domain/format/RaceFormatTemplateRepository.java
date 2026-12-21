@@ -20,6 +20,9 @@ public class RaceFormatTemplateRepository extends JooqRepository<RaceFormatTempl
 
     private static final RaceFormatTemplateMapper MAPPER = Mappers.getMapper(RaceFormatTemplateMapper.class);
 
+    /** The one template every new database starts with (V92), which the setup wizard does not count as the club's own. */
+    public static final String SEEDED_TEMPLATE_NAME = "Reedy invitational (heats only)";
+
     public RaceFormatTemplateRepository(DSLContext dsl) {
         super(dsl, RACE_FORMAT_TEMPLATES, RACE_FORMAT_TEMPLATES.ID);
     }
@@ -32,5 +35,13 @@ public class RaceFormatTemplateRepository extends JooqRepository<RaceFormatTempl
     @Override
     protected void toRecord(RaceFormatTemplate t, RaceFormatTemplatesRecord r) {
         MAPPER.toRecord(t, r);
+    }
+
+    /**
+     * How many templates the club has made or kept besides the one every new database starts with; the setup
+     * wizard's Race format step is done once this is above zero (#1107). Runs on the caller's connection.
+     */
+    public long countExcludingSeeded() {
+        return dsl.fetchCount(RACE_FORMAT_TEMPLATES, RACE_FORMAT_TEMPLATES.NAME.ne(SEEDED_TEMPLATE_NAME));
     }
 }
