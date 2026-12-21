@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.api.setup.dto.SetupProgressDto;
 import dev.monkeypatch.rctiming.api.setup.dto.SetupStatusDto;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplateRepository;
 import dev.monkeypatch.rctiming.domain.track.Track;
 import dev.monkeypatch.rctiming.domain.track.TrackRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -178,7 +179,7 @@ class SetupControllerIT extends AbstractIntegrationTest {
 
         // The template V92 puts in every new database (the cleanUp above emptied the table, so it is put back here)
         jdbcTemplate.update("insert into race_format_templates (name, config) values (?, ?)",
-                "Reedy invitational (heats only)", config);
+                RaceFormatTemplateRepository.SEEDED_TEMPLATE_NAME, config);
         assertThat(getProgress(jwt).format()).isFalse();
 
         // A format the club makes does count

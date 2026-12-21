@@ -74,7 +74,7 @@ class SetupServiceTest {
     void getProgress_returnsAllFalse_onEmptyDb() {
         when(clubProfileRepository.count()).thenReturn(0L);
         when(trackRepository.count()).thenReturn(0L);
-        when(raceFormatTemplateRepository.count()).thenReturn(0L);
+        when(raceFormatTemplateRepository.countExcludingSeeded()).thenReturn(0L);
         when(userRepository.countOfficials()).thenReturn(0L);
         when(clubProfileRepository.findCurrent()).thenReturn(Optional.empty());
 
@@ -91,7 +91,7 @@ class SetupServiceTest {
     void getProgress_returnsClubTrue_whenClubProfileSaved() {
         when(clubProfileRepository.count()).thenReturn(1L);
         when(trackRepository.count()).thenReturn(0L);
-        when(raceFormatTemplateRepository.count()).thenReturn(0L);
+        when(raceFormatTemplateRepository.countExcludingSeeded()).thenReturn(0L);
         when(userRepository.countOfficials()).thenReturn(0L);
         // Club profile without decoder fields — decoder=false
         ClubProfile profile = new ClubProfile();
@@ -101,5 +101,16 @@ class SetupServiceTest {
 
         assertThat(result.club()).isTrue();
         assertThat(result.decoder()).isFalse();
+    }
+
+    @Test
+    void getProgress_returnsFormatTrue_onlyForATemplateBesidesTheSeededOne() {
+        when(clubProfileRepository.count()).thenReturn(1L);
+        when(trackRepository.count()).thenReturn(1L);
+        when(raceFormatTemplateRepository.countExcludingSeeded()).thenReturn(1L);
+        when(userRepository.countOfficials()).thenReturn(1L);
+        when(clubProfileRepository.findCurrent()).thenReturn(Optional.empty());
+
+        assertThat(setupService.getProgress().format()).isTrue();
     }
 }
