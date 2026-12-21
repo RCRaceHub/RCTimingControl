@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.api.setup.dto.SetupProgressDto;
 import dev.monkeypatch.rctiming.api.setup.dto.SetupStatusDto;
 import dev.monkeypatch.rctiming.domain.club.ClubProfile;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplateRepository;
 import dev.monkeypatch.rctiming.domain.track.Track;
 import dev.monkeypatch.rctiming.domain.track.TrackRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -165,6 +166,25 @@ class SetupControllerIT extends AbstractIntegrationTest {
         trackRepository.save(track);
         SetupProgressDto progress3 = getProgress(jwt);
         assertThat(progress3.track()).isTrue();
+    }
+
+    @Test
+    void getProgress_doesNotCountTheTemplateEveryNewDatabaseStartsWith() {
+        ResponseEntity<AuthResponse> bootstrapResp = restTemplate.postForEntity("/api/v1/setup/bootstrap",
+                new BootstrapRequest("Admin", "User", "admin@test.com", "password123"), AuthResponse.class);
+        String jwt = bootstrapResp.getBody().accessToken();
+        String config = "{\"type\":\"POINTS_FINALS\",\"qualifyingHeats\":3,\"finalsCount\":1,"
+                + "\"finalDurationMinutes\":5,\"heatDurationMinutes\":5,\"qualifyingStartType\":\"GRID\","
+                + "\"finalsStartType\":\"GRID\"}";
+
+        // The template V92 puts in every new database (the cleanUp above emptied the table, so it is put back here)
+        jdbcTemplate.update("insert into race_format_templates (name, config) values (?, ?)",
+                RaceFormatTemplateRepository.SEEDED_TEMPLATE_NAME, config);
+        assertThat(getProgress(jwt).format()).isFalse();
+
+        // A format the club makes does count
+        jdbcTemplate.update("insert into race_format_templates (name, config) values (?, ?)", "Club format", config);
+        assertThat(getProgress(jwt).format()).isTrue();
     }
 
     @Test

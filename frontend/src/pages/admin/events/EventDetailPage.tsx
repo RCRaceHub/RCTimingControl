@@ -384,7 +384,9 @@ export default function EventDetailPage() {
                 {!canEditDetails && (
                   <p className="text-xs text-muted-foreground">
                     {canEditTrack
-                      ? 'The meeting has started, so only the track can still be changed.'
+                      ? (data.status === 'IN_PROGRESS'
+                        ? 'The meeting has started, so only the track can still be changed.'
+                        : 'The event is published, so only the track can still be changed.')
                       : 'A completed event can no longer be changed.'}
                   </p>
                 )}
