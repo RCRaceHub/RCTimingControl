@@ -105,7 +105,13 @@ docker build -f docker/Dockerfile.recorder -t rctc-recorder .
 docker run -it --rm -v "$PWD/captures:/captures" rctc-recorder --host=192.168.1.50 --out=/captures/capture.dump
 ```
 
-The ready-made race day setup ([race-day-docker.md](race-day-docker.md)) shares on the decoder's own port, 5100. Add `-p 5101:5101` and `--listen-port=5101` to share the decoder. `Ctrl+C` (with `-it`) or `docker stop` stops it cleanly.
+That command only **records**: it shares nothing, so no other laptop can connect to it. To share the decoder with RCTimingControl on another laptop you need **both** `--listen-port` (inside the container) **and** `-p` (to publish that port on the laptop), with the same number on each side:
+
+```
+docker run -it --rm -p 5100:5100 -v "$PWD/captures:/captures" rctc-recorder --host=192.168.1.50 --listen-port=5100 --out=/captures/capture.dump
+```
+
+Forget `-p` and the port stays inside Docker; forget `--listen-port` and nothing listens in the container. Either way another laptop gets "Could not connect". The log shows `Re-serving records on port 5100` when sharing is on. The ready-made race day setup ([race-day-docker.md](race-day-docker.md)) does both for you. `Ctrl+C` (with `-it`) or `docker stop` stops it cleanly.
 
 ## Troubleshooting
 

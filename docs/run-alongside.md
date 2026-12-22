@@ -101,4 +101,5 @@ RCTC runs fully without RaceHub, so none of this needs a connection to it.
 - **RCTC can't connect:** check the host and port in **Admin → Decoder** match the recorder's, and the recorder is running (`docker compose -f docker-compose.raceday.yml ps`).
 - **Port already in use:** another program has that port on the laptop. Stop it or pick another `--listen-port` (`PROXY_PORT` in Docker).
 - **The other system can't connect:** it needs the laptop's address, not `localhost`, and the port open in the laptop's firewall.
+- **RCTC on another laptop can't reach the recorder:** see [decoder-proxy-troubleshooting.md](decoder-proxy-troubleshooting.md).
 - **Laps missing in one system:** compare with the dump. If the dump has them, report it with the dump, its `.times` file and a backup.
