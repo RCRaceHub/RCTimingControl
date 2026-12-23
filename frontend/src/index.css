@@ -305,5 +305,6 @@
   animation: sponsor-belt linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sponsor-belt { animation-play-state: paused; }
+  .sponsor-belt { animation: none; }
+  .sponsor-belt-repeat { display: none; }
 }

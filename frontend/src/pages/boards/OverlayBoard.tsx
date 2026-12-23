@@ -3,7 +3,7 @@
 // timing and state topics (useBoardRace), and shows a small idle panel while no race is on track, so a blank page
 // never looks like a broken overlay.
 import { RowIconsProvider } from '@/components/RowIconsContext';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import type { SponsorDto } from '@/lib/boardsApi';
@@ -199,39 +199,75 @@ function OverlayTicker({
 
 /** The height of the sponsor bar. */
 const SPONSOR_BAR_REM = 6;
-/** The belt is repeated until at least this many logos are in one lap, so it fills a wide screen whatever the logos' widths. */
-const SPONSOR_MIN_PER_LAP = 8;
-/** Seconds the belt takes for each logo in a lap, so the speed stays about the same however many sponsors there are. */
-const SPONSOR_SECONDS_PER_LOGO = 4;
+/** How fast the belt moves, in pixels a second, whatever the logos' widths. */
+const SPONSOR_BELT_PX_PER_SECOND = 80;
 
 /**
  * A bar along the foot of the page with the event's sponsors, scrolling left like a conveyor belt: logos, or the name
- * where a sponsor has no logo, each followed by the same gap, including where the list loops. The lap is drawn twice
- * and slid by exactly one lap (see `sponsor-belt` in `index.css`), so the loop has no jump. Renders nothing when the
- * event has no sponsors.
+ * where a sponsor has no logo, each followed by the same gap, including where the list loops. One pass of the list is
+ * measured and repeated until a lap is at least as wide as the bar, so it is never empty on a wide screen; the lap is
+ * drawn twice and slid by exactly one lap (see `sponsor-belt` in `index.css`), so the loop has no jump. Only the first
+ * pass is read out to screen readers. With reduced motion it stops and shows one pass. Renders nothing when the event
+ * has no sponsors.
  */
 function SponsorBar({ sponsors, panelClass }: { sponsors: SponsorDto[]; panelClass: string }) {
-  if (sponsors.length === 0) return null;
-  const copies = Math.ceil(SPONSOR_MIN_PER_LAP / sponsors.length);
-  const lap = Array.from({ length: copies }, () => sponsors).flat();
-  const lapOf = (copy: number) =>
-    lap.map((sponsor, i) => (
-      <div key={`${copy}-${i}`} className="flex shrink-0 items-center pr-12">
-        {sponsor.logoUrl ? (
-          <img src={sponsor.logoUrl} alt={copy === 0 ? sponsor.name : ''} className="h-[4.5rem] w-auto max-w-[14rem] object-contain" />
-        ) : (
-          <span className="whitespace-nowrap text-3xl font-bold">{sponsor.name}</span>
-        )}
-      </div>
-    ));
+  const barRef = useRef<HTMLDivElement>(null);
+  const passRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ copies: 1, seconds: 30 });
+  const hasSponsors = sponsors.length > 0;
+  useEffect(() => {
+    const bar = barRef.current;
+    const pass = passRef.current;
+    if (!bar || !pass || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      if (pass.offsetWidth === 0) return;
+      const copies = Math.max(1, Math.ceil(bar.clientWidth / pass.offsetWidth));
+      setFit({ copies, seconds: (pass.offsetWidth * copies) / SPONSOR_BELT_PX_PER_SECOND });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(pass);
+    return () => observer.disconnect();
+  }, [hasSponsors, sponsors]);
+  if (!hasSponsors) return null;
+  const renderPass = (key: string, hidden: boolean) => (
+    <div key={key} className="flex shrink-0" aria-hidden={hidden || undefined}>
+      {sponsors.map(sponsor => (
+        <div key={`${key}-${sponsor.id}`} className="flex shrink-0 items-center pr-12">
+          {sponsor.logoUrl ? (
+            <img src={sponsor.logoUrl} alt={hidden ? '' : sponsor.name} className="h-[4.5rem] w-auto max-w-[14rem] object-contain" />
+          ) : (
+            <span className="whitespace-nowrap text-3xl font-bold">{sponsor.name}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  const repeats = (copy: number) =>
+    Array.from({ length: fit.copies }, (_, rep) => renderPass(`${copy}-${rep}`, true)).slice(copy === 0 ? 1 : 0);
   return (
-    <div className={cn('flex items-center overflow-hidden font-sans', panelClass)} style={{ height: `${SPONSOR_BAR_REM}rem` }} aria-label="Sponsors">
-      <div
-        className="sponsor-belt flex w-max"
-        style={{ animationDuration: `${lap.length * SPONSOR_SECONDS_PER_LOGO}s` }}
-      >
-        {lapOf(0)}
-        <div className="flex" aria-hidden="true">{lapOf(1)}</div>
+    <div
+      ref={barRef}
+      role="region"
+      className={cn('flex items-center overflow-hidden font-sans', panelClass)}
+      style={{ height: `${SPONSOR_BAR_REM}rem` }}
+      aria-label="Sponsors"
+    >
+      <div className="sponsor-belt flex w-max shrink-0" style={{ animationDuration: `${fit.seconds}s` }}>
+        <div ref={passRef} className="flex shrink-0">
+          {sponsors.map(sponsor => (
+            <div key={sponsor.id} className="flex shrink-0 items-center pr-12">
+              {sponsor.logoUrl ? (
+                <img src={sponsor.logoUrl} alt={sponsor.name} className="h-[4.5rem] w-auto max-w-[14rem] object-contain" />
+              ) : (
+                <span className="whitespace-nowrap text-3xl font-bold">{sponsor.name}</span>
+              )}
+            </div>
+          ))}
+        </div>
+        {repeats(0)}
+        <div className="sponsor-belt-repeat flex" aria-hidden="true">{repeats(1)}</div>
       </div>
     </div>
   );
