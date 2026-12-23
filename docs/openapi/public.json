@@ -394,6 +394,27 @@
         },
         "type" : "object"
       },
+      "Entry" : {
+        "properties" : {
+          "carNumber" : {
+            "type" : "string"
+          },
+          "driverName" : {
+            "type" : "string"
+          },
+          "entryId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "transponders" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "EventScheduleDto" : {
         "properties" : {
           "championshipId" : {
@@ -1019,6 +1040,17 @@
         },
         "type" : "object"
       },
+      "PublicRaceEntriesDto" : {
+        "properties" : {
+          "races" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RaceEntries"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "QualifyingBoardDto" : {
         "properties" : {
           "eventId" : {
@@ -1089,6 +1121,24 @@
           },
           "status" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RaceEntries" : {
+        "properties" : {
+          "entries" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Entry"
+            },
+            "type" : "array"
+          },
+          "entriesFinal" : {
+            "type" : "boolean"
+          },
+          "raceId" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -4154,6 +4204,91 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PublicEventDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "tags" : [ "public-data-controller" ]
+      }
+    },
+    "/api/v1/public/events/{eventId}/entries" : {
+      "get" : {
+        "operationId" : "publicDataEntries",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicRaceEntriesDto"
                 }
               }
             },

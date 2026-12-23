@@ -16,6 +16,7 @@ Each club runs its own copy of RCTC with its own database, even where clubs shar
 | Who did what and when | Officials; anyone who tried to sign in | `audit_log` and the entry, official and competitor audit tables | Append-only. A failed sign-in no longer stores the email that was typed: an attempt on a real account is tied to the official by id, and an unknown email leaves no trace of what was typed (#264). Backups taken before that change still hold the old addresses until they age out. |
 | Copies of the database | All of the above | Backup folder | The newest 14 are kept by default (`keep`); a person deleted later still exists in older backups. |
 | Names sent out | Competitors | Results Export v1 to RaceHub; Live Feed v1 to a relay (display names only, per-event switch) | Received by other organisations. |
+| Transponder numbers on the data API | Competitors | `GET /events/{id}/entries` under `/api/ext/v1` and, if the club allows it, `/api/v1/public` | See [Transponder numbers on the public data API](#transponder-numbers-on-the-public-data-api). |
 | Names shown on screens | Competitors | Boards, overlay, results and championship pages | Anonymous access on the venue network, and to remote viewers when the live feed is on. |
 | Application log | Anyone | `logs/rctiming.log` in the data folder | Rolled by Spring Boot's defaults. Log calls carry ids, transponder numbers and session titles, never an email, a display name, a spoken name, a BRCA number, a password or a token; `LogContentTest` fails when a log call names one (#266). Request bodies are not logged. |
 
@@ -65,6 +66,19 @@ RaceHub holds the booking, contact and payment details and has its own notice; t
 An admin or race director can set any competitor to show as **Full name**, **Initials only** (`A. L.`) or **Hidden** (`Driver 12`, from the car number) on the Competitors screen. The choice is stored on the competitor, is audited (`COMPETITOR_NAME_VISIBILITY_CHANGED`, with the competitor id and the two settings, not the name), and a RaceHub or CSV import never changes it. It applies to the public results page, the boards and overlay, championship standings, live timing sent to browsers and the live feed. The stored results keep the real name, so setting it back to Full name changes the screens straight away.
 
 A change made during a race reaches the live timing at once. Race control's live timing panel shows the public name too, as it shares the stream the public screens use; the other official screens (the competitor lists, the grid) and the announcer use the real name, so an announcer will say a junior's name aloud at the venue; give them a spoken name or ask them to skip it if that matters. The CSV `Junior` column is still only shown in the import preview; it does not set this. Results sent to RaceHub carry the real name, as before.
+
+## Transponder numbers on the public data API
+
+A transponder number follows a person from event to event, and where it is known it names them even when the club shows only initials. So RCTC keeps numbers out of everything anonymous by default: Live Feed v1 carries none, the boards and the overlay show none, and the public practice page never shows them. The one place that can list them is the entries-by-race list, `GET events/{id}/entries`, for displays that must know which transponders are in which race (described in docs/api.md in the source). Who can see numbers there:
+
+| Who | Sees numbers |
+|---|---|
+| Anyone on the network, default | No. The list names who is in each race (public names only) and nothing else about the transponders. |
+| Anyone on the network, after the club sets `rctiming.public-api.anonymous-transponders=true` | Yes, for every driver whose public name is shown in full. A driver set to initials or hidden never has numbers listed to an anonymous caller, because the number would identify them. A number such a driver's entry holds is also left off every other entry in the answer. |
+| A holder of an API token with the `READ` scope | Yes, for every driver. An admin creates the token on purpose, names it, can set an expiry and revokes it at once; each token is rate limited. |
+| Officials | Their own screens, as before. |
+
+Both switches also need `rctiming.public-api.enabled`. Turning the setting on is a decision for the club: say so in the privacy notice, since the numbers then reach anyone who can open the address (on the venue network, or further if the club exposes it). Numbers are not logged by this endpoint.
 
 ## Headshots, car photos and driver sponsors (#520)
 

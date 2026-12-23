@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ext/v1/events/{eventId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["extReadEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ext/v1/events/{eventId}/qualifying": {
         parameters: {
             query?: never;
@@ -298,6 +314,13 @@ export interface components {
             clubName?: string;
             logoUrl?: string;
         };
+        Entry: {
+            carNumber?: string;
+            driverName?: string;
+            /** Format: int64 */
+            entryId?: number;
+            transponders?: string[];
+        };
         ExtAnnouncementDto: {
             id?: string;
             /** Format: int64 */
@@ -426,6 +449,9 @@ export interface components {
             name?: string;
             status?: string;
         };
+        PublicRaceEntriesDto: {
+            races?: components["schemas"]["RaceEntries"][];
+        };
         QualifyingBoardDto: {
             /** Format: int64 */
             eventId?: number;
@@ -442,6 +468,12 @@ export interface components {
             /** Format: int32 */
             heatsTotal?: number;
             rows?: components["schemas"]["Row"][];
+        };
+        RaceEntries: {
+            entries?: components["schemas"]["Entry"][];
+            entriesFinal?: boolean;
+            /** Format: int64 */
+            raceId?: number;
         };
         ResultRow: {
             /** Format: int64 */
@@ -901,6 +933,93 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PublicEventDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    extReadEntries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                eventId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicRaceEntriesDto"];
                 };
             };
             /** @description Bad Request */
