@@ -1,6 +1,6 @@
-# Debug guide: RCTC can't connect to the decoder proxy on another laptop
+# Debug guide: a timing program can't connect to the decoder proxy on another laptop
 
-This is for the setup where one laptop runs the **recorder/proxy** (the only program connected to the decoder) and RCTimingControl on a **different laptop** connects to it. The setups are in [run-alongside.md](run-alongside.md) and [race-day-docker.md](race-day-docker.md). The symptom is that the IP addresses look right but the DECODER badge never turns green, or **Test Connection** fails.
+This is for the setup where one laptop runs the **recorder/proxy** (the only program connected to the decoder) and a timing program on a **different laptop** connects to it: RCTimingControl, or the club's other system (RC Timing, RCResults). The setups are in [run-alongside.md](run-alongside.md) and [race-day-docker.md](race-day-docker.md). The symptom is that the IP addresses look right but the DECODER badge never turns green, or **Test Connection** fails.
 
 ```
 decoder 192.168.1.50:5100  <--  [proxy laptop 192.168.1.20 : 5100]  <--  [timing laptop: RCTC]
@@ -8,7 +8,21 @@ decoder 192.168.1.50:5100  <--  [proxy laptop 192.168.1.20 : 5100]  <--  [timing
 
 Work from the decoder outwards. Each step checks one hop, and the first one that fails is your problem. Stop at the first failure and fix it before going on.
 
-## What RCTC's message tells you
+## A third-party program (RC Timing, RCResults) that only has an IP box
+
+Such a program has no port setting, so it will use the decoder's own port, **5100**. The proxy shares on 5100 by default (`PROXY_PORT` and `--listen-port` change that, so make sure you didn't). Put the **proxy laptop's address** in its IP box, not the decoder's. The proxy sends each record exactly as the decoder sent it, so checksums are unchanged, and it ignores anything the client sends. What it cannot do is answer a program that **sends commands to the decoder or waits for a reply**: nothing ever answers. The decoder's RC-4 text stream needs no handshake, so most programs only read; this has not been confirmed for RC Timing.
+
+Tell the network from the program with the proxy log, with the connection attempt running:
+
+| Proxy log when the program tries | Means |
+|---|---|
+| Nothing at all | The connection never arrived: wrong IP, a firewall, or another network (steps 3 to 6). Test from that laptop with `Test-NetConnection <proxy IP> -Port 5100`. |
+| `Client connected: 192.168.x.x` then `Client ... gone` straight away | It reached the proxy but gave up at once. The program expects something from the decoder that the proxy doesn't do. Keep the log and send it to us. |
+| `Client connected` and it stays | The proxy side is fine. The records are flowing; look at the program's own settings (is it set to the right decoder type and the right port). |
+
+To see exactly what such a program sends after it connects, run `nc -l 5100 > rctimer-hello.bin` (stop the proxy first so the port is free), point the program at the laptop, and send us the file. Stop it and start the proxy again afterwards.
+
+## What RCTC's message tells you (when RCTC is the program connecting)
 
 | What RCTC says | What it means |
 |---|---|
