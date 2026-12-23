@@ -27,7 +27,7 @@ class PublicApiSwitchedOffIT extends AbstractIntegrationTest {
     @Test
     void everyAddressUnderThePublicPathIsNotFoundWhileSwitchedOff() {
         // The detail is the interceptor's own; an id that does not exist would give a different one
-        for (String path : new String[]{"/events", "/events/1", "/races/1/results", "/championships/1/standings",
+        for (String path : new String[]{"/events", "/events/1", "/events/1/entries", "/races/1/results", "/championships/1/standings",
                 "/nothing-here"}) {
             ResponseEntity<String> response = http.getForEntity("/api/v1/public" + path, String.class);
             assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.NOT_FOUND);

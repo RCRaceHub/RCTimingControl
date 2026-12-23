@@ -44,9 +44,10 @@ request carries and what it may do. The two actions are described below.
 
 **`READ` scope.** A token with `READ` may call the data of the public API under `/api/ext/v1` instead: `events`,
 `events/{id}`, `events/{id}/races`, `events/{id}/qualifying`, `races/{id}`, `races/{id}/results`, `races/{id}/live`,
-`championships/{id}` and `championships/{id}/standings`, with the same answers and the same rules (a draft meeting is
+`events/{id}/entries`, `championships/{id}` and `championships/{id}/standings`, with the same answers and the same rules (a draft meeting is
 404, names are the public form). A token without `READ` gets 403. It is described by `GET /api/v1/openapi/ext`, pinned
 to [`docs/openapi/ext.json`](openapi/ext.json) by a test (rerun with `-Dopenapi.update=true` after a deliberate change).
+A `READ` token's `events/{id}/entries` also lists every transponder number (see [Who is in each race](#who-is-in-each-race)).
 A token may make 120 requests a minute (`rctiming.public-api.token-requests-per-minute`, `0` for no limit); beyond that
 the answer is 429 with `Retry-After` in seconds. Every answer carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
 A tool that wants live data should subscribe to the STOMP topics rather than poll.
@@ -68,6 +69,40 @@ of the one above: 10 a minute per token (`rctiming.public-api.token-actions-per-
 
 The same switch as the public data API controls it: while `rctiming.public-api.enabled` is off, every address under
 `/api/ext/v1` answers 404, even with a valid token. Admins can still make and revoke tokens while it is off.
+
+## Who is in each race
+
+`GET /api/v1/public/events/{eventId}/entries`, and the same under `/api/ext/v1` for a `READ` token, answers in one call who is in every race of a meeting that has not finished, in run order. It is for small displays, such as a stand-side screen that tells a racer when they race next, which poll about once a minute. It adds nothing to the boards, the live feed or the practice page.
+
+```json
+{
+  "races": [
+    { "raceId": 501, "entriesFinal": true,
+      "entries": [
+        { "entryId": 101, "driverName": "Ann Racer", "carNumber": "4", "transponders": ["1234567", "7654321"] }
+      ] }
+  ]
+}
+```
+
+- `raceId` is the id used by `events/{id}/races`. Finished races (and abandoned ones) are left out; a race on track or called to the grid is listed.
+- `entries` are in grid order, unseeded last. A withdrawn entry is left out. A driver in two classes has one entry, with its own `entryId`, in each class's races.
+- `entriesFinal` is `false` while places are still to be filled: a final that takes bump-ups from the final below, until that final has finished (the zombie round for the top final). The list then holds only the drivers placed so far. `carNumber` is null when none is set.
+- `driverName` is the public form, as on the boards: full, initials or a stand-in such as `Driver 4`, as the club has set for that driver.
+- `limit` (optional, 1 or more) lists only the first races to run; 400 below 1.
+- A draft meeting is 404, and while the API switch is off every address is 404, as elsewhere.
+
+**Transponder numbers.** `transponders` holds every number on the entry (primary, secondary, third and fourth, blanks and repeats dropped) as the entry stands now, so a swap made on the day shows at once.
+
+| Caller | `transponders` |
+|---|---|
+| `READ` token on `/api/ext/v1` | Always listed, for every entry, whatever the name setting says. An admin made the token on purpose. |
+| Anonymous, `rctiming.public-api.anonymous-transponders` off (the default) | The field is absent. |
+| Anonymous, setting on | Listed, except for a driver whose public name is restricted (initials or hidden): that entry has no `transponders` field. |
+
+Why the anonymous restriction: a transponder number follows a person from event to event and can be matched to their name where it is known, so listing it beside initials or "Driver 4" would undo the club's choice for that driver. The setting is read at start-up (`application.properties`, or `RCTIMING_PUBLICAPI_ANONYMOUSTRANSPONDERS=true` in Docker). The live feed, the boards and the practice page are not affected and still never carry numbers; see [data-protection.md](data-protection.md#transponder-numbers-on-the-public-data-api).
+
+**Size.** An entry with two seven-digit numbers is about 105 bytes of compact JSON (about 68 without `transponders`); each race adds about 40 for its wrapper. A 200-driver meeting where each driver races one class in three qualifying heats and a final lists each driver in about four races, so the answer at the start of the day is about 800 entries: roughly 85 KB with two numbers each and 55 KB without. It shrinks as races finish. A small client that cannot hold that should pass `limit`: `limit=10` is about 10 races of 10 cars, around 11 KB.
 
 ## Public data API
 

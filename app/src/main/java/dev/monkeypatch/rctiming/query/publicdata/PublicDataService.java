@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.query.publicdata;
 
+import dev.monkeypatch.rctiming.config.PublicApiProperties;
 import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.competitor.PublicNames;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
@@ -46,11 +47,14 @@ public class PublicDataService {
     private final ChampionshipStandingsQuery standings;
     private final ChampionshipInfoQuery championshipInfo;
     private final PublicNames publicNames;
+    private final PublicRaceEntriesQuery raceEntries;
+    private final PublicApiProperties properties;
 
     public PublicDataService(EventScheduleQuery events, BoardQuery boardQuery, EventBoardService eventBoards,
                              RaceBoardService raceBoards, ResultSnapshotQuery results,
                              ChampionshipStandingsQuery standings, ChampionshipInfoQuery championshipInfo,
-                             PublicNames publicNames) {
+                             PublicNames publicNames, PublicRaceEntriesQuery raceEntries,
+                             PublicApiProperties properties) {
         this.events = events;
         this.boardQuery = boardQuery;
         this.eventBoards = eventBoards;
@@ -59,6 +63,8 @@ public class PublicDataService {
         this.standings = standings;
         this.championshipInfo = championshipInfo;
         this.publicNames = publicNames;
+        this.raceEntries = raceEntries;
+        this.properties = properties;
     }
 
     /** Every meeting that is not a draft, newest first. */
@@ -82,6 +88,41 @@ public class PublicDataService {
     public List<BoardRaceDto> races(long eventId) {
         event(eventId);
         return boardQuery.racesOfEvent(eventId);
+    }
+
+    /**
+     * Who is in each race of a meeting that has not finished, in run order, with public names.
+     *
+     * <p>Transponder numbers are the sensitive part. For {@code tokenCaller} (the {@code READ} scope, made on purpose
+     * by an admin) every entry carries its numbers. For an anonymous caller they are left out unless the club switched
+     * on {@code rctiming.public-api.anonymous-transponders}, and even then an entry whose competitor's name is
+     * restricted ({@code INITIALS} or {@code HIDE}) has none, since a number would identify the driver the name
+     * is hiding. Withdrawn entries are never listed.
+     *
+     * @param tokenCaller true when called through {@code /api/ext/v1}, false for the anonymous public address
+     * @param limit       the most races to list, counted from the next to run, or null for every unfinished race
+     * @throws EntityNotFoundException (404) if there is no such meeting or it is a draft
+     * @throws IllegalArgumentException (400) if {@code limit} is below 1
+     */
+    public PublicRaceEntriesDto entries(long eventId, boolean tokenCaller, Integer limit) {
+        if (limit != null && limit < 1) {
+            throw new IllegalArgumentException("limit must be 1 or more");
+        }
+        event(eventId);
+        boolean numbersAllowed = tokenCaller || properties.anonymousTransponders();
+        PublicNames.Snapshot names = publicNames.snapshot();
+        return new PublicRaceEntriesDto(raceEntries.forEvent(eventId).stream()
+                .limit(limit == null ? Long.MAX_VALUE : limit)
+                .map(race -> new PublicRaceEntriesDto.RaceEntries(race.raceId(), race.entriesFinal(),
+                        race.rows().stream().map(row -> {
+                            boolean restricted = row.competitorId() != null
+                                    && names.restricted().containsKey(row.competitorId());
+                            boolean withNumbers = numbersAllowed && (tokenCaller || !restricted);
+                            return new PublicRaceEntriesDto.Entry(row.entryId(),
+                                    names.of(row.competitorId(), row.driverName(), row.carNumber()),
+                                    row.carNumber(), withNumbers ? row.transponders() : null);
+                        }).toList()))
+                .toList());
     }
 
     /**

@@ -7,10 +7,12 @@ import dev.monkeypatch.rctiming.query.boards.QualifyingBoardDto;
 import dev.monkeypatch.rctiming.query.championship.ChampionshipInfoDto;
 import dev.monkeypatch.rctiming.query.championship.StandingsRowDto;
 import dev.monkeypatch.rctiming.query.publicdata.PublicDataService;
+import dev.monkeypatch.rctiming.query.publicdata.PublicRaceEntriesDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -49,6 +51,18 @@ public class ExtReadController {
     @GetMapping("/events/{eventId}/races")
     public List<BoardRaceDto> races(@PathVariable long eventId) {
         return data.races(eventId);
+    }
+
+    /**
+     * Who is in each race still to run, in run order, finished races left out, for one call over the whole meeting,
+     * with every transponder number on each entry (a {@code READ} token is made on purpose by an admin). 404 if there
+     * is no such meeting or it is a draft.
+     * The optional {@code limit} lists only that many races, from the next to run, to keep the answer small for a
+     * small client; 400 if it is below 1.
+     */
+    @GetMapping("/events/{eventId}/entries")
+    public PublicRaceEntriesDto entries(@PathVariable long eventId, @RequestParam(required = false) Integer limit) {
+        return data.entries(eventId, true, limit);
     }
 
     /** The overall qualifying order of each class of a meeting. 404 if there is no such meeting or it is a draft. */

@@ -14,9 +14,16 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                               rest being answered 429; 0 means no limit
  * @param tokenActionsPerMinute how many of those may change something (a screen message, an announcement), a
  *                               stricter limit on top; 0 means no extra limit
+ * @param anonymousTransponders  whether the anonymous {@code /api/v1/public/events/{id}/entries} also lists each
+ *                               entry's transponder numbers. Off by default: a number can identify a driver
+ *                               whose name the club shows only as initials, so the club opts in. Even when on, a driver
+ *                               whose public name is restricted never has numbers listed there. A {@code READ} token
+ *                               always gets the numbers, because an admin made that token on purpose. In a container set
+ *                               {@code RCTIMING_PUBLICAPI_ANONYMOUSTRANSPONDERS}.
  */
 @ConfigurationProperties(prefix = "rctiming.public-api")
 public record PublicApiProperties(@DefaultValue("false") boolean enabled,
                                   @DefaultValue("120") int tokenRequestsPerMinute,
-                                  @DefaultValue("10") int tokenActionsPerMinute) {
+                                  @DefaultValue("10") int tokenActionsPerMinute,
+                                  @DefaultValue("false") boolean anonymousTransponders) {
 }

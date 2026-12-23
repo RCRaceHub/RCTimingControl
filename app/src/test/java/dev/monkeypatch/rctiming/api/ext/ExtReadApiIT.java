@@ -126,7 +126,7 @@ class ExtReadApiIT extends AbstractIntegrationTest {
         // HEAD is served by the GET handler, so it must not skip the scope check
         assertThat(http.exchange("/api/ext/v1/events/" + open, HttpMethod.HEAD, new HttpEntity<>(headers),
                 String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        for (String path : List.of("/events/1/races", "/events/1/qualifying", "/races/1", "/races/1/results",
+        for (String path : List.of("/events/1/races", "/events/1/entries", "/events/1/qualifying", "/races/1", "/races/1/results",
                 "/races/1/live", "/championships/1", "/championships/1/standings")) {
             assertThat(get("/api/ext/v1" + path, actionOnly).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
         }
@@ -135,7 +135,7 @@ class ExtReadApiIT extends AbstractIntegrationTest {
     @Test
     void aReadTokenCanReachEveryReadAddress() {
         String read = token("READ");
-        for (String path : List.of("/events/999999/races", "/events/999999/qualifying", "/races/999999",
+        for (String path : List.of("/events/999999/races", "/events/999999/entries", "/events/999999/qualifying", "/races/999999",
                 "/races/999999/results", "/races/999999/live", "/championships/999999",
                 "/championships/999999/standings")) {
             // Unknown ids, so 404: the point is that the scope check let it through
