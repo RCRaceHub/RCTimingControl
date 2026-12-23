@@ -69,7 +69,7 @@ A change made during a race reaches the live timing at once. Race control's live
 
 ## Transponder numbers on the public data API
 
-A transponder number follows a person from event to event, and where it is known it names them even when the club shows only initials. So RCTC keeps numbers out of everything anonymous by default: Live Feed v1 carries none, the boards and the overlay show none, and the public practice page never shows them. The one place that can list them is the entries-by-race list, `GET events/{id}/entries`, for displays that must know which transponders are in which race ([api.md](api.md#who-is-in-each-race)). Who can see numbers there:
+A transponder number follows a person from event to event, and where it is known it names them even when the club shows only initials. So RCTC keeps numbers out of everything anonymous by default: Live Feed v1 carries none, the boards and the overlay show none, and the public practice page never shows them. The one place that can list them is the entries-by-race list, `GET events/{id}/entries`, for displays that must know which transponders are in which race (described in docs/api.md in the source). Who can see numbers there:
 
 | Who | Sees numbers |
 |---|---|
