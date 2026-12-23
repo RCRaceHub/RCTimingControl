@@ -98,7 +98,7 @@ The same switch as the public data API controls it: while `rctiming.public-api.e
 |---|---|
 | `READ` token on `/api/ext/v1` | Always listed, for every entry, whatever the name setting says. An admin made the token on purpose. |
 | Anonymous, `rctiming.public-api.anonymous-transponders` off (the default) | The field is absent. |
-| Anonymous, setting on | Listed, except for a driver whose public name is restricted (initials or hidden): that entry has no `transponders` field. |
+| Anonymous, setting on | Listed, except for a driver whose public name is restricted (initials or hidden): that entry has no `transponders` field, and a number held by such an entry is also left off any other entry in the answer. |
 
 Why the anonymous restriction: a transponder number follows a person from event to event and can be matched to their name where it is known, so listing it beside initials or "Driver 4" would undo the club's choice for that driver. The setting is read at start-up (`application.properties`, or `RCTIMING_PUBLICAPI_ANONYMOUSTRANSPONDERS=true` in Docker). The live feed, the boards and the practice page are not affected and still never carry numbers; see [data-protection.md](data-protection.md#transponder-numbers-on-the-public-data-api).
 

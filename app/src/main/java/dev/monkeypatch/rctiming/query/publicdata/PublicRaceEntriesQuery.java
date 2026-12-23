@@ -45,7 +45,7 @@ public class PublicRaceEntriesQuery {
     }
 
     /**
-     * The races of an event that are not finished, in run order, each with its non-withdrawn entries in grid order
+     * The races of an event that are not finished (so one on the grid, running or stopped is listed), in run order, each with its non-withdrawn entries in grid order
      * (unseeded last). An abandoned race counts as finished. The caller has already checked the event exists and is
      * not a draft.
      *
@@ -81,6 +81,7 @@ public class PublicRaceEntriesQuery {
                 .orderBy(RACE_ENTRIES.RACE_ID, RACE_ENTRIES.GRID_POSITION.asc().nullsLast(), ENTRIES.ID.asc())
                 .forEach(r -> {
                     long raceId = r.get(RACE_ENTRIES.RACE_ID);
+                    // Counted before the withdrawn check: a withdrawn driver who bumped up still filled that place
                     if (Boolean.TRUE.equals(r.get(RACE_ENTRIES.BUMPED))) {
                         bumped.merge(raceId, 1, Integer::sum);
                     }

@@ -74,7 +74,7 @@ A transponder number follows a person from event to event, and where it is known
 | Who | Sees numbers |
 |---|---|
 | Anyone on the network, default | No. The list names who is in each race (public names only) and nothing else about the transponders. |
-| Anyone on the network, after the club sets `rctiming.public-api.anonymous-transponders=true` | Yes, for every driver whose public name is shown in full. A driver set to initials or hidden never has numbers listed to an anonymous caller, because the number would identify them. |
+| Anyone on the network, after the club sets `rctiming.public-api.anonymous-transponders=true` | Yes, for every driver whose public name is shown in full. A driver set to initials or hidden never has numbers listed to an anonymous caller, because the number would identify them. A number such a driver's entry holds is also left off every other entry in the answer. |
 | A holder of an API token with the `READ` scope | Yes, for every driver. An admin creates the token on purpose, names it, can set an expiry and revokes it at once; each token is rate limited. |
 | Officials | Their own screens, as before. |
 

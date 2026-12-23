@@ -50,4 +50,17 @@ class PublicEntriesTranspondersOnIT extends AbstractEntriesIT {
         assertThat(dee).containsEntry("driverName", "D. J.").doesNotContainKey("transponders");
         assertThat(dee.toString()).doesNotContain("9999999");
     }
+
+    @Test
+    void aNumberHeldByARestrictedEntryIsLeftOffOtherEntriesToo() {
+        Meeting m = meeting(EventStatus.IN_PROGRESS);
+        // Ann's second entry now uses the number of Dee, whose name is initials only
+        Map before = race(get(m.eventId()), m.classTwoHeat());
+        assertThat((List<String>) entryOf(before, m.annSecondEntry()).get("transponders")).containsExactly("3333333");
+        swapPrimary(m.annSecondEntry(), "9999999");
+
+        Map after = race(get(m.eventId()), m.classTwoHeat());
+
+        assertThat((List<String>) entryOf(after, m.annSecondEntry()).get("transponders")).isEmpty();
+    }
 }
