@@ -197,41 +197,42 @@ function OverlayTicker({
   );
 }
 
-/** Most sponsors shown at once; with more, the bar shows them in turns. */
-const SPONSORS_PER_PAGE = 6;
-const SPONSOR_PAGE_MS = 8000;
 /** The height of the sponsor bar. */
 const SPONSOR_BAR_REM = 6;
+/** The belt is repeated until at least this many logos are in one lap, so it fills a wide screen whatever the logos' widths. */
+const SPONSOR_MIN_PER_LAP = 8;
+/** Seconds the belt takes for each logo in a lap, so the speed stays about the same however many sponsors there are. */
+const SPONSOR_SECONDS_PER_LOGO = 4;
 
 /**
- * A bar along the foot of the page with the event's sponsors: logos side by side, or the name where a sponsor has no
- * logo. More than {@link SPONSORS_PER_PAGE} take turns. Renders nothing when the event has no sponsors.
+ * A bar along the foot of the page with the event's sponsors, scrolling left like a conveyor belt: logos, or the name
+ * where a sponsor has no logo, each followed by the same gap, including where the list loops. The lap is drawn twice
+ * and slid by exactly one lap (see `sponsor-belt` in `index.css`), so the loop has no jump. Renders nothing when the
+ * event has no sponsors.
  */
 function SponsorBar({ sponsors, panelClass }: { sponsors: SponsorDto[]; panelClass: string }) {
-  const [page, setPage] = useState(0);
-  const pages = Math.ceil(sponsors.length / SPONSORS_PER_PAGE);
-  useEffect(() => {
-    if (pages < 2) return;
-    const timer = setInterval(() => setPage(p => p + 1), SPONSOR_PAGE_MS);
-    return () => clearInterval(timer);
-  }, [pages]);
   if (sponsors.length === 0) return null;
-  const shown = sponsors.slice((page % pages) * SPONSORS_PER_PAGE, (page % pages + 1) * SPONSORS_PER_PAGE);
-  return (
-    <div
-      className={cn('flex items-center justify-center gap-12 px-8 font-sans', panelClass)}
-      style={{ height: `${SPONSOR_BAR_REM}rem` }}
-      aria-label="Sponsors"
-    >
-      {shown.map(sponsor =>
-        sponsor.logoUrl ? (
-          <img key={sponsor.id} src={sponsor.logoUrl} alt={sponsor.name} className="h-[4.5rem] w-auto max-w-[14rem] object-contain" />
+  const copies = Math.ceil(SPONSOR_MIN_PER_LAP / sponsors.length);
+  const lap = Array.from({ length: copies }, () => sponsors).flat();
+  const lapOf = (copy: number) =>
+    lap.map((sponsor, i) => (
+      <div key={`${copy}-${i}`} className="flex shrink-0 items-center pr-12">
+        {sponsor.logoUrl ? (
+          <img src={sponsor.logoUrl} alt={copy === 0 ? sponsor.name : ''} className="h-[4.5rem] w-auto max-w-[14rem] object-contain" />
         ) : (
-          <span key={sponsor.id} className="text-3xl font-bold">
-            {sponsor.name}
-          </span>
-        ),
-      )}
+          <span className="whitespace-nowrap text-3xl font-bold">{sponsor.name}</span>
+        )}
+      </div>
+    ));
+  return (
+    <div className={cn('flex items-center overflow-hidden font-sans', panelClass)} style={{ height: `${SPONSOR_BAR_REM}rem` }} aria-label="Sponsors">
+      <div
+        className="sponsor-belt flex w-max"
+        style={{ animationDuration: `${lap.length * SPONSOR_SECONDS_PER_LOGO}s` }}
+      >
+        {lapOf(0)}
+        <div className="flex" aria-hidden="true">{lapOf(1)}</div>
+      </div>
     </div>
   );
 }

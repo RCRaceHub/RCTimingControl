@@ -504,8 +504,25 @@ describe('OverlayBoard sponsor bar', () => {
     renderOverlay();
 
     const bar = await screen.findByLabelText('Sponsors');
-    expect(within(bar).getByAltText('Acme Hobbies')).toHaveAttribute('src', '/storage/sponsors/1.png');
-    expect(within(bar).getByText('Bolt Batteries')).toBeInTheDocument();
+    expect(within(bar).getAllByAltText('Acme Hobbies')[0]).toHaveAttribute('src', '/storage/sponsors/1.png');
+    expect(within(bar).getAllByText('Bolt Batteries').length).toBeGreaterThan(0);
+  });
+
+  it('scrolls the sponsors as a belt, repeating a short list so it fills the bar', async () => {
+    vi.mocked(getSponsors).mockResolvedValue([
+      { id: 1, name: 'Acme Hobbies', logoUrl: '/storage/sponsors/1.png' },
+      { id: 2, name: 'Bolt Batteries', logoUrl: null },
+    ]);
+    renderOverlay();
+
+    const bar = await screen.findByLabelText('Sponsors');
+    const belt = bar.querySelector('.sponsor-belt') as HTMLElement;
+    expect(belt).not.toBeNull();
+    // 2 sponsors repeated to 8 per lap, and the lap drawn twice so the loop is seamless
+    expect(belt.querySelectorAll('img, span')).toHaveLength(16);
+    expect(belt.style.animationDuration).toBe('32s');
+    // only the first lap is read out to screen readers
+    expect(within(bar).getAllByAltText('Acme Hobbies')).toHaveLength(4);
   });
 
   it('asks for the sponsors of the theme it was opened with', async () => {

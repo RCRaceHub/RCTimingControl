@@ -295,3 +295,15 @@
 @media (prefers-reduced-motion: reduce) {
   .link-flash > td { animation: link-flash-still 2s steps(1); }
 }
+
+/* The overlay's sponsor strip: slides left by exactly one lap (half the track), so the loop has no jump. */
+@keyframes sponsor-belt {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.sponsor-belt {
+  animation: sponsor-belt linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sponsor-belt { animation-play-state: paused; }
+}
