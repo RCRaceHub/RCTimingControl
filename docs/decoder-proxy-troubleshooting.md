@@ -17,6 +17,12 @@ Work from the decoder outwards. Each step checks one hop, and the first one that
 | "Connected, but no valid decoder records arrived" | The TCP connection works but nothing comes through. The proxy has lost the decoder, or it is not a proxy. Go to steps 1 and 2. |
 | "The decoder closed the connection without sending a valid record" | The proxy dropped RCTC (too slow) or the port belongs to something else. Look at the proxy log (step 2). |
 
+## Do not work around it by connecting to the decoder directly
+
+If a program can't reach the proxy, pointing it at the decoder instead adds another connection to the decoder. The proxy is there so the decoder keeps **one** connection. Three connections (the proxy plus two programs) have been seen to cause dropouts and missed passings. If you have to connect something directly in an emergency, stop the proxy first so the decoder has one client again.
+
+**Refused or timed out?** On a Windows timing laptop, `Test-NetConnection <proxy IP> -Port 5100` says which. *Connection refused* (a quick failure) means the laptop reached the proxy laptop but nothing is listening on that port: wrong port, or the recorder isn't running or isn't sharing. *Timed out* (about 5 seconds) means something drops the traffic: a firewall on the proxy laptop (`firewalld` or `ufw` on Linux), a different network, or Wi-Fi client isolation.
+
 ## 1. Does the proxy laptop reach the decoder?
 
 On the proxy laptop:
