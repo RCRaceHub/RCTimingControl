@@ -81,6 +81,7 @@ docker compose -f docker-compose.raceday.yml ps         # is everything up?
 
 Both services restart automatically when Docker starts. If the laptop sleeps, laps are lost, so turn off sleep on race day.
 
+- **Docker in WSL on Windows:** Docker Desktop publishes port 5100 on the laptop's network address. Docker Engine installed inside a WSL distribution (Debian, Ubuntu) usually does not: the port answers on the laptop itself but not from the timing laptop. Before race day, run `Test-NetConnection <laptop address> -Port 5100` from the timing laptop; if it fails, follow [decoder-proxy-troubleshooting.md](decoder-proxy-troubleshooting.md) step 6 (mirrored networking or a `netsh portproxy`).
 - **Firewall:** other devices must reach port 8080 (web) and 5100 (the shared decoder feed). On Windows, allow Docker Desktop through the firewall; on Linux with `ufw`, `sudo ufw allow 8080/tcp` and `sudo ufw allow 5100/tcp`.
 - **Starting fresh:** stop the stack, then move or delete `raceday/data` (for a new database) or `raceday/captures`. Never delete `raceday/data` during a meeting.
 - **Upgrading:** `git pull`, then `docker compose -f docker-compose.raceday.yml up -d --build`. Take a backup under **Admin → Backups** first.
