@@ -106,7 +106,7 @@ public class RaceBoardService {
      * @throws EntityNotFoundException (404) if there is no such race
      */
     public RaceClockDto clock(long raceId) {
-        return raceClockService.clock(raceId)
+        return raceClockService.clockWithStart(raceId)
                 .orElseThrow(() -> new EntityNotFoundException("Race not found: " + raceId));
     }
 

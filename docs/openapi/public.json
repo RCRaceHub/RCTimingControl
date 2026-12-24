@@ -1119,6 +1119,14 @@
           "running" : {
             "type" : "boolean"
           },
+          "staggerIntervalMs" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "startLineToLoopMs" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "status" : {
             "type" : "string"
           }

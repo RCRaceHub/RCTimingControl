@@ -14,7 +14,8 @@ import java.util.Random;
  * <ul>
  *   <li>{@code GRID}: the cars are loaded with each entry's transponder (the secondary now and then), and most cross
  *       the loop once on their warm-up lap, at random times soon after.</li>
- *   <li>{@code RUNNING}: the cars set off in grid order, a second or so apart, then lap as {@link RealisticCar} does.
+ *   <li>{@code RUNNING}: the cars set off then lap as {@link RealisticCar} does. In a stagger start each car crosses
+ *       just after its own call, and in other starts they set off in grid order, a second or so apart.
  *       Rarely a car goes early and crosses well before its turn, which in a staggered start is a jump start.</li>
  *   <li>{@code STOPPED}: nothing is sent; on resume each car crosses after the time it had left to the line when
  *       the race stopped, so none bunch up or are lost.</li>
@@ -26,8 +27,24 @@ import java.util.Random;
  */
 final class HeatTracker {
 
-    /** What RCTC says is on the track: the race, its status name and each entry's transponders. */
-    record Heat(long raceId, String status, List<List<String>> entries) {
+    /**
+     * What RCTC says is on the track.
+     *
+     * @param raceId            the race
+     * @param status            its status name
+     * @param entries           each entry's transponders, in grid order
+     * @param staggerIntervalMs the gap between one car's call and the next in a stagger start, 0 for any other start
+     * @param startLineToLoopMs how long a car takes from the start line to the loop, which RCTC adds to each slot
+     * @param startedAtMs       when the race started on this machine's clock, epoch ms, worked out from the race
+     *                          clock when the race was first seen running; 0 if not known
+     */
+    record Heat(long raceId, String status, List<List<String>> entries, long staggerIntervalMs,
+                long startLineToLoopMs, double startedAtMs) {
+
+        /** A heat that does not start staggered. */
+        Heat(long raceId, String status, List<List<String>> entries) {
+            this(raceId, status, entries, 0, 0, 0);
+        }
     }
 
     /** One passing the decoder should send, with the car it is for. */
@@ -100,7 +117,7 @@ final class HeatTracker {
                 cars.forEach(car -> car.resumeAt(nowMs));
                 pending.clear();
             } else if (now.equals("RUNNING")) {
-                setOff(nowMs);
+                setOff(heat, nowMs);
             } else if (now.equals("STOPPED")) {
                 cars.forEach(car -> car.pauseAt(nowMs));
             }
@@ -169,15 +186,33 @@ final class HeatTracker {
         }
     }
 
-    private void setOff(double nowMs) {
+    /**
+     * Sets the cars off. In a stagger start each car is called on its own slot, the race start plus its place in the
+     * grid times the gap (plus the start line to loop time, as RCTC works it), so it crosses just after that; a car
+     * that goes early crosses 1.5 to 4 seconds before its slot, which RCTC flags as a jump start. The first car has
+     * no slot to be early for. In any other start the cars cross in grid order about 0.6 s apart and an early one is
+     * first across.
+     */
+    private void setOff(Heat heat, double nowMs) {
         pending.clear();
+        boolean stagger = heat.staggerIntervalMs() > 0;
+        double base = heat.startedAtMs() > 0 ? heat.startedAtMs() : nowMs;
         for (int i = 0; i < cars.size(); i++) {
             RealisticCar car = cars.get(i);
             boolean early = rng.nextDouble() < jumpStartShare;
-            // Cars cross the line in grid order, about a second apart; an early one is first across, well before its turn
-            double at = early
-                    ? nowMs + 200 + rng.nextDouble() * 500
-                    : nowMs + 1_500 + i * 600 + rng.nextDouble() * 800;
+            double at;
+            if (stagger) {
+                double slot = base + i * (double) heat.staggerIntervalMs() + heat.startLineToLoopMs();
+                at = early && i > 0 ? slot - 1_500 - rng.nextDouble() * 2_500 : slot + 400 + rng.nextDouble() * 2_000;
+                if (at < nowMs + 50) {
+                    // A slot already gone by when the start was seen: cross as soon as the car can
+                    at = nowMs + 50 + rng.nextDouble() * 500;
+                }
+            } else {
+                at = early
+                        ? nowMs + 200 + rng.nextDouble() * 500
+                        : nowMs + 1_500 + i * 600 + rng.nextDouble() * 800;
+            }
             car.startAt(at);
         }
     }

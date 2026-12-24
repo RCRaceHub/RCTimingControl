@@ -192,6 +192,20 @@ public class RaceClockService {
     }
 
     /**
+     * {@link #clock} with how the race starts, for {@code GET .../clock}: the gap between cars in a stagger start and
+     * the start line to loop time, so a reader (the simulator) can tell when each car is called. Kept apart from
+     * {@code clock} because that one is also read every second by the last lap timeout, which has no use for the plan
+     * and its half dozen queries.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RaceClockDto> clockWithStart(long raceId) {
+        return clock(raceId).map(clock -> {
+            RacePlan plan = planOf(raceId).orElse(RacePlan.NONE);
+            return clock.withStart(plan.staggerIntervalMs(), plan.startLineToLoopMs());
+        });
+    }
+
+    /**
      * The clock of a race the caller has already looked up, with the length its format gives it (null for
      * none). Shared by the boards, the overlay and the live feed so they all show the same time. The first time
      * a race is asked for since the app started, its stored times are read to work out its clock, so

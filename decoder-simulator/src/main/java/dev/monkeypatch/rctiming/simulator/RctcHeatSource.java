@@ -18,7 +18,9 @@ import java.util.Map;
  *
  * <p>Called from {@link FollowMode}'s polling thread. Events that are not completed or drafts are searched, up to
  * six a poll (see {@link #eventsToSearch}), for a race that is running, else stopped, else on the grid. The entries
- * are fetched again only when the race changes. A race still live in a completed event is not seen.
+ * are fetched again only when the race changes. The race's clock (the anonymous {@code /api/v1/boards} one) says
+ * how a stagger start is spaced and when the race started, so a poll of a running race makes one more request.
+ * A race still live in a completed event is not seen.
  */
 final class RctcHeatSource {
 
@@ -32,6 +34,8 @@ final class RctcHeatSource {
     private final String baseUrl;
     private final String token;
     private long cachedRace = -1;
+    private long cachedStagger;
+    private long cachedLoop;
     private long hotEvent = -1;
     private int cursor;
     private List<List<String>> cachedEntries = List.of();
@@ -76,11 +80,25 @@ final class RctcHeatSource {
         if (bestStatus == null) {
             return null;
         }
-        if (bestRace != cachedRace) {
-            cachedEntries = entriesOf(bestEvent, bestRace);
-            cachedRace = bestRace;
+        boolean running = bestStatus.equals("RUNNING");
+        double startedAt = 0;
+        if (bestRace != cachedRace || running) {
+            // The race clock says how a stagger start is spaced and, while running, how long the race has been going
+            long received = System.currentTimeMillis();
+            Map<?, ?> clock = (Map<?, ?>) get("/api/v1/boards/races/" + bestRace + "/clock");
+            long stagger = number(clock.get("staggerIntervalMs"));
+            long loop = number(clock.get("startLineToLoopMs"));
+            if (bestRace != cachedRace) {
+                cachedEntries = entriesOf(bestEvent, bestRace);
+                cachedRace = bestRace;
+            }
+            cachedStagger = stagger;
+            cachedLoop = loop;
+            if (running) {
+                startedAt = startedAtMs(received, number(clock.get("elapsedMs")));
+            }
         }
-        return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries);
+        return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries, cachedStagger, cachedLoop, startedAt);
     }
 
     /**
@@ -124,6 +142,19 @@ final class RctcHeatSource {
             result.add(rest.get(Math.floorMod(cursor + i, rest.size())));
         }
         return result;
+    }
+
+    /** A JSON number as a long, 0 for a missing one. */
+    private static long number(Object value) {
+        return value instanceof Number n ? n.longValue() : 0;
+    }
+
+    /**
+     * When a race started on this machine's clock: the moment the answer arrived less the race time so far, so that a
+     * different clock on the RCTC machine does not matter. Zero when the race clock had not started.
+     */
+    static double startedAtMs(long receivedMs, long elapsedMs) {
+        return elapsedMs > 0 ? receivedMs - elapsedMs : 0;
     }
 
     /** How live a status is: running beats stopped beats on the grid; anything else is not live. */
