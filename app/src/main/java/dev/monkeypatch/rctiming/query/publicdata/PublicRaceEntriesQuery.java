@@ -29,7 +29,10 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.ROUNDS;
 @ReadTransaction
 public class PublicRaceEntriesQuery {
 
-    /** An entry on a race's grid, before any privacy rule is applied. */
+    /**
+     * An entry on a race's grid, before any privacy rule is applied. {@code gridSlot} is its place in the call order
+     * of a stagger start counting from 0, withdrawn entries included.
+     */
     public record Row(long entryId, Long competitorId, String driverName, String carNumber, List<String> transponders,
                       int gridSlot) {}
 

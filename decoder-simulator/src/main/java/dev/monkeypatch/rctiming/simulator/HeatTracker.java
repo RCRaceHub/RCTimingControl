@@ -218,7 +218,9 @@ final class HeatTracker {
             if (stagger) {
                 int place = slotOf.get(i);
                 double slot = base + place * (double) heat.staggerIntervalMs() + heat.startLineToLoopMs();
-                at = early && place > 0 ? slot - 1_500 - rng.nextDouble() * 2_500 : slot + 400 + rng.nextDouble() * 2_000;
+                at = early && place > 0
+                        ? slot - 1_500 - rng.nextDouble() * 2_500
+                        : slot + 400 + rng.nextDouble() * 2_000;
                 if (at < nowMs + 50) {
                     // A slot already gone by when the start was seen: cross as soon as the car can
                     at = nowMs + 50 + rng.nextDouble() * 500;
