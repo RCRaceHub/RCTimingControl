@@ -80,6 +80,21 @@ final class RealisticCar {
         return read(at, false);
     }
 
+    /** Sets when this car next crosses, epoch ms: used by {@link HeatTracker} for a heat's start. */
+    void startAt(double ms) {
+        nextCrossingMs = ms;
+    }
+
+    /** Delays the next crossing, as when a race is stopped and resumed. */
+    void shift(double ms) {
+        nextCrossingMs += ms;
+    }
+
+    /** A read of this car at {@code at} that does not move its lap schedule: a warm-up lap crossing. */
+    Read readAt(double at) {
+        return read(at, false);
+    }
+
     /** A ghost read of this car, 2.5 to 5 seconds after {@code realMs}: few hits and a weak signal. */
     Read ghostAfter(double realMs) {
         return new Read(realMs + 2_500 + rng.nextDouble() * 2_500, 2 + rng.nextInt(9), 60 + rng.nextInt(40), true);

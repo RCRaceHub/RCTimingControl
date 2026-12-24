@@ -218,6 +218,16 @@ RCTimingControl simulate --mode=realistic --transponders=101,102,103 --interval-
 
 `--interval-ms` is a typical lap time. Add `--seed=42` to repeat a run exactly. It sends RC-4 text only.
 
+### Following the heat RCTC is running
+
+`--mode=follow` loads the simulator with the cars of whichever heat is on the track, so a simulated meeting behaves like a real one. It needs RCTC's integration API turned on and a **read** API token (Admin, API tokens). It only reads from RCTC.
+
+```
+RCTC_TOKEN=rct_... RCTimingControl simulate --mode=follow --rctc=http://localhost:8080
+```
+
+When a heat goes to the grid its cars load, most cross once on a warm-up lap, and once the heat runs they set off in grid order and lap as `--mode=realistic` does. A car now and then goes early, and a few run on their secondary transponder. When the heat finishes and the next goes to the grid, the simulator switches to that heat's cars. The design and its limits are in [plans/simulator-follow](plans/simulator-follow/README.md).
+
 ### Trying split loops with the simulator
 
 Track mode runs a start/finish decoder and fake split decoders that see the same cars, so you can try split loops without a second real decoder:

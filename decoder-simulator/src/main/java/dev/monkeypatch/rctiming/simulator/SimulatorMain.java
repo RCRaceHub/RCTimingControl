@@ -22,9 +22,11 @@ import java.util.function.Function;
  *
  * <h3>Flags</h3>
  * <ul>
- *   <li>{@code --mode} — {@code playback}, {@code generative}, {@code realistic} or {@code track} (required)</li>
+ *   <li>{@code --mode} — {@code playback}, {@code generative}, {@code realistic}, {@code follow} or {@code track} (required)</li>
  *   <li>{@code --protocol} — {@code rc4} (the default) or {@code openstint}, a ZeroMQ publisher like the OpenStint
  *       decoder (generative and track modes only; default port 5556)</li>
+ *   <li>{@code --rctc}, {@code --token} — {@code follow} mode: RCTC's address and a read-scope API token (or set
+ *       {@code RCTC_TOKEN})</li>
  *   <li>{@code --seed} — {@code realistic} mode: seed for a repeatable run (default: random)</li>
  *   <li>{@code --port} — TCP port to listen on (default: 5100, or 5556 for openstint)</li>
  *   <li>{@code --speed} — playback speed factor (default: 1.0; playback mode only)</li>
@@ -92,6 +94,15 @@ public class SimulatorMain {
             case "realistic" -> {
                 if (openStint) printUsageAndExit("--mode=realistic sends RC-4 text only");
                 servers.add(FakeDecoderServer.realistic(port, transponders, intervalMs,
+                        parseFlag(flags, "--seed", System.nanoTime(), Long::parseLong, "a long integer")));
+            }
+            case "follow" -> {
+                if (openStint) printUsageAndExit("--mode=follow sends RC-4 text only");
+                String token = flags.getOrDefault("--token", System.getenv("RCTC_TOKEN"));
+                if (!flags.containsKey("--rctc") || token == null || token.isBlank()) {
+                    printUsageAndExit("--mode=follow needs --rctc=<address> and a token in --token or RCTC_TOKEN");
+                }
+                servers.add(FakeDecoderServer.follow(port, flags.get("--rctc"), token, intervalMs,
                         parseFlag(flags, "--seed", System.nanoTime(), Long::parseLong, "a long integer")));
             }
             case "track"      -> servers.addAll(trackServers(flags, port, transponders, intervalMs, jitterMs, openStint));
