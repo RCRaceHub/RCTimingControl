@@ -2,7 +2,9 @@ package dev.monkeypatch.rctiming.simulator;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,9 +64,9 @@ class HeatTrackerTest {
             var later = t.drain(160_000);
             // Every car crosses again soon after the resume, none earlier than half a second after it
             assertThat(later.stream().map(HeatTracker.Emission::transponder).distinct().count())
-                    .as("seed %d", seed).isGreaterThanOrEqualTo(2);
+                    .as("seed %d", seed).isEqualTo(3);
             // And no car's laps bunch up: at least 5 s between a car's own crossings
-            java.util.Map<String, Double> last = new java.util.HashMap<>();
+            Map<String, Double> last = new HashMap<>();
             for (HeatTracker.Emission e : later) {
                 if (e.read().ghost()) {
                     continue;

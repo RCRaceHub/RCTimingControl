@@ -16,10 +16,13 @@ import java.util.Random;
  *       the loop once on their warm-up lap, at random times soon after.</li>
  *   <li>{@code RUNNING}: the cars set off in grid order, a second or so apart, then lap as {@link RealisticCar} does.
  *       Rarely a car goes early and crosses well before its turn, which in a staggered start is a jump start.</li>
- *   <li>{@code STOPPED}: nothing is sent; on resume each car crosses after the time it had left to the line when the race stopped, so none bunch up or are lost.</li>
+ *   <li>{@code STOPPED}: nothing is sent; on resume each car crosses after the time it had left to the line when
+ *       the race stopped, so none bunch up or are lost.</li>
  *   <li>Anything else, or a different race: the cars are dropped.</li>
  * </ul>
- * Warm-up and ghost reads still waiting when a race stops are dropped. The entries are loaded once when a race is first seen, so an entry added later is not picked up. Not thread safe: {@link FollowMode} calls it from one thread.
+ * Warm-up and ghost reads still waiting when a race stops are dropped. The entries are loaded once when a race
+ * is first seen, so an entry added later is not picked up, and a race first seen already stopped has no staggered
+ * start. Not thread safe: {@link FollowMode} calls it from one thread.
  */
 final class HeatTracker {
 

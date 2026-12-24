@@ -42,7 +42,7 @@ final class RealisticCar {
     private double offTrackShare = OFF_TRACK_SHARE;
     private double offTrackMinMs = 60_000;
     private double offTrackSpanMs = 540_000;
-    private double remainingMs;
+    private double remainingMs = 500;
 
     /**
      * @param transponder the transponder number the car sends
@@ -100,9 +100,11 @@ final class RealisticCar {
         return this;
     }
 
-    /** The race stops at {@code nowMs}: remember how far from the line the car is, at least half a second. */
+    /** The race stops at {@code nowMs}: remember how far from the line the car is. A car already due crosses half a second to two seconds after the resume. */
     void pauseAt(double nowMs) {
-        remainingMs = Math.max(500, nextCrossingMs - nowMs);
+        double left = nextCrossingMs - nowMs;
+        // A car already due at the stop crosses a little after the resume, each at its own moment, not all together
+        remainingMs = left >= 500 ? left : 500 + rng.nextDouble() * 1_500;
     }
 
     /** The race resumes at {@code nowMs}: the car crosses after the time it had left when it was stopped. */
