@@ -2,7 +2,9 @@ package dev.monkeypatch.rctiming.simulator;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,16 +51,33 @@ class HeatTrackerTest {
     }
 
     @Test
-    void aStoppedRaceSendsNothingAndResumeMovesTheLapsByTheStop() {
-        HeatTracker t = tracker();
-        t.update(heat(7, "RUNNING"), 0);
-        t.drain(60_000);
-        t.update(heat(7, "STOPPED"), 60_000);
-        assertThat(t.drain(100_000)).isEmpty();
-        t.update(heat(7, "RUNNING"), 100_000);
-        assertThat(t.drain(100_500)).isEmpty();
-        // No crossing can come before the stop is made up: the first lap after the resume is due at least 40 s on
-        assertThat(t.drain(105_000)).allSatisfy(e -> assertThat(e.read().timeMs()).isGreaterThan(100_000));
+    void aStoppedRaceSendsNothingAndEveryCarComesBackAfterTheResumeWithoutBunching() {
+        for (long seed = 0; seed < 50; seed++) {
+            HeatTracker t = new HeatTracker(12_000, new Random(seed));
+            t.update(heat(7, "RUNNING"), 0);
+            t.drain(60_000);
+            t.update(heat(7, "STOPPED"), 60_000);
+            assertThat(t.drain(100_000)).isEmpty();
+            t.update(heat(7, "RUNNING"), 100_000);
+            var after = t.drain(100_300);
+            assertThat(after).as("seed %d", seed).isEmpty();
+            var later = t.drain(160_000);
+            // Every car crosses again soon after the resume, none earlier than half a second after it
+            assertThat(later.stream().map(HeatTracker.Emission::transponder).distinct().count())
+                    .as("seed %d", seed).isEqualTo(3);
+            // And no car's laps bunch up: at least 5 s between a car's own crossings
+            Map<String, Double> last = new HashMap<>();
+            for (HeatTracker.Emission e : later) {
+                if (e.read().ghost()) {
+                    continue;
+                }
+                Double before = last.put(e.transponder(), e.read().timeMs());
+                if (before != null) {
+                    assertThat(e.read().timeMs() - before).as("seed %d", seed).isGreaterThan(5_000);
+                }
+                assertThat(e.read().timeMs()).isGreaterThanOrEqualTo(100_500);
+            }
+        }
     }
 
     @Test

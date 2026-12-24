@@ -19,8 +19,13 @@ final class RealisticCar {
 
     /** About this share of laps is slow (a spin, a flip, a marshal). */
     static final double SLOW_LAP_SHARE = 0.06;
-    /** About this share of laps ends with the car leaving the track for a while (pits, bench, broken). */
+    /**
+     * About this share of laps ends with the car leaving the track for a while (pits, bench, broken). The figure
+     * comes from long practice sessions; {@link #forShortHeat} lowers it for a heat of a few minutes.
+     */
     static final double OFF_TRACK_SHARE = 0.02;
+    /** The share of {@link #forShortHeat}: a car lost for the rest of a short race is rare. */
+    static final double HEAT_OFF_TRACK_SHARE = 0.003;
     /** Share of crossings that also produce a ghost read shortly after. */
     static final double GHOST_SHARE = 0.015;
 
@@ -34,6 +39,10 @@ final class RealisticCar {
     private final double hitsMean;
     private final double weakShare;
     private double nextCrossingMs;
+    private double offTrackShare = OFF_TRACK_SHARE;
+    private double offTrackMinMs = 60_000;
+    private double offTrackSpanMs = 540_000;
+    private double remainingMs = 500;
 
     /**
      * @param transponder the transponder number the car sends
@@ -71,23 +80,41 @@ final class RealisticCar {
         double at = nextCrossingMs;
         double lap = intervalMs * paceFactor * (1.0 + rng.nextGaussian() * lapSdShare);
         double roll = rng.nextDouble();
-        if (roll < OFF_TRACK_SHARE) {
-            lap += 60_000 + rng.nextDouble() * 540_000;
-        } else if (roll < OFF_TRACK_SHARE + SLOW_LAP_SHARE) {
+        if (roll < offTrackShare) {
+            lap += offTrackMinMs + rng.nextDouble() * offTrackSpanMs;
+        } else if (roll < offTrackShare + SLOW_LAP_SHARE) {
             lap *= 1.5 + rng.nextDouble() * 2.5;
         }
         nextCrossingMs = at + Math.max(intervalMs * 0.45, lap);
         return read(at, false);
     }
 
+    /**
+     * Makes this car behave for a heat of a few minutes: leaving the track is rarer and lasts 15 to 60 seconds, a
+     * stop at the marshals' post, not the rest of the race.
+     */
+    RealisticCar forShortHeat() {
+        offTrackShare = HEAT_OFF_TRACK_SHARE;
+        offTrackMinMs = 15_000;
+        offTrackSpanMs = 45_000;
+        return this;
+    }
+
+    /** The race stops at {@code nowMs}: remember how far from the line the car is. A car already due crosses half a second to two seconds after the resume. */
+    void pauseAt(double nowMs) {
+        double left = nextCrossingMs - nowMs;
+        // A car already due at the stop crosses a little after the resume, each at its own moment, not all together
+        remainingMs = left >= 500 ? left : 500 + rng.nextDouble() * 1_500;
+    }
+
+    /** The race resumes at {@code nowMs}: the car crosses after the time it had left when it was stopped. */
+    void resumeAt(double nowMs) {
+        nextCrossingMs = nowMs + remainingMs;
+    }
+
     /** Sets when this car next crosses, epoch ms: used by {@link HeatTracker} for a heat's start. */
     void startAt(double ms) {
         nextCrossingMs = ms;
-    }
-
-    /** Delays the next crossing, as when a race is stopped and resumed. */
-    void shift(double ms) {
-        nextCrossingMs += ms;
     }
 
     /** A read of this car at {@code at} that does not move its lap schedule: a warm-up lap crossing. */
