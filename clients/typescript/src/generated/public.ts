@@ -1108,6 +1108,10 @@ export interface components {
             /** Format: int64 */
             remainingMs?: number;
             running?: boolean;
+            /** Format: int64 */
+            staggerIntervalMs?: number;
+            /** Format: int64 */
+            startLineToLoopMs?: number;
             status?: string;
         };
         RaceEntries: {

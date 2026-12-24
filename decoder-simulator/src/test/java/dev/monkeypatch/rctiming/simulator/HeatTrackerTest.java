@@ -90,6 +90,63 @@ class HeatTrackerTest {
         assertThat(t.raceId()).isEqualTo(8);
     }
 
+    private static HeatTracker.Heat staggered(String status, double startedAtMs) {
+        return new HeatTracker.Heat(3, status, List.of(List.of("1001"), List.of("1002"), List.of("1003")), 5_000, 200,
+                startedAtMs);
+    }
+
+    private static double firstCrossing(List<HeatTracker.Emission> reads, String transponder) {
+        return reads.stream().filter(e -> e.transponder().equals(transponder) && !e.read().ghost())
+                .mapToDouble(e -> e.read().timeMs()).min().orElseThrow();
+    }
+
+    @Test
+    void inAStaggerStartEachCarSetsOffAfterItsOwnCall() {
+        for (long seed = 0; seed < 50; seed++) {
+            HeatTracker t = new HeatTracker(12_000, new Random(seed), 0.0);
+            t.update(staggered("GRID", 0), 0);
+            t.drain(30_000);
+            t.update(staggered("RUNNING", 100_000), 100_500);
+            var reads = t.drain(160_000);
+            // Car n is called at start + n * 5 s (+ 0.2 s start line to loop) and crosses after it, none before
+            for (int n = 0; n < 3; n++) {
+                double first = firstCrossing(reads, "100" + (n + 1));
+                assertThat(first).as("seed %d car %d", seed, n).isGreaterThanOrEqualTo(100_000 + n * 5_000 + 200);
+                assertThat(first).as("seed %d car %d", seed, n).isLessThan(100_000 + n * 5_000 + 200 + 2_500);
+            }
+        }
+    }
+
+    @Test
+    void inAStaggerStartOnlyAJumpStartCrossesBeforeItsCall() {
+        HeatTracker t = new HeatTracker(12_000, new Random(3), 1.0);
+        t.update(staggered("GRID", 0), 0);
+        t.update(staggered("RUNNING", 100_000), 100_100);
+        var reads = t.drain(160_000);
+        // The first car has no call to be early for; the others cross 1.5 to 4 s before theirs
+        assertThat(firstCrossing(reads, "1001")).isGreaterThanOrEqualTo(100_200);
+        for (int n = 1; n < 3; n++) {
+            double slot = 100_000 + n * 5_000 + 200;
+            double first = firstCrossing(reads, "100" + (n + 1));
+            assertThat(first).isBetween(slot - 4_000, slot - 1_500);
+        }
+    }
+
+    @Test
+    void aCallAlreadyGoneByWhenTheStartIsSeenCrossesAtOnce() {
+        HeatTracker t = new HeatTracker(12_000, new Random(5), 0.0);
+        t.update(staggered("GRID", 0), 0);
+        t.update(staggered("RUNNING", 100_000), 120_000);
+        var reads = t.drain(125_000);
+        assertThat(reads).isNotEmpty().allSatisfy(e -> assertThat(e.read().timeMs()).isGreaterThan(120_000));
+    }
+
+    @Test
+    void theStartTimeIsWorkedOutFromTheRaceClockOnThisMachine() {
+        assertThat(RctcHeatSource.startedAtMs(1_000_000, 12_000)).isEqualTo(988_000);
+        assertThat(RctcHeatSource.startedAtMs(1_000_000, 0)).isZero();
+    }
+
     @Test
     void theJumpStartChanceCanBeSet() {
         int early = 0;

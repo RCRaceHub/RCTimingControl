@@ -1226,7 +1226,7 @@ GET /boards/settings
 ```http
 GET /boards/races/{raceId}/clock
 ```
-**200 OK** — `{ "raceId": 412, "status": "RUNNING", "elapsedMs": 183400, "durationMs": 300000, "remainingMs": 116600, "running": true }`, for the streaming overlay at `/boards/overlay`. `elapsedMs` is race time so far, not counting time stopped; while `running` is true a client counts on from it locally. `durationMs` and `remainingMs` are null when the race's format sets no length. For a race the app hasn't seen change since it started, the time is worked out from its start and finish times, so a stop before the restart isn't allowed for. **404** for an unknown race.
+**200 OK** — `{ "raceId": 412, "status": "RUNNING", "elapsedMs": 183400, "durationMs": 300000, "remainingMs": 116600, "running": true, "staggerIntervalMs": 5000, "startLineToLoopMs": 0 }`, for the streaming overlay at `/boards/overlay`. `elapsedMs` is race time so far, not counting time stopped; while `running` is true a client counts on from it locally. `durationMs` and `remainingMs` are null when the race's format sets no length. For a race the app hasn't seen change since it started, the time is worked out from its start and finish times, so a stop before the restart isn't allowed for. `staggerIntervalMs` is the gap between one car's call and the next in grid order for a stagger start (0 for any other start): car `n`, counting from 0 in grid order, is due at `n * staggerIntervalMs` on the clock, and a crossing before that plus `startLineToLoopMs` is a jump start. Both are added in this answer only. **404** for an unknown race.
 
 ```http
 GET /boards/races/{raceId}/round-fastest-lap

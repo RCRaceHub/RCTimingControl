@@ -60,6 +60,23 @@ class RaceClockServiceTest {
     }
 
     @Test
+    void theClockSaysHowAStaggerStartIsSpaced() {
+        when(raceFormatService.staggerIntervalSeconds(any())).thenReturn(5);
+        when(raceFormatService.startType(any(), any(Round.class))).thenReturn(StartType.STAGGER);
+        RaceClockDto stagger = service.clock(RACE_ID).orElseThrow();
+        assertThat(stagger.staggerIntervalMs()).isEqualTo(5_000);
+        assertThat(stagger.startLineToLoopMs()).isZero();
+    }
+
+    @Test
+    void theClockOfAnUnstaggeredRaceHasNoInterval() {
+        RaceClockDto plain = service.clock(RACE_ID).orElseThrow();
+        assertThat(plain.staggerIntervalMs()).isZero();
+        // The shared helper used by the boards and the live feed leaves it unsaid
+        assertThat(service.clockOf(RACE_ID, RaceStatus.GRID, null).staggerIntervalMs()).isNull();
+    }
+
+    @Test
     void countsWhileRunningAndPausesWhileStopped() {
         status(RaceStatus.GRID);
         status(RaceStatus.RUNNING);

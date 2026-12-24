@@ -188,7 +188,12 @@ public class RaceClockService {
     @Transactional(readOnly = true)
     public Optional<RaceClockDto> clock(long raceId) {
         return raceRepository.findById(raceId)
-                .map(race -> clockOf(race.getId(), race.getStatus(), durationMs(race)));
+                .map(race -> {
+                    RaceClockDto clock = clockOf(race.getId(), race.getStatus(), durationMs(race));
+                    // How the race starts, so a reader (the simulator) can tell when each car is called
+                    RacePlan plan = planOf(race.getId()).orElse(RacePlan.NONE);
+                    return clock.withStart(plan.staggerIntervalMs(), plan.startLineToLoopMs());
+                });
     }
 
     /**
