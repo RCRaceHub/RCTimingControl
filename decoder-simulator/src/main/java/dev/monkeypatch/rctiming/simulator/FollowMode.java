@@ -31,10 +31,10 @@ public final class FollowMode {
     /**
      * Sends records until interrupted.
      *
-     * @param out        the client's output stream
-     * @param source     where the heat comes from
-     * @param intervalMs a typical lap time, ms
-     * @param seed       seed for everything random
+     * @param out            the client's output stream
+     * @param source         where the heat comes from
+     * @param intervalMs     a typical lap time, ms
+     * @param seed           seed for everything random
      * @param jumpStartShare the share of cars that go early at each start
      * @throws IOException if a write fails
      */

@@ -58,6 +58,8 @@ final class HeatTracker {
     }
 
     /**
+     * @param intervalMs     a typical lap time, ms
+     * @param rng            randomness for the heat
      * @param jumpStartShare the share of cars that go early at the start, 0 to 1
      */
     HeatTracker(long intervalMs, Random rng, double jumpStartShare) {

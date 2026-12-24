@@ -16,12 +16,16 @@ import java.util.Map;
  * each event's races with their status, and the entries with their transponders. Nothing is written to RCTC. The
  * API is off by default, and an admin makes the token under Admin, API tokens.
  *
- * <p>Called from {@link FollowMode}'s polling thread. Events that are not completed are searched, up to six a poll
- * (see {@link #eventsToSearch}), for a race that is running, else stopped, else on the grid. The entries are fetched again only when the race changes.
+ * <p>Called from {@link FollowMode}'s polling thread. Events that are not completed or drafts are searched, up to
+ * six a poll (see {@link #eventsToSearch}), for a race that is running, else stopped, else on the grid. The entries
+ * are fetched again only when the race changes. A race still live in a completed event is not seen.
  */
 final class RctcHeatSource {
 
-    /** How many events' races are read in one poll: with the events list that is seven requests, 84 a minute at one poll every five seconds, inside the token's 120. */
+    /**
+     * How many events' races are read in one poll: with the events list that is seven requests, 84 a minute at one
+     * poll every five seconds, inside the token's 120.
+     */
     private static final int EVENTS_PER_POLL = 6;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
@@ -53,7 +57,7 @@ final class RctcHeatSource {
             all.add((Map<?, ?>) e);
         }
         List<Long> toSearch = eventsToSearch(all, hotEvent, cursor, EVENTS_PER_POLL);
-        cursor += EVENTS_PER_POLL;
+        cursor += EVENTS_PER_POLL - EVENTS_PER_POLL / 2;
         long bestEvent = -1;
         long bestRace = -1;
         String bestStatus = null;
@@ -80,10 +84,11 @@ final class RctcHeatSource {
     }
 
     /**
-     * Which events to read the races of in one poll. Events that are finished are skipped, since a race cannot be
+     * Which events to read the races of in one poll. Completed events and drafts are skipped: a race is not normally
      * live in them. The rest are tried in order: the event that had the live race last time, then those in progress,
-     * then the others, newest first. If there are more than {@code max} of them, the first {@code max} are always
-     * read and any beyond that are read in turn, so a live race in an old meeting is found within a few polls.
+     * then the others, newest first. If there are more than {@code max} of them, the first half of the slots are
+     * always these, and the other half rotate through the rest, advancing by {@code max - max / 2} each poll, so a
+     * live race in an old meeting is found within a few polls.
      *
      * @param events   the events as RCTC lists them
      * @param hotEvent the event the live race was in last time, or -1
@@ -94,14 +99,15 @@ final class RctcHeatSource {
     static List<Long> eventsToSearch(List<Map<?, ?>> events, long hotEvent, int cursor, int max) {
         List<Map<?, ?>> open = new ArrayList<>();
         for (Map<?, ?> e : events) {
-            if (!"COMPLETED".equals(String.valueOf(e.get("status")))) {
+            String status = String.valueOf(e.get("status"));
+            if (!status.equals("COMPLETED") && !status.equals("DRAFT")) {
                 open.add(e);
             }
         }
         open.sort(Comparator
                 .comparing((Map<?, ?> e) -> ((Number) e.get("id")).longValue() == hotEvent ? 0
                         : "IN_PROGRESS".equals(String.valueOf(e.get("status"))) ? 1 : 2)
-                .thenComparing(Comparator.comparingDouble((Map<?, ?> e) -> ((Number) e.get("id")).doubleValue())
+                .thenComparing(Comparator.comparingLong((Map<?, ?> e) -> ((Number) e.get("id")).longValue())
                         .reversed()));
         List<Long> ids = new ArrayList<>();
         for (Map<?, ?> e : open) {
@@ -110,7 +116,7 @@ final class RctcHeatSource {
         if (ids.size() <= max) {
             return ids;
         }
-        // The first half of the slots are fixed (hot, then in progress, then newest); the rest rotate through the others
+        // The first half of the slots are fixed (hot, then in progress, then newest); the rest rotate
         int fixed = max / 2;
         List<Long> result = new ArrayList<>(ids.subList(0, fixed));
         List<Long> rest = ids.subList(fixed, ids.size());

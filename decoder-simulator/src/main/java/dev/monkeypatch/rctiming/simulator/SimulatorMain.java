@@ -27,7 +27,8 @@ import java.util.function.Function;
  *       decoder (generative and track modes only; default port 5556)</li>
  *   <li>{@code --rctc}, {@code --token} — {@code follow} mode: RCTC's address and a read-scope API token (or set
  *       {@code RCTC_TOKEN})</li>
- *   <li>{@code --jump-start-chance} — {@code follow} mode: share of cars that go early at each start, 0 to 1 (default 0.03)</li>
+ *   <li>{@code --jump-start-chance} — {@code follow} mode: share of cars that go early at each start, 0 to 1
+ *       (default 0.03)</li>
  *   <li>{@code --seed} — {@code realistic} mode: seed for a repeatable run (default: random)</li>
  *   <li>{@code --port} — TCP port to listen on (default: 5100, or 5556 for openstint)</li>
  *   <li>{@code --speed} — playback speed factor (default: 1.0; playback mode only)</li>
@@ -122,7 +123,7 @@ public class SimulatorMain {
                 }
                 double jumpChance = parseFlag(flags, "--jump-start-chance", HeatTracker.JUMP_START_SHARE,
                         Double::parseDouble, "a number from 0 to 1");
-                if (jumpChance < 0 || jumpChance > 1) {
+                if (!(jumpChance >= 0 && jumpChance <= 1)) {
                     printUsageAndExit("--jump-start-chance must be from 0 to 1");
                 }
                 servers.add(FakeDecoderServer.follow(port, flags.get("--rctc"), token, intervalMs,

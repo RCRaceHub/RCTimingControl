@@ -2,8 +2,11 @@ package dev.monkeypatch.rctiming.simulator;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,11 +26,11 @@ class RctcHeatSourceTest {
 
     @Test
     void anOlderEventWithALiveRaceIsReachedWithinAFewPolls() {
-        List<Map<?, ?>> events = new java.util.ArrayList<>();
+        List<Map<?, ?>> events = new ArrayList<>();
         for (int id = 1; id <= 30; id++) {
             events.add(event(id, "PUBLISHED"));
         }
-        java.util.Set<Long> seen = new java.util.HashSet<>();
+        Set<Long> seen = new HashSet<>();
         int polls = 0;
         int cursor = 0;
         while (!seen.contains(1L) && polls < 20) {
@@ -39,6 +42,29 @@ class RctcHeatSourceTest {
         }
         assertThat(seen).contains(1L);
         assertThat(polls).isLessThanOrEqualTo(10);
+    }
+
+    @Test
+    void everyOpenEventIsReachedWhateverTheirNumber() {
+        for (int count = 7; count <= 40; count++) {
+            List<Map<?, ?>> events = new ArrayList<>();
+            for (int id = 1; id <= count; id++) {
+                events.add(event(id, "PUBLISHED"));
+            }
+            Set<Long> seen = new HashSet<>();
+            int cursor = 0;
+            for (int poll = 0; poll < 40; poll++) {
+                seen.addAll(RctcHeatSource.eventsToSearch(events, -1, cursor, 6));
+                cursor += 6 - 6 / 2;
+            }
+            assertThat(seen).as("%d events", count).hasSize(count);
+        }
+    }
+
+    @Test
+    void draftsAreSkipped() {
+        List<Map<?, ?>> events = List.of(event(1, "DRAFT"), event(2, "OPEN"));
+        assertThat(RctcHeatSource.eventsToSearch(events, -1, 0, 6)).containsExactly(2L);
     }
 
     @Test
