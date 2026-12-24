@@ -33,7 +33,10 @@ class RealisticCarTest {
         }
         long near = gaps.stream().filter(g -> g > 7_000 && g < 20_000).count();
         long longGaps = gaps.stream().filter(g -> g > 60_000).count();
+        long quick = gaps.stream().filter(g -> g < 12_000 * 0.55).count();
         assertThat(near).isGreaterThan(gaps.size() * 8L / 10);
+        // Real laps are tight on the fast side: well under half the typical lap does not come from the lap model
+        assertThat(quick).isZero();
         assertThat(longGaps).isBetween(5L, 100L);
     }
 

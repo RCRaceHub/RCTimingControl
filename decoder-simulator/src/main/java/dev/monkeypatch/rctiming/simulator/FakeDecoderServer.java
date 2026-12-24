@@ -80,9 +80,10 @@ public class FakeDecoderServer implements SimulatedDecoder {
     }
 
     /** Create a server that sends the cars of the heat RCTC says is on the track: see {@link FollowMode}. */
-    public static FakeDecoderServer follow(int port, String rctcUrl, String token, long intervalMs, long seed) {
+    public static FakeDecoderServer follow(int port, String rctcUrl, String token, long intervalMs, long seed,
+                                           double jumpStartShare) {
         RctcHeatSource source = new RctcHeatSource(rctcUrl, token);
-        return new FakeDecoderServer(port, "FOLLOW", out -> FollowMode.run(out, source, intervalMs, seed));
+        return new FakeDecoderServer(port, "FOLLOW", out -> FollowMode.run(out, source, intervalMs, seed, jumpStartShare));
     }
 
     /**

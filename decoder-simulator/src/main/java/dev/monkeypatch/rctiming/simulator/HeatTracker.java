@@ -42,6 +42,7 @@ final class HeatTracker {
     static final double SECONDARY_SHARE = 0.1;
 
     private final long intervalMs;
+    private final double jumpStartShare;
     private final Random rng;
     private long raceId = -1;
     private String status = "";
@@ -53,6 +54,14 @@ final class HeatTracker {
      * @param rng        randomness for the heat
      */
     HeatTracker(long intervalMs, Random rng) {
+        this(intervalMs, rng, JUMP_START_SHARE);
+    }
+
+    /**
+     * @param jumpStartShare the share of cars that go early at the start, 0 to 1
+     */
+    HeatTracker(long intervalMs, Random rng, double jumpStartShare) {
+        this.jumpStartShare = jumpStartShare;
         this.intervalMs = intervalMs;
         this.rng = rng;
     }
@@ -162,7 +171,7 @@ final class HeatTracker {
         pending.clear();
         for (int i = 0; i < cars.size(); i++) {
             RealisticCar car = cars.get(i);
-            boolean early = rng.nextDouble() < JUMP_START_SHARE;
+            boolean early = rng.nextDouble() < jumpStartShare;
             // Cars cross the line in grid order, about a second apart; an early one is first across, well before its turn
             double at = early
                     ? nowMs + 200 + rng.nextDouble() * 500

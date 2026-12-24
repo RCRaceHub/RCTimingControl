@@ -16,19 +16,20 @@ import java.util.Map;
  * each event's races with their status, and the entries with their transponders. Nothing is written to RCTC. The
  * API is off by default, and an admin makes the token under Admin, API tokens.
  *
- * <p>Called from {@link FollowMode}'s polling thread. The newest two events are searched (a poll makes at most
- * three requests, well inside the token's rate limit at one poll every five seconds) for a race that is running,
- * else stopped, else on the grid. The entries are fetched again only when the race changes.
+ * <p>Called from {@link FollowMode}'s polling thread. Events that are not completed are searched, up to six a poll
+ * (see {@link #eventsToSearch}), for a race that is running, else stopped, else on the grid. The entries are fetched again only when the race changes.
  */
 final class RctcHeatSource {
 
-    /** How many of the newest events to look through. */
-    private static final int EVENTS_TO_SEARCH = 2;
+    /** How many events' races are read in one poll: with the events list that is seven requests, 84 a minute at one poll every five seconds, inside the token's 120. */
+    private static final int EVENTS_PER_POLL = 6;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final String baseUrl;
     private final String token;
     private long cachedRace = -1;
+    private long hotEvent = -1;
+    private int cursor;
     private List<List<String>> cachedEntries = List.of();
 
     /**
@@ -47,17 +48,16 @@ final class RctcHeatSource {
      * @throws IOException if RCTC cannot be reached or refuses the token
      */
     HeatTracker.Heat current() throws IOException, InterruptedException {
-        List<?> events = (List<?>) get("/api/ext/v1/events");
-        List<Map<?, ?>> newest = new ArrayList<>();
-        for (Object e : events) {
-            newest.add((Map<?, ?>) e);
+        List<Map<?, ?>> all = new ArrayList<>();
+        for (Object e : (List<?>) get("/api/ext/v1/events")) {
+            all.add((Map<?, ?>) e);
         }
-        newest.sort(Comparator.comparingDouble((Map<?, ?> e) -> ((Number) e.get("id")).doubleValue()).reversed());
+        List<Long> toSearch = eventsToSearch(all, hotEvent, cursor, EVENTS_PER_POLL);
+        cursor += EVENTS_PER_POLL;
         long bestEvent = -1;
         long bestRace = -1;
         String bestStatus = null;
-        for (Map<?, ?> event : newest.subList(0, Math.min(EVENTS_TO_SEARCH, newest.size()))) {
-            long eventId = ((Number) event.get("id")).longValue();
+        for (long eventId : toSearch) {
             for (Object r : (List<?>) get("/api/ext/v1/events/" + eventId + "/races")) {
                 Map<?, ?> race = (Map<?, ?>) r;
                 String status = String.valueOf(race.get("status"));
@@ -68,6 +68,7 @@ final class RctcHeatSource {
                 }
             }
         }
+        hotEvent = bestStatus == null ? -1 : bestEvent;
         if (bestStatus == null) {
             return null;
         }
@@ -76,6 +77,47 @@ final class RctcHeatSource {
             cachedRace = bestRace;
         }
         return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries);
+    }
+
+    /**
+     * Which events to read the races of in one poll. Events that are finished are skipped, since a race cannot be
+     * live in them. The rest are tried in order: the event that had the live race last time, then those in progress,
+     * then the others, newest first. If there are more than {@code max} of them, the first {@code max} are always
+     * read and any beyond that are read in turn, so a live race in an old meeting is found within a few polls.
+     *
+     * @param events   the events as RCTC lists them
+     * @param hotEvent the event the live race was in last time, or -1
+     * @param cursor   how far along the rotation has got; any number
+     * @param max      how many events to return at most
+     * @return event ids, at most {@code max}
+     */
+    static List<Long> eventsToSearch(List<Map<?, ?>> events, long hotEvent, int cursor, int max) {
+        List<Map<?, ?>> open = new ArrayList<>();
+        for (Map<?, ?> e : events) {
+            if (!"COMPLETED".equals(String.valueOf(e.get("status")))) {
+                open.add(e);
+            }
+        }
+        open.sort(Comparator
+                .comparing((Map<?, ?> e) -> ((Number) e.get("id")).longValue() == hotEvent ? 0
+                        : "IN_PROGRESS".equals(String.valueOf(e.get("status"))) ? 1 : 2)
+                .thenComparing(Comparator.comparingDouble((Map<?, ?> e) -> ((Number) e.get("id")).doubleValue())
+                        .reversed()));
+        List<Long> ids = new ArrayList<>();
+        for (Map<?, ?> e : open) {
+            ids.add(((Number) e.get("id")).longValue());
+        }
+        if (ids.size() <= max) {
+            return ids;
+        }
+        // The first half of the slots are fixed (hot, then in progress, then newest); the rest rotate through the others
+        int fixed = max / 2;
+        List<Long> result = new ArrayList<>(ids.subList(0, fixed));
+        List<Long> rest = ids.subList(fixed, ids.size());
+        for (int i = 0; i < max - fixed; i++) {
+            result.add(rest.get(Math.floorMod(cursor + i, rest.size())));
+        }
+        return result;
     }
 
     /** How live a status is: running beats stopped beats on the grid; anything else is not live. */

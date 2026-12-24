@@ -21,3 +21,11 @@ The simulator sent a fixed list of transponders for the whole session. A real he
 - A jump start only counts in RCTC for staggered starts. In a plain start the early car just crosses first.
 - If RCTC cannot be reached the simulator keeps the last heat and logs one warning.
 - RaceHub is not involved: the simulator only talks to RCTC, so it works for clubs without RaceHub.
+
+## Which events it looks in
+
+Every five seconds it reads the events list and then the races of up to six events that are not completed: first the event the live race was in last time, then events in progress, then the rest newest first. If there are more than six open events, half of the slots rotate through the older ones, so a race that goes live in an old meeting is found within a few polls. That is at most seven requests a poll, 84 a minute, inside the token's limit of 120.
+
+## Lap times
+
+Laps follow what the real recordings show: tight on the fast side and spread on the slow side, with a car's slow laps and rare off-track stops on top. Very short laps (2.5 to 5 s) in real data are ghost or double reads of one crossing, so they come only from the ghost-read model, never from the lap-time noise.
