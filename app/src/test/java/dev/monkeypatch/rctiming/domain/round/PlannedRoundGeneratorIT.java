@@ -63,6 +63,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired DayProgressQuery dayProgressQuery;
     @Autowired RaceControlService raceControlService;
     @Autowired PracticeSeedingService practiceSeeding;
+    @Autowired HeatMoveService heatMoves;
     @Autowired dev.monkeypatch.rctiming.domain.race.ResultSnapshotRepository snapshotRepository;
 
     @Test
@@ -341,6 +342,14 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         }
     }
 
+    /** The qualifying heats of the event's first qualifying round, in heat order. */
+    private List<Race> qualifyingRaces(Long eventId) {
+        Round qualifying = roundRepository.findByEventIdOrderBySequenceInEvent(eventId).stream()
+                .filter(r -> r.getType() == dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER).findFirst()
+                .orElseThrow();
+        return raceRepository.findByRoundIdOrderBySequenceInRound(qualifying.getId());
+    }
+
     /** The entry ids of each qualifying heat of the event, in car order, heat by heat. */
     private List<List<Long>> qualifyingHeats(Long eventId) {
         List<List<Long>> heats = new java.util.ArrayList<>();
@@ -369,6 +378,100 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
 
         assertThat(qualifyingHeats(eventId)).containsExactly(
                 List.of(e.get(1).getId(), e.get(3).getId()), List.of(e.get(0).getId(), e.get(2).getId()));
+    }
+
+    @Test
+    void seedingFromPracticeLeavesALockedDriverOnTheirPlace() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        List<List<Long>> before = qualifyingHeats(eventId);
+        // The slowest driver would move; lock them where they are
+        Long slowest = e.get(3).getId();
+        int heatIndex = before.get(0).contains(slowest) ? 0 : 1;
+        int place = before.get(heatIndex).indexOf(slowest);
+        heatMoves.setLocked(actor, qualifyingRaces(eventId).get(heatIndex).getId(), slowest, true);
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, slowest, new long[] {40_000}));
+
+        practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+
+        List<List<Long>> after = qualifyingHeats(eventId);
+        assertThat(after.get(heatIndex).get(place)).isEqualTo(slowest);
+        assertThat(after.stream().mapToInt(List::size).sum()).isEqualTo(4);
+        assertThat(after.stream().flatMap(List::stream)).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void seedingFromPracticeLeavesALockedHeatAsItIs() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        List<List<Long>> before = qualifyingHeats(eventId);
+        heatMoves.setLocked(actor, qualifyingRaces(eventId).get(0).getId(), null, true);
+        finishPractice(eventId, Map.of(e.get(0).getId(), new long[] {70_000}, e.get(1).getId(), new long[] {50_000},
+                e.get(2).getId(), new long[] {80_000}, e.get(3).getId(), new long[] {90_000}));
+
+        practiceSeeding.seedQualifyingFromPractice(actor, eventId);
+
+        assertThat(qualifyingHeats(eventId)).containsExactly(before.get(0), before.get(1));
+    }
+
+    @Test
+    void regeneratingTheRunOrderPutsALockedDriverBackInTheirHeat() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        // Four drivers deal as [e0, e3] and [e1, e2]; lock e3 in heat 1
+        Long locked = e.get(3).getId();
+        assertThat(qualifyingHeats(eventId).get(0)).contains(locked);
+        heatMoves.setLocked(actor, qualifyingRaces(eventId).get(0).getId(), locked, true);
+        // Without e0 the deal would put e3 in heat 2
+        var withdrawn = entryRepository.findById(e.get(0).getId()).orElseThrow();
+        withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
+        entryRepository.save(withdrawn);
+
+        runOrder.generateFromPlan(actor, eventId, 2, 1, true);
+
+        List<List<Long>> heats = qualifyingHeats(eventId);
+        assertThat(heats.get(0)).containsExactlyInAnyOrder(e.get(1).getId(), locked);
+        assertThat(heats.get(1)).containsExactly(e.get(2).getId());
+        assertThat(raceEntryRepository.findByRaceIdAndEntryId(qualifyingRaces(eventId).get(0).getId(), locked))
+                .get().extracting(dev.monkeypatch.rctiming.domain.race.RaceEntry::isLocked).isEqualTo(true);
+    }
+
+    @Test
+    void regeneratingTheRunOrderKeepsALockedHeatWithItsDrivers() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        List<List<Long>> before = qualifyingHeats(eventId);
+        heatMoves.setLocked(actor, qualifyingRaces(eventId).get(1).getId(), null, true);
+        var withdrawn = entryRepository.findById(e.get(0).getId()).orElseThrow();
+        withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
+        entryRepository.save(withdrawn);
+
+        runOrder.generateFromPlan(actor, eventId, 2, 1, true);
+
+        assertThat(qualifyingRaces(eventId).get(1).isLocked()).isTrue();
+        assertThat(qualifyingHeats(eventId).get(1)).containsExactlyInAnyOrderElementsOf(before.get(1));
+    }
+
+    @Test
+    void aLockOnADriverWhoWasWithdrawnIsDroppedWithoutStoppingTheRegenerate() {
+        dev.monkeypatch.rctiming.domain.audit.Actor actor = dev.monkeypatch.rctiming.domain.audit.Actor.system("test");
+        Long eventId = newEvent();
+        var e = practiceAndQualifying(eventId);
+        Long locked = e.get(3).getId();
+        heatMoves.setLocked(actor, qualifyingRaces(eventId).get(0).getId(), locked, true);
+        var withdrawn = entryRepository.findById(locked).orElseThrow();
+        withdrawn.setStatus(dev.monkeypatch.rctiming.domain.entry.EntryStatus.WITHDRAWN);
+        entryRepository.save(withdrawn);
+
+        runOrder.generateFromPlan(actor, eventId, 2, 1, true);
+
+        assertThat(qualifyingHeats(eventId).stream().flatMap(List::stream)).doesNotContain(locked).hasSize(3);
+        assertThat(qualifyingRaces(eventId)).noneMatch(Race::isLocked);
     }
 
     @Test

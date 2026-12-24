@@ -28,9 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Seeded practice seeds qualifying (#875): once the event's practice has been run, re-deals the qualifying heats that
@@ -203,18 +205,28 @@ public class PracticeSeedingService {
      * Moves the race entries of {@code heats} (one class's heats of a round, in heat order) so the quickest practice
      * times are spread by the snake draft. Runs inside the caller's write transaction.
      *
+     * Locked drivers and everyone in a locked heat (#1119) stay where they are: they are not dealt, a locked heat is
+     * dealt into by nobody, and the others take the grid places the locked drivers leave free.
+     *
      * @return {@code [drivers dealt, drivers with no practice time]}; a class nobody practised is left as it is
      */
     private int[] redeal(List<Race> heats, Map<Long, Long> bestByEntry) {
         int heatCount = heats.size();
         boolean hadGrid = false;
         Map<RaceEntry, Integer> seedOf = new HashMap<>();
+        // A locked driver, or anyone in a locked heat (#1119), is not dealt: they stay on their place
+        Map<Integer, Set<Integer>> keptPlaces = new HashMap<>();
         for (int h = 0; h < heatCount; h++) {
             List<RaceEntry> inHeat = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heats.get(h).getId()));
             inHeat.sort(Comparator.comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder())));
             for (int pos = 0; pos < inHeat.size(); pos++) {
                 RaceEntry re = inHeat.get(pos);
                 hadGrid |= re.getGridPosition() != null;
+                if (heats.get(h).isLocked() || re.isLocked()) {
+                    keptPlaces.computeIfAbsent(h, k -> new HashSet<>())
+                            .add(re.getGridPosition() != null ? re.getGridPosition() : re.getCarNumber());
+                    continue;
+                }
                 Entry entry = entryRepository.findById(re.getEntryId()).orElse(null);
                 if (entry == null || entry.getStatus() != EntryStatus.CONFIRMED) {
                     continue; // a withdrawn driver stays where they are and is not dealt
@@ -224,12 +236,18 @@ public class PracticeSeedingService {
                 seedOf.put(re, seed);
             }
         }
+        List<Integer> open = new ArrayList<>();
+        for (int h = 0; h < heatCount; h++) {
+            if (!heats.get(h).isLocked()) {
+                open.add(h);
+            }
+        }
         List<RaceEntry> ranked = new ArrayList<>(seedOf.keySet());
         ranked.sort(Comparator.comparingInt(seedOf::get));
         // Stable, so drivers with no time (or an equal one) stay in their old seeding order
         ranked.sort(Comparator.comparingLong(e -> bestByEntry.getOrDefault(e.getEntryId(), Long.MAX_VALUE)));
         int withoutTime = (int) ranked.stream().filter(e -> !bestByEntry.containsKey(e.getEntryId())).count();
-        if (ranked.size() == withoutTime) {
+        if (open.isEmpty() || ranked.size() == withoutTime) {
             return new int[] {0, 0};
         }
         List<List<RaceEntry>> dealt = new ArrayList<>();
@@ -237,15 +255,19 @@ public class PracticeSeedingService {
             dealt.add(new ArrayList<>());
         }
         for (int i = 0; i < ranked.size(); i++) {
-            dealt.get(RoundGeneratorService.snakeHeat(i, heatCount)).add(ranked.get(i));
+            dealt.get(open.get(RoundGeneratorService.snakeHeat(i, open.size()))).add(ranked.get(i));
         }
         for (int h = 0; h < heatCount; h++) {
             List<RaceEntry> inHeat = dealt.get(h);
-            for (int pos = 0; pos < inHeat.size(); pos++) {
-                RaceEntry entry = inHeat.get(pos);
+            Set<Integer> taken = keptPlaces.getOrDefault(h, Set.of());
+            int place = 0;
+            for (RaceEntry entry : inHeat) {
+                do {
+                    place++;
+                } while (taken.contains(place));
                 entry.setRaceId(heats.get(h).getId());
-                entry.setGridPosition(hadGrid ? pos + 1 : null);
-                entry.setCarNumber(pos + 1);
+                entry.setGridPosition(hadGrid ? place : null);
+                entry.setCarNumber(place);
                 raceEntryRepository.save(entry);
             }
         }

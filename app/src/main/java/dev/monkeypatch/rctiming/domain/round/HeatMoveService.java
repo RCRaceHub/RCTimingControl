@@ -35,8 +35,8 @@ import java.util.Objects;
  * such changes as one transaction, which is how the heat organiser applies a staged draft: if any step is refused,
  * none of them is kept.
  *
- * <p>Locks are honoured here only: generating or reseeding rounds again does not look at them yet. The endpoints
- * work with the {@code heatBoard} experiment off, since only the board screen is experimental.
+ * <p>Seeding from practice and regenerating the run order honour the locks too ({@link PracticeSeedingService},
+ * {@link HeatLockCarryOver}). The endpoints work with the {@code heatBoard} experiment off, since only the board screen is experimental.
  */
 @Service
 @Transactional
