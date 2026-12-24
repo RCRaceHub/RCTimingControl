@@ -36,7 +36,8 @@ import java.util.Objects;
  * none of them is kept.
  *
  * <p>Seeding from practice and regenerating the run order honour the locks too ({@link PracticeSeedingService},
- * {@link HeatLockCarryOver}). The endpoints work with the {@code heatBoard} experiment off, since only the board screen is experimental.
+ * {@link HeatLockCarryOver}). The endpoints work with the {@code heatBoard} experiment off, since only the board
+ * screen is experimental.
  */
 @Service
 @Transactional
