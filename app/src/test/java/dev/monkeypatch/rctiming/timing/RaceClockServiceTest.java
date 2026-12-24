@@ -63,15 +63,17 @@ class RaceClockServiceTest {
     void theClockSaysHowAStaggerStartIsSpaced() {
         when(raceFormatService.staggerIntervalSeconds(any())).thenReturn(5);
         when(raceFormatService.startType(any(), any(Round.class))).thenReturn(StartType.STAGGER);
-        RaceClockDto stagger = service.clock(RACE_ID).orElseThrow();
+        RaceClockDto stagger = service.clockWithStart(RACE_ID).orElseThrow();
         assertThat(stagger.staggerIntervalMs()).isEqualTo(5_000);
         assertThat(stagger.startLineToLoopMs()).isZero();
     }
 
     @Test
     void theClockOfAnUnstaggeredRaceHasNoInterval() {
-        RaceClockDto plain = service.clock(RACE_ID).orElseThrow();
+        RaceClockDto plain = service.clockWithStart(RACE_ID).orElseThrow();
         assertThat(plain.staggerIntervalMs()).isZero();
+        // The plain clock, read every second by the last lap timeout, does not look the plan up
+        assertThat(service.clock(RACE_ID).orElseThrow().staggerIntervalMs()).isNull();
         // The shared helper used by the boards and the live feed leaves it unsaid
         assertThat(service.clockOf(RACE_ID, RaceStatus.GRID, null).staggerIntervalMs()).isNull();
     }

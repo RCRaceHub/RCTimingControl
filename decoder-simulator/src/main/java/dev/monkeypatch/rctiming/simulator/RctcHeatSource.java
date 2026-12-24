@@ -18,8 +18,9 @@ import java.util.Map;
  *
  * <p>Called from {@link FollowMode}'s polling thread. Events that are not completed or drafts are searched, up to
  * six a poll (see {@link #eventsToSearch}), for a race that is running, else stopped, else on the grid. The entries
- * are fetched again only when the race changes. The race's clock (the anonymous {@code /api/v1/boards} one) says how
- * a stagger start is spaced and when the race started, so a poll of a running race makes one more request. A race still live in a completed event is not seen.
+ * are fetched again only when the race changes. The race's clock (the anonymous {@code /api/v1/boards} one) says
+ * how a stagger start is spaced and when the race started, so a poll of a running race makes one more request.
+ * A race still live in a completed event is not seen.
  */
 final class RctcHeatSource {
 
