@@ -14,16 +14,14 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@link RealisticMode}. When the next heat is called it switches to that heat's cars. See {@link HeatTracker} for
  * what each status does.
  *
- * <p>Polls RCTC every {@value #POLL_MS} ms on its own daemon thread, so a slow answer never delays a passing, and
+ * <p>Polls RCTC every {@value RctcHeatSource#POLL_MS} ms (every second while a race is on the grid) on its own
+ * daemon thread, so a slow answer never delays a passing, and
  * keeps the last heat it saw if RCTC cannot be reached. Runs per client on that client's thread, like the other modes.
  * Only read-scope calls are made to RCTC.
  */
 public final class FollowMode {
 
     private static final Logger log = LoggerFactory.getLogger(FollowMode.class);
-
-    /** How often RCTC is asked which heat is on the track, ms. */
-    static final long POLL_MS = 5_000;
 
     private FollowMode() {
     }
@@ -95,7 +93,7 @@ public final class FollowMode {
                 Thread.currentThread().interrupt();
                 return;
             }
-            Rc4Lines.pause(POLL_MS);
+            Rc4Lines.pause(source.pollDelayMs());
         }
     }
 

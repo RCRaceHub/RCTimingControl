@@ -180,7 +180,8 @@ final class HeatTracker {
                     .forShortHeat();
             cars.add(car);
             if (rng.nextDouble() < WARM_UP_SHARE) {
-                double at = nowMs + 3_000 + rng.nextDouble() * 20_000;
+                // Soon after the grid is called, so it is done well before a start the simulator learns of a poll late
+                double at = nowMs + 1_000 + rng.nextDouble() * 9_000;
                 pending.add(new Emission(number, car.readAt(at)));
             }
         }

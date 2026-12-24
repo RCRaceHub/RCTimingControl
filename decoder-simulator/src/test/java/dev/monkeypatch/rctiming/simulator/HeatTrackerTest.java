@@ -173,4 +173,31 @@ class HeatTrackerTest {
         }
         assertThat(early / (double) total).isBetween(0.005, 0.08);
     }
+
+    /**
+     * Seen live: a warm-up crossing of the last car was still queued when the race started, because the simulator
+     * only learns of the start at its next poll. RCTC took it as the car's start, 23 s before its call.
+     */
+    @Test
+    void noCarCrossesBeforeItsCallBecauseAWarmUpLandedAfterTheStart() {
+        long startMs = 12_000;
+        long seenMs = 13_000;
+        for (long seed = 0; seed < 300; seed++) {
+            HeatTracker t = new HeatTracker(12_000, new Random(seed), 0.0);
+            t.update(staggered("GRID", 0), 0);
+            for (long now = 0; now <= 60_000; now += 20) {
+                if (now == seenMs) {
+                    t.update(staggered("RUNNING", startMs), now);
+                }
+                for (HeatTracker.Emission e : t.drain(now)) {
+                    int car = e.transponder().charAt(3) - '1';
+                    // Car n's call is start + n * 5 s; the first car's slot is the start itself
+                    double slot = startMs + car * 5_000 + 200;
+                    if (e.read().timeMs() >= startMs) {
+                        assertThat(e.read().timeMs()).as("seed %d car %d", seed, car).isGreaterThanOrEqualTo(slot - 250);
+                    }
+                }
+            }
+        }
+    }
 }
