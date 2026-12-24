@@ -208,6 +208,16 @@ The simulator prints each PASSING record to stdout.
 
 **With the installed app** there is no `make`. Run the program's `simulate` command (the paths are in [trial-quickstart.md](trial-quickstart.md#step-3-start-the-simulated-decoder)) with the same flags, for example `RCTimingControl simulate --mode=generative --transponders=101,102,103 --interval-ms=15000`. With no flags it plays the demo club's transponders 101 to 124. Set **Admin → Decoder** to `localhost` while it runs, and back to the real decoder afterwards.
 
+### Trying it with realistic behaviour
+
+`--mode=realistic` sends what a real track's decoder does, based on recordings of club races: each car has its own signal strength and hit count, some reads are weak, a crossing is now and then followed by a ghost read two to five seconds later, laps have a long tail of slow ones, cars leave the track for a few minutes and come back, and the status line's noise figure drifts. Use it to see how race control, the unknown-transponder and short-lap flags and the boards cope with untidy data.
+
+```
+RCTimingControl simulate --mode=realistic --transponders=101,102,103 --interval-ms=12000
+```
+
+`--interval-ms` is a typical lap time. Add `--seed=42` to repeat a run exactly. It sends RC-4 text only.
+
 ### Trying split loops with the simulator
 
 Track mode runs a start/finish decoder and fake split decoders that see the same cars, so you can try split loops without a second real decoder:

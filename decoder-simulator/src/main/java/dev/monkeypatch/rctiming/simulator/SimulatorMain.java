@@ -22,9 +22,10 @@ import java.util.function.Function;
  *
  * <h3>Flags</h3>
  * <ul>
- *   <li>{@code --mode} — {@code playback}, {@code generative} or {@code track} (required)</li>
+ *   <li>{@code --mode} — {@code playback}, {@code generative}, {@code realistic} or {@code track} (required)</li>
  *   <li>{@code --protocol} — {@code rc4} (the default) or {@code openstint}, a ZeroMQ publisher like the OpenStint
  *       decoder (generative and track modes only; default port 5556)</li>
+ *   <li>{@code --seed} — {@code realistic} mode: seed for a repeatable run (default: random)</li>
  *   <li>{@code --port} — TCP port to listen on (default: 5100, or 5556 for openstint)</li>
  *   <li>{@code --speed} — playback speed factor (default: 1.0; playback mode only)</li>
  *   <li>{@code --file} — the {@code .dump} file to replay (default: the bundled sample; playback mode only)</li>
@@ -88,6 +89,11 @@ public class SimulatorMain {
             case "generative" -> servers.add(openStint
                     ? OpenStintPublisher.generative(port, transponders, intervalMs, jitterMs)
                     : FakeDecoderServer.generative(port, transponders, intervalMs, jitterMs));
+            case "realistic" -> {
+                if (openStint) printUsageAndExit("--mode=realistic sends RC-4 text only");
+                servers.add(FakeDecoderServer.realistic(port, transponders, intervalMs,
+                        parseFlag(flags, "--seed", System.nanoTime(), Long::parseLong, "a long integer")));
+            }
             case "track"      -> servers.addAll(trackServers(flags, port, transponders, intervalMs, jitterMs, openStint));
             default -> { printUsageAndExit("Unknown --mode: " + mode); return; }
         }
