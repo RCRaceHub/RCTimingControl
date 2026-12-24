@@ -2,7 +2,7 @@ import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
     `java-library`
-    id("org.openapi.generator") version "7.14.0"
+    id("org.openapi.generator") version "7.28.0"
 }
 
 group = "dev.monkeypatch.rctiming"
@@ -25,8 +25,8 @@ val specDir = providers.gradleProperty("rctiming.specDir").orElse(layout.project
 fun generator(name: String, spec: String, pkg: String) = tasks.register<GenerateTask>(name) {
     generatorName = "java"
     library.set("native")         // java.net.http, no extra HTTP library
-    inputSpec = specDir.map { "$it/$spec" }
-    outputDir = layout.buildDirectory.dir("generated/$name").map { it.asFile.path }
+    inputSpec = specDir.map { layout.projectDirectory.file("$it/$spec") }
+    outputDir = layout.buildDirectory.dir("generated/$name")
     apiPackage = "$pkg.api"
     modelPackage = "$pkg.model"
     invokerPackage = "$pkg.invoker"
@@ -54,11 +54,11 @@ sourceSets.main {
 tasks.compileJava { dependsOn(publicApi, extApi) }
 
 dependencies {
-    api("com.fasterxml.jackson.core:jackson-databind:2.19.2")
-    api("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.19.2")
+    api("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    api("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0")
     api("jakarta.annotation:jakarta.annotation-api:3.0.0")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
-    testImplementation("org.assertj:assertj-core:3.27.4")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+    testImplementation("org.assertj:assertj-core:3.27.7")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
