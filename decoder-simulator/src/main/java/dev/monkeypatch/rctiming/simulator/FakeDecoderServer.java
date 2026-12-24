@@ -73,6 +73,18 @@ public class FakeDecoderServer implements SimulatedDecoder {
                 out -> GenerativeMode.run(out, transponders, intervalMs, jitterMs));
     }
 
+    /** Create a server whose cars behave like a real track's: see {@link RealisticMode}. */
+    public static FakeDecoderServer realistic(int port, List<String> transponders, long intervalMs, long seed) {
+        return new FakeDecoderServer(port, "REALISTIC",
+                out -> RealisticMode.run(out, transponders, intervalMs, seed));
+    }
+
+    /** Create a server that sends the cars of the heat RCTC says is on the track: see {@link FollowMode}. */
+    public static FakeDecoderServer follow(int port, String rctcUrl, String token, long intervalMs, long seed) {
+        RctcHeatSource source = new RctcHeatSource(rctcUrl, token);
+        return new FakeDecoderServer(port, "FOLLOW", out -> FollowMode.run(out, source, intervalMs, seed));
+    }
+
     /**
      * Create a server for one loop of a shared {@link TrackSimulation}: the start/finish loop (0) or a split (1 up).
      *

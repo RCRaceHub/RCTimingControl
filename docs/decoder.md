@@ -208,6 +208,26 @@ The simulator prints each PASSING record to stdout.
 
 **With the installed app** there is no `make`. Run the program's `simulate` command (the paths are in [trial-quickstart.md](trial-quickstart.md#step-3-start-the-simulated-decoder)) with the same flags, for example `RCTimingControl simulate --mode=generative --transponders=101,102,103 --interval-ms=15000`. With no flags it plays the demo club's transponders 101 to 124. Set **Admin → Decoder** to `localhost` while it runs, and back to the real decoder afterwards.
 
+### Trying it with realistic behaviour
+
+`--mode=realistic` sends what a real track's decoder does, based on recordings of club races: each car has its own signal strength and hit count, some reads are weak, a crossing is now and then followed by a ghost read two to five seconds later, laps have a long tail of slow ones, cars leave the track for a few minutes and come back, and the status line's noise figure drifts. Use it to see how race control, the unknown-transponder and short-lap flags and the boards cope with untidy data.
+
+```
+RCTimingControl simulate --mode=realistic --transponders=101,102,103 --interval-ms=12000
+```
+
+`--interval-ms` is a typical lap time. Add `--seed=42` to repeat a run exactly. It sends RC-4 text only.
+
+### Following the heat RCTC is running
+
+`--mode=follow` loads the simulator with the cars of whichever heat is on the track, so a simulated meeting behaves like a real one. It needs RCTC's integration API turned on and a **read** API token (Admin, API tokens). It only reads from RCTC.
+
+```
+RCTC_TOKEN=rct_... RCTimingControl simulate --mode=follow --rctc=http://localhost:8080
+```
+
+When a heat goes to the grid its cars load, most cross once on a warm-up lap, and once the heat runs they set off in grid order and lap as `--mode=realistic` does. A car now and then goes early, and a few run on their secondary transponder. When the heat finishes and the next goes to the grid, the simulator switches to that heat's cars. The design and its limits are in the repository under `docs/plans/simulator-follow`.
+
 ### Trying split loops with the simulator
 
 Track mode runs a start/finish decoder and fake split decoders that see the same cars, so you can try split loops without a second real decoder:
