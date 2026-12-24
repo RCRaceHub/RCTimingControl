@@ -57,6 +57,8 @@ class HeatTrackerTest {
         assertThat(t.drain(100_000)).isEmpty();
         t.update(heat(7, "RUNNING"), 100_000);
         assertThat(t.drain(100_500)).isEmpty();
+        // No crossing can come before the stop is made up: the first lap after the resume is due at least 40 s on
+        assertThat(t.drain(105_000)).allSatisfy(e -> assertThat(e.read().timeMs()).isGreaterThan(100_000));
     }
 
     @Test

@@ -23,7 +23,7 @@ public final class FollowMode {
     private static final Logger log = LoggerFactory.getLogger(FollowMode.class);
 
     /** How often RCTC is asked which heat is on the track, ms. */
-    static final long POLL_MS = 2_000;
+    static final long POLL_MS = 5_000;
 
     private FollowMode() {
     }

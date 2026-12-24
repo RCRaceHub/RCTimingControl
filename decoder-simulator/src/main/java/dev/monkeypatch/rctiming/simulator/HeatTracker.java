@@ -19,7 +19,7 @@ import java.util.Random;
  *   <li>{@code STOPPED}: nothing is sent; on resume every car's next crossing moves by the length of the stop.</li>
  *   <li>Anything else, or a different race: the cars are dropped.</li>
  * </ul>
- * Not thread safe: {@link FollowMode} calls it from one thread.
+ * Warm-up and ghost reads still waiting when a race stops are dropped. The entries are loaded once when a race is first seen, so an entry added later is not picked up. Not thread safe: {@link FollowMode} calls it from one thread.
  */
 final class HeatTracker {
 
@@ -86,6 +86,7 @@ final class HeatTracker {
             if (now.equals("RUNNING") && status.equals("STOPPED")) {
                 double stopped = nowMs - stoppedAtMs;
                 cars.forEach(car -> car.shift(stopped));
+                pending.clear();
             } else if (now.equals("RUNNING")) {
                 setOff(nowMs);
             } else if (now.equals("STOPPED")) {
@@ -146,7 +147,7 @@ final class HeatTracker {
             }
             String number = transponders.size() > 1 && rng.nextDouble() < SECONDARY_SHARE
                     ? transponders.get(1) : transponders.get(0);
-            RealisticCar car = new RealisticCar(number, intervalMs, nowMs, new java.util.Random(rng.nextLong()));
+            RealisticCar car = new RealisticCar(number, intervalMs, nowMs, new Random(rng.nextLong()));
             cars.add(car);
             if (rng.nextDouble() < WARM_UP_SHARE) {
                 double at = nowMs + 3_000 + rng.nextDouble() * 20_000;

@@ -16,17 +16,20 @@ import java.util.Map;
  * each event's races with their status, and the entries with their transponders. Nothing is written to RCTC. The
  * API is off by default, and an admin makes the token under Admin, API tokens.
  *
- * <p>Called from {@link FollowMode}'s polling thread. The newest few events are searched for a race that is on the
- * grid, running or stopped, and the first found wins.
+ * <p>Called from {@link FollowMode}'s polling thread. The newest two events are searched (a poll makes at most
+ * three requests, well inside the token's rate limit at one poll every five seconds) for a race that is running,
+ * else stopped, else on the grid. The entries are fetched again only when the race changes.
  */
 final class RctcHeatSource {
 
     /** How many of the newest events to look through. */
-    private static final int EVENTS_TO_SEARCH = 5;
+    private static final int EVENTS_TO_SEARCH = 2;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final String baseUrl;
     private final String token;
+    private long cachedRace = -1;
+    private List<List<String>> cachedEntries = List.of();
 
     /**
      * @param baseUrl RCTC's address, such as {@code http://localhost:8080}
@@ -50,18 +53,42 @@ final class RctcHeatSource {
             newest.add((Map<?, ?>) e);
         }
         newest.sort(Comparator.comparingDouble((Map<?, ?> e) -> ((Number) e.get("id")).doubleValue()).reversed());
+        long bestEvent = -1;
+        long bestRace = -1;
+        String bestStatus = null;
         for (Map<?, ?> event : newest.subList(0, Math.min(EVENTS_TO_SEARCH, newest.size()))) {
             long eventId = ((Number) event.get("id")).longValue();
             for (Object r : (List<?>) get("/api/ext/v1/events/" + eventId + "/races")) {
                 Map<?, ?> race = (Map<?, ?>) r;
                 String status = String.valueOf(race.get("status"));
-                if (status.equals("GRID") || status.equals("RUNNING") || status.equals("STOPPED")) {
-                    long raceId = ((Number) race.get("raceId")).longValue();
-                    return new HeatTracker.Heat(raceId, status, entriesOf(eventId, raceId));
+                if (rank(status) > rank(bestStatus)) {
+                    bestEvent = eventId;
+                    bestRace = ((Number) race.get("raceId")).longValue();
+                    bestStatus = status;
                 }
             }
         }
-        return null;
+        if (bestStatus == null) {
+            return null;
+        }
+        if (bestRace != cachedRace) {
+            cachedEntries = entriesOf(bestEvent, bestRace);
+            cachedRace = bestRace;
+        }
+        return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries);
+    }
+
+    /** How live a status is: running beats stopped beats on the grid; anything else is not live. */
+    private static int rank(String status) {
+        if (status == null) {
+            return 0;
+        }
+        return switch (status) {
+            case "RUNNING" -> 3;
+            case "STOPPED" -> 2;
+            case "GRID" -> 1;
+            default -> 0;
+        };
     }
 
     private List<List<String>> entriesOf(long eventId, long raceId) throws IOException, InterruptedException {
@@ -77,7 +104,10 @@ final class RctcHeatSource {
                 Object list = ((Map<?, ?>) e).get("transponders");
                 if (list instanceof List<?> l) {
                     for (Object t : l) {
-                        transponders.add(String.valueOf(t));
+                        // Only plain digits and letters go into an RC-4 line
+                        if (t instanceof String text && text.matches("[0-9A-Za-z]+")) {
+                            transponders.add(text);
+                        }
                     }
                 }
                 entries.add(transponders);

@@ -8,7 +8,7 @@ import java.util.Map;
 /**
  * A small JSON reader for the answers of RCTC's token API, so the simulator needs no JSON library. It returns
  * {@link Map} (objects), {@link List} (arrays), {@link String}, {@link Double}, {@link Boolean} or {@code null}.
- * Not a general parser: it assumes well-formed input from RCTC and throws {@link IllegalArgumentException} otherwise.
+ * Not a general parser: it assumes well-formed input from RCTC and throws a {@link RuntimeException} otherwise.
  */
 final class MiniJson {
 

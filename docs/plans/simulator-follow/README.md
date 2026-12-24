@@ -6,7 +6,7 @@ The simulator sent a fixed list of transponders for the whole session. A real he
 
 ## How
 
-`--mode=follow` asks RCTC every two seconds which heat is on the track, using the read-scope API token (`/api/ext/v1`: events, races with their status, entries with their transponders). Nothing is written to RCTC. The decoder's own stream goes to RCTC as before.
+`--mode=follow` asks RCTC every five seconds which heat is on the track, using the read-scope API token (`/api/ext/v1`: events, races with their status, entries with their transponders). Nothing is written to RCTC. The decoder's own stream goes to RCTC as before.
 
 | RCTC says | The simulator does |
 |-----------|--------------------|
