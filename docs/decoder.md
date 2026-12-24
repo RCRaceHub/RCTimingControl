@@ -226,7 +226,7 @@ RCTimingControl simulate --mode=realistic --transponders=101,102,103 --interval-
 RCTC_TOKEN=rct_... RCTimingControl simulate --mode=follow --rctc=http://localhost:8080
 ```
 
-When a heat goes to the grid its cars load, most cross once on a warm-up lap, and once the heat runs they set off in grid order and lap as `--mode=realistic` does. A car now and then goes early, and a few run on their secondary transponder. When the heat finishes and the next goes to the grid, the simulator switches to that heat's cars. The design and its limits are in [plans/simulator-follow](plans/simulator-follow/README.md).
+When a heat goes to the grid its cars load, most cross once on a warm-up lap, and once the heat runs they set off in grid order and lap as `--mode=realistic` does. A car now and then goes early, and a few run on their secondary transponder. When the heat finishes and the next goes to the grid, the simulator switches to that heat's cars. The design and its limits are in the repository under `docs/plans/simulator-follow`.
 
 ### Trying split loops with the simulator
 
