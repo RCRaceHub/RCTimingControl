@@ -37,9 +37,17 @@ final class HeatTracker {
      * @param startLineToLoopMs how long a car takes from the start line to the loop, which RCTC adds to each slot
      * @param startedAtMs       when the race started on this machine's clock, epoch ms, worked out from the race
      *                          clock when the race was first seen running; 0 if not known
+     * @param gridSlots         each entry's place in the call order, one per entry, which counts withdrawn entries
+     *                          the list leaves out; empty to number the entries in the order given
      */
     record Heat(long raceId, String status, List<List<String>> entries, long staggerIntervalMs,
-                long startLineToLoopMs, double startedAtMs) {
+                long startLineToLoopMs, double startedAtMs, List<Integer> gridSlots) {
+
+        /** A heat whose slots are the entries' places in the list. */
+        Heat(long raceId, String status, List<List<String>> entries, long staggerIntervalMs, long startLineToLoopMs,
+             double startedAtMs) {
+            this(raceId, status, entries, staggerIntervalMs, startLineToLoopMs, startedAtMs, List.of());
+        }
 
         /** A heat that does not start staggered. */
         Heat(long raceId, String status, List<List<String>> entries) {
@@ -64,6 +72,8 @@ final class HeatTracker {
     private long raceId = -1;
     private String status = "";
     private final List<RealisticCar> cars = new ArrayList<>();
+    /** Each car's place in the call order, parallel to {@code cars}. */
+    private final List<Integer> slotOf = new ArrayList<>();
     private final List<Emission> pending = new ArrayList<>();
 
     /**
@@ -166,11 +176,13 @@ final class HeatTracker {
         raceId = -1;
         status = "";
         cars.clear();
+        slotOf.clear();
         pending.clear();
     }
 
     private void load(Heat heat, double nowMs) {
-        for (List<String> transponders : heat.entries()) {
+        for (int entry = 0; entry < heat.entries().size(); entry++) {
+            List<String> transponders = heat.entries().get(entry);
             if (transponders.isEmpty()) {
                 continue;
             }
@@ -179,6 +191,7 @@ final class HeatTracker {
             RealisticCar car = new RealisticCar(number, intervalMs, nowMs, new Random(rng.nextLong()))
                     .forShortHeat();
             cars.add(car);
+            slotOf.add(heat.gridSlots().size() == heat.entries().size() ? heat.gridSlots().get(entry) : entry);
             if (rng.nextDouble() < WARM_UP_SHARE) {
                 // Soon after the grid is called, so it is done well before a start the simulator learns of a poll late
                 double at = nowMs + 1_000 + rng.nextDouble() * 9_000;
@@ -203,8 +216,9 @@ final class HeatTracker {
             boolean early = rng.nextDouble() < jumpStartShare;
             double at;
             if (stagger) {
-                double slot = base + i * (double) heat.staggerIntervalMs() + heat.startLineToLoopMs();
-                at = early && i > 0 ? slot - 1_500 - rng.nextDouble() * 2_500 : slot + 400 + rng.nextDouble() * 2_000;
+                int place = slotOf.get(i);
+                double slot = base + place * (double) heat.staggerIntervalMs() + heat.startLineToLoopMs();
+                at = early && place > 0 ? slot - 1_500 - rng.nextDouble() * 2_500 : slot + 400 + rng.nextDouble() * 2_000;
                 if (at < nowMs + 50) {
                     // A slot already gone by when the start was seen: cross as soon as the car can
                     at = nowMs + 50 + rng.nextDouble() * 500;

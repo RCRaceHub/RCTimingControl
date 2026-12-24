@@ -118,6 +118,19 @@ class HeatTrackerTest {
     }
 
     @Test
+    void aWithdrawnEntrysSlotIsStillCountedSoTheCarsAfterItAreNotEarly() {
+        // Three listed entries, but the second place in the call order was a withdrawn driver's
+        var heat = new HeatTracker.Heat(3, "RUNNING", List.of(List.of("1001"), List.of("1002"), List.of("1003")),
+                5_000, 0, 100_000, List.of(0, 1, 3));
+        for (long seed = 0; seed < 50; seed++) {
+            HeatTracker t = new HeatTracker(12_000, new Random(seed), 0.0);
+            t.update(heat, 100_100);
+            var reads = t.drain(160_000);
+            assertThat(firstCrossing(reads, "1003")).as("seed %d", seed).isGreaterThanOrEqualTo(100_000 + 3 * 5_000);
+        }
+    }
+
+    @Test
     void inAStaggerStartOnlyAJumpStartCrossesBeforeItsCall() {
         HeatTracker t = new HeatTracker(12_000, new Random(3), 1.0);
         t.update(staggered("GRID", 0), 0);

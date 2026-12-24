@@ -828,6 +828,8 @@ export interface components {
             driverName?: string;
             /** Format: int64 */
             entryId?: number;
+            /** Format: int32 */
+            gridSlot?: number;
             transponders?: string[];
         };
         EventScheduleDto: {

@@ -42,6 +42,17 @@ class PublicEntriesIT extends AbstractEntriesIT {
     }
 
     @Test
+    void aWithdrawnEntryKeepsItsSlotSoTheEntriesAfterItAreNotRenumbered() {
+        Meeting m = meeting(EventStatus.IN_PROGRESS);
+        Map heat = race(get(m.eventId()).getBody(), m.heat());
+
+        // Ann, Bob, the withdrawn Carl, then Dee: Dee is third in the list but was called fourth
+        assertThat(entryOf(heat, m.annEntry())).containsEntry("gridSlot", 0);
+        assertThat(entryOf(heat, m.bobEntry())).containsEntry("gridSlot", 1);
+        assertThat(entryOf(heat, m.deeEntry())).containsEntry("gridSlot", 3);
+    }
+
+    @Test
     void aWithdrawnEntryIsLeftOut() {
         Meeting m = meeting(EventStatus.IN_PROGRESS);
 

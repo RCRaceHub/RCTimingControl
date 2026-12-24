@@ -86,7 +86,7 @@ The same switch as the public data API controls it: while `rctiming.public-api.e
 ```
 
 - `raceId` is the id used by `events/{id}/races`. Finished races (and abandoned ones) are left out; a race on track or called to the grid is listed.
-- `entries` are in grid order, unseeded last. A withdrawn entry is left out. A driver in two classes has one entry, with its own `entryId`, in each class's races.
+- `entries` are in grid order, unseeded last. A withdrawn entry is left out. Each entry carries `gridSlot`, its place in the call order of a stagger start counting from 0 (car `n` is called at `n` times the stagger gap); a withdrawn entry is not listed but keeps its slot, so `gridSlot` can be higher than the entry's place in the list. A driver in two classes has one entry, with its own `entryId`, in each class's races.
 - `entriesFinal` is `false` while places are still to be filled: a final that takes bump-ups from the final below, until that final has finished (the zombie round for the top final). The list then holds only the drivers placed so far. `carNumber` is null when none is set.
 - `driverName` is the public form, as on the boards: full, initials or a stand-in such as `Driver 4`, as the club has set for that driver.
 - `limit` (optional, 1 or more) lists only the first races to run; 400 below 1.

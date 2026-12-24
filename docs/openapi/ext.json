@@ -103,6 +103,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "gridSlot" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "transponders" : {
             "items" : {
               "type" : "string"

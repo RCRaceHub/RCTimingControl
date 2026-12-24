@@ -143,7 +143,7 @@ public class PublicDataService {
                     : row.transponders().stream().filter(n -> !restrictedNumbers.contains(n)).toList();
         }
         return new PublicRaceEntriesDto.Entry(row.entryId(), names.of(row.competitorId(), row.driverName(),
-                row.carNumber()), row.carNumber(), numbers);
+                row.carNumber()), row.carNumber(), numbers, row.gridSlot());
     }
 
     /**

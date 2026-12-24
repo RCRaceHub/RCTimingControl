@@ -45,6 +45,7 @@ final class RctcHeatSource {
     private long hotEvent = -1;
     private int cursor;
     private List<List<String>> cachedEntries = List.of();
+    private List<Integer> cachedSlots = List.of();
 
     /**
      * @param baseUrl RCTC's address, such as {@code http://localhost:8080}
@@ -134,7 +135,9 @@ final class RctcHeatSource {
             long stagger = number(clock.get("staggerIntervalMs"));
             long loop = number(clock.get("startLineToLoopMs"));
             if (bestRace != cachedRace) {
-                cachedEntries = entriesOf(bestEvent, bestRace);
+                List<Integer> slots = new ArrayList<>();
+                cachedEntries = entriesOf(bestEvent, bestRace, slots);
+                cachedSlots = slots;
                 cachedRace = bestRace;
             }
             cachedStagger = stagger;
@@ -143,7 +146,8 @@ final class RctcHeatSource {
                 startedAt = startedAtMs(received, number(clock.get("elapsedMs")));
             }
         }
-        return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries, cachedStagger, cachedLoop, startedAt);
+        return new HeatTracker.Heat(bestRace, bestStatus, cachedEntries, cachedStagger, cachedLoop, startedAt,
+                cachedSlots);
     }
 
     /**
@@ -215,7 +219,8 @@ final class RctcHeatSource {
         };
     }
 
-    private List<List<String>> entriesOf(long eventId, long raceId) throws IOException, InterruptedException {
+    private List<List<String>> entriesOf(long eventId, long raceId, List<Integer> slotsOut)
+            throws IOException, InterruptedException {
         Map<?, ?> all = (Map<?, ?>) get("/api/ext/v1/events/" + eventId + "/entries");
         List<List<String>> entries = new ArrayList<>();
         for (Object r : (List<?>) all.get("races")) {
@@ -235,6 +240,8 @@ final class RctcHeatSource {
                     }
                 }
                 entries.add(transponders);
+                Object slot = ((Map<?, ?>) e).get("gridSlot");
+                slotsOut.add(slot instanceof Number n ? n.intValue() : entries.size() - 1);
             }
         }
         return entries;
