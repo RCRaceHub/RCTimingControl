@@ -20,7 +20,7 @@ dependencies {
     implementation("io.netty:netty-all:4.2.22.Final")
     // The OpenStint decoder publishes over ZeroMQ, so the fake one does too (pure Java, MPL-2.0)
     implementation("org.zeromq:jeromq:0.6.0")
-    runtimeOnly("ch.qos.logback:logback-classic:1.6.8")
+    runtimeOnly("ch.qos.logback:logback-classic:1.6.10")
 
     testImplementation(project(":decoder-protocol"))
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
