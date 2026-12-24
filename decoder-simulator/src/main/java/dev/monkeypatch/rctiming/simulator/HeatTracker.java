@@ -16,7 +16,7 @@ import java.util.Random;
  *       the loop once on their warm-up lap, at random times soon after.</li>
  *   <li>{@code RUNNING}: the cars set off in grid order, a second or so apart, then lap as {@link RealisticCar} does.
  *       Rarely a car goes early and crosses well before its turn, which in a staggered start is a jump start.</li>
- *   <li>{@code STOPPED}: nothing is sent; on resume every car's next crossing moves by the length of the stop.</li>
+ *   <li>{@code STOPPED}: nothing is sent; on resume each car crosses after the time it had left to the line when the race stopped, so none bunch up or are lost.</li>
  *   <li>Anything else, or a different race: the cars are dropped.</li>
  * </ul>
  * Warm-up and ghost reads still waiting when a race stops are dropped. The entries are loaded once when a race is first seen, so an entry added later is not picked up. Not thread safe: {@link FollowMode} calls it from one thread.
@@ -44,7 +44,6 @@ final class HeatTracker {
     private String status = "";
     private final List<RealisticCar> cars = new ArrayList<>();
     private final List<Emission> pending = new ArrayList<>();
-    private double stoppedAtMs;
 
     /**
      * @param intervalMs a typical lap time, ms
@@ -84,13 +83,12 @@ final class HeatTracker {
         String now = heat.status();
         if (!now.equals(status)) {
             if (now.equals("RUNNING") && status.equals("STOPPED")) {
-                double stopped = nowMs - stoppedAtMs;
-                cars.forEach(car -> car.shift(stopped));
+                cars.forEach(car -> car.resumeAt(nowMs));
                 pending.clear();
             } else if (now.equals("RUNNING")) {
                 setOff(nowMs);
             } else if (now.equals("STOPPED")) {
-                stoppedAtMs = nowMs;
+                cars.forEach(car -> car.pauseAt(nowMs));
             }
             status = now;
         }
@@ -147,7 +145,8 @@ final class HeatTracker {
             }
             String number = transponders.size() > 1 && rng.nextDouble() < SECONDARY_SHARE
                     ? transponders.get(1) : transponders.get(0);
-            RealisticCar car = new RealisticCar(number, intervalMs, nowMs, new Random(rng.nextLong()));
+            RealisticCar car = new RealisticCar(number, intervalMs, nowMs, new Random(rng.nextLong()))
+                    .forShortHeat();
             cars.add(car);
             if (rng.nextDouble() < WARM_UP_SHARE) {
                 double at = nowMs + 3_000 + rng.nextDouble() * 20_000;
