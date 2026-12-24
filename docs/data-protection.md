@@ -80,6 +80,8 @@ A transponder number follows a person from event to event, and where it is known
 
 Both switches also need `rctiming.public-api.enabled`. Turning the setting on is a decision for the club: say so in the privacy notice, since the numbers then reach anyone who can open the address (on the venue network, or further if the club exposes it). Numbers are not logged by this endpoint.
 
+A gap in the `gridSlot` numbers of a race's entries on the public entries feed shows that an entry was withdrawn from that race, and where it stood in the call order. It names no one and gives no reason.
+
 ## Headshots, car photos and driver sponsors (#520)
 
 An official can add three optional extras for the boards and the commentator view: a **headshot** and the driver's own **sponsors** (Admin, Competitors, Photo…), and a **car photo** for one entry (the event's Entries tab, Car photo). A headshot is a picture of a person and so personal data; a car photo can show the driver, so the screen asks for the driver to be kept out of it, and the driver sponsors are just names.

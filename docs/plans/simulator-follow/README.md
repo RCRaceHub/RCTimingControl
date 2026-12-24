@@ -19,7 +19,7 @@ The simulator sent a fixed list of transponders for the whole session. A real he
 
 - RCTC's read API shows a race's status and the grid order of its entries, not which car has been called. In a stagger start the simulator works the calls out from the race clock (the gap between cars, `staggerIntervalMs`, and the time since the start) and the grid order. In other starts the grid call stands for "cars called".
 - A jump start only counts in RCTC for staggered starts. In a plain start the early car just crosses first.
-- The call times come from the grid order of the entries and the race clock. RCTC keeps a withdrawn entry's grid slot, but the entries feed leaves withdrawn entries out, so after a driver is withdrawn from a generated race every car behind them in the grid crosses one gap early and RCTC flags it. Fix, if it matters: put each entry's slot number in the entries feed.
+- The call times come from each entry's `gridSlot` in the entries feed and the race clock, so a withdrawn driver's kept slot is allowed for.
 - If RCTC cannot be reached the simulator keeps the last heat and logs one warning.
 - RaceHub is not involved: the simulator only talks to RCTC, so it works for clubs without RaceHub.
 

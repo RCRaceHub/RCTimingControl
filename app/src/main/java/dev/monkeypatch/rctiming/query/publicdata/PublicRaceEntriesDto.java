@@ -31,7 +31,11 @@ public record PublicRaceEntriesDto(List<RaceEntries> races) {
      * @param transponders every number on the entry (primary, secondary, third, fourth) as it stands now, after any swap
      *                     made on the day. Left out of the answer altogether (not empty) when the caller may not see
      *                     numbers: see {@code docs/data-protection.md}
+     * @param gridSlot     the entry's place in the call order of a stagger start, counting from 0, in the same
+     *                     order as the list. It can be higher than the entry's place in this list, because a
+     *                     withdrawn entry is not listed but keeps its slot: car {@code n} is called at
+     *                     {@code n} times the stagger gap. Not a car number or a result
      */
     public record Entry(long entryId, String driverName, String carNumber,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) List<String> transponders) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) List<String> transponders, int gridSlot) {}
 }
