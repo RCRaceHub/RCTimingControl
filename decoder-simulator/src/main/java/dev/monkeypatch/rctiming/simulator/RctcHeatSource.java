@@ -29,11 +29,16 @@ final class RctcHeatSource {
      * poll every five seconds, inside the token's 120.
      */
     private static final int EVENTS_PER_POLL = 6;
+    /** How often RCTC is asked while no race is on the grid, ms. */
+    static final long POLL_MS = 5_000;
+    /** How often the race on the grid is asked about, ms. */
+    static final long GRID_POLL_MS = 1_000;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final String baseUrl;
     private final String token;
     private long cachedRace = -1;
+    private volatile HeatTracker.Heat lastHeat;
     private long cachedStagger;
     private long cachedLoop;
     private long hotEvent = -1;
@@ -56,6 +61,30 @@ final class RctcHeatSource {
      * @throws IOException if RCTC cannot be reached or refuses the token
      */
     HeatTracker.Heat current() throws IOException, InterruptedException {
+        HeatTracker.Heat shown = lastHeat;
+        if (shown != null && shown.status().equals("GRID")) {
+            // On the grid only the race's own status is asked for, once a second, so the start is seen within a second
+            Map<?, ?> race = (Map<?, ?>) get("/api/ext/v1/races/" + shown.raceId());
+            if ("GRID".equals(String.valueOf(race.get("status")))) {
+                return shown;
+            }
+        }
+        HeatTracker.Heat found = search();
+        lastHeat = found;
+        return found;
+    }
+
+    /**
+     * How long to wait before the next {@link #current}: a second while a race is on the grid, since the start is
+     * what the simulator must not be late for (see {@link HeatTracker}), else {@value #POLL_MS} ms. Grid polls are one
+     * request each, 60 a minute.
+     */
+    long pollDelayMs() {
+        HeatTracker.Heat shown = lastHeat;
+        return shown != null && shown.status().equals("GRID") ? GRID_POLL_MS : POLL_MS;
+    }
+
+    private HeatTracker.Heat search() throws IOException, InterruptedException {
         List<Map<?, ?>> all = new ArrayList<>();
         for (Object e : (List<?>) get("/api/ext/v1/events")) {
             all.add((Map<?, ?>) e);
