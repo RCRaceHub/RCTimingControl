@@ -61,7 +61,7 @@ class HeatTrackerTest {
             t.update(heat(7, "RUNNING"), 100_000);
             var after = t.drain(100_300);
             assertThat(after).as("seed %d", seed).isEmpty();
-            var later = t.drain(160_000);
+            var later = t.drain(250_000);
             // Every car crosses again soon after the resume, none earlier than half a second after it
             assertThat(later.stream().map(HeatTracker.Emission::transponder).distinct().count())
                     .as("seed %d", seed).isEqualTo(3);
@@ -88,6 +88,20 @@ class HeatTrackerTest {
         assertThat(t.carCount()).isZero();
         t.update(heat(8, "GRID"), 20_000);
         assertThat(t.raceId()).isEqualTo(8);
+    }
+
+    @Test
+    void theJumpStartChanceCanBeSet() {
+        int early = 0;
+        for (long seed = 0; seed < 50; seed++) {
+            HeatTracker t = new HeatTracker(12_000, new Random(seed), 1.0);
+            t.update(heat(1, "RUNNING"), 0);
+            early += t.drain(1_400).size();
+        }
+        assertThat(early).isEqualTo(150);
+        HeatTracker none = new HeatTracker(12_000, new Random(1), 0.0);
+        none.update(heat(1, "RUNNING"), 0);
+        assertThat(none.drain(1_400)).isEmpty();
     }
 
     @Test

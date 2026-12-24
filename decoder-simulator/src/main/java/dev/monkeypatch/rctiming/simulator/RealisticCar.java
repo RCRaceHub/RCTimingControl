@@ -33,7 +33,8 @@ final class RealisticCar {
     private final Random rng;
     private final long intervalMs;
     private final double paceFactor;
-    private final double lapSdShare;
+    private final double fastSdShare;
+    private final double slowSdShare;
     private final double strengthMean;
     private final double strengthSd;
     private final double hitsMean;
@@ -56,7 +57,10 @@ final class RealisticCar {
         this.intervalMs = intervalMs;
         // Pace varies about 10% either way, and cars differ in how steady they are (sd 8% to 30% of a lap)
         this.paceFactor = 0.9 + rng.nextDouble() * 0.25;
-        this.lapSdShare = 0.08 + rng.nextDouble() * 0.22;
+        // A car's lap times are tight on the fast side (it cannot go much quicker than its best) and spread on the
+        // slow side, as in real recordings: the middle half of laps within about 7% under and 17% over the median
+        this.fastSdShare = 0.06 + rng.nextDouble() * 0.07;
+        this.slowSdShare = 0.12 + rng.nextDouble() * 0.20;
         // Some transponders are read strongly and steadily; most are patchier
         boolean steady = rng.nextInt(4) == 0;
         this.strengthMean = steady ? 155 + rng.nextInt(10) : 135 + rng.nextInt(80);
@@ -78,14 +82,15 @@ final class RealisticCar {
      */
     Read cross() {
         double at = nextCrossingMs;
-        double lap = intervalMs * paceFactor * (1.0 + rng.nextGaussian() * lapSdShare);
+        double z = rng.nextGaussian();
+        double lap = intervalMs * paceFactor * (1.0 + z * (z < 0 ? fastSdShare : slowSdShare));
         double roll = rng.nextDouble();
         if (roll < offTrackShare) {
             lap += offTrackMinMs + rng.nextDouble() * offTrackSpanMs;
         } else if (roll < offTrackShare + SLOW_LAP_SHARE) {
             lap *= 1.5 + rng.nextDouble() * 2.5;
         }
-        nextCrossingMs = at + Math.max(intervalMs * 0.45, lap);
+        nextCrossingMs = at + Math.max(intervalMs * 0.6, lap);
         return read(at, false);
     }
 

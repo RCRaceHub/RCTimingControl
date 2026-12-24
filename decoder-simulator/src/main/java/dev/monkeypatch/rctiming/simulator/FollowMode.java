@@ -31,15 +31,17 @@ public final class FollowMode {
     /**
      * Sends records until interrupted.
      *
-     * @param out        the client's output stream
-     * @param source     where the heat comes from
-     * @param intervalMs a typical lap time, ms
-     * @param seed       seed for everything random
+     * @param out            the client's output stream
+     * @param source         where the heat comes from
+     * @param intervalMs     a typical lap time, ms
+     * @param seed           seed for everything random
+     * @param jumpStartShare the share of cars that go early at each start
      * @throws IOException if a write fails
      */
-    static void run(OutputStream out, RctcHeatSource source, long intervalMs, long seed) throws IOException {
+    static void run(OutputStream out, RctcHeatSource source, long intervalMs, long seed, double jumpStartShare)
+            throws IOException {
         Random rng = new Random(seed);
-        HeatTracker tracker = new HeatTracker(intervalMs, new Random(rng.nextLong()));
+        HeatTracker tracker = new HeatTracker(intervalMs, new Random(rng.nextLong()), jumpStartShare);
         AtomicReference<Object> latest = new AtomicReference<>(Boolean.FALSE);
         Thread poller = new Thread(() -> poll(source, latest), "simulator-follow-poll");
         poller.setDaemon(true);

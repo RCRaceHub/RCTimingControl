@@ -27,6 +27,8 @@ import java.util.function.Function;
  *       decoder (generative and track modes only; default port 5556)</li>
  *   <li>{@code --rctc}, {@code --token} — {@code follow} mode: RCTC's address and a read-scope API token (or set
  *       {@code RCTC_TOKEN})</li>
+ *   <li>{@code --jump-start-chance} — {@code follow} mode: share of cars that go early at each start, 0 to 1
+ *       (default 0.03)</li>
  *   <li>{@code --seed} — {@code realistic} mode: seed for a repeatable run (default: random)</li>
  *   <li>{@code --port} — TCP port to listen on (default: 5100, or 5556 for openstint)</li>
  *   <li>{@code --speed} — playback speed factor (default: 1.0; playback mode only)</li>
@@ -119,8 +121,14 @@ public class SimulatorMain {
                 } catch (IllegalArgumentException | NullPointerException e) {
                     printUsageAndExit("--rctc must be an address such as http://localhost:8080");
                 }
+                double jumpChance = parseFlag(flags, "--jump-start-chance", HeatTracker.JUMP_START_SHARE,
+                        Double::parseDouble, "a number from 0 to 1");
+                if (!(jumpChance >= 0 && jumpChance <= 1)) {
+                    printUsageAndExit("--jump-start-chance must be from 0 to 1");
+                }
                 servers.add(FakeDecoderServer.follow(port, flags.get("--rctc"), token, intervalMs,
-                        parseFlag(flags, "--seed", System.nanoTime(), Long::parseLong, "a long integer")));
+                        parseFlag(flags, "--seed", System.nanoTime(), Long::parseLong, "a long integer"),
+                        jumpChance));
             }
             case "track"      -> servers.addAll(trackServers(flags, port, transponders, intervalMs, jitterMs, openStint));
             default -> { printUsageAndExit("Unknown --mode: " + mode); return; }
@@ -236,6 +244,7 @@ public class SimulatorMain {
               --speed=1.0                 Playback speed factor (playback only)
               --file=/path/to/dump        Dump file path (playback only; default: classpath sample)
               --transponders=11111,22222  Transponder IDs (generative only)
+              --jump-start-chance=0.03    Follow mode: share of cars that go early at each start (default: 0.03)
               --seed=42                   Realistic and follow modes: repeat a run (default: random)
               --rctc=http://host:8080     Follow mode: RCTC's address
               --token=rct_...             Follow mode: read-scope API token (or set RCTC_TOKEN)
