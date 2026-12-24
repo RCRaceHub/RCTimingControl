@@ -159,8 +159,9 @@ public final class RcTimingCsvParser {
             String[] cells = line.split(",", -1);
             if (cells.length != headerCells.length) {
                 errors.add("Line " + lineNumber + " has " + cells.length + " values but the header has "
-                        + headerCells.length + ". A name or car make with a comma in it causes this; "
-                        + "remove the comma and import again");
+                        + headerCells.length + ". " + commaCause(columnIndex) + " with a comma in it causes this; "
+                        + "remove the comma" + (hasPictureColumn(columnIndex) ? " (write %2C in a picture address)" : "")
+                        + " and import again");
                 continue;
             }
             Row row = readRow(lineNumber, cells, columnIndex, errors);
@@ -169,6 +170,15 @@ public final class RcTimingCsvParser {
             }
         }
         return new ParsedCsv(rows, errors, warnings);
+    }
+
+    private static boolean hasPictureColumn(Map<String, Integer> columnIndex) {
+        return columnIndex.containsKey(HEADSHOT_URL) || columnIndex.containsKey(CAR_PHOTO_URL);
+    }
+
+    /** Names the likely culprits: picture addresses are only named when the file has those columns. */
+    private static String commaCause(Map<String, Integer> columnIndex) {
+        return hasPictureColumn(columnIndex) ? "A name, car make or picture address" : "A name or car make";
     }
 
     private static Row readRow(int line, String[] cells, Map<String, Integer> columnIndex, List<String> errors) {

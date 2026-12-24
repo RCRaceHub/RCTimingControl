@@ -100,6 +100,15 @@ class RcTimingCsvParserTest {
     }
 
     @Test
+    void commaInPictureAddressIsBlamedOnThePictureColumnsNotJustNames() {
+        ParsedCsv parsed = RcTimingCsvParser.parse(
+                "Name,Class,Headshot URL\nFred Blogs,Mod,https://x.test/a,b.png\n");
+
+        assertThat(parsed.errors()).hasSize(1);
+        assertThat(parsed.errors().get(0)).contains("picture address").contains("%2C");
+    }
+
+    @Test
     void quotesAndCommasInNamesAreRejected() {
         ParsedCsv parsed = RcTimingCsvParser.parse("Name,Class\n\"Blogs, Fred\",Mod\nBlogs, Fred,Mod\nTed D'silver,Mod\n");
 
