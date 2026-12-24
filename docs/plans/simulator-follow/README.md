@@ -10,7 +10,7 @@ The simulator sent a fixed list of transponders for the whole session. A real he
 
 | RCTC says | The simulator does |
 |-----------|--------------------|
-| Race on the grid | Loads that heat's entries (the secondary transponder for about one in ten), and about nine in ten cross once on a warm-up lap within 1 to 10 seconds of the grid call, so none is still to come when the race starts |
+| Race on the grid | Loads that heat's entries (the secondary transponder for about one in ten), and about nine in ten cross once on a warm-up lap within 1 to 10 seconds of the grid call, so none is still to come when the race starts, as long as the grid lasts more than about 10 seconds plus the second it takes to see the start |
 | Race running | The cars set off, then lap with the behaviour of `--mode=realistic`, except that in a heat a car leaves the track rarely and for 15 to 60 seconds, not the minutes seen in long practice sessions. In a stagger start each car crosses just after its own call (the race start plus its place in the grid times the gap), and about one car in thirty goes early, crossing 1.5 to 4 s before its call, which RCTC flags as a jump start. In other starts the cars cross in grid order about 0.6 s apart and an early one is first across |
 | Race stopped | Nothing is sent. On resume each car crosses after the time it had left to the line when the race stopped, so none bunch up or are lost |
 | Finished, or none | The cars are dropped. The next heat that goes to the grid loads its own cars |

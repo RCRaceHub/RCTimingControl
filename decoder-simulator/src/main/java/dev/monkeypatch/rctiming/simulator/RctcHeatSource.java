@@ -38,6 +38,7 @@ final class RctcHeatSource {
     private final String baseUrl;
     private final String token;
     private long cachedRace = -1;
+    /** The heat last returned, so a race on the grid is asked about cheaply. Written by the polling thread. */
     private volatile HeatTracker.Heat lastHeat;
     private long cachedStagger;
     private long cachedLoop;
@@ -55,23 +56,38 @@ final class RctcHeatSource {
     }
 
     /**
-     * The heat on the track now.
+     * The heat on the track now. While the last heat was on the grid this first asks only for that race's status,
+     * and does the full search when it has changed, or when that question fails. Meant for one polling thread:
+     * with several clients each polls, and the request rate multiplies.
      *
      * @return the heat, or {@code null} if no race is on the grid, running or stopped
      * @throws IOException if RCTC cannot be reached or refuses the token
      */
     HeatTracker.Heat current() throws IOException, InterruptedException {
         HeatTracker.Heat shown = lastHeat;
-        if (shown != null && shown.status().equals("GRID")) {
+        if (onGrid(shown)) {
             // On the grid only the race's own status is asked for, once a second, so the start is seen within a second
-            Map<?, ?> race = (Map<?, ?>) get("/api/ext/v1/races/" + shown.raceId());
-            if ("GRID".equals(String.valueOf(race.get("status")))) {
-                return shown;
+            try {
+                Map<?, ?> race = (Map<?, ?>) get("/api/ext/v1/races/" + shown.raceId());
+                if ("GRID".equals(String.valueOf(race.get("status")))) {
+                    return shown;
+                }
+            } catch (IOException e) {
+                // The race may be gone (deleted, its meeting made a draft) or RCTC restarted: search again
             }
         }
-        HeatTracker.Heat found = search();
-        lastHeat = found;
-        return found;
+        try {
+            lastHeat = search();
+        } catch (IOException | RuntimeException e) {
+            // Back to the slow poll until RCTC answers, and not stuck on a race that is no longer there
+            lastHeat = null;
+            throw e;
+        }
+        return lastHeat;
+    }
+
+    private static boolean onGrid(HeatTracker.Heat heat) {
+        return heat != null && "GRID".equals(heat.status());
     }
 
     /**
@@ -81,7 +97,7 @@ final class RctcHeatSource {
      */
     long pollDelayMs() {
         HeatTracker.Heat shown = lastHeat;
-        return shown != null && shown.status().equals("GRID") ? GRID_POLL_MS : POLL_MS;
+        return onGrid(shown) ? GRID_POLL_MS : POLL_MS;
     }
 
     private HeatTracker.Heat search() throws IOException, InterruptedException {
