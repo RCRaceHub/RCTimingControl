@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,9 +118,14 @@ public class HeatMoveService {
         for (Race[] pair : pairs) {
             move(entryId, pair[0], pair[1]);
         }
-        for (Race[] pair : pairs.subList(1, pairs.size())) {
-            copyCarNumbers(pairs.get(0)[0], pair[0]);
-            copyCarNumbers(pairs.get(0)[1], pair[1]);
+        if (allRounds) {
+            // Every later round's matching heats, also those the driver was not moved in, follow the numbers here
+            for (Round round : roundRepository.findByEventIdOrderBySequenceInEvent(sourceRound.getEventId())) {
+                if (round.getSequenceInEvent() > sourceRound.getSequenceInEvent()) {
+                    copyCarNumbers(source, heatOf(round, source));
+                    copyCarNumbers(target, heatOf(round, target));
+                }
+            }
         }
 
         Map<String, Object> after = new LinkedHashMap<>();
@@ -290,17 +296,22 @@ public class HeatMoveService {
      * Gives the cars of {@code like}, a heat of a later round that has no grid places, the numbers the same drivers
      * have in {@code reference}, so a driver keeps the number of their start position in the first round (the
      * number only changes at a reseed). Does nothing when the reference heat has no grid places, or the two heats
-     * do not hold exactly the same drivers, or {@code like} has grid places of its own.
+     * do not hold exactly the same drivers, or {@code like} has grid places of its own, is not pending or locked,
+     * or holds a locked driver. Callers pass only heats of later rounds than the reference's.
      */
     private void copyCarNumbers(Race reference, Race like) {
+        if (like == null || like.getStatus() != RaceStatus.PENDING || like.isLocked()) {
+            return;
+        }
         List<RaceEntry> from = raceEntryRepository.findByRaceIdOrderByGridPosition(reference.getId());
         List<RaceEntry> to = raceEntryRepository.findByRaceIdOrderByGridPosition(like.getId());
         if (from.isEmpty() || from.stream().anyMatch(e -> e.getGridPosition() == null)
                 || to.stream().anyMatch(e -> e.getGridPosition() != null)
-                || from.size() != to.size()) {
+                || from.size() != to.size() || from.stream().anyMatch(e -> e.getCarNumber() == null)
+                || to.stream().anyMatch(RaceEntry::isLocked)) {
             return;
         }
-        Map<Long, Integer> numbers = new LinkedHashMap<>();
+        Map<Long, Integer> numbers = new HashMap<>();
         from.forEach(e -> numbers.put(e.getEntryId(), e.getCarNumber()));
         if (!numbers.keySet().equals(to.stream().map(RaceEntry::getEntryId).collect(Collectors.toSet()))) {
             return;
@@ -375,7 +386,7 @@ public class HeatMoveService {
                         && raceEntryRepository.findByRaceIdOrderByGridPosition(like.getId()).stream()
                         .allMatch(e -> e.getGridPosition() != null)) {
                     heats.add(like);
-                } else if (like != null && like.getStatus() == RaceStatus.PENDING && !like.isLocked()) {
+                } else if (like != null && other.getSequenceInEvent() > round.getSequenceInEvent()) {
                     numberOnly.add(like);
                 }
             }
