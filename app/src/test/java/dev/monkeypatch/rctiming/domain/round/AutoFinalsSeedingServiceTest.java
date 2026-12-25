@@ -98,6 +98,12 @@ class AutoFinalsSeedingServiceTest {
     }
 
     @Test
+    void aShikabaneFormatKeepsItsMainsWhenNoCarsAreGiven() {
+        var shikabane = new ShikabaneConfig(5, StartType.GRID, 3, 3, 1, 3, 2, 10, 2, false);
+        assertThat(AutoFinalsSeedingService.finalsNeeded(shikabane, 30, null)).isZero();
+    }
+
+    @Test
     void aPointsFinalsFormatCanFixTheCarsPerFinal() {
         var fixed = new PointsFinalsConfig(4, 3, 5, 5, StartType.STAGGER, StartType.GRID, null, 2, 1, 2, false, false,
                 390, 10, true, 0, 0);

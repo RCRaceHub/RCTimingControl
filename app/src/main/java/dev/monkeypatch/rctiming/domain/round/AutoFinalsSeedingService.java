@@ -272,12 +272,13 @@ public class AutoFinalsSeedingService {
 
     /**
      * How many finals a field needs at the cars per final that apply: the official's {@code cars}, else the format's own
-     * (a Points Finals cars per final, a bump-up grid size or a Shikabane main grid size). A bump-up or Shikabane format counts its bump spots, since each final above the lowest
+     * (a Points Finals cars per final or a bump-up grid size; a Shikabane format keeps its mains). A bump-up or Shikabane format counts its bump spots, since each final above the lowest
      * gives some of its places to the one below. Zero when no grid size is fixed, so the class keeps its count.
      * Capped at 26, one per letter.
      */
     static int finalsNeeded(RaceFormatConfig config, int field, Integer cars) {
-        int grid = cars != null ? cars : formatGrid(config);
+        // A Shikabane format keeps the mains it says, so only the official's own cars per final grows its finals
+        int grid = cars != null ? cars : config instanceof ShikabaneConfig ? 0 : formatGrid(config);
         if (grid < 1) {
             return 0;
         }

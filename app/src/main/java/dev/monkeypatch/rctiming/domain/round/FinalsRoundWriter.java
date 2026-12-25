@@ -226,7 +226,8 @@ class FinalsRoundWriter {
         }
 
         /**
-         * A class's finals count, from the request's override, then the class, then one final. A Shikabane class
+         * A class's finals count, from the request's override, then the class, then one final, raised to what the entered
+         * drivers need at the format's own grid size (an official cannot plan fewer finals than the field fits). A Shikabane class
          * has the mains its format says unless the request overrides, and none (the last heat is scored with the others) when it says 0.
          */
         private int resolveFinalsCount(EventClass ec) {
@@ -254,6 +255,9 @@ class FinalsRoundWriter {
             try {
                 RaceFormatConfig config = raceFormatService.getEffectiveConfig(ec);
                 int field = entryRepository.findActiveByEventClassId(ec.getId()).size();
+                if (field == 0) {
+                    return 0;
+                }
                 return AutoFinalsSeedingService.finalsNeeded(config, field, null);
             } catch (RuntimeException e) {
                 // A class whose format cannot be read keeps the finals count it had
