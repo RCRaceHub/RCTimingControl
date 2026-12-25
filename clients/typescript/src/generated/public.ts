@@ -372,6 +372,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards/scrutineering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eventBoardScrutineering"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/settings": {
         parameters: {
             query?: never;
@@ -1040,6 +1056,18 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        PublicBoard: {
+            collecting?: boolean;
+            /** Format: int64 */
+            eventId?: number;
+            eventName?: string;
+            races?: components["schemas"]["PublicRace"][];
+        };
+        PublicDriver: {
+            carNumber?: string;
+            checked?: boolean;
+            name?: string;
+        };
         PublicEventDto: {
             /** Format: int64 */
             championshipId?: number;
@@ -1079,6 +1107,11 @@ export interface components {
             position?: number;
             /** Format: int32 */
             runs?: number;
+        };
+        PublicRace: {
+            drivers?: components["schemas"]["PublicDriver"][];
+            label?: string;
+            status?: string;
         };
         PublicRaceEntriesDto: {
             races?: components["schemas"]["RaceEntries"][];
@@ -2782,6 +2815,73 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ResultsBoardDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    eventBoardScrutineering: {
+        parameters: {
+            query?: {
+                eventId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicBoard"];
                 };
             };
             /** @description Bad Request */

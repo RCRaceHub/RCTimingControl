@@ -3,6 +3,8 @@ export const adminQueryKeys = {
   scrutineering: {
     events: () => ['scrutineering', 'events'] as const,
     openRaces: (eventId: number) => ['scrutineering', 'events', eventId, 'open-races'] as const,
+    postRace: (eventId: number) => ['scrutineering', 'events', eventId, 'post-race'] as const,
+    flags: (eventId: number) => ['scrutineering', 'events', eventId, 'flags'] as const,
     template: (racingClassId: number) => ['scrutineering', 'template', racingClassId] as const,
     mode: (eventId: number) => ['scrutineering', 'mode', eventId] as const,
     hold: (raceId: number) => ['scrutineering', 'hold', raceId] as const,

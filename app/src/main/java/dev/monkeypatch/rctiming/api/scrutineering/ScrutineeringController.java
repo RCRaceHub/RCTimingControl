@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.api.scrutineering;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.ItemStatusDto;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.RecordCheckRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
+import dev.monkeypatch.rctiming.api.scrutineering.dto.PostRaceRaceDto;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.ScrutineerBoardDto;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringBoardService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringBoardService.EventSummary;
@@ -65,6 +66,15 @@ public class ScrutineeringController {
         return board.openRaces(eventId).stream().map(ScrutineerBoardDto::from).toList();
     }
 
+    /**
+     * The last finished races of the event (newest first) with the drivers that have post-race items to check.
+     * {@code GET}; 404 for an unknown event; empty when the event does not collect checks.
+     */
+    @GetMapping("/events/{eventId}/post-race")
+    public List<PostRaceRaceDto> postRace(@PathVariable Long eventId) {
+        return board.postRaceRaces(eventId).stream().map(PostRaceRaceDto::from).toList();
+    }
+
     /** Where each checklist item stands for an entry in a race. {@code GET}; 404 for an unknown entry. */
     @GetMapping("/entries/{entryId}/races/{raceId}/status")
     public List<ItemStatusDto> status(@PathVariable Long entryId, @PathVariable Long raceId) {
@@ -82,6 +92,9 @@ public class ScrutineeringController {
     public List<ItemStatusDto> record(@PathVariable Long entryId, @Valid @RequestBody RecordCheckRequest request) {
         checks.record(CurrentOfficial.actor(), entryId, request.itemId(), request.raceId(), request.result(),
                 request.postRace(), request.note());
+        if (request.postRace()) {
+            return checks.postRaceStatusFor(entryId, request.raceId()).stream().map(ItemStatusDto::from).toList();
+        }
         holds.releaseIfCleared(request.raceId());
         return status(entryId, request.raceId());
     }

@@ -23,6 +23,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEliminations.RaceElimi
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RaceEntriesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties.RacePointPenaltiesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags.ScrutineeringFlagsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks.ScrutineeringPicksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink.UnknownTransponderLinkPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EntriesRecord;
@@ -465,6 +466,19 @@ public class Entries extends TableImpl<EntriesRecord> {
             _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_ENTRY_FKEY.getInverseKey());
 
         return _scrutineeringChecks;
+    }
+
+    private transient ScrutineeringFlagsPath _scrutineeringFlags;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_flags</code> table
+     */
+    public ScrutineeringFlagsPath scrutineeringFlags() {
+        if (_scrutineeringFlags == null)
+            _scrutineeringFlags = new ScrutineeringFlagsPath(this, null, Keys.SCRUTINEERING_FLAGS__SCRUTINEERING_FLAGS_ENTRY_FKEY.getInverseKey());
+
+        return _scrutineeringFlags;
     }
 
     private transient ScrutineeringPicksPath _scrutineeringPicks;

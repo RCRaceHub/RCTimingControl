@@ -368,6 +368,22 @@ export type TickerDto = {
   topQualifiers: { className: string; driverName: string; bestLapMs: number | null }[];
 };
 
+/** One driver on the public scrutineering board. Only whether they are checked is ever shown. */
+export interface ScrutineeringBoardDriver { name: string; carNumber: string | null; checked: boolean }
+export interface ScrutineeringBoardRace { label: string; status: string; drivers: ScrutineeringBoardDriver[] }
+export interface ScrutineeringBoardDto {
+  eventId: number | null;
+  eventName: string | null;
+  /** False when the event does not use scrutineering. */
+  collecting: boolean;
+  races: ScrutineeringBoardRace[];
+}
+
+export async function getScrutineeringBoard(eventId?: number | null): Promise<ScrutineeringBoardDto> {
+  const { data } = await api.get<ScrutineeringBoardDto>('/api/v1/boards/scrutineering', eventParams(eventId));
+  return data;
+}
+
 export async function getTicker(eventId?: number | null): Promise<TickerDto> {
   const { data } = await api.get<TickerDto>('/api/v1/boards/ticker', eventParams(eventId));
   return data;

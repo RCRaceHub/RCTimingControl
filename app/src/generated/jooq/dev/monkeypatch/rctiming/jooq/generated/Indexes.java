@@ -39,6 +39,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
@@ -114,6 +115,8 @@ public class Indexes {
     public static final Index IDX_ROUNDS_DAY_SPAN_ID = Internal.createIndex(DSL.name("idx_rounds_day_span_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.DAY_SPAN_ID }, false);
     public static final Index IDX_ROUNDS_EVENT_ID = Internal.createIndex(DSL.name("idx_rounds_event_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.EVENT_ID }, false);
     public static final Index IDX_SCRUTINEERING_CHECKS_ENTRY = Internal.createIndex(DSL.name("idx_scrutineering_checks_entry"), ScrutineeringChecks.SCRUTINEERING_CHECKS, new OrderField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ENTRY_ID, ScrutineeringChecks.SCRUTINEERING_CHECKS.ITEM_ID }, false);
+    public static final Index IDX_SCRUTINEERING_FLAGS_EVENT = Internal.createIndex(DSL.name("idx_scrutineering_flags_event"), ScrutineeringFlags.SCRUTINEERING_FLAGS, new OrderField[] { ScrutineeringFlags.SCRUTINEERING_FLAGS.EVENT_ID, ScrutineeringFlags.SCRUTINEERING_FLAGS.STATUS }, false);
+    public static final Index IDX_SCRUTINEERING_FLAGS_RACE = Internal.createIndex(DSL.name("idx_scrutineering_flags_race"), ScrutineeringFlags.SCRUTINEERING_FLAGS, new OrderField[] { ScrutineeringFlags.SCRUTINEERING_FLAGS.RACE_ID, ScrutineeringFlags.SCRUTINEERING_FLAGS.STATUS }, false);
     public static final Index IDX_SCRUTINEERING_ITEMS_EVENT_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_event_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.EVENT_CLASS_ID }, false);
     public static final Index IDX_SCRUTINEERING_ITEMS_RACING_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_racing_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.RACING_CLASS_ID }, false);
     public static final Index IDX_SCRUTINEERING_PICKS_ENTRY = Internal.createIndex(DSL.name("idx_scrutineering_picks_entry"), ScrutineeringPicks.SCRUTINEERING_PICKS, new OrderField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ENTRY_ID }, false);

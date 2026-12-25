@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getDefaultOverlayTheme, getLiveQualifying, getOverlayTheme, getForcedClose, getRaceClock, getRaceHighlights, getResultsBoard, getRoundFastestLap,
-  getSponsors, getTicker,
+  getScrutineeringBoard, getSponsors, getTicker,
 } from '@/lib/boardsApi';
 import { getBoardView } from '@/lib/boardViewsApi';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
@@ -131,5 +131,14 @@ export function useOverlayThemeQuery(lookId: number | null, { intervalMs }: Pick
     enabled: lookId !== null,
     refetchInterval: intervalMs,
     retry: false,
+  });
+}
+
+/** The scrutineering board: the next heats and who is checked. Polled, since checks are made while it is up. */
+export function useScrutineeringBoardQuery(eventId: number | null, { intervalMs }: PollOptions) {
+  return useQuery({
+    queryKey: publicQueryKeys.boards.scrutineering(eventId),
+    queryFn: () => getScrutineeringBoard(eventId),
+    refetchInterval: intervalMs,
   });
 }

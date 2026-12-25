@@ -15,6 +15,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeLaps.PracticeLapsP
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeSessions.PracticeSessionsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens.RefreshTokensPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags.ScrutineeringFlagsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink.UnknownTransponderLinkPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UserRoles.UserRolesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.UsersRecord;
@@ -319,6 +320,34 @@ public class Users extends TableImpl<UsersRecord> {
             _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_USER_FKEY.getInverseKey());
 
         return _scrutineeringChecks;
+    }
+
+    private transient ScrutineeringFlagsPath _scrutineeringFlagsRaisedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_flags</code> table, via the
+     * <code>scrutineering_flags_raised_by_fkey</code> key
+     */
+    public ScrutineeringFlagsPath scrutineeringFlagsRaisedByFkey() {
+        if (_scrutineeringFlagsRaisedByFkey == null)
+            _scrutineeringFlagsRaisedByFkey = new ScrutineeringFlagsPath(this, null, Keys.SCRUTINEERING_FLAGS__SCRUTINEERING_FLAGS_RAISED_BY_FKEY.getInverseKey());
+
+        return _scrutineeringFlagsRaisedByFkey;
+    }
+
+    private transient ScrutineeringFlagsPath _scrutineeringFlagsResolvedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_flags</code> table, via the
+     * <code>scrutineering_flags_resolved_by_fkey</code> key
+     */
+    public ScrutineeringFlagsPath scrutineeringFlagsResolvedByFkey() {
+        if (_scrutineeringFlagsResolvedByFkey == null)
+            _scrutineeringFlagsResolvedByFkey = new ScrutineeringFlagsPath(this, null, Keys.SCRUTINEERING_FLAGS__SCRUTINEERING_FLAGS_RESOLVED_BY_FKEY.getInverseKey());
+
+        return _scrutineeringFlagsResolvedByFkey;
     }
 
     private transient UnknownTransponderLinkPath _unknownTransponderLink;

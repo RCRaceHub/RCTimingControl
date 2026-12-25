@@ -66,6 +66,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
@@ -392,6 +393,11 @@ public class Tables {
      * The table <code>scrutineering_draws</code>.
      */
     public static final ScrutineeringDraws SCRUTINEERING_DRAWS = ScrutineeringDraws.SCRUTINEERING_DRAWS;
+
+    /**
+     * The table <code>scrutineering_flags</code>.
+     */
+    public static final ScrutineeringFlags SCRUTINEERING_FLAGS = ScrutineeringFlags.SCRUTINEERING_FLAGS;
 
     /**
      * The table <code>scrutineering_items</code>.

@@ -8,6 +8,8 @@ import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
@@ -46,21 +48,26 @@ public class ScrutineeringCheckService {
     private final RaceRepository races;
     private final RoundRepository rounds;
     private final ExperimentalSettingsService experiments;
+    private final ScrutineeringFlagRepository flags;
+    private final RaceEntryRepository raceEntries;
     private final Clock clock;
 
     @Autowired
     public ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
                                      EntryRepository entries, AuditService audit, EventRepository events,
                                      ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
-                                     RaceRepository races, RoundRepository rounds) {
-        this(checks, checklists, entries, audit, events, experiments, pickService, races, rounds,
+                                     RaceRepository races, RoundRepository rounds,
+                                     ScrutineeringFlagRepository flags,
+                                     RaceEntryRepository raceEntries) {
+        this(checks, checklists, entries, audit, events, experiments, pickService, races, rounds, flags, raceEntries,
                 Clock.systemUTC());
     }
 
     ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
                               EntryRepository entries, AuditService audit, EventRepository events,
                               ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
-                              RaceRepository races, RoundRepository rounds, Clock clock) {
+                              RaceRepository races, RoundRepository rounds, ScrutineeringFlagRepository flags,
+                              RaceEntryRepository raceEntries, Clock clock) {
         this.checks = checks;
         this.checklists = checklists;
         this.entries = entries;
@@ -70,6 +77,8 @@ public class ScrutineeringCheckService {
         this.races = races;
         this.rounds = rounds;
         this.experiments = experiments;
+        this.flags = flags;
+        this.raceEntries = raceEntries;
         this.clock = clock;
     }
 
@@ -84,6 +93,9 @@ public class ScrutineeringCheckService {
         if (!collects(entry)) {
             throw new StateConflictException("This event is not collecting scrutineering checks");
         }
+        if (postRace && raceId == null) {
+            throw new StateConflictException("A post-race check is for a finished race");
+        }
         if (raceId != null) {
             Race race = races.findById(raceId)
                     .orElseThrow(() -> new EntityNotFoundException("No race " + raceId));
@@ -91,9 +103,19 @@ public class ScrutineeringCheckService {
             if (!raceEventId.equals(entry.getEventId())) {
                 throw new StateConflictException("That race is not in the entry's event");
             }
+            if (postRace && race.getStatus() != RaceStatus.FINISHED) {
+                throw new StateConflictException("A post-race check is for a finished race");
+            }
         }
         ScrutineeringItem item = checklistOf(entry).stream().filter(i -> i.getId().equals(itemId)).findFirst()
                 .orElseThrow(() -> new StateConflictException("That item is not on this entry's checklist"));
+        if (item.isPostRace() != postRace) {
+            throw new StateConflictException(postRace ? "That item is not checked after the race"
+                    : "That item is checked after the race, not before");
+        }
+        if (postRace && raceEntries.findByRaceIdAndEntryId(raceId, entryId).isEmpty()) {
+            throw new StateConflictException("That entry was not in the race");
+        }
         ScrutineeringCheck check = new ScrutineeringCheck();
         check.setItemId(item.getId());
         check.setEntryId(entryId);
@@ -107,7 +129,66 @@ public class ScrutineeringCheckService {
         audit.entry(actor, "SCRUTINEERING_CHECK_RECORDED").entity("entry", entryId).event(entry.getEventId())
                 .summary((postRace ? "Post-race check " : "Check ") + item.getName() + ": " + result)
                 .after(result.name()).record();
+        if (postRace && result == ScrutineeringResult.FAIL) {
+            flagFailedPostRaceCheck(actor, entry, item, raceId, saved.getNote());
+        }
         return saved;
+    }
+
+    /**
+     * A failed post-race check raises one flag per entry and race for a referee or the race director to decide
+     * (BRCA 17.14); a second failed item on the same race is added to the open flag's reason, not raised again.
+     */
+    private void flagFailedPostRaceCheck(Actor actor, Entry entry, ScrutineeringItem item, Long raceId, String note) {
+        String line = item.getName() + (note == null ? "" : " (" + note + ")");
+        ScrutineeringFlag open = flags.findOpen(entry.getId(), ScrutineeringFlagKind.POST_RACE, raceId).orElse(null);
+        if (open != null) {
+            if (open.getReason() != null && open.getReason().contains(line)) {
+                return;
+            }
+            String joined = open.getReason() == null ? line : open.getReason() + "; " + line;
+            open.setReason(joined.length() > 500 ? joined.substring(0, 500) : joined);
+            flags.save(open);
+            return;
+        }
+        ScrutineeringFlag flag = new ScrutineeringFlag();
+        flag.setEventId(entry.getEventId());
+        flag.setEntryId(entry.getId());
+        flag.setRaceId(raceId);
+        flag.setKind(ScrutineeringFlagKind.POST_RACE);
+        flag.setReason(line.length() > 500 ? line.substring(0, 500) : line);
+        flag.setRaisedBy(actor.userId());
+        flag.setRaisedAt(clock.instant());
+        ScrutineeringFlag saved = flags.save(flag);
+        audit.entry(actor, "SCRUTINEERING_FLAG_RAISED").entity("scrutineering_flag", saved.getId())
+                .event(entry.getEventId()).race(raceId)
+                .summary("Failed post-race check, waiting for a referee or the race director: " + line).record();
+    }
+
+    /**
+     * Where each post-race item of the entry's checklist stands for a finished race: the latest post-race check
+     * recorded for that race. Empty when the event does not collect.
+     */
+    public List<ItemStatus> postRaceStatusFor(Long entryId, Long raceId) {
+        Entry entry = entries.getOrThrow(entryId);
+        if (!collects(entry)) {
+            return List.of();
+        }
+        List<ScrutineeringCheck> history = checks.findByEntryId(entryId);
+        List<ItemStatus> statuses = new ArrayList<>();
+        for (ScrutineeringItem item : checklistOf(entry)) {
+            if (!item.isPostRace()) {
+                continue;
+            }
+            ScrutineeringCheck latest = null;
+            for (ScrutineeringCheck c : history) {
+                if (c.getItemId().equals(item.getId()) && c.isPostRace() && raceId.equals(c.getRaceId())) {
+                    latest = c;
+                }
+            }
+            statuses.add(new ItemStatus(item, stateOf(latest), latest == null ? null : latest.getNote(), true));
+        }
+        return statuses;
     }
 
     /** Where each item of the entry's checklist stands for the race, in checklist order. */
@@ -119,6 +200,9 @@ public class ScrutineeringCheckService {
         }
         List<ItemStatus> statuses = new ArrayList<>();
         for (ScrutineeringItem item : checklistOf(entry)) {
+            if (item.isPostRace()) {
+                continue;
+            }
             ScrutineeringCheck latest = null;
             for (ScrutineeringCheck c : history) {
                 if (c.getItemId().equals(item.getId()) && !c.isPostRace() && countsFor(item, c, raceId)) {

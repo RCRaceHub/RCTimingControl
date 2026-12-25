@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.query.boards.PodiumBoardDto;
 import dev.monkeypatch.rctiming.query.boards.QualifyingBoardDto;
 import dev.monkeypatch.rctiming.query.boards.ResultsBoardDto;
 import dev.monkeypatch.rctiming.query.boards.TickerDto;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringBoardService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -30,9 +31,11 @@ import java.util.List;
 public class EventBoardController {
 
     private final EventBoardService boards;
+    private final ScrutineeringBoardService scrutineeringBoard;
 
-    public EventBoardController(EventBoardService boards) {
+    public EventBoardController(EventBoardService boards, ScrutineeringBoardService scrutineeringBoard) {
         this.boards = boards;
+        this.scrutineeringBoard = scrutineeringBoard;
     }
 
     /**
@@ -43,6 +46,17 @@ public class EventBoardController {
     @GetMapping("/now-next")
     public NowNextDto nowNext(@RequestParam(required = false) Long eventId) {
         return boards.nowNext(eventId);
+    }
+
+    /**
+     * The next heats with a tick for each driver whose scrutineering checks are done (#1163). Only ticks are shown,
+     * never failures. {@code collecting} is false when the event does not use scrutineering.
+     *
+     * @param eventId the event to show; defaults to the event racing now, else the latest in progress
+     */
+    @GetMapping("/scrutineering")
+    public ScrutineeringBoardService.PublicBoard scrutineering(@RequestParam(required = false) Long eventId) {
+        return scrutineeringBoard.publicBoard(eventId);
     }
 
     /** @param eventId the event to show; defaults to the event racing now, else the latest in progress */
