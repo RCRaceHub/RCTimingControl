@@ -106,6 +106,23 @@ class HeatMoveServiceTest {
     }
 
     @Test
+    void heatsWithoutGridPlacesAreRenumberedOneToNAfterAMoveWithNoRepeats() {
+        inHeat1.forEach(e -> e.setGridPosition(null));
+        inHeat2.forEach(e -> e.setGridPosition(null));
+        inHeat1.get(0).setCarNumber(1);
+        inHeat1.get(1).setCarNumber(4);
+        inHeat1.get(2).setCarNumber(6);
+        inHeat2.get(0).setCarNumber(1);
+
+        service.moveEntry(Actor.system("test"), 1L, 11L, 2L, false);
+
+        // Car 1 was taken in the target, so the mover gets the next number there; nobody repeats or leaves a gap
+        assertThat(inHeat1.stream().filter(e -> e.getRaceId() == 1L).map(RaceEntry::getCarNumber).sorted())
+                .containsExactly(1, 2);
+        assertThat(inHeat2).extracting(RaceEntry::getRaceId).containsOnly(2L);
+    }
+
+    @Test
     void aDriverMovedUpTheGridShiftsTheOthersDownAndEveryCarFollowsItsPlace() {
         service.moveGridPosition(Actor.system("test"), 1L, 13L, 1, false);
 

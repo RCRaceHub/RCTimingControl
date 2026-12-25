@@ -249,8 +249,8 @@ public class HeatMoveService {
     /**
      * Takes the driver out of {@code from}, closing the gap in its grid, and adds them to the end of {@code to},
      * whose grid positions are then 1 to N again. In a heat with a grid the car numbers follow the grid places, so
-     * both heats are renumbered to match; a heat without grid positions keeps its numbers, and the driver keeps
-     * theirs unless the target heat already has it.
+     * both heats are renumbered to match; a heat without grid positions is numbered 1 to N in its present car-number
+     * order.
      */
     private void move(Long entryId, Race from, Race to) {
         RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(from.getId(), entryId);
@@ -283,7 +283,9 @@ public class HeatMoveService {
 
     /**
      * Makes the grid positions that are set run 1 to N in their present order, so a move leaves no gap or repeat,
-     * and gives each of those cars the number of its grid place.
+     * and gives each of those cars the number of its grid place. Cars with no grid place (heats after the first of a
+     * round have none) are numbered 1 to N too, in their present car-number order, so a move never leaves a repeat
+     * or a gap in a heat's numbers; a heat that mixes the two keeps the numbers of the cars without a place.
      */
     private static void renumberGrid(List<RaceEntry> entries) {
         int grid = 1;
@@ -291,6 +293,14 @@ public class HeatMoveService {
                 .sorted(Comparator.comparing(RaceEntry::getGridPosition)).toList()) {
             entry.setGridPosition(grid);
             entry.setCarNumber(grid++);
+        }
+        if (grid == 1) {
+            int car = 1;
+            for (RaceEntry entry : entries.stream()
+                    .sorted(Comparator.comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(RaceEntry::getEntryId)).toList()) {
+                entry.setCarNumber(car++);
+            }
         }
     }
 
