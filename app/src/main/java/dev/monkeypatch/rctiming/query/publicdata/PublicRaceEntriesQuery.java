@@ -29,8 +29,12 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.ROUNDS;
 @ReadTransaction
 public class PublicRaceEntriesQuery {
 
-    /** An entry on a race's grid, before any privacy rule is applied. */
-    public record Row(long entryId, Long competitorId, String driverName, String carNumber, List<String> transponders) {}
+    /**
+     * An entry on a race's grid, before any privacy rule is applied. {@code gridSlot} is its place in the call order
+     * of a stagger start counting from 0, withdrawn entries included.
+     */
+    public record Row(long entryId, Long competitorId, String driverName, String carNumber, List<String> transponders,
+                      int gridSlot) {}
 
     /** A race still to finish with its grid; {@code entriesFinal} is false while bump-up places are open. */
     public record RaceRows(long raceId, boolean entriesFinal, List<Row> rows) {}
@@ -70,6 +74,7 @@ public class PublicRaceEntriesQuery {
 
         Map<Long, List<Row>> rows = new HashMap<>();
         Map<Long, Integer> bumped = new HashMap<>();
+        Map<Long, Integer> slots = new HashMap<>();
         dsl.select(RACE_ENTRIES.RACE_ID, RACE_ENTRIES.ENTRY_ID, RACE_ENTRIES.CAR_NUMBER, RACE_ENTRIES.BUMPED,
                         ENTRIES.COMPETITOR_ID, ENTRIES.STATUS, COMPETITORS.DISPLAY_NAME,
                         ENTRIES.TRANSPONDER_NUMBER, ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
@@ -81,6 +86,9 @@ public class PublicRaceEntriesQuery {
                 .orderBy(RACE_ENTRIES.RACE_ID, RACE_ENTRIES.GRID_POSITION.asc().nullsLast(), ENTRIES.ID.asc())
                 .forEach(r -> {
                     long raceId = r.get(RACE_ENTRIES.RACE_ID);
+                    // The place in the call order of a stagger start, which counts withdrawn entries too: they keep
+                    // their slot, so the listed entries must not be renumbered
+                    int slot = slots.merge(raceId, 1, Integer::sum) - 1;
                     // Counted before the withdrawn check: a withdrawn driver who bumped up still filled that place
                     if (Boolean.TRUE.equals(r.get(RACE_ENTRIES.BUMPED))) {
                         bumped.merge(raceId, 1, Integer::sum);
@@ -102,7 +110,7 @@ public class PublicRaceEntriesQuery {
                     rows.computeIfAbsent(raceId, k -> new ArrayList<>()).add(new Row(r.get(RACE_ENTRIES.ENTRY_ID),
                             r.get(ENTRIES.COMPETITOR_ID),
                             r.get(COMPETITORS.DISPLAY_NAME) == null ? "Unknown" : r.get(COMPETITORS.DISPLAY_NAME),
-                            car == null ? null : String.valueOf(car), List.copyOf(numbers)));
+                            car == null ? null : String.valueOf(car), List.copyOf(numbers), slot));
                 });
 
         List<RaceRows> out = new ArrayList<>();
