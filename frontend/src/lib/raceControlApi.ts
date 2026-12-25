@@ -825,6 +825,33 @@ export type DayProgressDto = {
   estimateBasis: 'PLAN' | 'RUN_ORDER' | 'NONE';
 };
 
+/** One driver's projection in the place outlook (#553); the final letters are empty for a class with no finals. */
+export type PlaceOutlookDriverDto = {
+  entryId: number;
+  displayName: string;
+  rank: number;
+  bestRank: number;
+  worstRank: number;
+  projectedFinal: string;
+  bestFinal: string;
+  worstFinal: string;
+  locked: boolean;
+  canBump: boolean;
+};
+
+/** Where each driver of a low-points class is heading while qualifying runs; `available` is false when there is nothing to project. */
+export type PlaceOutlookDto = {
+  available: boolean;
+  roundsToRun: number;
+  hasFinals: boolean;
+  drivers: PlaceOutlookDriverDto[];
+};
+
+export async function getPlaceOutlook(eventClassId: number): Promise<PlaceOutlookDto> {
+  const { data } = await api.get<PlaceOutlookDto>(`/api/v1/race-control/event-classes/${eventClassId}/outlook`);
+  return data;
+}
+
 export async function getDayProgress(eventId: number): Promise<DayProgressDto> {
   const { data } = await api.get<DayProgressDto>(`/api/v1/race-control/events/${eventId}/day-progress`);
   return data;

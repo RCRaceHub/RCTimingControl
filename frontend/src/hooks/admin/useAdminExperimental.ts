@@ -20,7 +20,13 @@ export function useSaveExperimentalSettings() {
 }
 
 /** The experimental switches the frontend gates on; the keys match `ExperimentalFeatures.LIVE`. */
-export type ExperimentKey = 'autoRunAsk' | 'rotateHeats' | 'firstsTieBreak' | 'busyTrack' | 'heatBoard';
+export type ExperimentKey =
+  | 'autoRunAsk'
+  | 'rotateHeats'
+  | 'firstsTieBreak'
+  | 'busyTrack'
+  | 'heatBoard'
+  | 'placeOutlook';
 
 /**
  * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be

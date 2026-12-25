@@ -350,7 +350,7 @@ public class BumpUpSeedingService {
      * The fewest finals that hold a field of {@code field} drivers: the lowest takes {@code carsPerFinal}, each one
      * above it {@code carsPerFinal - bumpCount} regular places (the rest are bump places). At least 1.
      */
-    static int finalsNeeded(int field, int carsPerFinal, int bumpCount) {
+    public static int finalsNeeded(int field, int carsPerFinal, int bumpCount) {
         int perUpperFinal = Math.max(1, carsPerFinal - bumpCount);
         return field <= carsPerFinal ? 1 : 1 + (field - carsPerFinal + perUpperFinal - 1) / perUpperFinal;
     }

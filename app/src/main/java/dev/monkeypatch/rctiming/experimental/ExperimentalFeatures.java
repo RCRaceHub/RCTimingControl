@@ -36,7 +36,12 @@ public class ExperimentalFeatures {
                             + "or to another grid place to stage changes, undo and redo them, then press Apply to "
                             + "make them all at once. Lock a driver or a heat to keep it as it is. Balance evens up "
                             + "the heats, and two drivers of a heat who share a transponder number are flagged. The "
-                            + "list view stays."));
+                            + "list view stays."),
+            new ExperimentalFeature("placeOutlook", "Place outlook in race control",
+                    "Race control gets an Outlook panel for a class ranked by low points: where each driver is "
+                            + "heading while qualifying runs (the best and worst rank the rounds still to run could "
+                            + "leave them in, and the final that leads to). Assumes each driver finishes where "
+                            + "they start. Officials only."));
 
     private final List<ExperimentalFeature> features;
 

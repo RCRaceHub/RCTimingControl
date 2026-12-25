@@ -30,7 +30,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses.CHAMPIONSHIP_CLASSES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks.CHAMPIONSHIP_EVENT_LINKS;
@@ -135,7 +134,7 @@ public class ChampionshipStandingsQuery {
         for (ChampionshipRound round : rounds) {
             score(round, resultsByEvent.getOrDefault(round.eventId(), EventResults.NONE), rules, tally);
         }
-        return rank(rows(tally, rules));
+        return StandingsRanking.rank(rows(tally, rules));
     }
 
     /**
@@ -163,7 +162,7 @@ public class ChampionshipStandingsQuery {
                     .map(r -> new StandingsRowDto(r.driverId(), r.displayName(), r.racingClassId(), r.totalPoints(),
                             0, r.rounds(), tag))
                     .toList();
-            all.addAll(rank(new ArrayList<>(inSplit)));
+            all.addAll(StandingsRanking.rank(new ArrayList<>(inSplit)));
         }
         return all;
     }
@@ -884,7 +883,8 @@ public class ChampionshipStandingsQuery {
             if (!rules.scores(driverClass.racingClassId())) {
                 return;
             }
-            List<RoundResultDto> marked = dropWorst(rounds, rules.bestXFromY(driverClass.racingClassId()));
+            List<RoundResultDto> marked = StandingsRanking.dropWorst(rounds,
+                    rules.bestXFromY(driverClass.racingClassId()).x());
             int totalPoints = marked.stream()
                     .filter(r -> !r.dropped() && !r.excluded())
                     .mapToInt(RoundResultDto::points)
@@ -919,7 +919,8 @@ public class ChampionshipStandingsQuery {
         });
         List<StandingsRowDto> rows = new ArrayList<>();
         roundsByDriver.forEach((driverId, byRound) -> {
-            List<RoundResultDto> marked = dropWorst(new ArrayList<>(byRound.values()), rules.bestXFromY(null));
+            List<RoundResultDto> marked = StandingsRanking.dropWorst(new ArrayList<>(byRound.values()),
+                    rules.bestXFromY(null).x());
             int totalPoints = marked.stream()
                     .filter(r -> !r.dropped() && !r.excluded())
                     .mapToInt(RoundResultDto::points)
@@ -951,92 +952,8 @@ public class ChampionshipStandingsQuery {
                 .count();
     }
 
-    /**
-     * The rounds in round order, with every round past the driver's best X marked dropped. A driver with X rounds
-     * or fewer keeps them all, so a round not raced costs nothing beyond the points it would have scored. Y does
-     * not change the result; with no X every round counts. Best means most points, then the better (lower)
-     * position, so a finish worth nothing is dropped before a DNS (position 0).
-     */
-    private static List<RoundResultDto> dropWorst(List<RoundResultDto> rounds, BestXFromY rule) {
-        int count = rounds.size();
-        int dropFrom = rule.x() != null ? Math.min(Math.max(0, rule.x()), count) : count;
-
-        List<RoundResultDto> marked = new ArrayList<>(rounds);
-        marked.sort(Comparator.comparingInt(RoundResultDto::points).reversed()
-                .thenComparingInt(RoundResultDto::position));
-        for (int i = dropFrom; i < count; i++) {
-            RoundResultDto r = marked.get(i);
-            marked.set(i, new RoundResultDto(r.roundNumber(), r.eventId(), r.eventName(), r.position(), r.points(),
-                    r.excluded(), true));
-        }
-        marked.sort(Comparator.comparingInt(RoundResultDto::roundNumber));
-        return marked;
-    }
-
     /** How many rounds the driver won in the class: each is paid its bonus once. */
     private static int roundsWon(Set<ClassRound> wins, DriverClass driverClass) {
         return (int) wins.stream().filter(w -> w.driverClass().equals(driverClass)).count();
-    }
-
-    /**
-     * Each class (and each category split of it) by points, then by countback (see {@link #countbackCompare}), then display name. Drivers level on
-     * points and countback share a position and the next one skips ahead (1, 1, 3). Classes come out in racing class
-     * order (a class with no racing class last): the order rows are first seen in follows hash-map order, which
-     * changes with the ids.
-     */
-    private static List<StandingsRowDto> rank(List<StandingsRowDto> rows) {
-        Map<Long, List<StandingsRowDto>> byClass = new LinkedHashMap<>();
-        for (StandingsRowDto row : rows) {
-            byClass.computeIfAbsent(row.racingClassId(), k -> new ArrayList<>()).add(row);
-        }
-        Map<Long, List<StandingsRowDto>> inClassOrder =
-                new TreeMap<>(Comparator.nullsLast(Comparator.<Long>naturalOrder()));
-        inClassOrder.putAll(byClass);
-
-        List<StandingsRowDto> ranked = new ArrayList<>();
-        for (List<StandingsRowDto> classRows : inClassOrder.values()) {
-            classRows.sort(Comparator.comparingInt(StandingsRowDto::totalPoints).reversed()
-                    .thenComparing(ChampionshipStandingsQuery::countbackCompare)
-                    .thenComparing(StandingsRowDto::displayName));
-            StandingsRowDto previous = null;
-            int position = 0;
-            for (int i = 0; i < classRows.size(); i++) {
-                StandingsRowDto row = classRows.get(i);
-                if (previous == null || row.totalPoints() != previous.totalPoints()
-                        || countbackCompare(row, previous) != 0) {
-                    position = i + 1;
-                }
-                ranked.add(new StandingsRowDto(row.driverId(), row.displayName(), row.racingClassId(),
-                        row.totalPoints(), position, row.rounds(), row.category()));
-                previous = row;
-            }
-        }
-        return ranked;
-    }
-
-    /**
-     * Countback between two drivers level on points: the one with more wins ahead, then more seconds, and so on
-     * down the places. Only rounds that count are used (not dropped, not excluded, and raced), by the round's
-     * position, so a dropped win does not help. Negative when {@code a} is ahead.
-     */
-    private static int countbackCompare(StandingsRowDto a, StandingsRowDto b) {
-        Map<Integer, Long> countA = countedPositions(a);
-        Map<Integer, Long> countB = countedPositions(b);
-        int last = Stream.concat(countA.keySet().stream(), countB.keySet().stream())
-                .mapToInt(Integer::intValue).max().orElse(0);
-        for (int place = 1; place <= last; place++) {
-            int byPlace = Long.compare(countB.getOrDefault(place, 0L), countA.getOrDefault(place, 0L));
-            if (byPlace != 0) {
-                return byPlace;
-            }
-        }
-        return 0;
-    }
-
-    /** How many counted rounds the row has at each position. */
-    private static Map<Integer, Long> countedPositions(StandingsRowDto row) {
-        return row.rounds().stream()
-                .filter(r -> !r.dropped() && !r.excluded() && r.position() > 0)
-                .collect(Collectors.groupingBy(RoundResultDto::position, Collectors.counting()));
     }
 }
