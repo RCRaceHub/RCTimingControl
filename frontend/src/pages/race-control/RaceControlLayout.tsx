@@ -17,6 +17,7 @@ import { DecoderStatusBar } from './panels/DecoderStatusBar';
 import { LiveFeedStatus } from './panels/LiveFeedStatus';
 import { RaceHubStatus } from './panels/RaceHubStatus';
 import { FinalLegsScopeSelect } from './panels/FinalLegsScopeSelect';
+import { ScrutineeringFlagsPanel } from './panels/ScrutineeringFlagsPanel';
 import { ScrutineeringModeSelect } from './panels/ScrutineeringModeSelect';
 import { PracticeRankingSelect } from './panels/PracticeRankingSelect';
 import { RaceControlErrorBoundary } from '@/components/RaceControlErrorBoundary';
@@ -154,6 +155,7 @@ export default function RaceControlLayout() {
           </Button>
         )}
       </DecoderStatusBar>
+      {eventId && <ScrutineeringFlagsPanel eventId={Number(eventId)} />}
       {/* Setup choices, kept off the live bar so a stray tap during a race cannot change them (#769) */}
       {eventId && settingsOpen && (
         <div className="flex flex-wrap items-center gap-4 border-b bg-muted/40 px-4 py-2 shrink-0">

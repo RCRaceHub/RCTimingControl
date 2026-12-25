@@ -16,10 +16,10 @@ const BLANK: ScrutineeringItem = {
 /** An item being edited, with a key of its own so removing a row in the middle keeps each row's typing. */
 type Row = ScrutineeringItem & { rowKey: number };
 let nextRowKey = 1;
-/** The saved fields of a row. The after-the-race option is not built yet, so it is never set. */
+/** The saved fields of a row. */
 const toItem = (row: Row): ScrutineeringItem => ({
   id: row.id, name: row.name, limitText: row.limitText, applies: row.applies, randomPercent: row.randomPercent,
-  carryOver: row.carryOver, postRace: false,
+  carryOver: row.carryOver, postRace: row.postRace,
 });
 const toRows = (items: ScrutineeringItem[]): Row[] => items.map(i => ({ ...i, rowKey: nextRowKey++ }));
 
@@ -65,7 +65,8 @@ function Editor({ racingClassId, initial, onClose }: {
             <Input aria-label={`Item ${i + 1} limit`} placeholder="Limit shown to the scrutineer" className="col-span-4"
               value={item.limitText ?? ''} maxLength={255} onChange={e => change(i, { limitText: e.target.value })} />
             <select aria-label={`Item ${i + 1} applies to`} className="col-span-2 h-9 rounded-md border bg-background px-2 text-sm"
-              value={item.applies} onChange={e => change(i, { applies: e.target.value as 'ALL' | 'RANDOM' })}>
+              value={item.applies} disabled={item.postRace}
+              onChange={e => change(i, { applies: e.target.value as 'ALL' | 'RANDOM' })}>
               <option value="ALL">Every driver</option>
               <option value="RANDOM">Random</option>
             </select>
@@ -88,6 +89,11 @@ function Editor({ racingClassId, initial, onClose }: {
               <option value="EVERY_HEAT">A pass lasts one heat</option>
               <option value="ONCE">A pass lasts the meeting</option>
             </select>
+            <label className="col-span-4 flex items-center gap-2 text-sm">
+              <input type="checkbox" aria-label={`Item ${i + 1} is checked after the race`} checked={item.postRace}
+                onChange={e => change(i, e.target.checked ? { postRace: true, applies: 'ALL' } : { postRace: false })} />
+              Checked after the race (a fail can void the result)
+            </label>
           </div>
         ))}
       </div>

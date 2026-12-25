@@ -58,6 +58,31 @@ export interface RecordCheckInput {
   note?: string;
 }
 
+export type ScrutineeringFlagKind = 'POST_RACE' | 'RECHECK';
+export type ScrutineeringFlagStatus = 'OPEN' | 'CONFIRMED' | 'DISMISSED' | 'CLEARED';
+
+/** A failed post-race check waiting for a decision, or a car flagged for a recheck (#1161). */
+export interface ScrutineeringFlag {
+  id: number;
+  entryId: number;
+  driver: string;
+  raceId: number | null;
+  race: string | null;
+  kind: ScrutineeringFlagKind;
+  status: ScrutineeringFlagStatus;
+  reason: string | null;
+  raisedAt: string;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+}
+
+/** A finished race with the drivers that have after-the-race items to check. */
+export interface PostRaceRace {
+  raceId: number;
+  label: string;
+  drivers: ScrutineerDriver[];
+}
+
 export interface ScrutineeringHold {
   held: boolean;
   uncheckedEntryIds: number[];
@@ -68,6 +93,14 @@ export const scrutineeringApi = {
   events: async () => (await api.get<ScrutineeringEvent[]>('/api/v1/scrutineering/events')).data,
   openRaces: async (eventId: number) =>
     (await api.get<ScrutineerRace[]>(`/api/v1/scrutineering/events/${eventId}/open-races`)).data,
+  postRace: async (eventId: number) =>
+    (await api.get<PostRaceRace[]>(`/api/v1/scrutineering/events/${eventId}/post-race`)).data,
+  flags: async (eventId: number) =>
+    (await api.get<ScrutineeringFlag[]>(`/api/v1/scrutineering/events/${eventId}/flags`)).data,
+  raiseRecheck: async (entryId: number, note?: string) =>
+    (await api.post<ScrutineeringFlag>(`/api/v1/scrutineering/entries/${entryId}/recheck`, { note })).data,
+  decideFlag: async (flagId: number, action: 'confirm' | 'dismiss' | 'clear', note?: string) =>
+    (await api.post<ScrutineeringFlag>(`/api/v1/scrutineering/flags/${flagId}/${action}`, { note })).data,
   record: async (entryId: number, input: RecordCheckInput) =>
     (await api.post<ScrutineeringItemStatus[]>(`/api/v1/scrutineering/entries/${entryId}/checks`, input)).data,
   template: async (racingClassId: number) =>

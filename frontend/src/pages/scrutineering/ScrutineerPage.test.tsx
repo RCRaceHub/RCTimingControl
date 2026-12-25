@@ -26,6 +26,10 @@ vi.mock('@/hooks/scrutineering/useScrutineering', () => ({
   useScrutineeringEvents: () => ({ data: [{ id: 1, name: 'Club day', holds: true }], isError: false }),
   useOpenRaces: () => ({ data: [race], isError: false }),
   useRecordCheck: () => ({ mutate, isPending: false }),
+  usePostRaceRaces: () => ({ data: [] }),
+  useRecordPostRaceCheck: () => ({ mutate: vi.fn(), isPending: false }),
+  useScrutineeringFlags: () => ({ data: [] }),
+  useFlagActions: () => ({ decide: { mutate: vi.fn(), isPending: false }, raiseRecheck: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => roles }));
 

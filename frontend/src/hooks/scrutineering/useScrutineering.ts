@@ -30,6 +30,60 @@ export function useRecordCheck(eventId: number | undefined) {
   });
 }
 
+/** The last finished races with their after-the-race items, read again every few seconds. */
+export function usePostRaceRaces(eventId: number | undefined) {
+  return useQuery({
+    queryKey: keys.postRace(eventId ?? 0),
+    queryFn: () => scrutineeringApi.postRace(eventId as number),
+    enabled: eventId !== undefined,
+    refetchInterval: 5_000,
+  });
+}
+
+/** Records a post-race check, then refreshes the post-race list and the flags it may have raised. */
+export function useRecordPostRaceCheck(eventId: number | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entryId, input }: { entryId: number; input: RecordCheckInput }) =>
+      scrutineeringApi.record(entryId, { ...input, postRace: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.postRace(eventId ?? 0) });
+      qc.invalidateQueries({ queryKey: keys.flags(eventId ?? 0) });
+    },
+  });
+}
+
+/** Every flag of an event, newest first, read again every few seconds. */
+export function useScrutineeringFlags(eventId: number | undefined, enabled = true) {
+  return useQuery({
+    queryKey: keys.flags(eventId ?? 0),
+    queryFn: () => scrutineeringApi.flags(eventId as number),
+    enabled: enabled && eventId !== undefined,
+    refetchInterval: 5_000,
+  });
+}
+
+/** Flags a car for a recheck, or confirms, dismisses or clears a flag; refreshes the flags and the open races. */
+export function useFlagActions(eventId: number | undefined) {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: keys.flags(eventId ?? 0) });
+    qc.invalidateQueries({ queryKey: keys.openRaces(eventId ?? 0) });
+    qc.invalidateQueries({ queryKey: ['scrutineering', 'hold'] });
+  };
+  return {
+    raiseRecheck: useMutation({
+      mutationFn: ({ entryId, note }: { entryId: number; note?: string }) => scrutineeringApi.raiseRecheck(entryId, note),
+      onSuccess: refresh,
+    }),
+    decide: useMutation({
+      mutationFn: ({ flagId, action, note }: { flagId: number; action: 'confirm' | 'dismiss' | 'clear'; note?: string }) =>
+        scrutineeringApi.decideFlag(flagId, action, note),
+      onSuccess: refresh,
+    }),
+  };
+}
+
 /** A racing class's checklist template. */
 export function useScrutineeringTemplate(racingClassId: number) {
   return useQuery({ queryKey: keys.template(racingClassId), queryFn: () => scrutineeringApi.template(racingClassId) });

@@ -11,6 +11,8 @@ import { useOpenRaces, useRecordCheck, useScrutineeringEvents } from '@/hooks/sc
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { PostRaceSection } from './PostRaceSection';
+import { ScrutineerFlagsSection } from './ScrutineerFlagsSection';
 import { matchesSearch } from '@/lib/scrutineerSearch';
 import type { ScrutineerDriver, ScrutineerRace } from '@/lib/scrutineeringApi';
 
@@ -124,6 +126,7 @@ export default function ScrutineerPage() {
           No event is collecting checks. Switch scrutineering on for an event under Experimental and the event's settings.
         </p>
       )}
+      <ScrutineerFlagsSection eventId={activeEventId} />
       {races.isError && <QueryError variant="banner" message="Could not load the open races." onRetry={races.refetch} />}
 
       {races.data && races.data.length > 0 && (
@@ -208,6 +211,8 @@ export default function ScrutineerPage() {
           ))}
         </div>
       )}
+
+      <PostRaceSection eventId={activeEventId} />
 
       <Dialog open={pending !== null} onOpenChange={open => { if (!open) setPending(null); }}>
         <DialogContent>
