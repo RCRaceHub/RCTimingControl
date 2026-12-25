@@ -40,7 +40,8 @@ public class ScrutineeringPickService {
     @Autowired
     public ScrutineeringPickService(ScrutineeringPickRepository picks, ScrutineeringChecklistService checklists,
                                     RaceRepository races, RaceEntryRepository raceEntries, AuditService audit) {
-        this(picks, checklists, races, raceEntries, audit, RandomGenerator.getDefault());
+        // SecureRandom, not RandomGenerator.getDefault(): the installers' trimmed Java runtime has no jdk.random module
+        this(picks, checklists, races, raceEntries, audit, new java.security.SecureRandom());
     }
 
     ScrutineeringPickService(ScrutineeringPickRepository picks, ScrutineeringChecklistService checklists,
