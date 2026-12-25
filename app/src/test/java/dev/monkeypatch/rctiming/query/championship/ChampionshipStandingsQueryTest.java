@@ -458,6 +458,58 @@ class ChampionshipStandingsQueryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void finalsThatEachHaveARoundOfTheirOwnArePlacedAcrossTheClassNotEachAsAWinner() throws Exception {
+        // The run order gives every final its own round, so the A final's winner must not share 1st with the B's
+        Championship champ = makeChampionship(0, 0, null, null, ScoringSource.FINALS);
+        addPointsScale(champ.getId(), Map.of(1, 10, 2, 8, 3, 6, 4, 4));
+        Event event = makeEvent("Own-round-finals-event");
+        linkEventToChampionship(champ.getId(), event.getId(), 1);
+        Long ecId = makeEventClass(event.getId());
+        Race aFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 1).getId(), ecId, "A", 1);
+        Race bFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 2).getId(), ecId, "B", 1);
+        Entry aWinner = makeEntry(makeUser("A", "Winner").getId(), event.getId(), ecId);
+        Entry aSecond = makeEntry(makeUser("A", "Second").getId(), event.getId(), ecId);
+        Entry bWinner = makeEntry(makeUser("B", "Winner").getId(), event.getId(), ecId);
+        Entry bSecond = makeEntry(makeUser("B", "Second").getId(), event.getId(), ecId);
+        makeRaceEntry(aFinal.getId(), aWinner.getId());
+        makeRaceEntry(aFinal.getId(), aSecond.getId());
+        makeRaceEntry(bFinal.getId(), bWinner.getId());
+        makeRaceEntry(bFinal.getId(), bSecond.getId());
+        makeSnapshot(aFinal.getId(), "[" + resultRow(aWinner.getId(), 1, 10, 6000) + ","
+                + resultRow(aSecond.getId(), 2, 10, 6100) + "]");
+        makeSnapshot(bFinal.getId(), "[" + resultRow(bWinner.getId(), 1, 10, 6000) + ","
+                + resultRow(bSecond.getId(), 2, 10, 6100) + "]");
+
+        List<StandingsRowDto> standings = query.computeStandings(champ.getId());
+
+        assertThat(standings).extracting(StandingsRowDto::totalPoints).containsExactly(10, 8, 6, 4);
+        assertThat(standings).extracting(StandingsRowDto::position).containsExactly(1, 2, 3, 4);
+        Map<Long, Map<Long, Integer>> points = query.finalPointsFor(event.getId());
+        assertThat(points.get(bFinal.getId())).containsEntry(bWinner.getId(), 6).containsEntry(bSecond.getId(), 4);
+    }
+
+    @Test
+    void aFinalBelowAnUnfinishedFinalIsNotPlacedYetWhenEachFinalHasARoundOfItsOwn() throws Exception {
+        Championship champ = makeChampionship(0, 0, null, null, ScoringSource.FINALS);
+        addPointsScale(champ.getId(), Map.of(1, 10, 2, 8, 3, 6));
+        Event event = makeEvent("Open-a-final-event");
+        linkEventToChampionship(champ.getId(), event.getId(), 1);
+        Long ecId = makeEventClass(event.getId());
+        Race aFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 1).getId(), ecId, "A", 1);
+        aFinal.setStatus(RaceStatus.PENDING);
+        raceRepository.save(aFinal);
+        Race bFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 2).getId(), ecId, "B", 1);
+        Entry bWinner = makeEntry(makeUser("Open", "Winner").getId(), event.getId(), ecId);
+        makeRaceEntry(bFinal.getId(), bWinner.getId());
+        makeSnapshot(bFinal.getId(), "[" + resultRow(bWinner.getId(), 1, 10, 6000) + "]");
+
+        List<StandingsRowDto> standings = query.computeStandings(champ.getId());
+
+        // The A final is still to run, so a B driver may yet bump up: nothing is scored for the B final
+        assertThat(standings).extracting(StandingsRowDto::totalPoints).containsOnly(0);
+    }
+
+    @Test
     void anOverallTableRanksEveryClassTogetherOnChampionshipPoints() throws Exception {
         Championship champ = makeChampionship(0, 0, null, null, ScoringSource.FINALS);
         champ.setShowOverallTable(true);
