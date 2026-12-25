@@ -87,6 +87,7 @@ erDiagram
     event_classes ||--o{ entries : ""
     competitors ||--o| competitor_media : "headshot, sponsors"
     competitors ||--o{ competitor_audit_log : "changes and merges"
+    competitors ||--o{ competitor_transponders : "every number the driver has had"
     entries ||--o| entry_photos : "car photo"
     entries ||--o| entry_car_colours : "up to 4 colours"
     entries ||--o{ entry_audit_log : "transponder swaps, withdrawals"
@@ -94,7 +95,8 @@ erDiagram
     users ||--o{ competitor_audit_log : "who did it"
 ```
 
-- Transponders are columns on `entries` (primary plus secondary, third and fourth), not a table, and not unique across the system.
+- Racing transponders are columns on `entries` (primary plus secondary, third and fourth), not unique across the system. Races time from these.
+- `competitor_transponders` (#1177) is the driver's whole history of numbers: one row per driver and number, unique on the pair, with a label, a source (`ENTRY`, `IMPORT`, `LINK`, `PRACTICE` or `MANUAL`), first and last seen, and `active` (false means no longer in use, kept as history). It fills itself when an entry or a practice naming is saved (`EntryRepository.save`, `PracticeDriverRepository.save`), is merged on a competitor merge, and is edited by hand on the competitor. A number can belong to several drivers (a hire transponder). Only practice matching and suggestions read it; timing never does. The migration backfilled it from every entry and practice naming.
 - `competitors.external_id` is the RaceHub driver id and `entries.external_entry_id` the RaceHub entry id. Neither is a foreign key, they are just values to match on import.
 - Competitors have no login. `users` is officials only.
 

@@ -16,12 +16,18 @@ import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
 import dev.monkeypatch.rctiming.timing.LapPassingEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
@@ -59,7 +65,13 @@ public class PracticeTimingService {
     private final CompetitorRepository competitorRepository;
     private final UserRepository userRepository;
     private final PracticeTimingHub timingHub;
+    private final TransponderOwnerQuery ownerQuery;
+    private final ExperimentalSettingsService experiments;
     private final Clock clock;
+
+    /** The experimental switch for matching cars against history and the entry list (#1177). */
+    static final String MATCH_SWITCH = "practiceMatch";
+    private static final DateTimeFormatter MATCH_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
 
     /** Active practice session states keyed by sessionId. */
     private final Map<Long, LivePracticeState> activeStates = new ConcurrentHashMap<>();
@@ -71,9 +83,11 @@ public class PracticeTimingService {
                                  EntryRepository entryRepository,
                                  CompetitorRepository competitorRepository,
                                  UserRepository userRepository,
-                                 PracticeTimingHub timingHub) {
+                                 PracticeTimingHub timingHub,
+                                 TransponderOwnerQuery ownerQuery,
+                                 ExperimentalSettingsService experiments) {
         this(sessionRepository, lapRepository, driverRepository, entryRepository, competitorRepository,
-                userRepository, timingHub, Clock.systemUTC());
+                userRepository, timingHub, ownerQuery, experiments, Clock.systemUTC());
     }
 
     PracticeTimingService(PracticeSessionRepository sessionRepository,
@@ -83,8 +97,12 @@ public class PracticeTimingService {
                           CompetitorRepository competitorRepository,
                           UserRepository userRepository,
                           PracticeTimingHub timingHub,
+                          TransponderOwnerQuery ownerQuery,
+                          ExperimentalSettingsService experiments,
                           Clock clock) {
         this.clock = clock;
+        this.ownerQuery = ownerQuery;
+        this.experiments = experiments;
         this.sessionRepository = sessionRepository;
         this.lapRepository = lapRepository;
         this.driverRepository = driverRepository;
@@ -157,6 +175,7 @@ public class PracticeTimingService {
 
         // Record in in-memory state
         state.recordLap(transponderNumber, null, racerName, lapTimeMs, passing.runNumber());
+        matchOnce(session, state, transponderNumber);
 
         // Persist lap record (only when we have a real lap time)
         if (lapTimeMs != null) {
@@ -214,8 +233,49 @@ public class PracticeTimingService {
         LivePracticeState state = activeStates.get(sessionId);
         if (state != null) {
             state.linkTransponder(transponderNumber, null, racerName);
+            // A name given by an official replaces whatever the match found
+            state.annotate(transponderNumber, null, 0, false);
+            sessionRepository.findById(sessionId).ifPresent(s -> matchOnce(s, state, transponderNumber));
             timingHub.broadcastTimingUpdate(sessionId, state.calculatePositions());
         }
+    }
+
+    /**
+     * The drivers whose transponder lists hold the number, newest first, to suggest in the name dialog (#1177).
+     * Empty while the match experiment is off. Read only.
+     */
+    public List<TransponderOwnerDto> ownersOf(String transponderNumber) {
+        return experiments.isOn(MATCH_SWITCH) ? ownerQuery.ownersOf(transponderNumber) : List.of();
+    }
+
+    /**
+     * Matches a car against history and the event's entry list, the first time it is seen after a session start or an
+     * event change (#1177). With the experiment off it does nothing (and a car seen while it is off is not matched
+     * until the next event change or session start, so the switch is read once per car, not per passing). A car with no name that exactly one driver's
+     * transponder list holds is named after them, with a note saying when they last had it; several drivers leave
+     * it unknown with a count, to choose from. In a session tied to an event, a car whose number is on no active
+     * entry of the event is marked not entered, and is still timed. Runs on the timing thread for a new car, so
+     * it makes two indexed reads, once per car and not per passing.
+     */
+    private void matchOnce(PracticeSession session, LivePracticeState state, String transponderNumber) {
+        if (!state.firstMatch(transponderNumber) || !experiments.isOn(MATCH_SWITCH)) {
+            return;
+        }
+        String matchNote = null;
+        int suggestions = 0;
+        if (state.knownName(transponderNumber) == null) {
+            List<TransponderOwnerDto> owners = ownerQuery.ownersOf(transponderNumber);
+            if (owners.size() == 1) {
+                TransponderOwnerDto owner = owners.get(0);
+                state.linkTransponder(transponderNumber, null, owner.displayName());
+                matchNote = "Matched: last had it " + MATCH_DATE.format(owner.lastSeenAt().atZone(ZoneOffset.UTC));
+            } else {
+                suggestions = owners.size();
+            }
+        }
+        boolean notEntered = session.getEventId() != null && entryRepository.findByEventId(session.getEventId())
+                .stream().noneMatch(e -> e.getStatus() != EntryStatus.WITHDRAWN && e.hasTransponder(transponderNumber));
+        state.annotate(transponderNumber, matchNote, suggestions, notEntered);
     }
 
     /**
@@ -235,6 +295,9 @@ public class PracticeTimingService {
                 state.linkTransponder(transponder, null, name);
             }
         }
+        // The event changed, so every car's entered state is worked out again
+        state.forgetMatches();
+        state.getAllTransponders().forEach(t -> matchOnce(session, state, t));
         timingHub.broadcastTimingUpdate(session.getId(), state.calculatePositions());
         timingHub.broadcastUnknownTransponders(session.getId(), state.getUnknownTransponders());
     }
@@ -266,6 +329,7 @@ public class PracticeTimingService {
                     lap.getRunNumber() == null ? 1 : lap.getRunNumber()
             );
         }
+        state.getAllTransponders().forEach(t -> matchOnce(session, state, t));
 
         return state.calculatePositions();
     }

@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.practice.dto.PracticeDayDto;
 import dev.monkeypatch.rctiming.practice.dto.PracticeDriverDto;
 import dev.monkeypatch.rctiming.practice.dto.PracticeSessionDto;
 import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
 import dev.monkeypatch.rctiming.security.AnyOfficial;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
@@ -161,6 +162,17 @@ public class PracticeSessionController {
     public PracticeDriverDto linkTransponder(@PathVariable Long id,
             @RequestBody PracticeDriverService.LinkRequest request) {
         return driverService.link(CurrentOfficial.actor(), id, request);
+    }
+
+    /**
+     * The drivers whose transponder lists hold the number, most recently seen first, to suggest when naming a car
+     * (#1177). {@code GET /transponders/{number}/owners}; any official; read only. Empty while the "Match practice
+     * drivers from history" experiment is off.
+     */
+    @GetMapping("/transponders/{number}/owners")
+    @AnyOfficial
+    public List<TransponderOwnerDto> transponderOwners(@PathVariable String number) {
+        return timingService.ownersOf(number);
     }
 
     /** The transponders named in a session. {@code GET /{id}/drivers}; any official. */

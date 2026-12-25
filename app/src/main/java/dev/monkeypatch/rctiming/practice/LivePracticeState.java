@@ -34,6 +34,8 @@ public class LivePracticeState {
     private final long pauseMicros;
     private final Map<String, Integer> runNumbers = new ConcurrentHashMap<>();
     private final Map<String, ParticipantState> participants = new ConcurrentHashMap<>();
+    /** Transponders already matched against history and the entry list. */
+    private final Set<String> matched = ConcurrentHashMap.newKeySet();
     private final Map<String, Long> lastRtcMicros = new ConcurrentHashMap<>();
     /** The highest lap number given to each transponder so far. */
     private final Map<String, Integer> savedLaps = new ConcurrentHashMap<>();
@@ -113,6 +115,11 @@ public class LivePracticeState {
         });
     }
 
+    /** Every transponder that has passed in the session. */
+    public Set<String> getAllTransponders() {
+        return new HashSet<>(participants.keySet());
+    }
+
     /** The name the transponder already shows, or null when it has none yet. */
     public String knownName(String transponderNumber) {
         ParticipantState state = participants.get(transponderNumber);
@@ -128,6 +135,32 @@ public class LivePracticeState {
         if (state != null) {
             state.userId = userId;
             state.racerName = racerName;
+        }
+    }
+
+    /**
+     * Whether this is the first time the transponder is being matched since the last {@link #forgetMatches()}. The
+     * caller matches a car once, not on every passing.
+     */
+    public boolean firstMatch(String transponderNumber) {
+        return matched.add(transponderNumber);
+    }
+
+    /** Lets every car be matched again, as after the session's event changes. */
+    public void forgetMatches() {
+        matched.clear();
+    }
+
+    /**
+     * Records what the transponder match found for a car that has passed: where a name came from, how many drivers
+     * could own it, and whether it is off the event's entry list. Does nothing for a car not in the session.
+     */
+    public void annotate(String transponderNumber, String matchNote, int suggestionCount, boolean notEntered) {
+        ParticipantState state = participants.get(transponderNumber);
+        if (state != null) {
+            state.matchNote = matchNote;
+            state.suggestionCount = suggestionCount;
+            state.notEntered = notEntered;
         }
     }
 
@@ -163,7 +196,10 @@ public class LivePracticeState {
                     p.getBestConsecutiveN(bestLapN),
                     p.getLastLap(),
                     p.runs,
-                    p.racerName == null
+                    p.racerName == null,
+                    p.matchNote,
+                    p.suggestionCount,
+                    p.notEntered
             ));
         }
         return rows;
@@ -190,6 +226,12 @@ public class LivePracticeState {
         String transponderNumber;
         Long userId;
         String racerName;
+        /** Where a name chosen from history came from, or null. Set by the transponder match (#1177). */
+        String matchNote;
+        /** How many drivers could own this unknown car's number, 0 if none or one. */
+        int suggestionCount;
+        /** Off the entry list of the session's event. */
+        boolean notEntered;
         /** Only lap times with non-null lapTimeMs (real completed laps). */
         final List<Long> lapTimes = new ArrayList<>();
         /** The run of each lap in {@code lapTimes}, in step with it. */

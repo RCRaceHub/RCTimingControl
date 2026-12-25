@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.domain.practice;
 
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderRepository;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderSource;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.PracticeDriversRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
@@ -7,6 +9,7 @@ import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,8 +21,27 @@ public class PracticeDriverRepository extends JooqRepository<PracticeDriver, Pra
 
     private static final PracticeDriverMapper MAPPER = Mappers.getMapper(PracticeDriverMapper.class);
 
-    public PracticeDriverRepository(DSLContext dsl) {
+    private final CompetitorTransponderRepository competitorTransponders;
+
+    public PracticeDriverRepository(DSLContext dsl, CompetitorTransponderRepository competitorTransponders) {
         super(dsl, PRACTICE_DRIVERS, PRACTICE_DRIVERS.ID);
+        this.competitorTransponders = competitorTransponders;
+    }
+
+    /**
+     * Saves the naming and adds the number to the competitor's transponder list (#1177), so a driver named in
+     * practice is matched by their number next time. Uses the naming's time, so saving it again changes nothing.
+     */
+    @Override
+    public PracticeDriver save(PracticeDriver driver) {
+        PracticeDriver saved = super.save(driver);
+        if (saved.getCompetitorId() != null && saved.getTransponderNumber() != null
+                && !saved.getTransponderNumber().isBlank()) {
+            competitorTransponders.recordUse(saved.getCompetitorId(), saved.getTransponderNumber().trim(),
+                    CompetitorTransponderSource.PRACTICE,
+                    saved.getCreatedAt() != null ? saved.getCreatedAt() : Instant.now(), false);
+        }
+        return saved;
     }
 
     public List<PracticeDriver> findByPracticeSessionId(Long practiceSessionId) {
@@ -34,10 +56,12 @@ public class PracticeDriverRepository extends JooqRepository<PracticeDriver, Pra
 
     /**
      * Moves the transponders named as one competitor to another, as a merge does (#123). A transponder is named once
-     * per session, so no two rows can end up the same.
+     * per session, so no two rows can end up the same. It also moves the first competitor's transponder list to the
+     * second (#1177), so a merge loses none of the numbers' history.
      */
     @Transactional
     public void moveCompetitor(Long fromCompetitorId, Long toCompetitorId) {
+        competitorTransponders.moveAll(fromCompetitorId, toCompetitorId);
         dsl.update(PRACTICE_DRIVERS)
                 .set(PRACTICE_DRIVERS.COMPETITOR_ID, toCompetitorId)
                 .where(PRACTICE_DRIVERS.COMPETITOR_ID.eq(fromCompetitorId))

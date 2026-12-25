@@ -46,7 +46,13 @@ public class ExperimentalFeatures {
                     "Each event can collect technical checks on the cars (per-class checklists, random picks, a "
                             + "scrutineer screen) and optionally hold a heat's start until its drivers are checked. "
                             + "Each event chooses Off, Record only or Hold; with this switch off, events run as "
-                            + "before."));
+                            + "before."),
+            new ExperimentalFeature("practiceMatch", "Match practice drivers from history",
+                    "Open practice names a car from every driver's transponder list (past and upcoming events, "
+                            + "earlier practice): one driver on record is named automatically with a Matched tag, "
+                            + "several are offered as suggestions in the name dialog. An open practice tied to an "
+                            + "event marks cars that are not on its entry list as Not entered (they are still "
+                            + "timed). Race control only."));
 
     private final List<ExperimentalFeature> features;
 

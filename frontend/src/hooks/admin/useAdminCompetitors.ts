@@ -109,3 +109,31 @@ export function useAnonymiseCompetitor() {
     onSuccess: () => queryClient.invalidateQueries(),
   });
 }
+
+/** A competitor's whole transponder list, newest first (#1177). */
+export function useCompetitorTransponders(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: adminQueryKeys.competitors.transponders(id),
+    queryFn: () => adminApi.competitors.transponders(id),
+    enabled,
+  });
+}
+
+/** Adds a number to a competitor's list, or marks one in use or no longer in use, or sets its label (#1177). */
+export function useCompetitorTransponderMutations(id: number) {
+  const queryClient = useQueryClient();
+  const refresh = (list: unknown) =>
+    queryClient.setQueryData(adminQueryKeys.competitors.transponders(id), list);
+  return {
+    add: useMutation({
+      mutationFn: ({ number, label }: { number: string; label?: string }) =>
+        adminApi.competitors.addTransponder(id, number, label),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ number, ...body }: { number: string; active?: boolean; label?: string }) =>
+        adminApi.competitors.updateTransponder(id, number, body),
+      onSuccess: refresh,
+    }),
+  };
+}

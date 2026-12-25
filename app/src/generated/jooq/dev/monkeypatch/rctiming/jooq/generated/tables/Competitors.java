@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipExclusions.ChampionshipExclusionsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog.CompetitorAuditLogPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia.CompetitorMediaPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorTransponders.CompetitorTranspondersPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries.EntriesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeDrivers.PracticeDriversPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.CompetitorsRecord;
@@ -239,6 +240,19 @@ public class Competitors extends TableImpl<CompetitorsRecord> {
             _competitorMedia = new CompetitorMediaPath(this, null, Keys.COMPETITOR_MEDIA__COMPETITOR_MEDIA_COMPETITOR_ID_FKEY.getInverseKey());
 
         return _competitorMedia;
+    }
+
+    private transient CompetitorTranspondersPath _competitorTransponders;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>competitor_transponders</code> table
+     */
+    public CompetitorTranspondersPath competitorTransponders() {
+        if (_competitorTransponders == null)
+            _competitorTransponders = new CompetitorTranspondersPath(this, null, Keys.COMPETITOR_TRANSPONDERS__COMPETITOR_TRANSPONDERS_COMPETITOR_FKEY.getInverseKey());
+
+        return _competitorTransponders;
     }
 
     private transient EntriesPath _entries;

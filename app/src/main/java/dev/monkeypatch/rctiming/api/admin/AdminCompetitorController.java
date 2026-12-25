@@ -20,6 +20,11 @@ import dev.monkeypatch.rctiming.query.competitor.CompetitorDuplicateGroupDto;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorQueryService;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorSummaryDto;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorTransponderDto;
+import dev.monkeypatch.rctiming.api.admin.dto.AddCompetitorTransponderRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.KnownTransponderDto;
+import dev.monkeypatch.rctiming.api.admin.dto.UpdateCompetitorTransponderRequest;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponder;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
@@ -60,6 +65,7 @@ public class AdminCompetitorController {
     private final CompetitorDataExportService exportService;
     private final ClubProfileService clubProfileService;
     private final PiperTtsClient piperClient;
+    private final CompetitorTransponderService transponderService;
 
     public AdminCompetitorController(CompetitorQueryService competitorQueryService,
                                      CompetitorService competitorService,
@@ -69,7 +75,8 @@ public class AdminCompetitorController {
                                      CompetitorAnonymiseService anonymiseService,
                                      CompetitorDataExportService exportService,
                                      ClubProfileService clubProfileService,
-                                     PiperTtsClient piperClient) {
+                                     PiperTtsClient piperClient,
+                                     CompetitorTransponderService transponderService) {
         this.competitorQueryService = competitorQueryService;
         this.competitorService = competitorService;
         this.mergeService = mergeService;
@@ -79,6 +86,7 @@ public class AdminCompetitorController {
         this.exportService = exportService;
         this.clubProfileService = clubProfileService;
         this.piperClient = piperClient;
+        this.transponderService = transponderService;
     }
 
     /** Every competitor with how their name is said and shown. {@code GET}; read only. */
@@ -94,6 +102,52 @@ public class AdminCompetitorController {
     @GetMapping("/{id}/last-transponders")
     public CompetitorTransponderDto lastTransponders(@PathVariable Long id) {
         return competitorQueryService.lastTransponders(id);
+    }
+
+    /**
+     * Every transponder number the competitor has been linked to, most recently seen first, in use or not (#1177).
+     * {@code GET /{id}/transponders}; read only; ADMIN, RACE_DIRECTOR or REFEREE. 404 for an unknown competitor.
+     */
+    @GetMapping("/{id}/transponders")
+    public List<KnownTransponderDto> transponders(@PathVariable Long id) {
+        return toDtos(transponderService.list(id));
+    }
+
+    /**
+     * Adds a number to the competitor's list by hand, or brings back one marked no longer in use (#1177).
+     * {@code POST /{id}/transponders}; ADMIN or RACE_DIRECTOR. Answers with the list as saved. 404 for an unknown
+     * competitor, 400 for a blank number. It does not change any entry. Audited.
+     */
+    @Audited("audit_log")
+    @PostMapping("/{id}/transponders")
+    @DirectorOrAdmin
+    public List<KnownTransponderDto> addTransponder(@PathVariable Long id,
+                                                         @Valid @RequestBody AddCompetitorTransponderRequest body) {
+        return toDtos(transponderService.add(id, body.transponderNumber(), body.label()));
+    }
+
+    /**
+     * Marks a number in use or no longer in use, or sets its label (#1177). {@code PUT /{id}/transponders/{number}};
+     * ADMIN or RACE_DIRECTOR. Answers with the list as saved. 404 if the competitor has no such number. A number no
+     * longer in use stays in the history but is not used to name cars. Audited.
+     */
+    @Audited("audit_log")
+    @PutMapping("/{id}/transponders/{number}")
+    @DirectorOrAdmin
+    public List<KnownTransponderDto> updateTransponder(@PathVariable Long id, @PathVariable String number,
+                                                            @Valid @RequestBody UpdateCompetitorTransponderRequest body) {
+        List<CompetitorTransponder> saved = null;
+        if (body.label() != null) {
+            saved = transponderService.setLabel(id, number, body.label());
+        }
+        if (body.active() != null) {
+            saved = transponderService.setActive(id, number, body.active());
+        }
+        return toDtos(saved != null ? saved : transponderService.list(id));
+    }
+
+    private static List<KnownTransponderDto> toDtos(List<CompetitorTransponder> list) {
+        return list.stream().map(KnownTransponderDto::from).toList();
     }
 
     /**

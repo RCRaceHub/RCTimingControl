@@ -798,6 +798,17 @@ export interface CompetitorSummaryDto {
 }
 
 /** One recorded change to a competitor: when, who, and the spoken name before and after (null means none). */
+/** One number in a competitor's transponder list: their whole history with it, in use or not (#1177). */
+export interface KnownTransponderDto {
+  transponderNumber: string;
+  label: string | null;
+  source: 'ENTRY' | 'IMPORT' | 'LINK' | 'PRACTICE' | 'MANUAL';
+  /** False when the driver no longer uses it: kept as history, not used to name cars */
+  active: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
 export interface CompetitorChangeDto {
   at: string;
   by: string;
@@ -1650,6 +1661,17 @@ export const adminApi = {
     /** The transponders from the driver's latest entry, to prefill a new one. */
     lastTransponders: (id: number) =>
       api.get<CompetitorTransponders>(`/api/v1/admin/competitors/${id}/last-transponders`).then(r => r.data),
+    /** Every transponder number the driver has been linked to, newest first (#1177). */
+    transponders: (id: number) =>
+      api.get<KnownTransponderDto[]>(`/api/v1/admin/competitors/${id}/transponders`).then(r => r.data),
+    /** Adds a number to the driver's list by hand; answers with the list. */
+    addTransponder: (id: number, transponderNumber: string, label?: string) =>
+      api.post<KnownTransponderDto[]>(`/api/v1/admin/competitors/${id}/transponders`, { transponderNumber, label })
+        .then(r => r.data),
+    /** Marks a number in use or no longer in use, or sets its label; answers with the list. */
+    updateTransponder: (id: number, number: string, body: { active?: boolean; label?: string }) =>
+      api.put<KnownTransponderDto[]>(
+        `/api/v1/admin/competitors/${id}/transponders/${encodeURIComponent(number)}`, body).then(r => r.data),
     /** Set, change or clear (empty text) how a name is said aloud (#119). */
     setSpokenName: (id: number, spokenName: string) =>
       api.put<CompetitorSummaryDto>(`/api/v1/admin/competitors/${id}/spoken-name`, { spokenName })
