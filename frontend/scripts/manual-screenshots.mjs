@@ -457,10 +457,9 @@ if (run('setup')) {
     await next();
   });
   await step('setup-format', async () => {
-    // A new install already holds a built-in template, so the wizard jumps past this step (see the walkthrough);
-    // go back to it and open the form
-    await page.getByRole('heading', { name: /^Staff Account$/i }).waitFor();
-    await page.getByRole('button', { name: 'Back' }).click();
+    // A new install already holds a built-in template, so the step lists it and offers "Add another format";
+    // open the form
+    await page.getByRole('heading', { name: /^Race Format$/i }).waitFor();
     await page.getByRole('button', { name: 'Add another format' }).click();
     await page.getByLabel('Format Name').fill('5-minute timed');
     await shot(page, 'setup-format');
