@@ -941,6 +941,41 @@
         },
         "type" : "object"
       },
+      "PublicBoard" : {
+        "properties" : {
+          "collecting" : {
+            "type" : "boolean"
+          },
+          "eventId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "eventName" : {
+            "type" : "string"
+          },
+          "races" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicRace"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicDriver" : {
+        "properties" : {
+          "carNumber" : {
+            "type" : "string"
+          },
+          "checked" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PublicEventDto" : {
         "properties" : {
           "championshipId" : {
@@ -1040,6 +1075,23 @@
           "runs" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicRace" : {
+        "properties" : {
+          "drivers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicDriver"
+            },
+            "type" : "array"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -3306,6 +3358,83 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ResultsBoardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "502" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Gateway"
+          }
+        },
+        "tags" : [ "event-board-controller" ]
+      }
+    },
+    "/api/v1/boards/scrutineering" : {
+      "get" : {
+        "operationId" : "eventBoardScrutineering",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "eventId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicBoard"
                 }
               }
             },
