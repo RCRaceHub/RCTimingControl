@@ -18,9 +18,12 @@ import dev.monkeypatch.rctiming.decoderprotocol.timing.AmbRc4TimingSource.Connec
  * Reads an OpenStint decoder: a ZeroMQ SUB socket on the decoder's pub-sub port (5556 by default), one text message
  * per frame, see {@link OpenStintParser}.
  *
- * <p>ZeroMQ connects and reconnects by itself (1 to 8 s), so unlike the RC-4 source there is no backoff of ours; a failed socket is rebuilt, after a growing pause. A socket that has heard nothing for {@value #SILENCE_MS} ms is also replaced
- * by a new one: JeroMQ can end up with a connection that is up but never delivers, and only a new socket cures it (seen
- * about 2 times in 150 under load, with the publisher fine and a second subscriber hearing it at once). The link is
+ * <p>ZeroMQ connects and reconnects by itself (1 to 8 s), so unlike the RC-4 source there is no backoff of ours; a
+ * failed socket is rebuilt, after a growing pause. A socket that has heard nothing for {@value #SILENCE_MS} ms is also
+ * replaced by a new one: JeroMQ can end up with a connection that is up but never delivers, and only a new socket
+ * cures it (seen about 2 times in 150 under load, with the publisher fine and a second subscriber hearing it at
+ * once). This relies on the decoder's status about once a second; passings sent while a socket was deaf are lost, as
+ * the publisher keeps no backlog. The link is
  * <b>connected</b> while any message arrived in the last {@value #SILENCE_MS} ms (the decoder sends a status about
  * once a second even with no cars) and <b>reconnecting</b> after that; the callback hears only changes.
  *
@@ -55,13 +58,14 @@ public class OpenStintTimingSource implements TimingSource {
     private final OpenStintParser parser = new OpenStintParser();
     private final EpochAnchor epochAnchor = new EpochAnchor();
     private final ClockMonitor clockMonitor = new ClockMonitor();
+    /** How many sockets have been read from; a test reads it to see a silent one replaced. */
+    private final AtomicInteger socketsOpened = new AtomicInteger();
 
     private volatile Consumer<DecoderHealth> healthListener = h -> { };
     private volatile Consumer<PassingSignal> signalListener = s -> { };
     private volatile boolean stopped;
     private volatile Thread thread;
-    /** How many sockets this source has opened; a test reads it to see a silent one replaced. */
-    private final AtomicInteger socketsOpened = new AtomicInteger();
+
     private ConnectionState state;
     /** Highest decoder clock seen this run; receive thread only. */
     private long highestDecoderMs = -1;
@@ -158,7 +162,6 @@ public class OpenStintTimingSource implements TimingSource {
                 socket.connect("tcp://" + (host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host)
                         + ":" + port);
                 setState(ConnectionState.RECONNECTING);
-                socketsOpened.incrementAndGet();
                 receive(socket);
                 retryMs = 1_000;
             } catch (RuntimeException e) {
@@ -171,10 +174,11 @@ public class OpenStintTimingSource implements TimingSource {
         }
     }
 
-    /** Reads until stopped, or until the socket has been silent for {@value #SILENCE_MS} ms and is better replaced. */
+    /** Reads until stopped, or until the socket has been silent for {@value #SILENCE_MS} ms and should be replaced. */
     private void receive(ZMQ.Socket socket) {
         long lastHeard = -1;
         long opened = millis.getAsLong();
+        socketsOpened.incrementAndGet();
         while (!stopped) {
             byte[] frame = socket.recv();
             // A null is the receive timeout (nothing arrived in 500 ms) or the socket closing as we stop; either way the
@@ -195,12 +199,12 @@ public class OpenStintTimingSource implements TimingSource {
             }
             if (lastHeard < 0 || now - lastHeard > SILENCE_MS) {
                 setState(ConnectionState.RECONNECTING);
-                // Silent since it opened, or since the last message: a connection that is up but deaf looks just like a
-                // decoder that is off, so a fresh socket is the only way to tell. Cheap, and ZeroMQ would be retrying anyway
-                if (now - Math.max(lastHeard, opened) > SILENCE_MS) {
-                    log.debug("OpenStint socket heard nothing for {} ms, opening a new one", SILENCE_MS);
-                    return;
-                }
+            }
+            // Silent since it opened or since the last message. A deaf connection looks just like a decoder that is
+            // off, so a new socket is the only way to tell; it is cheap, and ZeroMQ would be retrying anyway.
+            if (now - Math.max(lastHeard, opened) > SILENCE_MS) {
+                log.debug("OpenStint socket heard nothing for {} ms, opening a new one", SILENCE_MS);
+                return;
             }
         }
     }
