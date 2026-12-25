@@ -1,5 +1,7 @@
 # Scoring rules
 
+For a plain-English walk-through with worked examples that you can check by hand, read [How points are scored](scoring-guide.md).
+
 How RCTC ranks a driver in a heat, orders qualifying, seeds the finals and awards championship points, and what
 each setting changes. It describes what the code does today; where that differs from what a club might expect,
 it says so under [Known gaps](#known-gaps). The sources are `QualifyingStandingsService`, `AutoFinalsSeedingService`,
@@ -338,8 +340,8 @@ How a round is scored:
 - Example of stacked finals: the A final finishes Ann, Bob, Cat and the B final Cat (who bumped up), Dan, Eve.
   The round's places are Ann 1, Bob 2, Cat 3, Dan 4, Eve 5. Cat's B final win does not count.
 - Abandoned races are not excluded from position points: if one has a stored result, its rows score.
-- A driver on the grid at a round with no result in it has a **DNS** round, worth 0 points, which still counts
-  towards Y.
+- A driver on the grid at a round with no result in it has a **DNS** round, worth 0 points, which is an ordinary round
+  for best X (and the first to be dropped after a finish worth nothing).
 - **Drops**: every round past the driver's best X is dropped. "Worst" is fewest points, then the worse position,
   so a finish worth nothing is dropped before a DNS.
 - Bonuses are **per driver, per class and per round**: winning in two classes or two rounds earns each, and winning two A finals in one event pays once. The TQ goes to the driver at the top of the class's qualifying table once all its qualifying heats are finished (lowest points for a low-points class, otherwise most laps then best lap), so it is not given out part way through qualifying. The A-final bonus goes to whoever finished 1st in a finished final lettered A.

@@ -35,6 +35,7 @@ export const DOC_SOURCES = import.meta.glob(
     '../../../docs/race-types.md',
     '../../../docs/shikabane-guide.md',
     '../../../docs/scoring.md',
+    '../../../docs/scoring-guide.md',
     '../../../docs/live-feed-v1.md',
     '../../../docs/results-export-v1.md',
     '../../../docs/live-results-v1.md',
