@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest';
-import { fmtMs, gapLabel, resultGapLabel, roundName, setTimeInHundredths } from './format';
+import { fmtMs, ordinal, gapLabel, resultGapLabel, roundName, setTimeInHundredths } from './format';
 
 describe('fmtMs', () => {
   it('shows a dash for missing or zero times', () => {
@@ -61,5 +61,13 @@ describe('resultGapLabel', () => {
   it('works out laps down from the leader and ignores the missing time', () => {
     expect(resultGapLabel({ position: 5, lapsCompleted: 9, gapToLeaderMs: null }, 10)).toBe('+1 lap');
     expect(resultGapLabel({ position: 2, lapsCompleted: 10, gapToLeaderMs: 2500 }, 10)).toBe('+2.500');
+  });
+});
+
+describe('ordinal', () => {
+  it('gives each place its suffix', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual([
+      '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st', '111th',
+    ]);
   });
 });

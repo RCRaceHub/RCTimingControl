@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -165,6 +166,75 @@ public class ChampionshipStandingsQuery {
             all.addAll(StandingsRanking.rank(new ArrayList<>(inSplit)));
         }
         return all;
+    }
+
+    /**
+     * What the place predictions need to score an event that has not finished: the championship's standing for one
+     * class as it stood before the event.
+     *
+     * @param championshipId   the championship used: the lowest-numbered one that includes the event and scores
+     *                         the class
+     * @param championshipName its name
+     * @param bestX            rounds that count for the class, or null for every round
+     * @param pointsScale      points by event place
+     * @param roundNumber      the event's round number in the championship
+     * @param eventName        the event's name
+     * @param before           the class's rows without the event's own round, ranked by their other rounds
+     */
+    public record ProjectionBasis(Long championshipId, String championshipName, Integer bestX,
+                                  Map<Integer, Integer> pointsScale, int roundNumber, String eventName,
+                                  List<StandingsRowDto> before) {}
+
+    /**
+     * The class's championship standing from before {@code eventId}, for projecting where drivers would end if the
+     * event finished as predicted. The event's own round is taken out of each row (with the points it counted for),
+     * and the other rounds are marked for best X, and the projection drops and ranks them again with the event's round added. Bonuses already earned are
+     * kept, including a TQ bonus for this event once it is known. Empty when the event is in no championship that
+     * scores the class.
+     */
+    public Optional<ProjectionBasis> projectionBasisFor(Long eventId, Long racingClassId) {
+        List<Long> championshipIds = dsl.select(CHAMPIONSHIP_EVENT_LINKS.CHAMPIONSHIP_ID)
+                .from(CHAMPIONSHIP_EVENT_LINKS)
+                .where(CHAMPIONSHIP_EVENT_LINKS.EVENT_ID.eq(eventId))
+                .orderBy(CHAMPIONSHIP_EVENT_LINKS.CHAMPIONSHIP_ID.asc())
+                .fetch(CHAMPIONSHIP_EVENT_LINKS.CHAMPIONSHIP_ID);
+        for (Long championshipId : championshipIds) {
+            Rules rules = rules(championshipId);
+            if (!rules.scores(racingClassId)) {
+                continue;
+            }
+            ChampionshipRound round = rounds(championshipId).stream()
+                    .filter(r -> r.eventId().equals(eventId)).findFirst().orElse(null);
+            if (round == null) {
+                continue;
+            }
+            List<StandingsRowDto> before = new ArrayList<>();
+            for (StandingsRowDto row : computeMainStandings(championshipId)) {
+                if (!Objects.equals(row.racingClassId(), racingClassId)) {
+                    continue;
+                }
+                int counted = row.rounds().stream().filter(r -> !r.dropped() && !r.excluded())
+                        .mapToInt(RoundResultDto::points).sum();
+                int bonuses = row.totalPoints() - counted;
+                List<RoundResultDto> others = row.rounds().stream()
+                        .filter(r -> !eventId.equals(r.eventId()))
+                        .map(r -> new RoundResultDto(r.roundNumber(), r.eventId(), r.eventName(), r.position(),
+                                r.points(), r.excluded(), false))
+                        .toList();
+                // The best X rounds count, so the standing now matches the real table
+                others = StandingsRanking.dropWorst(others, rules.bestXFromY(racingClassId).x());
+                int total = bonuses + others.stream().filter(r -> !r.dropped() && !r.excluded())
+                        .mapToInt(RoundResultDto::points).sum();
+                before.add(new StandingsRowDto(row.driverId(), row.displayName(), row.racingClassId(), total, 0,
+                        others, row.category()));
+            }
+            String name = dsl.select(CHAMPIONSHIPS.NAME).from(CHAMPIONSHIPS)
+                    .where(CHAMPIONSHIPS.ID.eq(championshipId)).fetchOne(CHAMPIONSHIPS.NAME);
+            return Optional.of(new ProjectionBasis(championshipId, name,
+                    rules.bestXFromY(racingClassId).x(), rules.pointsScale(), round.roundNumber(),
+                    round.eventName(), StandingsRanking.rank(before)));
+        }
+        return Optional.empty();
     }
 
     /**
