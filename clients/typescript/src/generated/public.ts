@@ -1124,6 +1124,8 @@ export interface components {
         };
         QualifyingTableDto: {
             className?: string;
+            /** Format: int32 */
+            consecutiveLaps?: number;
             /** Format: int64 */
             eventClassId?: number;
             finalsStarted?: boolean;
@@ -1131,6 +1133,7 @@ export interface components {
             heatsFinished?: number;
             /** Format: int32 */
             heatsTotal?: number;
+            rankedBy?: string;
             rows?: components["schemas"]["Row"][];
         };
         RaceClockDto: {
@@ -1244,6 +1247,8 @@ export interface components {
         Row: {
             /** Format: int64 */
             bestLapMs?: number;
+            /** Format: int64 */
+            bestRunMs?: number;
             carNumber?: string;
             /** Format: int32 */
             championshipPoints?: number;

@@ -51,7 +51,10 @@ import java.util.stream.Collectors;
  * which the order does not use.
  *
  * <p>A class whose format has the round by round qualifying type is ranked by low points over its best rounds
- * (FORMAT-09, see {@code roundByRound}). Any other class, and a round by round class before its first round has
+ * (FORMAT-09, see {@code roundByRound}). The other types rank as their names say: {@link QualifyingType#FASTEST_LAP}
+ * by each driver's best single lap in any heat (see {@code fastestLap}) and {@link QualifyingType#CONSECUTIVE_LAPS}
+ * by their best run of the format's {@code consecutiveLaps} laps in a row within one heat (see
+ * {@code consecutiveLaps}). {@link QualifyingType#FTQ}, and a round by round class before its first round has
  * finished, is ranked by total laps over all the class's qualifying heats, most first, then the best single lap,
  * quickest first, then the entry id so that exact ties come out the same every time. Only finished heats count,
  * an abandoned heat's laps do not, and everyone who was on the grid of a finished heat is ranked, with no laps if
@@ -116,8 +119,60 @@ public class QualifyingStandingsService {
                 return byPoints;
             }
         }
-        // Not ranked by points, or no round has finished yet: order by laps so the table is never blank mid-round
-        return totalLaps(eventClassId);
+        // Not ranked by points, or no round has finished yet: the type's own order, else laps so the table is
+        // never blank mid-round
+        Basis basis = basisOf(eventClassId);
+        return switch (basis.type()) {
+            case FASTEST_LAP -> fastestLap(eventClassId);
+            case CONSECUTIVE_LAPS -> consecutiveLaps(eventClassId, basis.consecutiveLaps());
+            default -> totalLaps(eventClassId);
+        };
+    }
+
+    /**
+     * How a class's qualifying is ranked: the format's qualifying type (a Shikabane class counts as round by round)
+     * and the laps in a row Consecutive Laps adds up. A class with no format, or one that cannot be read, is
+     * {@link QualifyingType#FTQ} (total laps) with the default count.
+     */
+    public record Basis(QualifyingType type, int consecutiveLaps) {}
+
+    /** The ranking basis of the class; see {@link Basis}. Read only. */
+    public Basis basisOf(Long eventClassId) {
+        Optional<RaceFormatConfig> config = formatOf(eventClassId);
+        if (config.isEmpty()) {
+            return new Basis(QualifyingType.FTQ, RaceFormatConfig.DEFAULT_CONSECUTIVE_LAPS);
+        }
+        // A saved format with no qualifying type reads as FTQ, the total-laps order it always had
+        QualifyingType type = qualifyingTypeOf(config.get());
+        return new Basis(type == null ? QualifyingType.FTQ : type, config.get().consecutiveLaps());
+    }
+
+    private static QualifyingType qualifyingTypeOf(RaceFormatConfig config) {
+        return switch (config) {
+            case TimedRaceConfig timed -> timed.qualifyingType();
+            case BumpUpConfig bumpUp -> bumpUp.qualifyingType();
+            case PointsFinalsConfig points -> points.qualifyingType();
+            // Heat points are the elimination order, so a Shikabane class ranks like low-points qualifying
+            case ShikabaneConfig shikabane -> QualifyingType.ROUND_BY_ROUND;
+        };
+    }
+
+    /**
+     * The class's effective format, or empty when it has none or its settings cannot be read, so that the table and
+     * the seeding still work (the class then ranks by total laps).
+     */
+    private Optional<RaceFormatConfig> formatOf(Long eventClassId) {
+        EventClass eventClass = eventClassRepository.findById(eventClassId).orElse(null);
+        if (eventClass == null || eventClass.getConfigSnapshot() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(raceFormatService.getEffectiveConfig(eventClass));
+        } catch (RuntimeException e) {
+            log.warn("Could not read the format of class {}, ranking its qualifying by laps: {}", eventClassId,
+                    e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**
@@ -253,25 +308,12 @@ public class QualifyingStandingsService {
      * round by round, so that the table and the seeding still work.
      */
     private Optional<RoundRules> roundByRoundRules(Long eventClassId) {
-        EventClass eventClass = eventClassRepository.findById(eventClassId).orElse(null);
-        if (eventClass == null || eventClass.getConfigSnapshot() == null) {
+        Optional<RaceFormatConfig> found = formatOf(eventClassId);
+        if (found.isEmpty()) {
             return Optional.empty();
         }
-        RaceFormatConfig config;
-        try {
-            config = raceFormatService.getEffectiveConfig(eventClass);
-        } catch (RuntimeException e) {
-            log.warn("Could not read the format of class {}, ranking its qualifying by laps: {}", eventClassId,
-                    e.getMessage());
-            return Optional.empty();
-        }
-        QualifyingType type = switch (config) {
-            case TimedRaceConfig timed -> timed.qualifyingType();
-            case BumpUpConfig bumpUp -> bumpUp.qualifyingType();
-            case PointsFinalsConfig points -> points.qualifyingType();
-            // Heat points are the elimination order, so a Shikabane class ranks like low-points qualifying
-            case ShikabaneConfig shikabane -> QualifyingType.ROUND_BY_ROUND;
-        };
+        RaceFormatConfig config = found.get();
+        QualifyingType type = qualifyingTypeOf(config);
         if (type != QualifyingType.ROUND_BY_ROUND) {
             return Optional.empty();
         }
@@ -635,6 +677,46 @@ public class QualifyingStandingsService {
 
     /** Total laps over all the class's finished heats, most first, then best lap; the order before low points. */
     private List<QualifyingResult> totalLaps(Long eventClassId) {
+        return rankResults(collect(eventClassId, 0).values());
+    }
+
+    /**
+     * Fastest Lap qualifying: each driver's best single lap in any of the class's finished heats, quickest first.
+     * Drivers with no timed lap follow, and equal laps go to the driver with more laps in all, then the entry id.
+     */
+    private List<QualifyingResult> fastestLap(Long eventClassId) {
+        return collect(eventClassId, 0).values().stream()
+                .sorted(Comparator.comparingLong(QualifyingResult::bestLapMs)
+                        .thenComparing(Comparator.comparingInt(QualifyingResult::lapsCompleted).reversed())
+                        .thenComparing(QualifyingResult::entryId))
+                .toList();
+    }
+
+    /**
+     * Consecutive Laps qualifying: each driver's quickest run of {@code runLaps} laps in a row, inside one heat (a
+     * run never joins two heats, and a lap with no time ends one), quickest total first. A driver with no full run
+     * follows everyone who has one, by most laps and then best lap; equal runs go to the driver with more laps, then
+     * the quicker best lap, then the entry id. Runs are read from the lap times in the heat's result snapshot, so a
+     * marshal lap adjustment changes the lap count but not the run, and a snapshot with no lap times gives no run.
+     */
+    private List<QualifyingResult> consecutiveLaps(Long eventClassId, int runLaps) {
+        Comparator<QualifyingResult> byLapsThenBest = Comparator
+                .comparingInt(QualifyingResult::lapsCompleted).reversed()
+                .thenComparingLong(QualifyingResult::bestLapMs)
+                .thenComparing(QualifyingResult::entryId);
+        return collect(eventClassId, runLaps).values().stream()
+                .sorted(Comparator
+                        .comparingLong((QualifyingResult r) -> r.runMs() == null ? Long.MAX_VALUE : r.runMs())
+                        .thenComparing(byLapsThenBest))
+                .toList();
+    }
+
+    /**
+     * Every driver on the grid of a finished qualifying heat of the class, with their laps over all those heats,
+     * their best lap and, when {@code runLaps} is above 0, their best run of that many laps in a row inside one heat.
+     * An abandoned heat's grid is listed with no laps. Withdrawn entries are left out.
+     */
+    private Map<Long, QualifyingResult> collect(Long eventClassId, int runLaps) {
         Map<Long, QualifyingResult> byEntry = new LinkedHashMap<>();
         for (Race race : raceRepository.findByEventClassIdAndRoundType(eventClassId, RoundType.QUALIFIER)) {
             if (race.getStatus() != RaceStatus.FINISHED) {
@@ -649,9 +731,15 @@ public class QualifyingStandingsService {
             }
             resultSnapshotRepository.findByRaceId(race.getId()).ifPresent(snapshot -> {
                 var rows = snapshotJson.positions(race.getId(), snapshot.getPositionsJson());
+                Map<Long, Map<Integer, Long>> lapTimes = runLaps > 0
+                        ? lapTimesByEntry(snapshotJson.lapHistory(race.getId(), snapshot.getLapHistoryJson()))
+                        : Map.of();
                 for (ResultSnapshotDto.ResultRow row : rows) {
                     long bestLap = row.bestLapMs() == null ? NO_LAP : row.bestLapMs();
-                    byEntry.merge(row.entryId(), new QualifyingResult(row.entryId(), bestLap, row.lapsCompleted()),
+                    Long run = runLaps > 0 ? bestRun(lapTimes.get(row.entryId()), runLaps) : null;
+                    byEntry.merge(row.entryId(),
+                            new QualifyingResult(row.entryId(), bestLap, row.lapsCompleted(), null, List.of(), null,
+                                    run),
                             QualifyingResult::plus);
                 }
             });
@@ -659,7 +747,46 @@ public class QualifyingStandingsService {
         Set<Long> withdrawn = entryRepository.findByEventClassIdAndStatus(eventClassId, EntryStatus.WITHDRAWN)
                 .stream().map(Entry::getId).collect(Collectors.toSet());
         byEntry.keySet().removeAll(withdrawn);
-        return rankResults(byEntry.values());
+        return byEntry;
+    }
+
+    /** Each driver's timed laps in one heat by lap number; lap 0 (the grid) and laps with no time are left out. */
+    private static Map<Long, Map<Integer, Long>> lapTimesByEntry(List<ResultSnapshotDto.PositionAtLap> history) {
+        Map<Long, Map<Integer, Long>> byEntry = new HashMap<>();
+        for (ResultSnapshotDto.PositionAtLap lap : history) {
+            if (lap.lapNumber() >= 1 && lap.lapTimeMs() != null) {
+                byEntry.computeIfAbsent(lap.entryId(), id -> new HashMap<>()).put(lap.lapNumber(), lap.lapTimeMs());
+            }
+        }
+        return byEntry;
+    }
+
+    /**
+     * The quickest total of {@code runLaps} laps in a row, in milliseconds, or null when the car has no such run: every
+     * lap of the run must have a time and the lap numbers must follow each other.
+     */
+    static Long bestRun(Map<Integer, Long> lapTimes, int runLaps) {
+        if (lapTimes == null || runLaps < 1) {
+            return null;
+        }
+        Long best = null;
+        int last = lapTimes.keySet().stream().mapToInt(Integer::intValue).max().orElse(0);
+        for (int end = runLaps; end <= last; end++) {
+            long total = 0;
+            boolean complete = true;
+            for (int lap = end - runLaps + 1; lap <= end && complete; lap++) {
+                Long time = lapTimes.get(lap);
+                if (time == null) {
+                    complete = false;
+                } else {
+                    total += time;
+                }
+            }
+            if (complete && (best == null || total < best)) {
+                best = total;
+            }
+        }
+        return best;
     }
 
     /** Laps completed, most first, then best lap, quickest first, then entry id. */
@@ -686,9 +813,17 @@ public class QualifyingStandingsService {
      *                      (empty otherwise)
      * @param heat          the heat number the driver raced in, for a class whose heats are separate overall races
      *                      (Shikabane); null when the whole class is ranked together
+     * @param runMs         the quickest run of the format's consecutive laps in a row inside one heat, in milliseconds
+     *                      (Consecutive Laps qualifying); null for any other type, or when the driver has no full run
      */
     public record QualifyingResult(Long entryId, long bestLapMs, int lapsCompleted, Integer points,
-                                   List<RoundPlace> rounds, Integer heat) {
+                                   List<RoundPlace> rounds, Integer heat, Long runMs) {
+
+        /** A result with no best run: every type except Consecutive Laps. */
+        public QualifyingResult(Long entryId, long bestLapMs, int lapsCompleted, Integer points,
+                                List<RoundPlace> rounds, Integer heat) {
+            this(entryId, bestLapMs, lapsCompleted, points, rounds, heat, null);
+        }
 
         /** A result ranked in one table for the whole class, with no heat. */
         public QualifyingResult(Long entryId, long bestLapMs, int lapsCompleted, Integer points,
@@ -711,9 +846,12 @@ public class QualifyingStandingsService {
             return bestLapMs != NO_LAP;
         }
 
+        /** The two results of one driver added together: laps added, the best lap and the best run kept. */
         QualifyingResult plus(QualifyingResult other) {
+            Long run = runMs == null ? other.runMs
+                    : other.runMs == null ? runMs : Long.valueOf(Math.min(runMs, other.runMs));
             return new QualifyingResult(entryId, Math.min(bestLapMs, other.bestLapMs),
-                    lapsCompleted + other.lapsCompleted, null, List.of());
+                    lapsCompleted + other.lapsCompleted, null, List.of(), null, run);
         }
     }
 }

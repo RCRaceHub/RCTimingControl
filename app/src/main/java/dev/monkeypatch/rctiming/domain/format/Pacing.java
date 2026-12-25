@@ -32,14 +32,17 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  * @param jumpStartRule        what a stagger start does with a car that crosses the line before its turn (#1038);
  *                             never null once built, and {@link JumpStartRule#LOSE_EARLY_LAP} for a config saved
  *                             without one
+ * @param consecutiveLaps      how many laps in a row the Consecutive Laps qualifying type adds up, 1 to
+ *                             {@link RaceFormatConfig#MAX_CONSECUTIVE_LAPS}; a config saved without one (0) reads
+ *                             {@link RaceFormatConfig#DEFAULT_CONSECUTIVE_LAPS}, and nothing else reads it
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds,
                      boolean rotateHeats, boolean firstsTieBreak, boolean heatsOnly,
-                     JumpStartRule jumpStartRule) {
+                     JumpStartRule jumpStartRule, int consecutiveLaps) {
 
     /** The pacing of a config that sets none: the default heat size and gap. */
-    public static final Pacing DEFAULTS = new Pacing(0, null, null, false, false, false, null);
+    public static final Pacing DEFAULTS = new Pacing(0, null, null, false, false, false, null, 0);
 
     /** Reads a missing or out-of-range value as its default, so a saved config always has a usable pacing. */
     public Pacing {
@@ -47,6 +50,14 @@ public record Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer f
         qualifyingGapSeconds = clampGap(qualifyingGapSeconds);
         finalsGapSeconds = clampGap(finalsGapSeconds);
         jumpStartRule = JumpStartRule.orDefault(jumpStartRule);
+        consecutiveLaps = RaceFormatConfig.clampConsecutiveLaps(consecutiveLaps);
+    }
+
+    /** A pacing with the default consecutive laps count, which is every format that existed before it. */
+    public Pacing(int maxCarsPerHeat, Integer qualifyingGapSeconds, Integer finalsGapSeconds, boolean rotateHeats,
+                  boolean firstsTieBreak, boolean heatsOnly, JumpStartRule jumpStartRule) {
+        this(maxCarsPerHeat, qualifyingGapSeconds, finalsGapSeconds, rotateHeats, firstsTieBreak, heatsOnly,
+                jumpStartRule, 0);
     }
 
     /** A pacing with the default jump start rule, which is every format that existed before #1038. */

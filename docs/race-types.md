@@ -408,8 +408,10 @@ described in full, with worked examples, in [Scoring, section 2](scoring.md#2-qu
 
 - `ROUND_BY_ROUND`: low-points qualifying. In each round the drivers are ranked together (most laps, then lowest time)
   and their place is their points. The best X rounds count, lowest total wins.
-- `FTQ`, `FASTEST_LAP`, `CONSECUTIVE_LAPS`: currently rank the same way: total laps over the class's finished
-  qualifying heats, then the best single lap.
+- `FTQ`: total laps over the class's finished qualifying heats, then the best single lap.
+- `FASTEST_LAP`: each driver's best single lap from any heat; a tie goes to more laps.
+- `CONSECUTIVE_LAPS`: each driver's quickest run of N laps in a row inside one heat (N is the format's
+  `consecutiveLaps`, default 3); a driver with no full run follows those who have one, by most laps.
 
 A round counts only once all its heats are finished. A driver who missed a round scores one more than the number of
 drivers in it.
@@ -450,8 +452,6 @@ heats, no grid, no start, no clock to run out and no result that scores.
 
 ## Known gaps
 
-- **Qualifying types.** `FTQ`, `FASTEST_LAP` and `CONSECUTIVE_LAPS` all rank the same way (see
-  [Scoring](scoring.md#known-gaps)).
 - **Shikabane.** It is for fun days, so its races never score in a championship. Heat points are not normalised between heats of different sizes (each split heat is its own race). A false start gives
   points only: the car's move to the back of the grid is made on the track.
 - **Fixed number of laps.** Only a Shikabane format can end a race after a number of laps. Other formats run for a time,

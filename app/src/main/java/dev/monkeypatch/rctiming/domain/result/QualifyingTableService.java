@@ -117,11 +117,19 @@ public class QualifyingTableService {
                         result.lapsCompleted(), result.hasBestLap() ? result.bestLapMs() : null, result.points(),
                         result.rounds().stream()
                                 .map(r -> new QualifyingTableDto.RoundPlace(r.place(), r.counted())).toList(),
-                        result.heat(), classPoints.get(result.entryId())));
+                        result.heat(), classPoints.get(result.entryId()), result.runMs()));
             }
+            QualifyingStandingsService.Basis basis = qualifyingStandingsService.basisOf(eventClass.getId());
+            boolean byPoints = ranked.stream().anyMatch(r -> r.points() != null);
+            String rankedBy = byPoints ? "POINTS" : switch (basis.type()) {
+                case FASTEST_LAP -> "FASTEST_LAP";
+                case CONSECUTIVE_LAPS -> "CONSECUTIVE_LAPS";
+                default -> "TOTAL_LAPS";
+            };
             tables.add(new QualifyingTableDto(eventClass.getId(), className,
                     (int) heats.stream().filter(h -> h.getStatus() == RaceStatus.FINISHED).count(), heats.size(),
-                    finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING), rows));
+                    finals.stream().anyMatch(f -> f.getStatus() != RaceStatus.PENDING), rows, rankedBy,
+                    "CONSECUTIVE_LAPS".equals(rankedBy) ? basis.consecutiveLaps() : null));
         }
         return tables;
     }

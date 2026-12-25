@@ -42,7 +42,9 @@ The format's **qualifying type** decides how a class's heats are combined.
 | Qualifying type | What RCTC does |
 |---|---|
 | `ROUND_BY_ROUND` | Low points, "best X from Y" (section 2.1) |
-| `FTQ`, `FASTEST_LAP`, `CONSECUTIVE_LAPS` | All three currently rank the same way: total laps over all the class's finished qualifying heats, most first, then the single best lap, quickest first, then the entry id so exact ties always come out the same. They are separate choices in the format editor but are not yet scored differently. |
+| `FTQ` | Total laps over all the class's finished qualifying heats, most first, then the single best lap, quickest first, then the entry id so exact ties always come out the same. |
+| `FASTEST_LAP` | Each driver's best single lap from any finished qualifying heat, quickest first. A tie goes to more laps in all, then the entry id. A driver with no timed lap follows. |
+| `CONSECUTIVE_LAPS` | Each driver's quickest run of N laps in a row inside one heat (N is the format's **Consecutive laps counted**, 1 to 20, default 3; runs never join two heats and a lap with no time ends a run). A driver with no full run follows everyone who has one, by most laps, then best lap. A tie on the run goes to more laps, then best lap, then the entry id. Runs come from the recorded lap times, so a marshal lap adjustment changes the lap count but not the run. |
 
 Starting order: round 1 of qualifying starts in car number order; from round 2 on, each heat starts in the finishing order of the same heat in the previous round, including penalties and marshal laps (a late correction updates it until that heat starts). Cars with no result start at the back. Car numbers stay as they are.
 
@@ -477,4 +479,4 @@ less than a hundredth. Split (sector) times are not cut. With the setting off, n
 
 ## Known gaps
 
-- **`FTQ`, `FASTEST_LAP` and `CONSECUTIVE_LAPS`** all use total laps then best lap.
+- **`FTQ`** uses total laps then best lap. **`FASTEST_LAP`** and **`CONSECUTIVE_LAPS`** follow their names (best single lap; best N laps in a row), as set out in the qualifying types table above.

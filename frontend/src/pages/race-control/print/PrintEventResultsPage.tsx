@@ -20,6 +20,7 @@ import { HeatResultTable } from '@/components/print/HeatResultTable';
 import { SheetHeader } from '@/components/print/SheetHeader';
 import { RoundHeaderCells, RoundPlaceCells, roundCount } from '@/components/QualifyingRounds';
 import { Button } from '@/components/ui/button';
+import { rankingNote, runColumnHeading } from '@/lib/qualifyingRanking';
 
 type Round = { type: 'PRACTICE' | 'QUALIFIER'; number: number };
 
@@ -33,6 +34,8 @@ function HeatBlock({ race }: { race: EventResultsRace }) {
 }
 
 function StandingsBlock({ table }: { table: QualifyingTable }) {
+  const runHeading = runColumnHeading(table);
+  const note = rankingNote(table);
   const byPoints = table.rows.some((r) => r.points !== null);
   const hasChampPoints = table.rows.some((r) => r.championshipPoints != null);
   const rounds = roundCount(table.rows);
@@ -47,6 +50,7 @@ function StandingsBlock({ table }: { table: QualifyingTable }) {
             <th scope="col" className="py-2 pr-4 text-left">Car</th>
             <RoundHeaderCells count={rounds} className="py-2 pr-4 text-right" />
             {byPoints && <th scope="col" className="py-2 pr-4 text-right">Points</th>}
+            {runHeading && <th scope="col" className="py-2 pr-4 text-right">{runHeading}</th>}
             <th scope="col" className="py-2 pr-4 text-right">Laps</th>
             <th scope="col" className={`py-2 text-right ${hasChampPoints ? 'pr-4' : ''}`}>Best Lap</th>
             {hasChampPoints && <th scope="col" className="py-2 text-right">Champ. pts</th>}
@@ -60,6 +64,7 @@ function StandingsBlock({ table }: { table: QualifyingTable }) {
               <td className="py-1.5 pr-4 text-muted-foreground">{row.carNumber ?? '—'}</td>
               <RoundPlaceCells rounds={row.rounds} count={rounds} className="py-1.5 pr-4 text-right font-mono" />
               {byPoints && <td className="py-1.5 pr-4 text-right font-mono">{row.points}</td>}
+              {runHeading && <td className="py-1.5 pr-4 text-right font-mono font-semibold">{row.bestRunMs != null ? fmtMs(row.bestRunMs) : '—'}</td>}
               <td className="py-1.5 pr-4 text-right font-mono">{row.lapsCompleted}</td>
               <td className={`py-1.5 text-right font-mono ${hasChampPoints ? 'pr-4' : ''}`}>{fmtMs(row.bestLapMs)}</td>
               {hasChampPoints && <td className="py-1.5 text-right font-mono">{row.championshipPoints ?? '—'}</td>}
@@ -67,6 +72,7 @@ function StandingsBlock({ table }: { table: QualifyingTable }) {
           ))}
         </tbody>
       </table>
+      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
     </section>
   );
 }

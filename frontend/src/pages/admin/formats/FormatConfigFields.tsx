@@ -44,17 +44,17 @@ export function hasClassSettings(type: RaceFormatConfig['type']): boolean {
  */
 const SLICE_FIELDS: Record<RaceFormatConfig['type'], Record<FormatSlice, string[]>> = {
   TIMED: {
-    qualifying: ['durationMinutes', 'staggerIntervalSeconds', 'jumpStartRule', 'startType', 'qualifyingType'],
+    qualifying: ['durationMinutes', 'staggerIntervalSeconds', 'jumpStartRule', 'startType', 'qualifyingType', 'consecutiveLaps'],
     finals: ['durationMinutes', 'finalsStartType'],
   },
   BUMP_UP: {
     qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'bestHeatsCount', 'staggerIntervalSeconds', 'jumpStartRule',
-      'qualifyingStartType', 'qualifyingType', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
+      'qualifyingStartType', 'qualifyingType', 'consecutiveLaps', 'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'gridSize', 'bumpSpots', 'finalsRounds', 'finalsRoundsCounted', 'finalLegs',
       'legsCounted', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies', 'finalsStartType'],
   },
   POINTS_FINALS: {
-    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'jumpStartRule', 'qualifyingStartType', 'qualifyingType', 'bestHeatsCount',
+    qualifying: ['qualifyingHeats', 'heatDurationMinutes', 'maxCarsPerHeat', 'qualifyingGapSeconds', 'rotateHeats', 'firstsTieBreak', 'jumpStartRule', 'qualifyingStartType', 'qualifyingType', 'consecutiveLaps', 'bestHeatsCount',
       'brcaQualifying', 'winnerScoresZeroInQualifying'],
     finals: ['finalsGapSeconds', 'scoringSystemId', 'finalsCount', 'finalDurationMinutes', 'finalsStartType', 'maxRaceWindowSeconds',
       'carsPerFinal', 'finalLegs', 'legsCounted', 'fillTopFirst', 'splitTiedPlaces', 'winnerScoresZeroInLegs', 'doubleWinnerSitsOut', 'lastLegBreaksTies'],
@@ -200,6 +200,27 @@ function JumpStartRuleField({ value, onChange }: { value: JumpStartRule | undefi
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">{selected?.help}</p>
+    </div>
+  );
+}
+
+/** How many laps in a row Consecutive Laps qualifying adds up; shown only for that qualifying type. */
+function ConsecutiveLapsField({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="consecutive-laps" className="text-xs">Consecutive laps counted</Label>
+      <Input
+        id="consecutive-laps"
+        type="number"
+        min={1}
+        max={20}
+        value={value}
+        onChange={e => onChange(Math.max(1, Math.min(20, parseInt(e.target.value, 10) || 1)))}
+        className="h-8"
+      />
+      <p className="text-xs text-muted-foreground">
+        Drivers are ranked on their quickest {value} laps in a row within one heat. 1 to 20, default 3.
+      </p>
     </div>
   );
 }
@@ -447,6 +468,9 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('startType') && <StartTypeField label="Start Type" value={value.startType} onChange={v => patch('startType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType ?? value.startType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
+          {show('consecutiveLaps') && value.qualifyingType === 'CONSECUTIVE_LAPS' && (
+            <ConsecutiveLapsField value={value.consecutiveLaps ?? 3} onChange={v => patch('consecutiveLaps', v)} />
+          )}
         </div>
       )}
 
@@ -488,6 +512,9 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
+          {show('consecutiveLaps') && value.qualifyingType === 'CONSECUTIVE_LAPS' && (
+            <ConsecutiveLapsField value={value.consecutiveLaps ?? 3} onChange={v => patch('consecutiveLaps', v)} />
+          )}
         </div>
       )}
 
@@ -507,6 +534,9 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}
           {show('qualifyingType') && <QualTypeField value={value.qualifyingType} onChange={v => patch('qualifyingType', v)} />}
+          {show('consecutiveLaps') && value.qualifyingType === 'CONSECUTIVE_LAPS' && (
+            <ConsecutiveLapsField value={value.consecutiveLaps ?? 3} onChange={v => patch('consecutiveLaps', v)} />
+          )}
           {show('bestHeatsCount') && <NumField label="Best Heats Count (0 = all)" value={value.bestHeatsCount ?? 0} onChange={v => patchScoring('bestHeatsCount', v)} />}
           {show('maxRaceWindowSeconds') && <MinutesField label="Max Race Window (min, 0 = none)" seconds={value.maxRaceWindowSeconds ?? 0} maxSeconds={Number.MAX_SAFE_INTEGER} onChange={v => patchScoring('maxRaceWindowSeconds', v)} />}
           {show('carsPerFinal') && <NumField label="Cars per Final (0 = even split)" value={value.carsPerFinal ?? 0} onChange={v => patchScoring('carsPerFinal', v)} />}

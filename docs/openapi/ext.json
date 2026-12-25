@@ -481,6 +481,10 @@
           "className" : {
             "type" : "string"
           },
+          "consecutiveLaps" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "eventClassId" : {
             "format" : "int64",
             "type" : "integer"
@@ -495,6 +499,9 @@
           "heatsTotal" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "rankedBy" : {
+            "type" : "string"
           },
           "rows" : {
             "items" : {
@@ -652,6 +659,10 @@
       "Row" : {
         "properties" : {
           "bestLapMs" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "bestRunMs" : {
             "format" : "int64",
             "type" : "integer"
           },

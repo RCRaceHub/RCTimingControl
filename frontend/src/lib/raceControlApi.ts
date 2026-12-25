@@ -1007,6 +1007,8 @@ export type QualifyingTableRow = {
   heat?: number | null;
   /** What the place earns in the event's championship; set only for a class with no finals, once its heats are done. */
   championshipPoints?: number | null;
+  /** The quickest run of the table's consecutive laps in a row, for a CONSECUTIVE_LAPS table; null with no full run. */
+  bestRunMs?: number | null;
 };
 
 export type QualifyingTable = {
@@ -1016,6 +1018,10 @@ export type QualifyingTable = {
   heatsTotal: number;
   finalsStarted: boolean;
   rows: QualifyingTableRow[];
+  /** How the rows are ordered; absent (an older server) reads as TOTAL_LAPS. */
+  rankedBy?: 'POINTS' | 'TOTAL_LAPS' | 'FASTEST_LAP' | 'CONSECUTIVE_LAPS';
+  /** The laps in a row a CONSECUTIVE_LAPS table adds up; null otherwise. */
+  consecutiveLaps?: number | null;
 };
 
 export async function getQualifying(eventId: number): Promise<QualifyingTable[]> {

@@ -110,4 +110,22 @@ class QualifyingStandingsServiceTest {
         assertThat(results).extracting(QualifyingStandingsService.QualifyingResult::entryId)
                 .containsExactly(2L, 4L, 3L, 1L);
     }
+
+    @Test
+    void bestRun_findsTheQuickestRunOfLapsInARow() {
+        Map<Integer, Long> laps = Map.of(1, 30_000L, 2, 20_000L, 3, 20_000L, 4, 20_000L, 5, 40_000L);
+
+        assertThat(QualifyingStandingsService.bestRun(laps, 3)).isEqualTo(60_000L);
+        assertThat(QualifyingStandingsService.bestRun(laps, 1)).isEqualTo(20_000L);
+    }
+
+    @Test
+    void bestRun_isNullWithoutAFullRunAndAMissingTimeBreaksARun() {
+        Map<Integer, Long> twoLaps = Map.of(1, 20_000L, 2, 21_000L);
+        Map<Integer, Long> gap = Map.of(1, 20_000L, 2, 20_000L, 4, 20_000L, 5, 20_000L);
+
+        assertThat(QualifyingStandingsService.bestRun(twoLaps, 3)).isNull();
+        assertThat(QualifyingStandingsService.bestRun(gap, 3)).isNull();
+        assertThat(QualifyingStandingsService.bestRun(gap, 2)).isEqualTo(40_000L);
+    }
 }
