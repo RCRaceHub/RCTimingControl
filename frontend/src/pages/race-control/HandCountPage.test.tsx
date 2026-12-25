@@ -44,8 +44,8 @@ describe('HandCountPage', () => {
       { raceId: 7, className: '2WD Buggy', heatNumber: 2, status: 'RUNNING' } as never,
     ]);
     vi.mocked(api.getRaceEntries).mockResolvedValue([
-      { entryId: 1, racerName: 'A. Smith', carNumber: '1', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null },
-      { entryId: 2, racerName: 'B. Jones', carNumber: '2', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null },
+      { entryId: 1, racerName: 'A. Smith', carNumber: '1', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
+      { entryId: 2, racerName: 'B. Jones', carNumber: '2', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
     ]);
     vi.mocked(api.getManualTaps).mockResolvedValue([]);
   });

@@ -22,6 +22,7 @@ export type HeatDraftAction =
   | { type: 'load'; layout: HeatLayout }
   | { type: 'moveHeat'; raceId: number; entryId: number; targetRaceId: number; allRounds: boolean }
   | { type: 'moveGrid'; raceId: number; entryId: number; targetPosition: number; allRounds: boolean }
+  | { type: 'stage'; layout: HeatLayout; steps: HeatLayoutStep[] }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'discard' };
@@ -80,6 +81,17 @@ export function heatDraftReducer(state: HeatDraft, action: HeatDraftAction): Hea
       return state.steps.length > 0 ? { ...state, base: action.layout } : newHeatDraft(action.layout);
     case 'discard':
       return newHeatDraft(state.base);
+    case 'stage': {
+      // Many steps made at once (Balance) are one entry in the history, so one Undo takes them all back
+      if (action.steps.length === 0) return state;
+      return {
+        ...state,
+        layout: action.layout,
+        steps: [...state.steps, ...action.steps],
+        past: [...state.past, { layout: state.layout, steps: state.steps }],
+        future: [],
+      };
+    }
     case 'undo': {
       const last = state.past[state.past.length - 1];
       if (!last) return state;
@@ -139,4 +151,125 @@ export function previousText(d: RaceEntryDto): string | null {
   if (!d.previousLabel || d.previousPosition == null) return null;
   const best = d.previousBestLapMs ? ` · ${fmtMs(d.previousBestLapMs)}` : '';
   return `${d.previousLabel}: P${d.previousPosition}${best}`;
+}
+
+/** The drivers of a heat who share a transponder number with another driver of it, by entry id, with who and what. */
+export type HeatClashes = Record<number, { entryId: number; names: string[]; number: string }>;
+
+/**
+ * Drivers in one heat who have the same transponder number as someone else in it (#1120). The same number in two
+ * different heats is fine, and so is one driver's own primary and secondary being the same. A driver sharing with
+ * several is listed once, with the first shared number.
+ */
+export function heatClashes(cards: RaceEntryDto[]): HeatClashes {
+  const byNumber = new Map<string, RaceEntryDto[]>();
+  for (const card of cards) {
+    for (const number of new Set(card.transponders ?? [])) {
+      byNumber.set(number, [...(byNumber.get(number) ?? []), card]);
+    }
+  }
+  const clashes: HeatClashes = {};
+  for (const [number, sharing] of byNumber) {
+    if (sharing.length < 2) continue;
+    for (const card of sharing) {
+      clashes[card.entryId] ??= {
+        entryId: card.entryId,
+        number,
+        names: sharing.filter(c => c !== card).map(c => c.racerName),
+      };
+    }
+  }
+  return clashes;
+}
+
+/** How many drivers of the layout have a clash, for the draft bar. */
+export function clashCount(layout: HeatLayout): number {
+  return Object.values(layout).reduce((n, cards) => n + Object.keys(heatClashes(cards)).length, 0);
+}
+
+export type BalanceMode = 'SIZES' | 'RESULTS';
+
+/** A faster best lap ranks first; a driver with no earlier result goes last. */
+function rank(card: RaceEntryDto): number {
+  return card.previousBestLapMs && card.previousBestLapMs > 0 ? card.previousBestLapMs : Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Plans how to balance the heats of one round and class (#1117), as the steps and layout to stage, without touching
+ * the draft: it runs the moves through {@link heatDraftReducer} so every step obeys the same lock rules the server
+ * enforces. Locked drivers and locked heats never move. SIZES moves the last unlocked driver of the biggest heat to
+ * the smallest until they differ by one or less. RESULTS first evens the sizes, then deals the unlocked drivers of
+ * the open heats by earlier best lap in a snake (fastest into heat 1, 2, ... then back), keeping each heat's number
+ * of unlocked drivers, and orders each heat by that rank where its locked drivers allow.
+ */
+export function planBalance(
+  draft: HeatDraft,
+  raceIds: number[],
+  lockedHeats: ReadonlySet<number>,
+  mode: BalanceMode,
+  allRounds: boolean,
+): { layout: HeatLayout; steps: HeatLayoutStep[] } {
+  let state = newHeatDraft(draft.layout);
+  const open = raceIds.filter(id => !lockedHeats.has(id));
+  const size = (id: number) => state.layout[id]?.length ?? 0;
+  const moveHeat = (raceId: number, entryId: number, targetRaceId: number) => {
+    if (refusal(state.layout, lockedHeats, raceId, entryId, targetRaceId)) return false;
+    state = heatDraftReducer(state, { type: 'moveHeat', raceId, entryId, targetRaceId, allRounds });
+    return true;
+  };
+
+  // Even up the sizes of the open heats, taking the last driver who is free to move
+  for (let guard = 0; guard < 500 && open.length > 1; guard++) {
+    const sorted = [...open].sort((a, b) => size(b) - size(a));
+    const biggest = sorted[0];
+    const smallest = sorted[sorted.length - 1];
+    if (size(biggest) - size(smallest) <= 1) break;
+    const mover = [...state.layout[biggest]].reverse().find(c => !refusal(state.layout, lockedHeats, biggest,
+      c.entryId, smallest));
+    if (!mover || !moveHeat(biggest, mover.entryId, smallest)) break;
+  }
+
+  if (mode === 'RESULTS' && open.length > 1) {
+    const free = (id: number) => state.layout[id].filter(c => !c.locked);
+    const room = new Map(open.map(id => [id, free(id).length] as const));
+    const ranked = open.flatMap(free).sort((a, b) => rank(a) - rank(b));
+    const target = new Map<number, RaceEntryDto[]>(open.map(id => [id, []] as const));
+    let slot = 0;
+    for (const card of ranked) {
+      let pass = Math.floor(slot / open.length);
+      let at = pass % 2 === 0 ? slot % open.length : open.length - 1 - (slot % open.length);
+      while (target.get(open[at])!.length >= room.get(open[at])!) {
+        slot++;
+        pass = Math.floor(slot / open.length);
+        at = pass % 2 === 0 ? slot % open.length : open.length - 1 - (slot % open.length);
+      }
+      target.get(open[at])!.push(card);
+      slot++;
+    }
+    // Send each driver who is in the wrong heat to the right one; a driver only leaves a heat that keeps another
+    for (let pass = 0; pass < open.length * ranked.length + 1; pass++) {
+      let moved = false;
+      for (const id of open) {
+        for (const card of free(id)) {
+          const home = open.find(h => target.get(h)!.some(c => c.entryId === card.entryId));
+          if (home !== undefined && home !== id && moveHeat(id, card.entryId, home)) moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    // Order each heat by rank where the locked drivers allow it
+    for (const id of open) {
+      const ordered = state.layout[id].filter(c => !c.locked).sort((a, b) => rank(a) - rank(b));
+      const want = state.layout[id].map(c => (c.locked ? c : ordered.shift()!));
+      for (let place = 1; place <= want.length; place++) {
+        const current = state.layout[id];
+        const wanted = want[place - 1];
+        if (current[place - 1]?.entryId === wanted.entryId || wanted.locked) continue;
+        const next = heatDraftReducer(state, { type: 'moveGrid', raceId: id, entryId: wanted.entryId,
+          targetPosition: place, allRounds });
+        state = next;
+      }
+    }
+  }
+  return { layout: state.layout, steps: state.steps };
 }

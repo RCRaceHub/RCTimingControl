@@ -87,8 +87,8 @@ describe('UnknownTransponderLinkDialog', () => {
     vi.clearAllMocks();
     mockGetTransponderHints.mockResolvedValue([]);
     mockGetRaceEntries.mockResolvedValue([
-      { entryId: 1, racerName: 'John Doe', carNumber: '42', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null },
-      { entryId: 2, racerName: 'Jane Smith', carNumber: '7', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null },
+      { entryId: 1, racerName: 'John Doe', carNumber: '42', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
+      { entryId: 2, racerName: 'Jane Smith', carNumber: '7', gridPosition: null, locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
     ]);
   });
 
