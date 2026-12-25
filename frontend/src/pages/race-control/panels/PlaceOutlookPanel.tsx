@@ -16,8 +16,8 @@ function finalLabel(d: PlaceOutlookDriverDto): string {
   return `Heading for ${d.projectedFinal}${span}${d.canBump ? ', can bump' : ''}`;
 }
 
-/** One line of the needs table: what finishing in a championship position takes. */
-function needLabel(position: number, worstPlace: number): string {
+/** What finishing in a championship position takes, from the worst event place that still gets there. */
+function needLabel(worstPlace: number): string {
   return worstPlace === 0 ? 'not possible' : worstPlace === 1 ? 'win the event' : `${ordinal(worstPlace)} or better`;
 }
 
@@ -100,7 +100,7 @@ export function PlaceOutlookPanel({ eventClassId }: Props) {
                     <ul className="mt-1 list-disc pl-5">
                       {d.needs.map((n) => (
                         <li key={n.position}>
-                          To finish {ordinal(n.position)} or better: {needLabel(n.position, n.worstPlace)}
+                          To finish {ordinal(n.position)} or better: {needLabel(n.worstPlace)}
                         </li>
                       ))}
                     </ul>
