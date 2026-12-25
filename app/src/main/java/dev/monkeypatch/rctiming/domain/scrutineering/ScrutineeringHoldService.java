@@ -12,6 +12,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,8 +182,14 @@ public class ScrutineeringHoldService {
                 .toList();
     }
 
+    /**
+     * Whether this race can be held: the experiment is on, the event holds, and the race is not practice. Checks are
+     * for every non-practice heat (Dave, November), and the scrutineer screen lists none for practice, so a held
+     * practice heat could never be cleared.
+     */
     private boolean holdsEnabled(Race race) {
-        return experiments.isOn("scrutineering") && eventOf(race).getScrutineeringMode().holds();
+        return experiments.isOn("scrutineering") && eventOf(race).getScrutineeringMode().holds()
+                && rounds.getOrThrow(race.getRoundId()).getType() != RoundType.PRACTICE;
     }
 
     private Event eventOf(Race race) {
