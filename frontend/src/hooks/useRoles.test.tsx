@@ -19,12 +19,19 @@ describe('useRoles', () => {
   ])('%j: admin %s, can run an event %s, official %s', (roles, isAdmin, canRunEvent, isOfficial) => {
     auth.roles = roles;
 
-    expect(renderHook(() => useRoles()).result.current).toEqual({ isAdmin, canRunEvent, isOfficial });
+    expect(renderHook(() => useRoles()).result.current).toMatchObject({ isAdmin, canRunEvent, isOfficial });
   });
 
   it('allows nothing when nobody is signed in', () => {
     auth.roles = null;
 
-    expect(renderHook(() => useRoles()).result.current).toEqual({ isAdmin: false, canRunEvent: false, isOfficial: false });
+    expect(renderHook(() => useRoles()).result.current).toMatchObject({ isAdmin: false, canRunEvent: false, isOfficial: false, canRecordChecks: false });
+  });
+
+  it('lets a scrutineer record checks without opening race control', () => {
+    auth.roles = ['SCRUTINEER'];
+
+    expect(renderHook(() => useRoles()).result.current)
+      .toMatchObject({ canRecordChecks: true, canRunEvent: false, isOfficial: false });
   });
 });

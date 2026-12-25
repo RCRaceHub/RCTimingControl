@@ -26,7 +26,8 @@ export type ExperimentKey =
   | 'firstsTieBreak'
   | 'busyTrack'
   | 'heatBoard'
-  | 'placeOutlook';
+  | 'placeOutlook'
+  | 'scrutineering';
 
 /**
  * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be

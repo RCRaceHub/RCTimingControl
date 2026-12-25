@@ -1,5 +1,12 @@
 export const adminQueryKeys = {
   all: ['admin'] as const,
+  scrutineering: {
+    events: () => ['scrutineering', 'events'] as const,
+    openRaces: (eventId: number) => ['scrutineering', 'events', eventId, 'open-races'] as const,
+    template: (racingClassId: number) => ['scrutineering', 'template', racingClassId] as const,
+    mode: (eventId: number) => ['scrutineering', 'mode', eventId] as const,
+    hold: (raceId: number) => ['scrutineering', 'hold', raceId] as const,
+  },
   events: {
     all: () => ['admin', 'events'] as const,
     detail: (id: number) => ['admin', 'events', id] as const,

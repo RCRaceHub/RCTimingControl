@@ -35,6 +35,7 @@ const ROLE_LABEL: Record<OfficialRole, string> = {
   ADMIN: 'Admin',
   RACE_DIRECTOR: 'Race director',
   REFEREE: 'Referee',
+  SCRUTINEER: 'Scrutineer',
 };
 
 const ACTION_LABEL: Record<OfficialAction, string> = {

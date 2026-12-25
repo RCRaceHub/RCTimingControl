@@ -49,6 +49,7 @@ const WalkInPage = lazy(() => import('@/pages/race-control/walk-in/WalkInPage'))
 const TransponderPage = lazy(() => import('@/pages/race-control/transponders/TransponderPage'));
 const RaceControlLayout = lazy(() => import('@/pages/race-control/RaceControlLayout'));
 const CockpitPage = lazy(() => import('@/pages/race-control/CockpitPage'));
+const ScrutineerPage = lazy(() => import('@/pages/scrutineering/ScrutineerPage'));
 const RefereePage = lazy(() => import('@/pages/race-control/RefereePage'));
 const LapReviewPage = lazy(() => import('@/pages/race-control/LapReviewPage'));
 const HandCountPage = lazy(() => import('@/pages/race-control/HandCountPage'));
@@ -113,6 +114,14 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/login', element: <LoginPage /> },
+      {
+        path: '/scrutineering',
+        element: (
+          <ProtectedRoute roles={['ADMIN', 'RACE_DIRECTOR', 'REFEREE', 'SCRUTINEER']}>
+            <ScrutineerPage />
+          </ProtectedRoute>
+        ),
+      },
       {
         path: '/admin',
         element: (

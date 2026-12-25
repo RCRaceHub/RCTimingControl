@@ -3,6 +3,9 @@ package dev.monkeypatch.rctiming.api.scrutineering;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.ItemStatusDto;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.RecordCheckRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
+import dev.monkeypatch.rctiming.api.scrutineering.dto.ScrutineerBoardDto;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringBoardService;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringBoardService.EventSummary;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringCheckService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringPickService;
@@ -37,12 +40,29 @@ public class ScrutineeringController {
     private final ScrutineeringCheckService checks;
     private final ScrutineeringHoldService holds;
     private final ScrutineeringPickService picks;
+    private final ScrutineeringBoardService board;
 
     public ScrutineeringController(ScrutineeringCheckService checks, ScrutineeringHoldService holds,
-                                   ScrutineeringPickService picks) {
+                                   ScrutineeringPickService picks, ScrutineeringBoardService board) {
+        this.board = board;
         this.checks = checks;
         this.holds = holds;
         this.picks = picks;
+    }
+
+    /** The events that collect checks and are open or under way. {@code GET}; empty while the experiment is off. */
+    @GetMapping("/events")
+    public List<EventSummary> events() {
+        return board.collectingEvents();
+    }
+
+    /**
+     * The races whose checks are open (the current race and the next two) with their drivers and each item's state.
+     * {@code GET}; 404 for an unknown event; empty when the event does not collect checks.
+     */
+    @GetMapping("/events/{eventId}/open-races")
+    public List<ScrutineerBoardDto> openRaces(@PathVariable Long eventId) {
+        return board.openRaces(eventId).stream().map(ScrutineerBoardDto::from).toList();
     }
 
     /** Where each checklist item stands for an entry in a race. {@code GET}; 404 for an unknown entry. */
