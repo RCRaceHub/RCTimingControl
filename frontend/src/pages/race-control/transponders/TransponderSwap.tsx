@@ -74,6 +74,8 @@ export default function TransponderSwap({ eventId }: { eventId: number }) {
       setResult({ kind: 'success', response });
       setSelectedEntry({
         ...selectedEntry,
+        // the list is rebuilt from the four named numbers below until the search is fetched again
+        transponders: undefined,
         ...(slot === 'PRIMARY'
           ? {
               transponderNumber: response.newTransponderNumber ?? selectedEntry.transponderNumber,

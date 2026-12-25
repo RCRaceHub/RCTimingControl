@@ -890,6 +890,8 @@ export type EntrySearchResult = {
   /** Optional third and fourth transponders (#482) */
   thirdTransponderNumber?: string | null;
   fourthTransponderNumber?: string | null;
+  /** Every number the entry races on, primary first, however many (#1177) */
+  transponders?: string[];
 };
 
 export type TransponderSlot = 'PRIMARY' | 'SECONDARY' | 'THIRD' | 'FOURTH';

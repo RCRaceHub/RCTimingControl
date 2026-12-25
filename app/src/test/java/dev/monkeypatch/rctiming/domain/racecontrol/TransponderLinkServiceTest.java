@@ -275,7 +275,7 @@ class TransponderLinkServiceTest {
     }
 
     @Test
-    void link_whenAllFourNumbersAreInUse_savesNothingOnTheEntry() {
+    void link_whenAllFourNumbersAreInUse_addsAnotherNumberAfterThem() {
         runningRaceWithEntry11(new LiveRaceState());
         Entry entry = entry11("1111111", "2222222");
         entry.setThirdTransponderNumber("3333333");
@@ -285,7 +285,7 @@ class TransponderLinkServiceTest {
 
         service().link(7L, "1234567", 11L, 3L);
 
-        verifyNoInteractions(swapService);
+        verify(swapService).saveLinkedNumber(5L, 11L, TransponderSlot.ADDITIONAL, "1234567", 3L);
         verify(lapTimingService).linkTransponder(7L, "1234567", 11L);
     }
 

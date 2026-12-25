@@ -570,6 +570,8 @@ export interface AdminEntryDto {
   /** Optional third and fourth transponders (#482) */
   thirdTransponderNumber?: string | null;
   fourthTransponderNumber?: string | null;
+  /** Every number the entry races on, primary first, however many (#1177) */
+  transponders?: string[];
 }
 
 export interface CreateEventRequest {
@@ -829,6 +831,8 @@ export interface CompetitorTransponders {
   secondaryTransponder: string | null;
   thirdTransponder: string | null;
   fourthTransponder: string | null;
+  /** Every number, in order, however many (#1177) */
+  transponders?: string[];
 }
 
 /** SHOW the full name, INITIALS only, or HIDE it (#265). */

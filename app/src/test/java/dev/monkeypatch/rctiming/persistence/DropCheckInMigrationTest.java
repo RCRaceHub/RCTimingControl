@@ -67,13 +67,16 @@ class DropCheckInMigrationTest {
         assertThat(count("select count(*) from race_entries where race_id = 7 and entry_id = 5")).isEqualTo(1);
         assertThat(count("select count(*) from entry_audit_log where entry_id = 5")).isEqualTo(1);
         assertThat(jdbc.queryForMap("""
-                select competitor_id, transponder_number, secondary_transponder_number, external_entry_id,
+                select competitor_id, transponder_number, external_entry_id,
                        racehub_arrival, racehub_club_class_id, imported_transponder_number
                 from entries where id = 5"""))
                 .containsEntry("competitor_id", 4).containsEntry("transponder_number", "101")
-                .containsEntry("secondary_transponder_number", "102").containsEntry("external_entry_id", "rh-1")
+                .containsEntry("external_entry_id", "rh-1")
                 .containsEntry("racehub_arrival", "ARRIVED").containsEntry("racehub_club_class_id", null)
                 .containsEntry("imported_transponder_number", "202");
+        // V104 moves the numbers to entry_transponders, in order
+        assertThat(jdbc.queryForList("select transponder_number from entry_transponders where entry_id = 5 order by position",
+                String.class)).containsExactly("101", "102");
         assertThat(jdbc.queryForObject("select seq from sqlite_sequence where name = 'entries'", Integer.class))
                 .isEqualTo(8);
         assertThat(count("select count(*) from pragma_table_info('entries') "

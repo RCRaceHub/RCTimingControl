@@ -15,9 +15,11 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -109,6 +111,9 @@ public class TransponderSwapService {
         if (normalized == null && slot == TransponderSlot.PRIMARY) {
             return new SwapResult.PrimaryRequired();
         }
+        if (normalized == null && slot == TransponderSlot.ADDITIONAL) {
+            return new SwapResult.Success(entry, slot, null, null);
+        }
 
         String oldNumber = numberIn(entry, slot);
         if (Objects.equals(oldNumber, normalized)) {
@@ -120,9 +125,12 @@ public class TransponderSwapService {
 
         if (normalized != null) {
             for (TransponderSlot other : TransponderSlot.values()) {
-                if (other != slot && normalized.equals(numberIn(entry, other))) {
+                if (other != slot && other != TransponderSlot.ADDITIONAL && normalized.equals(numberIn(entry, other))) {
                     return new SwapResult.SameAsOtherSlot();
                 }
+            }
+            if (slot == TransponderSlot.ADDITIONAL && entry.allTransponderNumbers().contains(normalized)) {
+                return new SwapResult.SameAsOtherSlot();
             }
             if (heldByAnotherCompetitor(entry, normalized)) {
                 return new SwapResult.TransponderAlreadyAssigned();
@@ -142,8 +150,12 @@ public class TransponderSwapService {
             }
         } else if (slot == TransponderSlot.THIRD) {
             entry.setThirdTransponderNumber(normalized);
-        } else {
+        } else if (slot == TransponderSlot.FOURTH) {
             entry.setFourthTransponderNumber(normalized);
+        } else {
+            List<String> all = new ArrayList<>(entry.slots());
+            all.add(normalized);
+            entry.setSlots(all);
         }
         Instant now = clock.instant();
         entryRepository.save(entry);
@@ -196,6 +208,7 @@ public class TransponderSwapService {
             case SECONDARY -> entry.getSecondaryTransponderNumber();
             case THIRD -> entry.getThirdTransponderNumber();
             case FOURTH -> entry.getFourthTransponderNumber();
+            case ADDITIONAL -> null;
         };
     }
 
