@@ -97,7 +97,7 @@ public class Entry implements UpdatedAt, Identified {
         while (slots.size() <= index) {
             slots.add(null);
         }
-        slots.set(index, number == null || number.isBlank() ? null : number);
+        slots.set(index, number == null || number.isBlank() ? null : number.trim());
         while (!slots.isEmpty() && slots.get(slots.size() - 1) == null) {
             slots.remove(slots.size() - 1);
         }

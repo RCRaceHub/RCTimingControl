@@ -77,6 +77,22 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void swappingThePrimaryAndSecondaryOfOneEntryAndRepeatedNumbersSaveCleanly() {
+        Competitor sam = competitor("Sam");
+        Entry entry = entry(sam, seedEventClass(), Instant.parse("2026-11-01T10:00:00Z"));
+        String primary = entry.getTransponderNumberSnapshot();
+        entry.setSlots(List.of(primary, "S2"));
+        entryRepository.save(entry);
+
+        Entry loaded = entryRepository.findById(entry.getId()).orElseThrow();
+        loaded.setSlots(List.of("S2", primary, " S2 "));
+        entryRepository.save(loaded);
+
+        assertThat(entryRepository.findById(entry.getId()).orElseThrow().allTransponderNumbers())
+                .containsExactly("S2", primary);
+    }
+
+    @Test
     void savingTheSameEntryAgainOrInAnotherEventAddsNoDuplicate() {
         Competitor sam = competitor("Sam");
         Entry first = entry(sam, seedEventClass(), Instant.parse("2026-11-01T10:00:00Z"));

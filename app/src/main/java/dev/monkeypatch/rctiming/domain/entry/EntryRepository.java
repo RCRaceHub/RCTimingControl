@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -40,6 +41,7 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
      * did not have yet is dated from this save.
      */
     @Override
+    @Transactional
     public Entry save(Entry entry) {
         Entry saved = super.save(entry);
         writeSlots(saved);
@@ -64,9 +66,11 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
     private void writeSlots(Entry entry) {
         dsl.deleteFrom(ENTRY_TRANSPONDERS).where(ENTRY_TRANSPONDERS.ENTRY_ID.eq(entry.getId())).execute();
         List<String> slots = entry.slots();
+        java.util.Set<String> written = new java.util.HashSet<>();
         for (int i = 0; i < slots.size(); i++) {
             String number = slots.get(i);
-            if (number != null && !number.isBlank()) {
+            // a number repeated on one entry is kept once, at its first position
+            if (number != null && !number.isBlank() && written.add(number.trim())) {
                 dsl.insertInto(ENTRY_TRANSPONDERS)
                         .set(ENTRY_TRANSPONDERS.ENTRY_ID, entry.getId())
                         .set(ENTRY_TRANSPONDERS.POSITION, i + 1)

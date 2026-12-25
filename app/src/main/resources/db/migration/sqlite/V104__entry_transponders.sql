@@ -32,16 +32,12 @@ ALTER TABLE entries DROP COLUMN secondary_transponder_number;
 ALTER TABLE entries DROP COLUMN third_transponder_number;
 ALTER TABLE entries DROP COLUMN fourth_transponder_number;
 
--- Keeps position 1 in step with the primary column for entries written by plain SQL (the demo club's seed data, a
--- hand-run script). The application writes every position itself and these never disagree with it.
+-- Gives an entry inserted by plain SQL (the demo club's seed data) its position 1. The application writes every
+-- position itself on save, so there is no update trigger: a swap of two numbers on one entry would clash on the
+-- unique number while the column is updated before the rows are rewritten.
 CREATE TRIGGER trg_entries_primary_transponder_insert AFTER INSERT ON entries
 BEGIN
     INSERT OR IGNORE INTO entry_transponders (entry_id, position, transponder_number)
-    VALUES (NEW.id, 1, NEW.transponder_number);
+    VALUES (NEW.id, 1, TRIM(NEW.transponder_number));
 END;
-CREATE TRIGGER trg_entries_primary_transponder_update AFTER UPDATE OF transponder_number ON entries
-WHEN NEW.transponder_number <> OLD.transponder_number
-BEGIN
-    UPDATE entry_transponders SET transponder_number = NEW.transponder_number
-    WHERE entry_id = NEW.id AND position = 1;
-END;
+
