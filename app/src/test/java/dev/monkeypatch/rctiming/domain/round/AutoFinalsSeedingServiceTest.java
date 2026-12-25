@@ -93,7 +93,8 @@ class AutoFinalsSeedingServiceTest {
         assertThat(AutoFinalsSeedingService.finalsNeeded(fixed, 25, null)).isEqualTo(3);
         // Bump spots take places from each higher final: 4 + 2 + 2 = 8 cars in three finals at 2 bumping up
         assertThat(AutoFinalsSeedingService.finalsNeeded(bumpUp(10, 2), 8, 4)).isEqualTo(3);
-        assertThat(AutoFinalsSeedingService.finalsNeeded(bumpUp(10, 2), 25, null)).isZero();
+        // With no cars given, a bump-up format's own grid size is used: 10 + 8 + 8 holds 25 in three finals
+        assertThat(AutoFinalsSeedingService.finalsNeeded(bumpUp(10, 2), 25, null)).isEqualTo(3);
     }
 
     @Test

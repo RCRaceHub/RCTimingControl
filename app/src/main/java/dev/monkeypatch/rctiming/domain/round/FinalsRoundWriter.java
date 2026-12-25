@@ -1,10 +1,12 @@
 package dev.monkeypatch.rctiming.domain.round;
 
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.event.FinalLegsScope;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.domain.format.ShikabaneConfig;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -37,15 +39,17 @@ class FinalsRoundWriter {
     private final EventClassRepository eventClassRepository;
     private final RaceFormatService raceFormatService;
     private final EventRepository eventRepository;
+    private final EntryRepository entryRepository;
 
     FinalsRoundWriter(RoundRepository roundRepository, RaceRepository raceRepository,
                       EventClassRepository eventClassRepository, RaceFormatService raceFormatService,
-                      EventRepository eventRepository) {
+                      EventRepository eventRepository, EntryRepository entryRepository) {
         this.roundRepository = roundRepository;
         this.raceRepository = raceRepository;
         this.eventClassRepository = eventClassRepository;
         this.raceFormatService = raceFormatService;
         this.eventRepository = eventRepository;
+        this.entryRepository = entryRepository;
     }
 
     /**
@@ -235,8 +239,26 @@ class FinalsRoundWriter {
                     .findFirst()
                     .orElse(null);
             Integer fromFormat = shikabane.map(c -> Math.min(3, c.mains())).orElse(null);
-            return coalesce(override != null ? override.finalsCount() : null,
+            int base = coalesce(override != null ? override.finalsCount() : null,
                     fromFormat != null ? fromFormat : ec.getFinalsCount(), 1);
+            // Calculate finals grows the count to fit the field anyway, so the plan shows those finals from the start
+            return fromFormat != null ? base : Math.max(base, finalsForField(ec));
+        }
+
+        /**
+         * The finals the class's entered drivers need at the format's own grid size, so that a bump-up or Points
+         * Finals class with more drivers than one grid holds is planned with its B, C and so on from the start
+         * instead of waiting for Calculate finals to add them. Zero when the format fixes no grid or cannot be read.
+         */
+        private int finalsForField(EventClass ec) {
+            try {
+                RaceFormatConfig config = raceFormatService.getEffectiveConfig(ec);
+                int field = entryRepository.findActiveByEventClassId(ec.getId()).size();
+                return AutoFinalsSeedingService.finalsNeeded(config, field, null);
+            } catch (RuntimeException e) {
+                // A class whose format cannot be read keeps the finals count it had
+                return 0;
+            }
         }
 
         private int coalesce(Integer... values) {
