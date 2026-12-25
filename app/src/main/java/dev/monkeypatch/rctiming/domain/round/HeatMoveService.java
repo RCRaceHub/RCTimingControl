@@ -281,11 +281,16 @@ public class HeatMoveService {
         raceEntryRepository.saveAll(rest);
     }
 
+    private static final Comparator<RaceEntry> BY_CAR_NUMBER = Comparator
+            .comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(RaceEntry::getEntryId);
+
     /**
      * Makes the grid positions that are set run 1 to N in their present order, so a move leaves no gap or repeat,
      * and gives each of those cars the number of its grid place. Cars with no grid place (heats after the first of a
-     * round have none) are numbered 1 to N too, in their present car-number order, so a move never leaves a repeat
-     * or a gap in a heat's numbers; a heat that mixes the two keeps the numbers of the cars without a place.
+     * round have none) are then numbered on from there in their present car-number order, so a move never leaves a
+     * repeat or a gap in a heat's numbers. A locked driver in a heat without grid places is not held in place: the
+     * numbers close up behind a driver who leaves.
      */
     private static void renumberGrid(List<RaceEntry> entries) {
         int grid = 1;
@@ -294,13 +299,10 @@ public class HeatMoveService {
             entry.setGridPosition(grid);
             entry.setCarNumber(grid++);
         }
-        if (grid == 1) {
-            int car = 1;
-            for (RaceEntry entry : entries.stream()
-                    .sorted(Comparator.comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder()))
-                            .thenComparing(RaceEntry::getEntryId)).toList()) {
-                entry.setCarNumber(car++);
-            }
+        int car = grid;
+        for (RaceEntry entry : entries.stream().filter(e -> e.getGridPosition() == null)
+                .sorted(BY_CAR_NUMBER).toList()) {
+            entry.setCarNumber(car++);
         }
     }
 

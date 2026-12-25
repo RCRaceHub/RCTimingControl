@@ -120,6 +120,9 @@ class HeatMoveServiceTest {
         assertThat(inHeat1.stream().filter(e -> e.getRaceId() == 1L).map(RaceEntry::getCarNumber).sorted())
                 .containsExactly(1, 2);
         assertThat(inHeat2).extracting(RaceEntry::getRaceId).containsOnly(2L);
+        assertThat(inHeat1.stream().filter(e -> e.getRaceId() == 2L).map(RaceEntry::getCarNumber))
+                .containsExactly(2);
+        assertThat(inHeat2.get(0).getCarNumber()).isEqualTo(1);
     }
 
     @Test
