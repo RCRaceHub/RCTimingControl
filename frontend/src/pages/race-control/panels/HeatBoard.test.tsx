@@ -12,7 +12,7 @@ vi.mock('@/lib/raceControlApi', () => ({
   applyHeatLayout: (...args: unknown[]) => mockApply(...args),
   setHeatLock: (...args: unknown[]) => mockLock(...args),
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const heat = (raceId: number, heatNumber: number, extra: Partial<RunOrderItemDto> = {}): RunOrderItemDto => ({
   raceId, eventClassId: 7, sequenceInEvent: 1, roundNumber: 1, roundType: 'QUALIFIER', className: 'Buggy',
@@ -36,9 +36,9 @@ describe('HeatBoard', () => {
     mockLock.mockResolvedValue(undefined);
     mockEntries.mockImplementation(async (raceId: number) => [
       { entryId: raceId * 10 + 1, racerName: `Driver ${raceId}a`, carNumber: '1', gridPosition: 1, locked: false,
-        previousLabel: 'Q1', previousPosition: 2, previousBestLapMs: 14203 },
+        previousLabel: 'Q1', previousPosition: 2, previousBestLapMs: 14203, transponders: [] },
       { entryId: raceId * 10 + 2, racerName: `Driver ${raceId}b`, carNumber: '2', gridPosition: 2, locked: false,
-        previousLabel: null, previousPosition: null, previousBestLapMs: null },
+        previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
     ]);
   });
 
@@ -90,9 +90,9 @@ describe('HeatBoard', () => {
   it('locks a driver at once and refuses to move a locked driver', async () => {
     mockEntries.mockImplementation(async (raceId: number) => [
       { entryId: raceId * 10 + 1, racerName: `Driver ${raceId}a`, carNumber: '1', gridPosition: 1, locked: true,
-        previousLabel: null, previousPosition: null, previousBestLapMs: null },
+        previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
       { entryId: raceId * 10 + 2, racerName: `Driver ${raceId}b`, carNumber: '2', gridPosition: 2, locked: false,
-        previousLabel: null, previousPosition: null, previousBestLapMs: null },
+        previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] },
     ]);
     renderBoard([heat(1, 1), heat(2, 2)]);
     const card = (await screen.findByText('Driver 1a')).closest('li')!;
@@ -114,5 +114,40 @@ describe('HeatBoard', () => {
     await screen.findByText('Driver 1a');
     expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Lock/ })).not.toBeInTheDocument();
+  });
+
+  it('marks two drivers of one heat who share a transponder and counts it on the draft bar', async () => {
+    mockEntries.mockImplementation(async (raceId: number) => [
+      { entryId: raceId * 10 + 1, racerName: `Driver ${raceId}a`, carNumber: '1', gridPosition: 1, locked: false,
+        previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: ['5521'] },
+      { entryId: raceId * 10 + 2, racerName: `Driver ${raceId}b`, carNumber: '2', gridPosition: 2, locked: false,
+        previousLabel: null, previousPosition: null, previousBestLapMs: null,
+        transponders: raceId === 1 ? ['9', '5521'] : ['7'] },
+    ]);
+    renderBoard([heat(1, 1), heat(2, 2)]);
+    expect(await screen.findAllByText(/Same transponder \(5521\)/)).toHaveLength(2);
+    expect(screen.getByText('⚠ 1 clash')).toBeInTheDocument();
+    expect(screen.getByText(/2 drivers share a transponder/)).toBeInTheDocument();
+  });
+
+  it('balances the heats on request, staging the moves as one undoable change', async () => {
+    mockEntries.mockImplementation(async (raceId: number) => (raceId === 1
+      ? [1, 2, 3].map(n => ({ entryId: n, racerName: `Driver ${n}`, carNumber: String(n), gridPosition: n,
+        locked: false, previousLabel: null, previousPosition: null, previousBestLapMs: null, transponders: [] }))
+      : []).concat(raceId === 2
+      ? [{ entryId: 9, racerName: 'Driver 9', carNumber: '1', gridPosition: 1, locked: false, previousLabel: null,
+        previousPosition: null, previousBestLapMs: null, transponders: [] }]
+      : []));
+    renderBoard([heat(1, 1), heat(2, 2)]);
+    await screen.findByText('Driver 1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Balance…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stage the changes' }));
+
+    expect(await screen.findByText('1 change staged')).toBeInTheDocument();
+    expect(screen.getByText(/Heat sizes 3\/1 → 2\/2/)).toBeInTheDocument();
+    expect(mockApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Undo/ }));
+    expect(screen.getByText('No changes staged')).toBeInTheDocument();
   });
 });

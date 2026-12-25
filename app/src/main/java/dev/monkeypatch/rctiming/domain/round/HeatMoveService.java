@@ -249,8 +249,8 @@ public class HeatMoveService {
     /**
      * Takes the driver out of {@code from}, closing the gap in its grid, and adds them to the end of {@code to},
      * whose grid positions are then 1 to N again. In a heat with a grid the car numbers follow the grid places, so
-     * both heats are renumbered to match; a heat without grid positions keeps its numbers, and the driver keeps
-     * theirs unless the target heat already has it.
+     * both heats are renumbered to match; a heat without grid positions is numbered 1 to N in its present car-number
+     * order.
      */
     private void move(Long entryId, Race from, Race to) {
         RaceEntry moving = raceEntryRepository.getByRaceIdAndEntryId(from.getId(), entryId);
@@ -281,9 +281,16 @@ public class HeatMoveService {
         raceEntryRepository.saveAll(rest);
     }
 
+    private static final Comparator<RaceEntry> BY_CAR_NUMBER = Comparator
+            .comparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(RaceEntry::getEntryId);
+
     /**
      * Makes the grid positions that are set run 1 to N in their present order, so a move leaves no gap or repeat,
-     * and gives each of those cars the number of its grid place.
+     * and gives each of those cars the number of its grid place. Cars with no grid place (heats after the first of a
+     * round have none) are then numbered on from there in their present car-number order, so a move never leaves a
+     * repeat or a gap in a heat's numbers. A locked driver in a heat without grid places is not held in place: the
+     * numbers close up behind a driver who leaves.
      */
     private static void renumberGrid(List<RaceEntry> entries) {
         int grid = 1;
@@ -291,6 +298,11 @@ public class HeatMoveService {
                 .sorted(Comparator.comparing(RaceEntry::getGridPosition)).toList()) {
             entry.setGridPosition(grid);
             entry.setCarNumber(grid++);
+        }
+        int car = grid;
+        for (RaceEntry entry : entries.stream().filter(e -> e.getGridPosition() == null)
+                .sorted(BY_CAR_NUMBER).toList()) {
+            entry.setCarNumber(car++);
         }
     }
 

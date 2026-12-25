@@ -49,6 +49,8 @@ public class RaceEntriesQuery {
                         RACE_ENTRIES.CAR_NUMBER,
                         RACE_ENTRIES.GRID_POSITION,
                         RACE_ENTRIES.LOCKED,
+                        ENTRIES.TRANSPONDER_NUMBER,
+                        ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
                         DSL.coalesce(COMPETITORS.DISPLAY_NAME, DSL.val("Unknown")).as("driverName"))
                 .from(RACE_ENTRIES)
                 .join(ENTRIES).on(ENTRIES.ID.eq(RACE_ENTRIES.ENTRY_ID))
@@ -65,8 +67,16 @@ public class RaceEntriesQuery {
                             r.get(RACE_ENTRIES.LOCKED),
                             p == null ? null : p.label(),
                             p == null ? null : p.position(),
-                            p == null ? null : p.bestLapMs());
+                            p == null ? null : p.bestLapMs(),
+                            transponders(r.get(ENTRIES.TRANSPONDER_NUMBER),
+                                    r.get(ENTRIES.SECONDARY_TRANSPONDER_NUMBER)));
                 });
+    }
+
+    /** The entry's primary number and, when it has one that differs, its secondary number. */
+    private static List<String> transponders(String primary, String secondary) {
+        return secondary == null || secondary.isBlank() || secondary.equals(primary)
+                ? List.of(primary) : List.of(primary, secondary);
     }
 
     /** Each driver's latest earlier result of the race's class in its event, by entry id. */

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import OverlayDesignerPage from './OverlayDesignerPage';
@@ -183,6 +183,28 @@ describe('OverlayDesignerPage layout', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
     expect(address()).not.toContain('place=');
+  });
+
+  it('sets a part free by dropping it with Shift held, and a plain zone drop snaps it back', () => {
+    renderPage();
+    const data: Record<string, string> = {};
+    const dataTransfer = { setData: (k: string, v: string) => { data[k] = v; }, getData: (k: string) => data[k] ?? '', effectAllowed: '' };
+    vi.spyOn(screen.getByTestId('layout-frame'), 'getBoundingClientRect').mockReturnValue(
+      { left: 0, top: 0, width: 800, height: 400, right: 800, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+
+    fireEvent.dragStart(screen.getByTestId('chip-chart'), { dataTransfer });
+    // jsdom has no DragEvent, so the modifier and pointer position are put on the event by hand
+    const shiftDrop = createEvent.drop(screen.getByTestId('zone-top-right'), { dataTransfer });
+    Object.defineProperties(shiftDrop, { shiftKey: { value: true }, clientX: { value: 400 }, clientY: { value: 100 } });
+    fireEvent(screen.getByTestId('zone-top-right'), shiftDrop);
+    expect(address()).toMatch(/free=chart:50:25$/);
+
+    // A real browser gives the drop a pointer position; the plain drop must still only snap
+    const plainDrop = createEvent.drop(screen.getByTestId('zone-top-right'), { dataTransfer });
+    Object.defineProperties(plainDrop, { clientX: { value: 400 }, clientY: { value: 100 } });
+    fireEvent(screen.getByTestId('zone-top-right'), plainDrop);
+    expect(address()).not.toContain('free=');
+    expect(address()).toMatch(/place=chart:top-right$/);
   });
 
   it('sets a part free, types its place, warns on overlap and snaps it back', () => {
