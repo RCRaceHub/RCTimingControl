@@ -152,7 +152,23 @@ export function OverlayLayoutEditor({
 
   return (
     <div className="space-y-3">
-      <div ref={frame} className="relative aspect-video" data-testid="layout-frame">
+      <div
+        ref={frame}
+        className="relative aspect-video"
+        data-testid="layout-frame"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(null);
+          const part = e.dataTransfer.getData(DRAG_TYPE);
+          const box = frame.current?.getBoundingClientRect();
+          if (!box || box.width === 0 || box.height === 0 || !(OVERLAY_COMPONENTS as readonly string[]).includes(part)) return;
+          setFree(part as OverlayComponent, {
+            x: Math.round(((e.clientX - box.left) / box.width) * 100),
+            y: Math.round(((e.clientY - box.top) / box.height) * 100),
+          });
+        }}
+      >
         <div
           className="grid h-full grid-cols-3 grid-rows-[auto_1fr_1fr_auto] gap-1.5 rounded-md border bg-muted/40 p-1.5"
           data-testid="layout-canvas"
@@ -173,8 +189,10 @@ export function OverlayLayoutEditor({
               }}
               onDragLeave={() => setOver((z) => (z === zone ? null : z))}
               onDrop={(e) => {
-                e.preventDefault();
                 setOver(null);
+                // Shift held: the drop is "anywhere", so leave it to the frame, which sets the part free here
+                if (e.shiftKey) return;
+                e.preventDefault();
                 const part = e.dataTransfer.getData(DRAG_TYPE);
                 if ((OVERLAY_COMPONENTS as readonly string[]).includes(part)) move(part as OverlayComponent, zone);
               }}
