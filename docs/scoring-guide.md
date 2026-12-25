@@ -186,7 +186,8 @@ For one driver in one class:
    kept in preference to a finish that is worth 0, so the 0-point finish is dropped first.
 4. Add the points of the rounds that count.
 5. **Add the bonuses on top.** The TQ bonus is paid for each event where the driver was top qualifier, and the A-final
-   bonus for each event where they won the A final. Bonuses are never dropped with a round.
+   bonus for each event where they won the A final. Bonuses are never dropped with a round: a TQ or A-final bonus earned at an event is still added when that
+   event's finishing points are one of the dropped rounds. (Only an excluded round loses its bonuses.)
 6. Rank the class by total points, highest first.
 
 > **Why the total can be bigger than the rounds show.** The round column shows only the points from the finishing
@@ -207,7 +208,8 @@ For one driver in one class:
 ### 6.4 Ties in the standings
 
 Drivers level on points are separated by **countback**: the driver with more wins in their counting rounds is ahead,
-then more seconds, then more thirds, and so on. A dropped or excluded round is not used. Drivers still level share a
+then more seconds, then more thirds, then fourths and so on, as far down the places as it takes to break the tie
+(it does not stop at third). A dropped or excluded round is not used. Drivers still level share a
 position (1, 1, 3).
 
 ### 6.5 Worked example
