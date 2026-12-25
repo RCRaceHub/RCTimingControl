@@ -7,7 +7,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 
 export const PASSWORDS_DIFFER = "The passwords don't match.";
 
-const ROLES = ['ADMIN', 'RACE_DIRECTOR', 'REFEREE'] as const satisfies readonly OfficialRole[];
+const ROLES = ['ADMIN', 'RACE_DIRECTOR', 'REFEREE', 'SCRUTINEER'] as const satisfies readonly OfficialRole[];
 
 export const passwordRule = z
   .string()

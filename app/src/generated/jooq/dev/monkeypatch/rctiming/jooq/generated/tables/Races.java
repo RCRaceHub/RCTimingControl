@@ -9,6 +9,8 @@ import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports.IncidentReportsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors.LapSectorsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSplits.LapSplitsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences.MarshalAbsencesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments.MarshalAdjustmentsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Penalties.PenaltiesPath;
@@ -17,6 +19,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RaceEntriesPat
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties.RacePointPenaltiesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots.ResultSnapshotsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.RoundsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink.UnknownTransponderLinkPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RacesRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
@@ -157,6 +160,11 @@ public class Races extends TableImpl<RacesRecord> {
      */
     public final TableField<RacesRecord, Boolean> LOCKED = createField(DSL.name("locked"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BOOLEAN)), this, "");
 
+    /**
+     * The column <code>races.scrutineering_hold</code>.
+     */
+    public final TableField<RacesRecord, Boolean> SCRUTINEERING_HOLD = createField(DSL.name("scrutineering_hold"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BOOLEAN)), this, "");
+
     private Races(Name alias, Table<RacesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -268,6 +276,18 @@ public class Races extends TableImpl<RacesRecord> {
         return _rounds;
     }
 
+    private transient LapSectorsPath _lapSectors;
+
+    /**
+     * Get the implicit to-many join path to the <code>lap_sectors</code> table
+     */
+    public LapSectorsPath lapSectors() {
+        if (_lapSectors == null)
+            _lapSectors = new LapSectorsPath(this, null, Keys.LAP_SECTORS__FK_LAP_SECTORS_PK_RACES.getInverseKey());
+
+        return _lapSectors;
+    }
+
     private transient IncidentReportsPath _incidentReports;
 
     /**
@@ -279,6 +299,18 @@ public class Races extends TableImpl<RacesRecord> {
             _incidentReports = new IncidentReportsPath(this, null, Keys.INCIDENT_REPORTS__INCIDENT_REPORTS_RACE_ID_FKEY.getInverseKey());
 
         return _incidentReports;
+    }
+
+    private transient LapSplitsPath _lapSplits;
+
+    /**
+     * Get the implicit to-many join path to the <code>lap_splits</code> table
+     */
+    public LapSplitsPath lapSplits() {
+        if (_lapSplits == null)
+            _lapSplits = new LapSplitsPath(this, null, Keys.LAP_SPLITS__LAP_SPLITS_RACE_ID_FKEY.getInverseKey());
+
+        return _lapSplits;
     }
 
     private transient MarshalAbsencesPath _marshalAbsences;
@@ -368,6 +400,19 @@ public class Races extends TableImpl<RacesRecord> {
             _resultSnapshots = new ResultSnapshotsPath(this, null, Keys.RESULT_SNAPSHOTS__RESULT_SNAPSHOTS_RACE_ID_FKEY.getInverseKey());
 
         return _resultSnapshots;
+    }
+
+    private transient ScrutineeringChecksPath _scrutineeringChecks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_checks</code> table
+     */
+    public ScrutineeringChecksPath scrutineeringChecks() {
+        if (_scrutineeringChecks == null)
+            _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_RACE_FKEY.getInverseKey());
+
+        return _scrutineeringChecks;
     }
 
     private transient UnknownTransponderLinkPath _unknownTransponderLink;

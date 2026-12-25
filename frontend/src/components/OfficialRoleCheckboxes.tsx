@@ -7,6 +7,7 @@ const ROLES: { role: OfficialRole; label: string; description: string }[] = [
   { role: 'ADMIN', label: 'Admin', description: 'Club set-up, events, entries, officials and backups' },
   { role: 'RACE_DIRECTOR', label: 'Race director', description: 'Race control: grid, start, stop, marshal laps, unknown transponders' },
   { role: 'REFEREE', label: 'Referee', description: 'Penalties, incidents and marshal absences' },
+  { role: 'SCRUTINEER', label: 'Scrutineer', description: 'Records technical checks on the cars, from the scrutineer screen only' },
 ];
 
 /** Ticks for an official's roles, each with what it lets them do. */

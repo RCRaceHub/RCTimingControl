@@ -258,6 +258,20 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
         return (Boolean) get(16);
     }
 
+    /**
+     * Setter for <code>races.scrutineering_hold</code>.
+     */
+    public void setScrutineeringHold(Boolean value) {
+        set(17, value);
+    }
+
+    /**
+     * Getter for <code>races.scrutineering_hold</code>.
+     */
+    public Boolean getScrutineeringHold() {
+        return (Boolean) get(17);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -281,7 +295,7 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
     /**
      * Create a detached, initialised RacesRecord
      */
-    public RacesRecord(Long id, Long roundId, Long eventClassId, Integer heatNumber, Integer sequenceInRound, String finalLetter, String startType, String status, Instant startedAt, Instant finishedAt, Instant createdAt, Instant updatedAt, Instant abandonedAt, Integer bumpSlots, Integer runRank, Integer finalsRound, Boolean locked) {
+    public RacesRecord(Long id, Long roundId, Long eventClassId, Integer heatNumber, Integer sequenceInRound, String finalLetter, String startType, String status, Instant startedAt, Instant finishedAt, Instant createdAt, Instant updatedAt, Instant abandonedAt, Integer bumpSlots, Integer runRank, Integer finalsRound, Boolean locked, Boolean scrutineeringHold) {
         super(Races.RACES);
 
         setId(id);
@@ -301,6 +315,7 @@ public class RacesRecord extends UpdatableRecordImpl<RacesRecord> {
         setRunRank(runRank);
         setFinalsRound(finalsRound);
         setLocked(locked);
+        setScrutineeringHold(scrutineeringHold);
         resetTouchedOnNotNull();
     }
 }

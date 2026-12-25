@@ -40,6 +40,22 @@ class SecurityIT extends AbstractIntegrationTest {
     private static final String ADMIN_PROFILE = "/api/v1/admin/club/profile";
 
     @Test
+    void aScrutineerOnlyAccount_reachesTheScrutineerScreenAndNothingElse() {
+        User user = createUserWithRoles("scrut-" + UUID.randomUUID() + "@test.com", "password123",
+                Set.of(dev.monkeypatch.rctiming.domain.user.Role.SCRUTINEER));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(jwtTokenService.generateAccessToken(user));
+
+        assertThat(restTemplate.exchange("/api/v1/scrutineering/events", HttpMethod.GET,
+                new HttpEntity<>(headers), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(restTemplate.exchange(ADMIN_PROFILE, HttpMethod.GET,
+                new HttpEntity<>(headers), Void.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(restTemplate.exchange("/api/v1/race-control/events/1/scrutineering-mode", HttpMethod.PUT,
+                new HttpEntity<>("{\"mode\":\"HOLD\"}", headers), Void.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void adminEndpoint_withTokenForAccountWithNoOfficialRole_returns403() {
         // Such accounts can no longer sign in; a token minted for one is still refused
         User user = createUserWithRoles("noroles-" + UUID.randomUUID() + "@test.com", "password123", Set.of());

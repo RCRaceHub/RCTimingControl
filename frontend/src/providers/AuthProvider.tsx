@@ -32,7 +32,7 @@ interface AuthResponse {
   roles: AuthUser['roles'];
 }
 
-const OFFICIAL_ROLES: OfficialRole[] = ['ADMIN', 'RACE_DIRECTOR', 'REFEREE'];
+const OFFICIAL_ROLES: OfficialRole[] = ['ADMIN', 'RACE_DIRECTOR', 'REFEREE', 'SCRUTINEER'];
 
 function isOfficial(roles: AuthUser['roles']): boolean {
   return roles.some((r) => OFFICIAL_ROLES.includes(r));
@@ -77,7 +77,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAccessToken(data.accessToken);
     setUser(authUser);
 
-    navigate(redirectTo ?? '/admin');
+    // A scrutineer with no other role has only their own screen
+    const scrutineerOnly = authUser.roles.length > 0 && authUser.roles.every((r) => r === 'SCRUTINEER');
+    navigate(redirectTo ?? (scrutineerOnly ? '/scrutineering' : '/admin'));
   };
 
   const logout = () => {

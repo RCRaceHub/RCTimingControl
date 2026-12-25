@@ -17,6 +17,7 @@ import { DecoderStatusBar } from './panels/DecoderStatusBar';
 import { LiveFeedStatus } from './panels/LiveFeedStatus';
 import { RaceHubStatus } from './panels/RaceHubStatus';
 import { FinalLegsScopeSelect } from './panels/FinalLegsScopeSelect';
+import { ScrutineeringModeSelect } from './panels/ScrutineeringModeSelect';
 import { PracticeRankingSelect } from './panels/PracticeRankingSelect';
 import { RaceControlErrorBoundary } from '@/components/RaceControlErrorBoundary';
 import PageLoading from '@/components/PageLoading';
@@ -158,6 +159,7 @@ export default function RaceControlLayout() {
         <div className="flex flex-wrap items-center gap-4 border-b bg-muted/40 px-4 py-2 shrink-0">
           <PracticeRankingSelect eventId={Number(eventId)} />
           <FinalLegsScopeSelect eventId={Number(eventId)} />
+          <ScrutineeringModeSelect eventId={Number(eventId)} />
         </div>
       )}
 

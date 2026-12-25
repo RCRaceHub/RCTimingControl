@@ -14,6 +14,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos.EntryPhotosPat
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports.IncidentReportsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.LapSplits.LapSplitsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAbsences.MarshalAbsencesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalAdjustments.MarshalAdjustmentsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.MarshalPenalties.MarshalPenaltiesPath;
@@ -21,6 +22,8 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Penalties.PenaltiesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEliminations.RaceEliminationsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RaceEntriesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacePointPenalties.RacePointPenaltiesPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks.ScrutineeringPicksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink.UnknownTransponderLinkPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EntriesRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
@@ -245,7 +248,7 @@ public class Entries extends TableImpl<EntriesRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_NO_DUPLICATE);
+        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_FOURTH_TRANSPONDER, Indexes.IDX_ENTRIES_NO_DUPLICATE, Indexes.IDX_ENTRIES_SECONDARY_TRANSPONDER, Indexes.IDX_ENTRIES_THIRD_TRANSPONDER, Indexes.IDX_ENTRIES_TRANSPONDER);
     }
 
     @Override
@@ -315,7 +318,8 @@ public class Entries extends TableImpl<EntriesRecord> {
     private transient EntryCarColoursPath _entryCarColours;
 
     /**
-     * Get the implicit to-many join path to the <code>entry_car_colours</code> table
+     * Get the implicit to-many join path to the <code>entry_car_colours</code>
+     * table
      */
     public EntryCarColoursPath entryCarColours() {
         if (_entryCarColours == null)
@@ -347,6 +351,18 @@ public class Entries extends TableImpl<EntriesRecord> {
             _incidentReports = new IncidentReportsPath(this, null, Keys.INCIDENT_REPORTS__INCIDENT_REPORTS_ENTRY_ID_FKEY.getInverseKey());
 
         return _incidentReports;
+    }
+
+    private transient LapSplitsPath _lapSplits;
+
+    /**
+     * Get the implicit to-many join path to the <code>lap_splits</code> table
+     */
+    public LapSplitsPath lapSplits() {
+        if (_lapSplits == null)
+            _lapSplits = new LapSplitsPath(this, null, Keys.LAP_SPLITS__LAP_SPLITS_ENTRY_ID_FKEY.getInverseKey());
+
+        return _lapSplits;
     }
 
     private transient MarshalAbsencesPath _marshalAbsences;
@@ -436,6 +452,32 @@ public class Entries extends TableImpl<EntriesRecord> {
             _racePointPenalties = new RacePointPenaltiesPath(this, null, Keys.RACE_POINT_PENALTIES__RACE_POINT_PENALTIES_ENTRY_ID_FKEY.getInverseKey());
 
         return _racePointPenalties;
+    }
+
+    private transient ScrutineeringChecksPath _scrutineeringChecks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_checks</code> table
+     */
+    public ScrutineeringChecksPath scrutineeringChecks() {
+        if (_scrutineeringChecks == null)
+            _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_ENTRY_FKEY.getInverseKey());
+
+        return _scrutineeringChecks;
+    }
+
+    private transient ScrutineeringPicksPath _scrutineeringPicks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_picks</code> table
+     */
+    public ScrutineeringPicksPath scrutineeringPicks() {
+        if (_scrutineeringPicks == null)
+            _scrutineeringPicks = new ScrutineeringPicksPath(this, null, Keys.SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ENTRY_FKEY.getInverseKey());
+
+        return _scrutineeringPicks;
     }
 
     private transient UnknownTransponderLinkPath _unknownTransponderLink;

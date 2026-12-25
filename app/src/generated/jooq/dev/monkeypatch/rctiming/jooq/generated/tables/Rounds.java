@@ -10,6 +10,9 @@ import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DaySpans.DaySpansPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Races.RacesPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws.ScrutineeringDrawsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems.ScrutineeringItemsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks.ScrutineeringPicksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RoundsRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
 
@@ -230,6 +233,40 @@ public class Rounds extends TableImpl<RoundsRecord> {
             _races = new RacesPath(this, null, Keys.RACES__RACES_ROUND_ID_FKEY.getInverseKey());
 
         return _races;
+    }
+
+    private transient ScrutineeringDrawsPath _scrutineeringDraws;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_draws</code> table
+     */
+    public ScrutineeringDrawsPath scrutineeringDraws() {
+        if (_scrutineeringDraws == null)
+            _scrutineeringDraws = new ScrutineeringDrawsPath(this, null, Keys.SCRUTINEERING_DRAWS__SCRUTINEERING_DRAWS_ROUND_FKEY.getInverseKey());
+
+        return _scrutineeringDraws;
+    }
+
+    private transient ScrutineeringPicksPath _scrutineeringPicks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_picks</code> table
+     */
+    public ScrutineeringPicksPath scrutineeringPicks() {
+        if (_scrutineeringPicks == null)
+            _scrutineeringPicks = new ScrutineeringPicksPath(this, null, Keys.SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ROUND_FKEY.getInverseKey());
+
+        return _scrutineeringPicks;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>scrutineering_items</code> table
+     */
+    public ScrutineeringItemsPath scrutineeringItems() {
+        return scrutineeringDraws().scrutineeringItems();
     }
 
     @Override

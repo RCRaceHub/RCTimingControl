@@ -171,6 +171,11 @@ public class Events extends TableImpl<EventsRecord> {
      */
     public final TableField<EventsRecord, String> FINAL_LEGS_SCOPE = createField(DSL.name("final_legs_scope"), SQLDataType.VARCHAR(10).nullable(false).defaultValue(DSL.field(DSL.raw("'A_ONLY'"), SQLDataType.VARCHAR)), this, "");
 
+    /**
+     * The column <code>events.scrutineering_mode</code>.
+     */
+    public final TableField<EventsRecord, String> SCRUTINEERING_MODE = createField(DSL.name("scrutineering_mode"), SQLDataType.VARCHAR(10).nullable(false).defaultValue(DSL.field(DSL.raw("'OFF'"), SQLDataType.VARCHAR)), this, "");
+
     private Events(Name alias, Table<EventsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

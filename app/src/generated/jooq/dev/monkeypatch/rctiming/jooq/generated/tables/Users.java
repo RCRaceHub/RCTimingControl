@@ -14,6 +14,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.OfficialAuditLog.OfficialA
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeLaps.PracticeLapsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeSessions.PracticeSessionsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens.RefreshTokensPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink.UnknownTransponderLinkPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UserRoles.UserRolesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.UsersRecord;
@@ -305,6 +306,19 @@ public class Users extends TableImpl<UsersRecord> {
             _refreshTokens = new RefreshTokensPath(this, null, Keys.REFRESH_TOKENS__REFRESH_TOKENS_USER_ID_FKEY.getInverseKey());
 
         return _refreshTokens;
+    }
+
+    private transient ScrutineeringChecksPath _scrutineeringChecks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_checks</code> table
+     */
+    public ScrutineeringChecksPath scrutineeringChecks() {
+        if (_scrutineeringChecks == null)
+            _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_USER_FKEY.getInverseKey());
+
+        return _scrutineeringChecks;
     }
 
     private transient UnknownTransponderLinkPath _unknownTransponderLink;

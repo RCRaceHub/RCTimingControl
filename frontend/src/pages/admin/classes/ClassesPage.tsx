@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { ClipboardCheck, Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,8 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useConfirm } from '@/components/ConfirmDialog';
+import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
+import { ChecklistDialog } from './ChecklistDialog';
 import { useRacingClasses } from '@/hooks/admin/useAdminEventClasses';
 import {
   useCreateRacingClass,
@@ -119,6 +121,8 @@ export default function ClassesPage() {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<RacingClassDto | null>(null);
+  const [checklistTarget, setChecklistTarget] = useState<RacingClassDto | null>(null);
+  const scrutineering = useExperimentFlag('scrutineering');
 
   async function handleCreate(body: RacingClassInput) {
     try {
@@ -197,6 +201,12 @@ export default function ClassesPage() {
                   <TableCell className="text-sm text-muted-foreground">{c.description || '—'}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
+                      {scrutineering && (
+                        <Button variant="ghost" size="icon-sm" onClick={() => setChecklistTarget(c)}
+                          aria-label={`Scrutineering checklist for ${c.name}`}>
+                          <ClipboardCheck className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button variant="ghost" size="icon-sm" onClick={() => setEditTarget(c)} aria-label={`Edit ${c.name}`}>
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -219,6 +229,10 @@ export default function ClassesPage() {
       {editTarget && (
         <ClassDialog open title="Edit Class" initial={editTarget} onClose={() => setEditTarget(null)}
           onSave={handleUpdate} />
+      )}
+      {checklistTarget && (
+        <ChecklistDialog racingClassId={checklistTarget.id} className={checklistTarget.name}
+          onClose={() => setChecklistTarget(null)} />
       )}
       {confirmDialog}
     </div>

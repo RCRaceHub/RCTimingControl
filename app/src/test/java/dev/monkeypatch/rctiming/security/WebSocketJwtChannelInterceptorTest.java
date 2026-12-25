@@ -83,6 +83,17 @@ class WebSocketJwtChannelInterceptorTest {
     }
 
     @Test
+    void connectWithAScrutineerOnlyToken_isTreatedAsAnAnonymousSpectator() {
+        when(jwtTokenService.parseToken("scrutineer"))
+                .thenReturn(Jwts.claims().subject("42").add("roles", List.of("SCRUTINEER")).build());
+
+        Message<?> result = interceptor.preSend(connect("Bearer scrutineer"), null);
+
+        assertThat(result).isNotNull();
+        assertThat(accessor(result).getUser()).isNull();
+    }
+
+    @Test
     void connectWithNoToken_isAnAnonymousSpectator() {
         Message<?> result = interceptor.preSend(connect(null), null);
 

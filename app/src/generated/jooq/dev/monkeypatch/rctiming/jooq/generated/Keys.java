@@ -4,8 +4,8 @@
 package dev.monkeypatch.rctiming.jooq.generated;
 
 
-import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ApiTokens;
+import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.AuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.BoardViews;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
@@ -35,7 +35,6 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
@@ -65,14 +64,19 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Tracks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UserRoles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Users;
-import dev.monkeypatch.rctiming.jooq.generated.tables.records.AudioTemplatesRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ApiTokensRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.AudioTemplatesRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.AuditLogRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.BoardViewsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ChampionshipClassesRecord;
@@ -102,7 +106,6 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventClassesRecord
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventSponsorsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ExperimentalSettingsRecord;
-import dev.monkeypatch.rctiming.jooq.generated.tables.records.SpokenAbbreviationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.GoverningBodyAffiliationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.IncidentReportsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.LapSectorsRecord;
@@ -132,7 +135,12 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.records.ResultSnapshotsRec
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ResultsOutboxRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RoundsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScoringSystemsRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScrutineeringChecksRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScrutineeringDrawsRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScrutineeringItemsRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScrutineeringPicksRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.SplitDecodersRecord;
+import dev.monkeypatch.rctiming.jooq.generated.tables.records.SpokenAbbreviationsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.TrackLapThresholdsRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.TracksRecord;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.UnknownTransponderLinkRecord;
@@ -158,9 +166,9 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
-    public static final UniqueKey<AudioTemplatesRecord> AUDIO_TEMPLATES__PK_AUDIO_TEMPLATES = Internal.createUniqueKey(AudioTemplates.AUDIO_TEMPLATES, DSL.name("pk_audio_templates"), new TableField[] { AudioTemplates.AUDIO_TEMPLATES.ID }, true);
     public static final UniqueKey<ApiTokensRecord> API_TOKENS__API_TOKENS_TOKEN_HASH_KEY = Internal.createUniqueKey(ApiTokens.API_TOKENS, DSL.name("api_tokens_token_hash_key"), new TableField[] { ApiTokens.API_TOKENS.TOKEN_HASH }, true);
     public static final UniqueKey<ApiTokensRecord> API_TOKENS__PK_API_TOKENS = Internal.createUniqueKey(ApiTokens.API_TOKENS, DSL.name("pk_api_tokens"), new TableField[] { ApiTokens.API_TOKENS.ID }, true);
+    public static final UniqueKey<AudioTemplatesRecord> AUDIO_TEMPLATES__PK_AUDIO_TEMPLATES = Internal.createUniqueKey(AudioTemplates.AUDIO_TEMPLATES, DSL.name("pk_audio_templates"), new TableField[] { AudioTemplates.AUDIO_TEMPLATES.ID }, true);
     public static final UniqueKey<AuditLogRecord> AUDIT_LOG__PK_AUDIT_LOG = Internal.createUniqueKey(AuditLog.AUDIT_LOG, DSL.name("pk_audit_log"), new TableField[] { AuditLog.AUDIT_LOG.ID }, true);
     public static final UniqueKey<BoardViewsRecord> BOARD_VIEWS__BOARD_VIEWS_SLUG_KEY = Internal.createUniqueKey(BoardViews.BOARD_VIEWS, DSL.name("board_views_slug_key"), new TableField[] { BoardViews.BOARD_VIEWS.SLUG }, true);
     public static final UniqueKey<BoardViewsRecord> BOARD_VIEWS__PK_BOARD_VIEWS = Internal.createUniqueKey(BoardViews.BOARD_VIEWS, DSL.name("pk_board_views"), new TableField[] { BoardViews.BOARD_VIEWS.ID }, true);
@@ -195,7 +203,6 @@ public class Keys {
     public static final UniqueKey<EventSponsorsRecord> EVENT_SPONSORS__PK_EVENT_SPONSORS = Internal.createUniqueKey(EventSponsors.EVENT_SPONSORS, DSL.name("pk_event_sponsors"), new TableField[] { EventSponsors.EVENT_SPONSORS.ID }, true);
     public static final UniqueKey<EventsRecord> EVENTS__PK_EVENTS = Internal.createUniqueKey(Events.EVENTS, DSL.name("pk_events"), new TableField[] { Events.EVENTS.ID }, true);
     public static final UniqueKey<ExperimentalSettingsRecord> EXPERIMENTAL_SETTINGS__PK_EXPERIMENTAL_SETTINGS = Internal.createUniqueKey(ExperimentalSettings.EXPERIMENTAL_SETTINGS, DSL.name("pk_experimental_settings"), new TableField[] { ExperimentalSettings.EXPERIMENTAL_SETTINGS.ID }, true);
-    public static final UniqueKey<SpokenAbbreviationsRecord> SPOKEN_ABBREVIATIONS__PK_SPOKEN_ABBREVIATIONS = Internal.createUniqueKey(SpokenAbbreviations.SPOKEN_ABBREVIATIONS, DSL.name("pk_spoken_abbreviations"), new TableField[] { SpokenAbbreviations.SPOKEN_ABBREVIATIONS.ID }, true);
     public static final UniqueKey<GoverningBodyAffiliationsRecord> GOVERNING_BODY_AFFILIATIONS__GOVERNING_BODY_AFFILIATIONS_CODE_KEY = Internal.createUniqueKey(GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS, DSL.name("governing_body_affiliations_code_key"), new TableField[] { GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS.CODE }, true);
     public static final UniqueKey<GoverningBodyAffiliationsRecord> GOVERNING_BODY_AFFILIATIONS__PK_GOVERNING_BODY_AFFILIATIONS = Internal.createUniqueKey(GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS, DSL.name("pk_governing_body_affiliations"), new TableField[] { GoverningBodyAffiliations.GOVERNING_BODY_AFFILIATIONS.ID }, true);
     public static final UniqueKey<IncidentReportsRecord> INCIDENT_REPORTS__PK_INCIDENT_REPORTS = Internal.createUniqueKey(IncidentReports.INCIDENT_REPORTS, DSL.name("pk_incident_reports"), new TableField[] { IncidentReports.INCIDENT_REPORTS.ID }, true);
@@ -228,8 +235,13 @@ public class Keys {
     public static final UniqueKey<RoundsRecord> ROUNDS__PK_ROUNDS = Internal.createUniqueKey(Rounds.ROUNDS, DSL.name("pk_rounds"), new TableField[] { Rounds.ROUNDS.ID }, true);
     public static final UniqueKey<ScoringSystemsRecord> SCORING_SYSTEMS__PK_SCORING_SYSTEMS = Internal.createUniqueKey(ScoringSystems.SCORING_SYSTEMS, DSL.name("pk_scoring_systems"), new TableField[] { ScoringSystems.SCORING_SYSTEMS.ID }, true);
     public static final UniqueKey<ScoringSystemsRecord> SCORING_SYSTEMS__SCORING_SYSTEMS_KIND_NAME_KEY = Internal.createUniqueKey(ScoringSystems.SCORING_SYSTEMS, DSL.name("scoring_systems_kind_name_key"), new TableField[] { ScoringSystems.SCORING_SYSTEMS.KIND, ScoringSystems.SCORING_SYSTEMS.NAME }, true);
+    public static final UniqueKey<ScrutineeringChecksRecord> SCRUTINEERING_CHECKS__PK_SCRUTINEERING_CHECKS = Internal.createUniqueKey(ScrutineeringChecks.SCRUTINEERING_CHECKS, DSL.name("pk_scrutineering_checks"), new TableField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ID }, true);
+    public static final UniqueKey<ScrutineeringDrawsRecord> SCRUTINEERING_DRAWS__PK_SCRUTINEERING_DRAWS = Internal.createUniqueKey(ScrutineeringDraws.SCRUTINEERING_DRAWS, DSL.name("pk_scrutineering_draws"), new TableField[] { ScrutineeringDraws.SCRUTINEERING_DRAWS.ROUND_ID, ScrutineeringDraws.SCRUTINEERING_DRAWS.ITEM_ID }, true);
+    public static final UniqueKey<ScrutineeringItemsRecord> SCRUTINEERING_ITEMS__PK_SCRUTINEERING_ITEMS = Internal.createUniqueKey(ScrutineeringItems.SCRUTINEERING_ITEMS, DSL.name("pk_scrutineering_items"), new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.ID }, true);
+    public static final UniqueKey<ScrutineeringPicksRecord> SCRUTINEERING_PICKS__PK_SCRUTINEERING_PICKS = Internal.createUniqueKey(ScrutineeringPicks.SCRUTINEERING_PICKS, DSL.name("pk_scrutineering_picks"), new TableField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ID }, true);
     public static final UniqueKey<SplitDecodersRecord> SPLIT_DECODERS__PK_SPLIT_DECODERS = Internal.createUniqueKey(SplitDecoders.SPLIT_DECODERS, DSL.name("pk_split_decoders"), new TableField[] { SplitDecoders.SPLIT_DECODERS.ID }, true);
     public static final UniqueKey<SplitDecodersRecord> SPLIT_DECODERS__UK_SPLIT_DECODERS_1_124053961 = Internal.createUniqueKey(SplitDecoders.SPLIT_DECODERS, DSL.name("uk_split_decoders_1_124053961"), new TableField[] { SplitDecoders.SPLIT_DECODERS.SPLIT_NUMBER }, true);
+    public static final UniqueKey<SpokenAbbreviationsRecord> SPOKEN_ABBREVIATIONS__PK_SPOKEN_ABBREVIATIONS = Internal.createUniqueKey(SpokenAbbreviations.SPOKEN_ABBREVIATIONS, DSL.name("pk_spoken_abbreviations"), new TableField[] { SpokenAbbreviations.SPOKEN_ABBREVIATIONS.ID }, true);
     public static final UniqueKey<TrackLapThresholdsRecord> TRACK_LAP_THRESHOLDS__PK_TRACK_LAP_THRESHOLDS = Internal.createUniqueKey(TrackLapThresholds.TRACK_LAP_THRESHOLDS, DSL.name("pk_track_lap_thresholds"), new TableField[] { TrackLapThresholds.TRACK_LAP_THRESHOLDS.ID }, true);
     public static final UniqueKey<TracksRecord> TRACKS__PK_TRACKS = Internal.createUniqueKey(Tracks.TRACKS, DSL.name("pk_tracks"), new TableField[] { Tracks.TRACKS.ID }, true);
     public static final UniqueKey<UnknownTransponderLinkRecord> UNKNOWN_TRANSPONDER_LINK__PK_UNKNOWN_TRANSPONDER_LINK = Internal.createUniqueKey(UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK, DSL.name("pk_unknown_transponder_link"), new TableField[] { UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK.ID }, true);
@@ -317,6 +329,17 @@ public class Keys {
     public static final ForeignKey<ResultsOutboxRecord, EventsRecord> RESULTS_OUTBOX__RESULTS_OUTBOX_EVENT_ID_FKEY = Internal.createForeignKey(ResultsOutbox.RESULTS_OUTBOX, DSL.name("results_outbox_event_id_fkey"), new TableField[] { ResultsOutbox.RESULTS_OUTBOX.EVENT_ID }, Keys.EVENTS__PK_EVENTS, new TableField[] { Events.EVENTS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RoundsRecord, DaySpansRecord> ROUNDS__FK_ROUNDS_PK_DAY_SPANS = Internal.createForeignKey(Rounds.ROUNDS, DSL.name("fk_rounds_pk_day_spans"), new TableField[] { Rounds.ROUNDS.DAY_SPAN_ID }, Keys.DAY_SPANS__PK_DAY_SPANS, new TableField[] { DaySpans.DAY_SPANS.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RoundsRecord, EventsRecord> ROUNDS__ROUNDS_EVENT_ID_FKEY = Internal.createForeignKey(Rounds.ROUNDS, DSL.name("rounds_event_id_fkey"), new TableField[] { Rounds.ROUNDS.EVENT_ID }, Keys.EVENTS__PK_EVENTS, new TableField[] { Events.EVENTS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringChecksRecord, EntriesRecord> SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_ENTRY_FKEY = Internal.createForeignKey(ScrutineeringChecks.SCRUTINEERING_CHECKS, DSL.name("scrutineering_checks_entry_fkey"), new TableField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringChecksRecord, ScrutineeringItemsRecord> SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_ITEM_FKEY = Internal.createForeignKey(ScrutineeringChecks.SCRUTINEERING_CHECKS, DSL.name("scrutineering_checks_item_fkey"), new TableField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ITEM_ID }, Keys.SCRUTINEERING_ITEMS__PK_SCRUTINEERING_ITEMS, new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringChecksRecord, RacesRecord> SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_RACE_FKEY = Internal.createForeignKey(ScrutineeringChecks.SCRUTINEERING_CHECKS, DSL.name("scrutineering_checks_race_fkey"), new TableField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.RACE_ID }, Keys.RACES__PK_RACES, new TableField[] { Races.RACES.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringChecksRecord, UsersRecord> SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_USER_FKEY = Internal.createForeignKey(ScrutineeringChecks.SCRUTINEERING_CHECKS, DSL.name("scrutineering_checks_user_fkey"), new TableField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.CHECKED_BY }, Keys.USERS__PK_USERS, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringDrawsRecord, ScrutineeringItemsRecord> SCRUTINEERING_DRAWS__SCRUTINEERING_DRAWS_ITEM_FKEY = Internal.createForeignKey(ScrutineeringDraws.SCRUTINEERING_DRAWS, DSL.name("scrutineering_draws_item_fkey"), new TableField[] { ScrutineeringDraws.SCRUTINEERING_DRAWS.ITEM_ID }, Keys.SCRUTINEERING_ITEMS__PK_SCRUTINEERING_ITEMS, new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringDrawsRecord, RoundsRecord> SCRUTINEERING_DRAWS__SCRUTINEERING_DRAWS_ROUND_FKEY = Internal.createForeignKey(ScrutineeringDraws.SCRUTINEERING_DRAWS, DSL.name("scrutineering_draws_round_fkey"), new TableField[] { ScrutineeringDraws.SCRUTINEERING_DRAWS.ROUND_ID }, Keys.ROUNDS__PK_ROUNDS, new TableField[] { Rounds.ROUNDS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringItemsRecord, EventClassesRecord> SCRUTINEERING_ITEMS__SCRUTINEERING_ITEMS_EVENT_CLASS_FKEY = Internal.createForeignKey(ScrutineeringItems.SCRUTINEERING_ITEMS, DSL.name("scrutineering_items_event_class_fkey"), new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.EVENT_CLASS_ID }, Keys.EVENT_CLASSES__PK_EVENT_CLASSES, new TableField[] { EventClasses.EVENT_CLASSES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringItemsRecord, RacingClassesRecord> SCRUTINEERING_ITEMS__SCRUTINEERING_ITEMS_RACING_CLASS_FKEY = Internal.createForeignKey(ScrutineeringItems.SCRUTINEERING_ITEMS, DSL.name("scrutineering_items_racing_class_fkey"), new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.RACING_CLASS_ID }, Keys.RACING_CLASSES__PK_RACING_CLASSES, new TableField[] { RacingClasses.RACING_CLASSES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringPicksRecord, EntriesRecord> SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ENTRY_FKEY = Internal.createForeignKey(ScrutineeringPicks.SCRUTINEERING_PICKS, DSL.name("scrutineering_picks_entry_fkey"), new TableField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringPicksRecord, ScrutineeringItemsRecord> SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ITEM_FKEY = Internal.createForeignKey(ScrutineeringPicks.SCRUTINEERING_PICKS, DSL.name("scrutineering_picks_item_fkey"), new TableField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ITEM_ID }, Keys.SCRUTINEERING_ITEMS__PK_SCRUTINEERING_ITEMS, new TableField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ScrutineeringPicksRecord, RoundsRecord> SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ROUND_FKEY = Internal.createForeignKey(ScrutineeringPicks.SCRUTINEERING_PICKS, DSL.name("scrutineering_picks_round_fkey"), new TableField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ROUND_ID }, Keys.ROUNDS__PK_ROUNDS, new TableField[] { Rounds.ROUNDS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<TrackLapThresholdsRecord, RacingClassesRecord> TRACK_LAP_THRESHOLDS__FK_THRESHOLD_RACING_CLASS = Internal.createForeignKey(TrackLapThresholds.TRACK_LAP_THRESHOLDS, DSL.name("fk_threshold_racing_class"), new TableField[] { TrackLapThresholds.TRACK_LAP_THRESHOLDS.RACING_CLASS_ID }, Keys.RACING_CLASSES__PK_RACING_CLASSES, new TableField[] { RacingClasses.RACING_CLASSES.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<TrackLapThresholdsRecord, TracksRecord> TRACK_LAP_THRESHOLDS__TRACK_LAP_THRESHOLDS_TRACK_ID_FKEY = Internal.createForeignKey(TrackLapThresholds.TRACK_LAP_THRESHOLDS, DSL.name("track_lap_thresholds_track_id_fkey"), new TableField[] { TrackLapThresholds.TRACK_LAP_THRESHOLDS.TRACK_ID }, Keys.TRACKS__PK_TRACKS, new TableField[] { Tracks.TRACKS.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UnknownTransponderLinkRecord, EntriesRecord> UNKNOWN_TRANSPONDER_LINK__UNKNOWN_TRANSPONDER_LINK_ENTRY_ID_FKEY = Internal.createForeignKey(UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK, DSL.name("unknown_transponder_link_entry_id_fkey"), new TableField[] { UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK.ENTRY_ID }, Keys.ENTRIES__PK_ENTRIES, new TableField[] { Entries.ENTRIES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

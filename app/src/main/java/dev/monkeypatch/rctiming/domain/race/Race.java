@@ -37,6 +37,12 @@ public class Race implements CreatedAt, UpdatedAt, Identified {
     /** Whether an official locked the heat in the heat organiser, so drivers and grid places are left as they are. */
     private boolean locked = false;
 
+    /**
+     * Whether the start is held for scrutineering (#1156): set when the grid is called with unchecked drivers on an
+     * event that holds, cleared when the checks are done or an official releases it. While set, Start is refused.
+     */
+    private boolean scrutineeringHold = false;
+
     /** How the race starts; refreshed from the class's format when the grid is called. */
     private StartType startType;
 
@@ -83,6 +89,9 @@ public class Race implements CreatedAt, UpdatedAt, Identified {
 
     public String getFinalLetter() { return finalLetter; }
     public void setFinalLetter(String finalLetter) { this.finalLetter = finalLetter; }
+
+    public boolean isScrutineeringHold() { return scrutineeringHold; }
+    public void setScrutineeringHold(boolean scrutineeringHold) { this.scrutineeringHold = scrutineeringHold; }
 
     public boolean isLocked() { return locked; }
     public void setLocked(boolean locked) { this.locked = locked; }

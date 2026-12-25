@@ -44,6 +44,8 @@ import org.springframework.web.util.UrlPathHelper;
 public class SecurityConfig {
 
     private static final String[] OFFICIAL_ROLES = Role.OFFICIAL_ROLES.stream().map(Role::name).toArray(String[]::new);
+    /** Every official except a scrutineer who holds no other role (#1156). */
+    private static final String[] STAFF_ROLES = Role.STAFF_ROLES.stream().map(Role::name).toArray(String[]::new);
 
     /**
      * The HTTP rules, stateless with the {@link JwtAuthenticationFilter} ahead of the standard login filter. A
@@ -82,7 +84,10 @@ public class SecurityConfig {
                         // Club logos and TTS clips are public content served from local disk —
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasAnyRole(OFFICIAL_ROLES)
+                        // The scrutineer's own screen (#1156): the one place a scrutineer-only account may go. The
+                        // sign-in calls it needs are permitAll above
+                        .requestMatchers("/api/v1/scrutineering/**").hasAnyRole(OFFICIAL_ROLES)
+                        .requestMatchers("/api/v1/admin/**").hasAnyRole(STAFF_ROLES)
                         // The outside-tool API (#750): only a valid API token, never an official's sign-in, and
                         // deny by default. An address is open to a token only by a rule below naming the scope it needs
                         // (every method, so HEAD cannot skip it); a new endpoint adds its own rule above the last line.
@@ -101,7 +106,7 @@ public class SecurityConfig {
                         // The bundled frontend (SpaConfig): the pages and their assets are public,
                         // the data behind them is not
                         .requestMatchers(SecurityConfig::isFrontendRequest).permitAll()
-                        .anyRequest().hasAnyRole(OFFICIAL_ROLES)
+                        .anyRequest().hasAnyRole(STAFF_ROLES)
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

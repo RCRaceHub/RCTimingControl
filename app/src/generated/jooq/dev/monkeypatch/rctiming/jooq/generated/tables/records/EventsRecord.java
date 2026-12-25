@@ -287,6 +287,20 @@ public class EventsRecord extends UpdatableRecordImpl<EventsRecord> {
         return (String) get(18);
     }
 
+    /**
+     * Setter for <code>events.scrutineering_mode</code>.
+     */
+    public void setScrutineeringMode(String value) {
+        set(19, value);
+    }
+
+    /**
+     * Getter for <code>events.scrutineering_mode</code>.
+     */
+    public String getScrutineeringMode() {
+        return (String) get(19);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -310,7 +324,7 @@ public class EventsRecord extends UpdatableRecordImpl<EventsRecord> {
     /**
      * Create a detached, initialised EventsRecord
      */
-    public EventsRecord(Long id, String name, LocalDate eventDate, String status, Instant createdAt, Instant updatedAt, Long trackId, Instant racehubLastImportAt, Long racehubLastRevision, String racehubEventId, Long resultsExportRevision, String resultsExportPending, Boolean liveFeedEnabled, Integer autoRunGapSeconds, Boolean autoRunHoldBeforeFinals, Boolean autoRunAutoStart, Instant finalsLineupConfirmedAt, String practiceRanking, String finalLegsScope) {
+    public EventsRecord(Long id, String name, LocalDate eventDate, String status, Instant createdAt, Instant updatedAt, Long trackId, Instant racehubLastImportAt, Long racehubLastRevision, String racehubEventId, Long resultsExportRevision, String resultsExportPending, Boolean liveFeedEnabled, Integer autoRunGapSeconds, Boolean autoRunHoldBeforeFinals, Boolean autoRunAutoStart, Instant finalsLineupConfirmedAt, String practiceRanking, String finalLegsScope, String scrutineeringMode) {
         super(Events.EVENTS);
 
         setId(id);
@@ -332,6 +346,7 @@ public class EventsRecord extends UpdatableRecordImpl<EventsRecord> {
         setFinalsLineupConfirmedAt(finalsLineupConfirmedAt);
         setPracticeRanking(practiceRanking);
         setFinalLegsScope(finalLegsScope);
+        setScrutineeringMode(scrutineeringMode);
         resetTouchedOnNotNull();
     }
 }

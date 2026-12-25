@@ -33,6 +33,7 @@ import { QualifyingTablePanel } from './panels/QualifyingTablePanel';
 import { FinalsLineupPanel } from './panels/FinalsLineupPanel';
 import { HeatLineupsPanel } from './panels/HeatLineupsPanel';
 import { PlaceOutlookPanel } from './panels/PlaceOutlookPanel';
+import { ScrutineeringHoldBanner } from './panels/ScrutineeringHoldBanner';
 import { AudioSettingsPanel } from './panels/AudioSettingsPanel';
 import { RaceClockDisplay } from './panels/RaceClockDisplay';
 import {
@@ -715,6 +716,7 @@ function CockpitView() {
                 {describeStart(preRaceReadiness.startType, preRaceReadiness.staggerIntervalSeconds)}
               </p>
             )}
+            <ScrutineeringHoldBanner raceId={selectedRace.raceId} />
             <GridEditorPanel
               raceId={selectedRace.raceId}
               onStart={startCountdown.begin}

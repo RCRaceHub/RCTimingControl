@@ -926,7 +926,7 @@ export interface CreatedApiTokenDto {
 }
 
 // Officials (#61)
-export type OfficialRole = 'ADMIN' | 'RACE_DIRECTOR' | 'REFEREE';
+export type OfficialRole = 'ADMIN' | 'RACE_DIRECTOR' | 'REFEREE' | 'SCRUTINEER';
 
 export interface OfficialDto {
   id: number;

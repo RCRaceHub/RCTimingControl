@@ -41,7 +41,12 @@ public class ExperimentalFeatures {
                     "Race control gets an Outlook panel for a class ranked by low points: where each driver is "
                             + "heading while qualifying runs (the best and worst rank the rounds still to run could "
                             + "leave them in, and the final that leads to). Assumes each driver finishes where "
-                            + "they start. Officials only."));
+                            + "they start. Officials only."),
+            new ExperimentalFeature("scrutineering", "Scrutineering checks",
+                    "Each event can collect technical checks on the cars (per-class checklists, random picks, a "
+                            + "scrutineer screen) and optionally hold a heat's start until its drivers are checked. "
+                            + "Each event chooses Off, Record only or Hold; with this switch off, events run as "
+                            + "before."));
 
     private final List<ExperimentalFeature> features;
 

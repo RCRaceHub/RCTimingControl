@@ -74,6 +74,10 @@ public class WebSocketJwtChannelInterceptor implements ChannelInterceptor {
         };
     }
 
+    /** The roles whose sign-in is trusted with the officials-only topics. */
+    private static final java.util.Set<String> STAFF_AUTHORITIES =
+            java.util.Set.of("ROLE_ADMIN", "ROLE_RACE_DIRECTOR", "ROLE_REFEREE");
+
     private Message<?> handleConnect(Message<?> message, StompHeaderAccessor accessor) {
         String authHeader = accessor.getFirstNativeHeader("Authorization");
         if (authHeader == null || authHeader.isBlank() || authHeader.strip().equals("Bearer")) {
@@ -100,8 +104,14 @@ public class WebSocketJwtChannelInterceptor implements ChannelInterceptor {
                 log.warn("STOMP CONNECT rejected: official {} was signed out after this token was issued", officialId);
                 return null;
             }
-            var auth = new UsernamePasswordAuthenticationToken(
-                    claims.getSubject(), null, JwtTokenService.authorities(claims));
+            var authorities = JwtTokenService.authorities(claims);
+            boolean staff = authorities.stream().anyMatch(a -> STAFF_AUTHORITIES.contains(a.getAuthority()));
+            if (!staff) {
+                // A scrutineer-only account (#1156) has the scrutineer screen's REST calls and nothing on the
+                // live channel beyond what a spectator sees
+                return message;
+            }
+            var auth = new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities);
             accessor.setUser(auth);
             sessionRegistry.signedIn(accessor.getSessionId(), officialId);
         } catch (JwtException | IllegalArgumentException e) {
