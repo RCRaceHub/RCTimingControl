@@ -142,7 +142,9 @@ public class QualifyingStandingsService {
         if (config.isEmpty()) {
             return new Basis(QualifyingType.FTQ, RaceFormatConfig.DEFAULT_CONSECUTIVE_LAPS);
         }
-        return new Basis(qualifyingTypeOf(config.get()), config.get().consecutiveLaps());
+        // A saved format with no qualifying type reads as FTQ, the total-laps order it always had
+        QualifyingType type = qualifyingTypeOf(config.get());
+        return new Basis(type == null ? QualifyingType.FTQ : type, config.get().consecutiveLaps());
     }
 
     private static QualifyingType qualifyingTypeOf(RaceFormatConfig config) {
