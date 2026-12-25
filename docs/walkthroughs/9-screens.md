@@ -34,6 +34,10 @@ Everything that decides what the screens show lives on one page, **Displays**, w
 
 ![Displays: overlay designer](../images/admin-displays-overlay.png)
 
+The **Placement** tab shows where each part sits. Drag a part to another area, or choose **Free** to put it anywhere and type its place.
+
+![Overlay designer: Placement tab](../images/admin-displays-overlay-placement.png)
+
 Sound has its own page, **Audio settings**, split into tabs: announcements, wording, timings and tones, outputs and horn sounds.
 
 ![Audio settings](../images/admin-audio-announcements.png)
