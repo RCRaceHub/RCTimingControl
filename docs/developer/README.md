@@ -7,6 +7,7 @@ Diagrams and walk-throughs for people working on the code. They are [Mermaid](ht
 | [Components](components.md) | The parts of the one Spring Boot process and what talks to what |
 | [Sequences](sequences.md) | A lap passing from decoder to browser, the race lifecycle and finish, results export, live feed, RaceHub entry import, sign-in |
 | [Race lifecycle](race-lifecycle.md) | The race state machine and the round types around it |
+| [Database map](database-map.md) | Every table in the SQLite database, in one diagram per area, and the links that are not foreign keys |
 | [Domain model](domain-model.md) | Class diagrams of the core domain and an entity relationship diagram of the tables |
 
 The reference for the code itself is the Javadoc (tracker #346); see [Javadoc](#javadoc) below. The prose is in [architecture](../architecture.md) and [development](../development.md).

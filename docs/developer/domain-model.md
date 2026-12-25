@@ -207,6 +207,8 @@ classDiagram
 
 ## Tables (entity relationship)
 
+For a readable map of every table, split by area, see [Database map](database-map.md). This diagram keeps the per-column notes.
+
 The core of the SQLite schema (`app/src/main/resources/db/migration/sqlite`). Audit tables, tokens and the practice tables are left out.
 
 ```mermaid
