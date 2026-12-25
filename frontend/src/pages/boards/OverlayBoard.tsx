@@ -301,7 +301,7 @@ export default function OverlayBoard() {
   const settings = useBoardSettings();
   const {
     eventId, top, showClass, theme, showChart, tickerItems, showSponsors, layout, showQualifying, showBumpLine, showTqPace, showClassTags, showHeadshots, showCarColours, showSectors, gap,
-    gapEverySeconds, separatorImage, showPredicted, showBars, showArrows, closeMs, showBattles, battleStyle, lowerThird, showLegend, highContrast, rowIcons, placement, overrunColour,
+    gapEverySeconds, separatorImage, showPredicted, showBars, showArrows, closeMs, showBattles, battleStyle, lowerThird, showLegend, highContrast, rowIcons, placement, free, overrunColour,
   } = parseOverlayOptions(searchParams, settings.closeGapMs);
   useHighContrast(highContrast);
   const colours = THEMES[theme];
@@ -380,6 +380,7 @@ export default function OverlayBoard() {
     return (
       <OverlayZones
         placement={placement}
+        free={free}
         blocks={{
           tower: (
             <section
@@ -556,6 +557,7 @@ export default function OverlayBoard() {
     <RowIconsProvider shown={rowIcons}>
     <OverlayZones
       placement={placement}
+      free={free}
       blocks={{
         tower: towerBlock,
         clock: clockBlock,

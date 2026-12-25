@@ -103,3 +103,106 @@ export function partsInZone(placement: OverlayPlacement, zone: OverlayZone): Ove
   const edgeFirst: OverlayComponent[] = ['sponsors', 'ticker', 'battles', 'chart', 'lowerThird', 'clock', 'tower'];
   return edgeFirst.filter((c) => placement[c] === zone);
 }
+
+// ---- Free positioning (#671) ----
+// A part can leave its zone and sit anywhere on the frame. Its place is the top-left corner as a percentage of the
+// frame, and optionally a width as a percentage of the frame's width. The zone the part had is kept in the placement,
+// so "Snap" puts it back. Free parts never take space from the zones.
+
+/** Where a free part sits: percent of the frame from the left and top, and an optional width in percent. */
+export interface FreePosition {
+  x: number;
+  y: number;
+  w?: number;
+}
+
+export type OverlayFree = Partial<Record<OverlayComponent, FreePosition>>;
+
+export const FREE_MIN_WIDTH = 5;
+export const FREE_MAX = 100;
+
+/** Painting order of free parts, bottom first, so an overlap always has the same part on top. */
+export const FREE_PAINT_ORDER: readonly OverlayComponent[] = ['tower', 'battles', 'chart', 'lowerThird', 'clock', 'ticker', 'sponsors'];
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * A position held inside the frame: x and y between 0 and 100, a width between {@link FREE_MIN_WIDTH} and what
+ * is left of the frame to the right of x (so a part cannot be pushed off the edge by a wide width). Returns null
+ * for anything that is not a usable position.
+ */
+export function clampFree(raw: unknown): FreePosition | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { x, y, w } = raw as Record<string, unknown>;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const cx = round1(Math.min(Math.max(x, 0), FREE_MAX));
+  const cy = round1(Math.min(Math.max(y, 0), FREE_MAX));
+  if (typeof w !== 'number' || !Number.isFinite(w)) return { x: cx, y: cy };
+  const maxW = Math.max(FREE_MIN_WIDTH, FREE_MAX - cx);
+  return { x: cx, y: cy, w: round1(Math.min(Math.max(w, FREE_MIN_WIDTH), maxW)) };
+}
+
+/** Free positions from a theme's JSON; unknown parts and unusable positions are dropped, the rest are clamped. */
+export function freeFromTheme(raw: unknown): OverlayFree {
+  const free: OverlayFree = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return free;
+  for (const [component, position] of Object.entries(raw)) {
+    const clamped = isComponent(component) ? clampFree(position) : null;
+    if (clamped) free[component as OverlayComponent] = clamped;
+  }
+  return free;
+}
+
+/** The `free` address value, such as `chart:34:24:30,clock:55:33` (width left off when the part sizes itself). */
+export function freeParam(free: OverlayFree): string {
+  return OVERLAY_COMPONENTS.filter((c) => free[c])
+    .map((c) => {
+      const p = free[c]!;
+      return [c, p.x, p.y, ...(p.w === undefined ? [] : [p.w])].join(':');
+    })
+    .join(',');
+}
+
+/** Reads back what {@link freeParam} writes; malformed pairs are skipped and numbers are clamped. */
+export function parseFreeParam(value: string | null): OverlayFree {
+  const free: OverlayFree = {};
+  for (const pair of (value ?? '').split(',')) {
+    const [component, x, y, w] = pair.split(':');
+    if (!isComponent(component) || x === undefined || y === undefined || x === '' || y === '') continue;
+    const clamped = clampFree({ x: Number(x), y: Number(y), w: w === undefined || w === '' ? undefined : Number(w) });
+    if (clamped) free[component] = clamped;
+  }
+  return free;
+}
+
+/** Whether two free layouts are identical. */
+export function sameFree(a: OverlayFree, b: OverlayFree): boolean {
+  return freeParam(a) === freeParam(b);
+}
+
+/** The parts of a layout that are free, in painting order. */
+export function freeParts(free: OverlayFree): OverlayComponent[] {
+  return FREE_PAINT_ORDER.filter((c) => free[c]);
+}
+
+/**
+ * Pairs of free parts that may overlap, as a rough check for the designer's warning. A part without a width is taken
+ * as 25% wide and 12% tall, which is only an estimate: the real size comes from its content.
+ */
+export function overlappingFree(free: OverlayFree, sizeOf: (part: OverlayComponent) => { w: number; h: number } = () => ({ w: 25, h: 12 })): [OverlayComponent, OverlayComponent][] {
+  const parts = freeParts(free);
+  const rect = (c: OverlayComponent) => {
+    const p = free[c]!;
+    const s = sizeOf(c);
+    return { x: p.x, y: p.y, w: p.w ?? s.w, h: s.h };
+  };
+  const pairs: [OverlayComponent, OverlayComponent][] = [];
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = rect(parts[i]);
+      const b = rect(parts[j]);
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) pairs.push([parts[i], parts[j]]);
+    }
+  }
+  return pairs;
+}

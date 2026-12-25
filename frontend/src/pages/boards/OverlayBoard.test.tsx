@@ -630,6 +630,7 @@ describe('overlay options', () => {
       eventId: null,
       overrunColour: null,
       placement: DEFAULT_PLACEMENT,
+      free: {},
       top: 10,
       showClass: true,
       theme: 'dark',
