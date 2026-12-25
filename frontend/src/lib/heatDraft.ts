@@ -210,6 +210,8 @@ export function planBalance(
   allRounds: boolean,
 ): { layout: HeatLayout; steps: HeatLayoutStep[] } {
   let state = newHeatDraft(draft.layout);
+  // Spreading by results re-deals this round's drivers, so other rounds could not follow it consistently
+  if (mode === 'RESULTS') allRounds = false;
   const open = raceIds.filter(id => !lockedHeats.has(id));
   const size = (id: number) => state.layout[id]?.length ?? 0;
   const moveHeat = (raceId: number, entryId: number, targetRaceId: number) => {
@@ -221,12 +223,19 @@ export function planBalance(
   // Even up the sizes of the open heats, taking the last driver who is free to move
   for (let guard = 0; guard < 500 && open.length > 1; guard++) {
     const sorted = [...open].sort((a, b) => size(b) - size(a));
-    const biggest = sorted[0];
     const smallest = sorted[sorted.length - 1];
-    if (size(biggest) - size(smallest) <= 1) break;
-    const mover = [...state.layout[biggest]].reverse().find(c => !refusal(state.layout, lockedHeats, biggest,
-      c.entryId, smallest));
-    if (!mover || !moveHeat(biggest, mover.entryId, smallest)) break;
+    // The biggest heat may have nobody free to move, so try each bigger heat in turn
+    let moved = false;
+    for (const donor of sorted) {
+      if (size(donor) - size(smallest) <= 1) break;
+      const mover = [...state.layout[donor]].reverse().find(c => !refusal(state.layout, lockedHeats, donor,
+        c.entryId, smallest));
+      if (mover && moveHeat(donor, mover.entryId, smallest)) {
+        moved = true;
+        break;
+      }
+    }
+    if (!moved) break;
   }
 
   if (mode === 'RESULTS' && open.length > 1) {
@@ -259,15 +268,16 @@ export function planBalance(
     }
     // Order each heat by rank where the locked drivers allow it
     for (const id of open) {
+      // A heat without grid places yet cannot be reordered
+      if (state.layout[id].some(c => c.gridPosition == null)) continue;
       const ordered = state.layout[id].filter(c => !c.locked).sort((a, b) => rank(a) - rank(b));
       const want = state.layout[id].map(c => (c.locked ? c : ordered.shift()!));
       for (let place = 1; place <= want.length; place++) {
         const current = state.layout[id];
         const wanted = want[place - 1];
         if (current[place - 1]?.entryId === wanted.entryId || wanted.locked) continue;
-        const next = heatDraftReducer(state, { type: 'moveGrid', raceId: id, entryId: wanted.entryId,
+        state = heatDraftReducer(state, { type: 'moveGrid', raceId: id, entryId: wanted.entryId,
           targetPosition: place, allRounds });
-        state = next;
       }
     }
   }

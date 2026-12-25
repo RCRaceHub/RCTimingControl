@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
+import java.util.List;
+
 /**
  * One driver on a race's grid ({@link RaceEntriesQuery}).
  *
@@ -16,4 +18,4 @@ package dev.monkeypatch.rctiming.query.racecontrol;
  */
 public record RaceEntryDto(long entryId, String racerName, String carNumber, Integer gridPosition, boolean locked,
                            String previousLabel, Integer previousPosition, Long previousBestLapMs,
-                           java.util.List<String> transponders) {}
+                           List<String> transponders) {}

@@ -154,6 +154,11 @@ describe('planBalance', () => {
     expect(planBalance(newHeatDraft(l), [1, 2], new Set(), 'SIZES', false).steps).toHaveLength(0);
   });
 
+  it('leaves a heat alone when it is passed as frozen, as a running heat is', () => {
+    const l: HeatLayout = { 1: [lap(1, 1, 1), lap(2, 2, 2), lap(3, 3, 3)], 2: [lap(4, 1, 4)] };
+    expect(planBalance(newHeatDraft(l), [1, 2], new Set([2]), 'SIZES', false).steps).toHaveLength(0);
+  });
+
   it('leaves a locked heat and balanced heats alone', () => {
     const l: HeatLayout = { 1: [lap(1, 1, 1), lap(2, 2, 2), lap(3, 3, 3)], 2: [lap(4, 1, 4)] };
     expect(planBalance(newHeatDraft(l), [1, 2], new Set([1]), 'SIZES', false).steps).toHaveLength(0);

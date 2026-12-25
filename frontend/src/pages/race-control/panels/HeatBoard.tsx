@@ -57,7 +57,7 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
   const lockedHeats = useMemo(() => new Set(heats.filter(h => h.locked).map(h => h.raceId)), [heats]);
   const raceIds = heats.map(h => h.raceId);
   const staged = draft.steps.length;
-  const clashes = clashCount(draft.layout);
+  const clashTotal = clashCount(draft.layout);
   const waiting = (h: RunOrderItemDto) => canMove && h.status === 'PENDING';
 
   const tryMove = (raceId: number, entryId: number, targetRaceId: number | null, targetPosition?: number) => {
@@ -84,7 +84,9 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
   };
 
   const onBalance = () => {
-    const plan = planBalance(draft, raceIds, lockedHeats, balanceMode, allRounds);
+    // A heat that has been called, is running or has finished cannot take changes, so Balance leaves it alone
+    const frozen = new Set([...lockedHeats, ...heats.filter(h => h.status !== 'PENDING').map(h => h.raceId)]);
+    const plan = planBalance(draft, raceIds, frozen, balanceMode, allRounds);
     setBalancing(false);
     if (plan.steps.length === 0) {
       toast.info('The heats are already balanced');
@@ -173,7 +175,8 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
                     <li
                       key={d.entryId}
                       className={cn('relative rounded border px-2 py-1 text-sm',
-                        d.locked && 'bg-warning/15', clash && 'border-destructive bg-destructive/10', movable && !d.locked && 'cursor-grab')}
+                        d.locked && 'bg-warning/15', clash && 'border-destructive bg-destructive/10',
+                        movable && !d.locked && 'cursor-grab')}
                       draggable={movable && !d.locked}
                       onDragStart={ev => startEntryDrag(ev, { raceId: h.raceId, entryId: d.entryId })}
                       onDragEnd={() => setDropTarget(null)}
@@ -253,9 +256,9 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
                 Heat sizes {sizes(draft.base, raceIds)} → {sizes(draft.layout, raceIds)}
               </span>
             )}
-            {clashes > 0 && (
+            {clashTotal > 0 && (
               <span className="ml-2 text-destructive">
-                ⚠ {clashes} {clashes === 1 ? 'driver shares' : 'drivers share'} a transponder with a heat-mate
+                ⚠ {clashTotal} {clashTotal === 1 ? 'driver shares' : 'drivers share'} a transponder with a heat-mate
               </span>
             )}
           </span>
