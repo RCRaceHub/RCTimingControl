@@ -171,7 +171,8 @@ export default function EventDetailPage() {
     } catch (err) {
       if (getApiErrorStatus(err) === 409) {
         void refetch();
-        toast.error('This transition is no longer valid. Refresh the page to see the current event status.');
+        // The server says why (a race still on the grid, an event already moved on), so show its words
+        toast.error(getApiErrorMessage(err, 'This transition is no longer valid. Refresh the page to see the current event status.'));
       } else {
         toast.error(getApiErrorMessage(err, 'Event could not be updated. Check your connection and try again.'));
       }

@@ -132,7 +132,10 @@ Pressing **Calculate finals** seeds the finals in qualifying order: the best qua
 block in B, and so on. The lowest final is always the smallest and runs first. Where a format has **bump-ups**, the
 best finishers of a lower final move up to the back of the grid above once the lower final has finished.
 
-**How many finals there are.** The number of finals in the format is a minimum, not a limit. When **Calculate finals**
+**How many finals there are.** The number of finals in the format is a minimum, not a limit. When the rounds are generated
+(from the day plan or the run order), RCTC already plans enough finals for the drivers entered at the format's grid size or
+cars per final, so a Bump Up class with a grid of 6, 2 bump spots and 12 drivers is planned with an A, B and C final
+(6, then 4 more for each final above the lowest). Drivers added later are covered when **Calculate finals**
 is pressed, RCTC works out how many finals the field needs at the **cars per final** in force (the number the official
 sets in the Finals line-up panel, which starts at the format's own grid size) and **adds finals if the generated ones
 cannot hold everyone**, so nobody is left out of every final. Counting from the top, the first final holds the cars

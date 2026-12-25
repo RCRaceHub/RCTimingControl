@@ -12,6 +12,7 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
@@ -65,6 +66,29 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired PracticeSeedingService practiceSeeding;
     @Autowired HeatMoveService heatMoves;
     @Autowired dev.monkeypatch.rctiming.domain.race.ResultSnapshotRepository snapshotRepository;
+
+    @Test
+    void aBumpUpClassIsPlannedWithEnoughFinalsForItsEntriesFromTheStart() {
+        Long eventId = newEvent();
+        Long classId = newClassWithEntries(eventId, 12);
+        // A grid of 6 with 2 bump spots holds 6, then 4 more per final above it: 12 drivers need three finals
+        BumpUpConfig bumpUp = new BumpUpConfig(3, 5, 2, 6, 2, StartType.GRID, StartType.GRID, QualifyingType.FTQ,
+                2, 5, 1, 0, 6);
+        EventClass eventClass = eventClassRepository.findById(classId).orElseThrow();
+        eventClass.setConfigSnapshot(bumpUp);
+        eventClassRepository.save(eventClass);
+        dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
+                new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 3, false, List.of(classId), null))),
+                new DayPlanSpec.Span(SpanType.FINALS, null, 60, 120, false, true, false, List.of(
+                        new DayPlanSpec.Group("All", 1, false, List.of(classId), null))))))));
+
+        generator.generate(eventId, 6, 2);
+
+        List<String> letters = raceRepository.findByEventClassIdAndRoundType(classId, RoundType.FINAL).stream()
+                .map(Race::getFinalLetter).sorted().toList();
+        assertThat(letters).containsExactly("A", "B", "C");
+    }
 
     @Test
     void skippingASpanAbandonsItsUnstartedRacesAndKeepsStartedOnes() {

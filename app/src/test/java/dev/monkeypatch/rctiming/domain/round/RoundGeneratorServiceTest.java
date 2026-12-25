@@ -63,7 +63,7 @@ class RoundGeneratorServiceTest {
     @BeforeEach
     void setUp() {
         FinalsRoundWriter finalsWriter = new FinalsRoundWriter(roundRepository, raceRepository, eventClassRepository,
-                raceFormatService, eventRepository);
+                raceFormatService, eventRepository, entryRepository);
         service = new RoundGeneratorService(roundRepository, raceRepository, raceEntryRepository, entryRepository,
                 eventClassRepository, raceFormatService, championshipSeeding, finalsWriter);
     }
