@@ -41,9 +41,9 @@ public final class StandingsRanking {
         return marked;
     }
 
-
     /**
-     * Each class (and each category split of it) by points, then by countback (see {@link #countbackCompare}), then display name. Drivers level on
+     * Each class (and each category split of it) by points, then by countback (see {@link #countbackCompare}),
+     * then display name. Drivers level on
      * points and countback share a position and the next one skips ahead (1, 1, 3). Classes come out in racing class
      * order (a class with no racing class last): the order rows are first seen in follows hash-map order, which
      * changes with the ids.

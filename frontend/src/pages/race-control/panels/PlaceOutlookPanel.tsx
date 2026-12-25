@@ -24,7 +24,9 @@ export function PlaceOutlookPanel({ eventClassId }: Props) {
   const on = useExperimentFlag('placeOutlook');
   const outlook = usePlaceOutlook(eventClassId, on);
   if (!on) return null;
-  if (outlook.isError) return <QueryError message="Could not load the place outlook." onRetry={outlook.refetch} variant="inline" />;
+  if (outlook.isError) {
+    return <QueryError message="Could not load the place outlook." onRetry={outlook.refetch} variant="inline" />;
+  }
   const data = outlook.data;
   if (!data?.available) return null;
   return (

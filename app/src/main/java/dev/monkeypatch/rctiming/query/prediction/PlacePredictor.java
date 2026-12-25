@@ -81,15 +81,16 @@ public final class PlacePredictor {
             int bestRank = Math.min(rank, 1 + ahead);
             int worstRank = Math.max(rank, field - behind);
             if (plan == null) {
-                out.add(new Prediction(ordered.get(i).entryId(), rank, bestRank, worstRank, "", "", "", bestRank == worstRank,
-                        false));
+                out.add(new Prediction(ordered.get(i).entryId(), rank, bestRank, worstRank, "", "", "",
+                        bestRank == worstRank, false));
                 continue;
             }
             FinalsPlan.Block now = plan.blockOf(rank);
             FinalsPlan.Block top = plan.blockOf(bestRank);
             FinalsPlan.Block bottom = plan.blockOf(worstRank);
-            // A win in any final but A can lift a driver into the final above when the finals have bump places
-            boolean canBump = !now.letter().equals("A") && plan.blocks().stream().anyMatch(b -> b.bumpPlaces() > 0);
+            // A win in a final can lift a driver into the final above only when that final has bump places
+            int at = plan.blocks().indexOf(now);
+            boolean canBump = at > 0 && plan.blocks().get(at - 1).bumpPlaces() > 0;
             out.add(new Prediction(ordered.get(i).entryId(), rank, bestRank, worstRank, now.letter(), top.letter(),
                     bottom.letter(), top.letter().equals(bottom.letter()), canBump));
         }
@@ -97,7 +98,10 @@ public final class PlacePredictor {
         return out;
     }
 
-    /** The low-points total of the best {@code bestX} rounds once {@code toRun} more rounds each score {@code place}. */
+    /**
+     * The low-points total of the best {@code bestX} rounds once {@code toRun} more rounds each score
+     * {@code place}.
+     */
     private static int total(List<Integer> done, int toRun, int place, int bestX) {
         List<Integer> all = new ArrayList<>(done);
         for (int i = 0; i < toRun; i++) {

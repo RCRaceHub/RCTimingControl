@@ -883,7 +883,8 @@ public class ChampionshipStandingsQuery {
             if (!rules.scores(driverClass.racingClassId())) {
                 return;
             }
-            List<RoundResultDto> marked = StandingsRanking.dropWorst(rounds, rules.bestXFromY(driverClass.racingClassId()).x());
+            List<RoundResultDto> marked = StandingsRanking.dropWorst(rounds,
+                    rules.bestXFromY(driverClass.racingClassId()).x());
             int totalPoints = marked.stream()
                     .filter(r -> !r.dropped() && !r.excluded())
                     .mapToInt(RoundResultDto::points)
@@ -918,7 +919,8 @@ public class ChampionshipStandingsQuery {
         });
         List<StandingsRowDto> rows = new ArrayList<>();
         roundsByDriver.forEach((driverId, byRound) -> {
-            List<RoundResultDto> marked = StandingsRanking.dropWorst(new ArrayList<>(byRound.values()), rules.bestXFromY(null).x());
+            List<RoundResultDto> marked = StandingsRanking.dropWorst(new ArrayList<>(byRound.values()),
+                    rules.bestXFromY(null).x());
             int totalPoints = marked.stream()
                     .filter(r -> !r.dropped() && !r.excluded())
                     .mapToInt(RoundResultDto::points)

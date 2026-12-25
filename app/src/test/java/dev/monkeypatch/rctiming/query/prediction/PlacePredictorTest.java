@@ -100,4 +100,14 @@ class PlacePredictorTest {
         assertThat(out.get(0).canBump()).isFalse();
         assertThat(out.get(5).canBump()).isTrue();
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void noBumpPlacesAboveMeansNoBump() {
+        FinalsPlan plan = FinalsPlan.of(4, 2, 2, 0, false);
+        List<PlacePredictor.Prediction> out = PlacePredictor.predict(
+                field(4, List.of(1), List.of(2), List.of(3), List.of(4)), 0, 0, plan);
+
+        assertThat(out).noneMatch(PlacePredictor.Prediction::canBump);
+    }
 }

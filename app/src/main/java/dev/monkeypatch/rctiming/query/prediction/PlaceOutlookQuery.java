@@ -90,7 +90,8 @@ public class PlaceOutlookQuery {
         FinalsPlan plan = shape.map(s -> FinalsPlan.of(ranked.size(), s.finalsCount(), s.carsPerFinal(),
                 s.bumpCount(), s.fillTopFirst())).orElse(null);
 
-        Map<Long, String> names = ranked.stream().collect(Collectors.toMap(QualifyingResult::entryId, r -> name(r.entryId())));
+        Map<Long, String> names = ranked.stream()
+                .collect(Collectors.toMap(QualifyingResult::entryId, r -> name(r.entryId()), (a, b) -> a));
         List<PlaceOutlook.Driver> out = PlacePredictor.predict(drivers, roundsToRun, bestX.getAsInt(), plan).stream()
                 .map(p -> new PlaceOutlook.Driver(p.entryId(), names.get(p.entryId()), p.rank(), p.bestRank(),
                         p.worstRank(), p.projectedFinal(), p.bestFinal(), p.worstFinal(), p.locked(), p.canBump()))
