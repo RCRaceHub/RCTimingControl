@@ -240,6 +240,26 @@ A championship can also list categories (Junior, Vet, F-Grade, set per driver). 
 drivers who hold the tag, with the same points, ranked among themselves. The points are the same; only the ranking
 changes.
 
+### 6.8 One driver must be one competitor
+
+A championship adds a driver's rounds together by their **competitor record**, not by their name. If the same person
+was entered as two different competitors at two events (for example typed in again as a new walk-in each time), the
+standings show them twice, with one round each, and neither gets the total they should.
+
+**Avoiding it.** In the walk-in **Add entry** dialog, type part of the name in the **Driver** box. A **Matching
+drivers** list appears under it; **click the driver in that list** to use their existing record (it also fills in their
+transponder numbers from their last entry). If you type the full name of an existing driver and do not pick them, the
+dialog warns that they are already a driver and asks whether it is the same person when you add. Only confirm "new
+driver" for someone who has not raced with you before. Entries that come from a RaceHub export or an RC Timing CSV are
+matched to existing drivers for you.
+
+**Fixing it afterwards.** Go to **Admin → Competitors**. A **possible duplicates** list at the top shows competitors
+with the same name or BRCA number. Click **Merge…** on the one to remove, pick the competitor to keep, read what will
+move, and confirm. The duplicate's entries move to the one you keep and the duplicate is deleted. Merging cannot be
+undone (every moved entry is audit-logged). It is refused for two drivers linked to different RaceHub profiles, and
+for two who both have an active entry in the same class of one event; withdraw one of those entries first. Championship
+standings are worked out fresh each time they are opened, so they are right as soon as the merge is done.
+
 ## 7. Checking a result by hand
 
 To check a championship row from the printouts:
