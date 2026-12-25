@@ -19,6 +19,7 @@ import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys'
 import type { CompetitorSummaryDto } from '@/lib/adminApi';
 import { getApiErrorData, getApiErrorMessage, getApiErrorStatus } from '@/lib/errors';
 import { linkTransponder } from '@/lib/practiceApi';
+import { usePracticeOwners } from '@/hooks/race-control/usePracticeOwners';
 
 interface PracticeNameDialogProps {
   sessionId: number;
@@ -47,6 +48,12 @@ export function PracticeNameDialog({ sessionId, transponderNumber, currentName, 
   const [possibleDuplicates, setPossibleDuplicates] = useState<CompetitorSummaryDto[]>([]);
 
   const { data: competitors = [] } = useAdminCompetitorsList();
+  // Drivers who have had this number before, newest first (empty unless the match experiment is on, #1177)
+  const { data: owners = [] } = usePracticeOwners(transponderNumber, open);
+  const ownerChoices = owners.flatMap(o => {
+    const competitor = competitors.find(c => c.id === o.competitorId);
+    return competitor ? [{ owner: o, competitor }] : [];
+  });
 
   const mutation = useMutation({
     mutationFn: (req: { competitorId?: number; newName?: string; confirmNewCompetitor?: boolean }) =>
@@ -114,6 +121,32 @@ export function PracticeNameDialog({ sessionId, transponderNumber, currentName, 
               name. Laps already counted take the name too, so a wrong name can be fixed here at any time.
             </DialogDescription>
           </DialogHeader>
+
+          {!selected && ownerChoices.length > 0 && (
+            <div className="space-y-1.5">
+              <Label>Used before (most recent first)</Label>
+              <ul className="space-y-1">
+                {ownerChoices.map(({ owner, competitor }) => (
+                  <li key={owner.competitorId}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelected(competitor);
+                        setPossibleDuplicates([]);
+                      }}
+                    >
+                      {competitor.displayName}
+                    </Button>
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      last had it {new Date(owner.lastSeenAt).toLocaleDateString()}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="practice-driver">Driver</Label>

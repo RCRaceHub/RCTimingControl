@@ -35,4 +35,22 @@ describe('PracticeLiveTable naming', () => {
     render(<PracticeLiveTable rows={[row({})]} bestLapN={5} />);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  it('marks a car that is not entered and says where a matched name came from', () => {
+    const matched = row({
+      transponderNumber: 'T003', racerName: 'Sam Lee', isUnknown: false,
+      matchNote: 'Matched: last had it 14 Dec 2026', notEntered: true,
+    });
+    render(<PracticeLiveTable rows={[matched]} bestLapN={5} />);
+
+    expect(screen.getByText('Not entered')).toBeInTheDocument();
+    expect(screen.getByText('Matched: last had it 14 Dec 2026')).toBeInTheDocument();
+  });
+
+  it('shows how many drivers used an unknown car\'s number and offers Choose', () => {
+    render(<PracticeLiveTable rows={[row({ suggestionCount: 2 })]} bestLapN={5} onName={vi.fn()} />);
+
+    expect(screen.getByText('2 drivers used it')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /transponder T001/i })).toHaveTextContent('Choose');
+  });
 });

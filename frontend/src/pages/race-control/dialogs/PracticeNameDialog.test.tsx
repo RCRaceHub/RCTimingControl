@@ -5,6 +5,7 @@ import { PracticeNameDialog } from './PracticeNameDialog';
 
 vi.mock('@/lib/practiceApi', () => ({
   linkTransponder: vi.fn(),
+  getTransponderOwners: vi.fn(),
 }));
 vi.mock('@/hooks/admin/useAdminCompetitors', () => ({
   useAdminCompetitorsList: () => ({
@@ -12,7 +13,7 @@ vi.mock('@/hooks/admin/useAdminCompetitors', () => ({
   }),
 }));
 
-import { linkTransponder } from '@/lib/practiceApi';
+import { getTransponderOwners, linkTransponder } from '@/lib/practiceApi';
 
 function renderDialog(onOpenChange = vi.fn()) {
   render(
@@ -25,6 +26,8 @@ function renderDialog(onOpenChange = vi.fn()) {
 
 describe('PracticeNameDialog', () => {
   beforeEach(() => {
+    vi.mocked(getTransponderOwners).mockReset();
+    vi.mocked(getTransponderOwners).mockResolvedValue([]);
     vi.mocked(linkTransponder).mockReset();
     vi.mocked(linkTransponder).mockResolvedValue({ transponderNumber: 'T77', competitorId: 3, displayName: 'Ada Lovelace' });
   });
@@ -81,5 +84,18 @@ describe('PracticeNameDialog', () => {
 
     expect(screen.getByText('Choose a driver or enter a name.')).toBeInTheDocument();
     expect(linkTransponder).not.toHaveBeenCalled();
+  });
+
+  it('offers the drivers who used the number before, and names the car as the one picked', async () => {
+    vi.mocked(getTransponderOwners).mockResolvedValue([
+      { competitorId: 3, displayName: 'Ada Lovelace', lastSeenAt: '2026-12-14T10:00:00Z', source: 'ENTRY' },
+    ]);
+    const onOpenChange = renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Name transponder' }));
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(linkTransponder).toHaveBeenCalledWith(9, { transponderNumber: 'T77', competitorId: 3 });
   });
 });

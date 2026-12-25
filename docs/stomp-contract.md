@@ -72,7 +72,7 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
-| `timing` | officials | list of `{position, transponderNumber, userId, racerName, laps, bestLapMs, bestConsecutiveNMs, lastLapMs, runs, isUnknown}` | the whole table |
+| `timing` | officials | list of `{position, transponderNumber, userId, racerName, laps, bestLapMs, bestConsecutiveNMs, lastLapMs, runs, isUnknown, matchNote, suggestionCount, notEntered}` (the last three are set only while the experiment *Match practice drivers from history* is on, #1177: `matchNote` says where a name chosen from history came from, `suggestionCount` is how many drivers could own an unknown car, `notEntered` marks a car off the session's event entry list) | the whole table |
 | `unknown-transponder` | officials | list of transponder numbers | the whole set seen but not linked |
 
 ## System topics

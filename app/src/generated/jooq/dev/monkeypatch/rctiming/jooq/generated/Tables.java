@@ -16,6 +16,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Championships;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ClubProfiles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia;
+import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorTransponders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
@@ -143,6 +144,11 @@ public class Tables {
      * The table <code>competitor_media</code>.
      */
     public static final CompetitorMedia COMPETITOR_MEDIA = CompetitorMedia.COMPETITOR_MEDIA;
+
+    /**
+     * The table <code>competitor_transponders</code>.
+     */
+    public static final CompetitorTransponders COMPETITOR_TRANSPONDERS = CompetitorTransponders.COMPETITOR_TRANSPONDERS;
 
     /**
      * The table <code>competitors</code>.

@@ -825,6 +825,17 @@ Authorization: Bearer <token>
 
 Requires an official role. The transponder numbers on the competitor's newest entry in any event: `{ "primaryTransponder": "1234", "secondaryTransponder": null, "thirdTransponder": null, "fourthTransponder": null }`. All four are `null` when they have no entries. The add-entry form uses it to fill in the numbers when a returning driver is picked.
 
+### List and edit a competitor's transponders
+
+```http
+GET  /admin/competitors/{id}/transponders
+POST /admin/competitors/{id}/transponders
+PUT  /admin/competitors/{id}/transponders/{number}
+Authorization: Bearer <token>
+```
+
+The list is every transponder number the competitor has been linked to (#1177), kept for good: `[{ "transponderNumber": "7654321", "label": "Spare", "source": "ENTRY", "active": true, "firstSeenAt": "...", "lastSeenAt": "..." }]`, most recently seen first. `source` is `ENTRY`, `IMPORT`, `PRACTICE` or `MANUAL`; the list fills itself whenever an entry (any way it is saved: walk-in, import, swap or race control link) or a practice naming is saved, so an import that carries a number the driver already has only moves its last-seen time and never adds a second row. `GET` is open to any official (**404** for an unknown competitor). `POST` takes `{ "transponderNumber", "label" }`, needs `ADMIN` or `RACE_DIRECTOR`, adds the number (or brings back one marked no longer in use) and answers with the list; **400** for a blank number. `PUT` takes `{ "active", "label" }` (a field left out is unchanged, a blank label clears it), needs `ADMIN` or `RACE_DIRECTOR`, answers with the list and gives **404** if the competitor has no such number. A number with `active` false stays as history but is not used to name cars. None of this changes an entry's own numbers, which are what races time from. `POST` and `PUT` are audited.
+
 ### See who changed how a name is said
 
 ```http
@@ -1080,7 +1091,7 @@ POST /practice-sessions/{id}/link-transponder (ADMIN, RACE_DIRECTOR)
 
 Open practice is a timing session with no heats and no result that scores. `POST` takes `{ "name", "eventId", "bestLapN", "pauseSeconds" }`, all optional: `bestLapN` is how many consecutive laps the average is taken over (default 5) and `pauseSeconds` is how long a transponder may be quiet before its next lap starts a new run (default 180). It answers **201** with the session, in state `IDLE`. `start` (`IDLE` to `RUNNING`) and `stop` (`RUNNING` to `STOPPED`) answer the session and **409** for a state that does not allow them; `start` also answers **409** while a race is running, since practice and racing share the one decoder. Every session body carries `raceRunning`, true for an `IDLE` session while a race is running (false otherwise), so the screens can disable Start. `GET` lists recent sessions, newest first (`limit`, default 10). `snapshot` is the live timing rows sorted by position, and `results` is the same rows for a stopped session. `day` adds each driver up across every session that started on `date` (today when omitted, read in the club's time zone), averaging the best `bestLapN` laps of a run (5 when omitted).
 
-`link-transponder` takes `{ "transponderNumber", "competitorId", "newName", "confirmNewCompetitor" }` and names a transponder in a session: an existing competitor, or a new walk-in made from `newName`. A name that matches someone already there answers **409** with the matches unless `confirmNewCompetitor` is true. **400** for a missing or over-long number, **404** for an unknown session. `drivers` lists the transponders named in a session. Changes are audited. Live rows arrive on `/topic/practice/{sessionId}/timing` and unknown transponders on `/topic/practice/{sessionId}/unknown-transponder`.
+`link-transponder` takes `{ "transponderNumber", "competitorId", "newName", "confirmNewCompetitor" }` and names a transponder in a session: an existing competitor, or a new walk-in made from `newName`. A name that matches someone already there answers **409** with the matches unless `confirmNewCompetitor` is true. **400** for a missing or over-long number, **404** for an unknown session. `GET /practice-sessions/transponders/{number}/owners` (any official) lists the drivers whose transponder list holds the number, most recent first: `[{ "competitorId", "displayName", "lastSeenAt", "source" }]`. It is empty while the experiment *Match practice drivers from history* is off. `drivers` lists the transponders named in a session. Changes are audited. Live rows arrive on `/topic/practice/{sessionId}/timing` and unknown transponders on `/topic/practice/{sessionId}/unknown-transponder`.
 
 ## Admin — Audio horns
 

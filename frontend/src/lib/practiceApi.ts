@@ -33,7 +33,26 @@ export interface PracticeTimingRowDto {
   /** How many runs the driver has had; a long pause between laps starts a new one */
   runs: number;
   isUnknown: boolean;
+  /** Where a name chosen from history came from; only while the "Match practice drivers" experiment is on (#1177) */
+  matchNote?: string | null;
+  /** How many drivers' transponder lists hold this unknown car's number, when more than one does */
+  suggestionCount?: number;
+  /** Not on the entry list of the session's event; the car is still timed */
+  notEntered?: boolean;
 }
+
+/** A driver whose transponder list holds a number, newest use first (#1177). */
+export interface TransponderOwnerDto {
+  competitorId: number;
+  displayName: string;
+  lastSeenAt: string;
+  source: 'ENTRY' | 'IMPORT' | 'PRACTICE' | 'MANUAL';
+}
+
+/** The drivers who have had this number, to suggest when naming a car; empty while the experiment is off. */
+export const getTransponderOwners = (number: string) =>
+  api.get<TransponderOwnerDto[]>(`/api/v1/practice-sessions/transponders/${encodeURIComponent(number)}/owners`)
+    .then(r => r.data);
 
 export interface CreateSessionRequest {
   name: string;

@@ -43,6 +43,16 @@ class PublicPracticeServiceTest {
     }
 
     @Test
+    void aNameGuessedFromHistoryStaysOffTheBoardUntilAnOfficialNamesTheCar() {
+        when(sessions.findRecent(20)).thenReturn(List.of(session(2, PracticeStatus.RUNNING)));
+        PracticeTimingRowDto guessed = new PracticeTimingRowDto(1, "1001", null, "Sam Lee", 3, 11000L, null, 12000L,
+                1, false, "Matched: last had it 14 Dec 2026", 0, false);
+        when(timing.getSnapshot(2L)).thenReturn(List.of(guessed, row(2, "1002", "Alex Rowe", false)));
+
+        assertThat(service.current().rows()).extracting("name").containsExactly("Alex Rowe");
+    }
+
+    @Test
     void currentIsEmptyWhenNoSessionHasRun() {
         when(sessions.findRecent(20)).thenReturn(List.of(session(1, PracticeStatus.IDLE)));
 

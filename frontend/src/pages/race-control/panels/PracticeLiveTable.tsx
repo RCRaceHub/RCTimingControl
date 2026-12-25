@@ -73,6 +73,19 @@ export function PracticeLiveTable({ rows, bestLapN, onName }: PracticeLiveTableP
               }
             >
               {row.racerName}
+              {row.notEntered && (
+                <Badge variant="outline" className="ml-2 border-dashed border-warning text-warning">
+                  Not entered
+                </Badge>
+              )}
+              {row.matchNote && (
+                <Badge variant="outline" className="ml-2 border-info text-info">{row.matchNote}</Badge>
+              )}
+              {row.isUnknown && (row.suggestionCount ?? 0) > 1 && (
+                <Badge variant="outline" className="ml-2 border-info text-info">
+                  {row.suggestionCount} drivers used it
+                </Badge>
+              )}
             </TableCell>
             <TableCell className="font-mono tabular-nums">{row.laps}</TableCell>
             <TableCell className="font-mono tabular-nums">{row.runs}</TableCell>
@@ -103,7 +116,7 @@ export function PracticeLiveTable({ rows, bestLapN, onName }: PracticeLiveTableP
                     onClick={() => onName(row)}
                     aria-label={`${row.isUnknown ? 'Name' : 'Change the driver of'} transponder ${row.transponderNumber}`}
                   >
-                    {row.isUnknown ? 'Name driver' : 'Change'}
+                    {row.isUnknown ? ((row.suggestionCount ?? 0) > 1 ? 'Choose' : 'Name driver') : 'Change'}
                   </Button>
                 )}
               </div>

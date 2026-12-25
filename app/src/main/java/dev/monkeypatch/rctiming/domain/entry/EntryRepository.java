@@ -1,11 +1,14 @@
 package dev.monkeypatch.rctiming.domain.entry;
 
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderRepository;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderSource;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EntriesRecord;
 import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,8 +22,34 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
 
     private static final EntryMapper MAPPER = Mappers.getMapper(EntryMapper.class);
 
-    public EntryRepository(DSLContext dsl) {
+    private final CompetitorTransponderRepository competitorTransponders;
+
+    public EntryRepository(DSLContext dsl, CompetitorTransponderRepository competitorTransponders) {
         super(dsl, ENTRIES, ENTRIES.ID);
+        this.competitorTransponders = competitorTransponders;
+    }
+
+    /**
+     * Saves the entry and adds each of its numbers to its competitor's transponder list (#1177), so the list holds
+     * every number an entry has carried however it got there: a walk-in, an import, a swap on the day or a link in
+     * race control. The list gets {@code IMPORT} as the source for an imported entry and {@code ENTRY} otherwise,
+     * and the entry's submitted time as the time seen, so saving an entry again changes nothing. A number the driver
+     * did not have yet is dated from this save.
+     */
+    @Override
+    public Entry save(Entry entry) {
+        Entry saved = super.save(entry);
+        if (saved.getCompetitorId() != null && saved.getSubmittedAt() != null) {
+            CompetitorTransponderSource source = saved.getExternalSource() == null
+                    ? CompetitorTransponderSource.ENTRY : CompetitorTransponderSource.IMPORT;
+            Instant seen = saved.getSubmittedAt();
+            // A number new to the driver counts from this save, so one swapped in on the day is not dated to the booking
+            Instant firstSeen = saved.getUpdatedAt() != null ? saved.getUpdatedAt() : seen;
+            for (String number : saved.allTransponderNumbers()) {
+                competitorTransponders.recordUse(saved.getCompetitorId(), number.trim(), source, seen, firstSeen, false);
+            }
+        }
+        return saved;
     }
 
     /** For the round generator: an event class's entries with the given status. */

@@ -13,7 +13,10 @@ import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerQuery;
 import dev.monkeypatch.rctiming.timing.LapPassingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,6 +58,10 @@ class PracticeTimingServiceTest {
     UserRepository userRepository;
     @Mock
     PracticeTimingHub timingHub;
+    @Mock
+    TransponderOwnerQuery ownerQuery;
+    @Mock
+    ExperimentalSettingsService experiments;
 
     PracticeTimingService service;
     PracticeSession runningSession;
@@ -63,7 +70,7 @@ class PracticeTimingServiceTest {
     void setUp() {
         service = new PracticeTimingService(
                 sessionRepository, lapRepository, driverRepository,
-                entryRepository, competitorRepository, userRepository, timingHub);
+                entryRepository, competitorRepository, userRepository, timingHub, ownerQuery, experiments);
 
         runningSession = new PracticeSession();
         runningSession.setName("Test Session");
@@ -301,6 +308,121 @@ class PracticeTimingServiceTest {
 
         // broadcastTimingUpdate called once per passing = 2 times total
         verify(timingHub, times(2)).broadcastTimingUpdate(eq(42L), any());
+    }
+
+    private static TransponderOwnerDto owner(long id, String name) {
+        return new TransponderOwnerDto(id, name, Instant.parse("2026-12-14T10:00:00Z"), "ENTRY");
+    }
+
+    @Test
+    void matchOff_anUnknownCarStaysUnknownAndNothingIsLookedUp() {
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.isUnknown()).isTrue();
+        assertThat(row.matchNote()).isNull();
+        verifyNoInteractions(ownerQuery);
+    }
+
+    @Test
+    void matchOn_oneOwnerInHistoryNamesTheCarWithANote() {
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(ownerQuery.ownersOf("T5")).thenReturn(List.of(owner(9L, "Sam Lee")));
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_060_000_000L));
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.racerName()).isEqualTo("Sam Lee");
+        assertThat(row.isUnknown()).isFalse();
+        assertThat(row.matchNote()).isEqualTo("Matched: last had it 14 Dec 2026");
+        assertThat(row.notEntered()).isFalse();
+        // Looked up once for the car, not once per passing
+        verify(ownerQuery, times(1)).ownersOf("T5");
+    }
+
+    @Test
+    void matchOn_severalOwnersLeaveTheCarUnknownWithACount() {
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(ownerQuery.ownersOf("T5")).thenReturn(List.of(owner(9L, "Sam Lee"), owner(10L, "Jo Park")));
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.isUnknown()).isTrue();
+        assertThat(row.suggestionCount()).isEqualTo(2);
+        assertThat(row.matchNote()).isNull();
+    }
+
+    @Test
+    void matchOn_aCarNotOnTheEventsEntryListIsMarkedNotEnteredButStillTimed() {
+        runningSession.setEventId(7L);
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(entryRepository.findByEventId(7L)).thenReturn(List.of(entry(2L, 200L, "P1", null, EntryStatus.CONFIRMED)));
+        when(ownerQuery.ownersOf("T5")).thenReturn(List.of(owner(9L, "Sam Lee")));
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_060_000_000L));
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.notEntered()).isTrue();
+        assertThat(row.racerName()).isEqualTo("Sam Lee");
+        assertThat(row.laps()).isEqualTo(1);
+    }
+
+    @Test
+    void matchOn_namingANotEnteredCarByHandKeepsItMarkedNotEntered() {
+        runningSession.setEventId(7L);
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(sessionRepository.findById(42L)).thenReturn(Optional.of(runningSession));
+        when(entryRepository.findByEventId(7L)).thenReturn(List.of());
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+        service.nameTransponder(42L, "T5", "Grace Hopper");
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.racerName()).isEqualTo("Grace Hopper");
+        assertThat(row.notEntered()).isTrue();
+        assertThat(row.matchNote()).isNull();
+    }
+
+    @Test
+    void matchOn_aCarOnTheEventsEntryListIsNotMarked() {
+        runningSession.setEventId(7L);
+        Competitor ada = new Competitor();
+        ada.setDisplayName("Ada Lovelace");
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(entryRepository.findByEventId(7L)).thenReturn(List.of(entry(2L, 200L, "P1", "T9", EntryStatus.CONFIRMED)));
+        when(competitorRepository.findById(200L)).thenReturn(Optional.of(ada));
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T9", 1_000_000_000L));
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.notEntered()).isFalse();
+        assertThat(row.racerName()).isEqualTo("Ada Lovelace");
+    }
+
+    @Test
+    void ownersOf_isEmptyWhileTheSwitchIsOff() {
+        assertThat(service.ownersOf("T5")).isEmpty();
+        verifyNoInteractions(ownerQuery);
+
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(ownerQuery.ownersOf("T5")).thenReturn(List.of(owner(9L, "Sam Lee")));
+        assertThat(service.ownersOf("T5")).hasSize(1);
     }
 
     private static Entry entry(Long id, Long competitorId, String primary, String secondary, EntryStatus status) {

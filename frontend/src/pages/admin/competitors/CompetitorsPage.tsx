@@ -13,6 +13,7 @@ import type { CompetitorSummaryDto, NameVisibility } from '@/lib/adminApi';
 import { formatCompetitorMeta, matchesCompetitor } from '@/lib/competitors';
 import AnonymiseCompetitorDialog from './AnonymiseCompetitorDialog';
 import CompetitorMediaDialog from './CompetitorMediaDialog';
+import { CompetitorTranspondersDialog } from './CompetitorTranspondersDialog';
 import { BulkPhotoImportDialog } from '@/components/BulkPhotoImportDialog';
 import { useUploadHeadshotFor } from '@/hooks/admin/useDriverMedia';
 import MergeCompetitorDialog from './MergeCompetitorDialog';
@@ -32,6 +33,7 @@ function CompetitorRow({ competitor, canSetSpokenName, isAdmin, canSetVisibility
 }) {
   const [editing, setEditing] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [transpondersOpen, setTranspondersOpen] = useState(false);
   const setVisibility = useSetNameVisibility();
   const setCategories = useSetCompetitorCategories();
   const exportData = useExportCompetitorData();
@@ -111,6 +113,10 @@ function CompetitorRow({ competitor, canSetSpokenName, isAdmin, canSetVisibility
                 Photo…
               </Button>
             )}
+            <Button type="button" variant="ghost" size="sm" onClick={() => setTranspondersOpen(true)}
+              aria-label={`Transponders of ${competitor.displayName}`}>
+              Transponders…
+            </Button>
             {isAdmin && (
               <Button type="button" variant="ghost" size="sm" onClick={() => onMerge(competitor)}
                 aria-label={`Merge ${competitor.displayName} into another competitor`}>
@@ -131,6 +137,10 @@ function CompetitorRow({ competitor, canSetSpokenName, isAdmin, canSetVisibility
               </Button>
             )}
           </span>
+          {transpondersOpen && (
+            <CompetitorTranspondersDialog competitor={competitor} canEdit={canSetVisibility}
+              onOpenChange={open => setTranspondersOpen(open)} />
+          )}
           {mediaOpen && (
             <CompetitorMediaDialog competitor={competitor} onOpenChange={open => setMediaOpen(open)} />
           )}

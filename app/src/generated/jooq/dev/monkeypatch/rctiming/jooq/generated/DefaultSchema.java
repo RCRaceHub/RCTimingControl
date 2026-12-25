@@ -16,6 +16,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Championships;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ClubProfiles;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorMedia;
+import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorTransponders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayClassGroups;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
@@ -158,6 +159,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>competitor_media</code>.
      */
     public final CompetitorMedia COMPETITOR_MEDIA = CompetitorMedia.COMPETITOR_MEDIA;
+
+    /**
+     * The table <code>competitor_transponders</code>.
+     */
+    public final CompetitorTransponders COMPETITOR_TRANSPONDERS = CompetitorTransponders.COMPETITOR_TRANSPONDERS;
 
     /**
      * The table <code>competitors</code>.
@@ -487,6 +493,7 @@ public class DefaultSchema extends SchemaImpl {
             ClubProfiles.CLUB_PROFILES,
             CompetitorAuditLog.COMPETITOR_AUDIT_LOG,
             CompetitorMedia.COMPETITOR_MEDIA,
+            CompetitorTransponders.COMPETITOR_TRANSPONDERS,
             Competitors.COMPETITORS,
             DayClassGroups.DAY_CLASS_GROUPS,
             DayGroupClasses.DAY_GROUP_CLASSES,

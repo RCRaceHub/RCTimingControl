@@ -133,7 +133,7 @@ classDiagram
     Entry "1" --> "*" LapSplit
 ```
 
-Transponders belong to an `Entry`, not to a `Competitor`: a primary and an optional secondary number per entry, not unique across the system.
+Racing transponders belong to an `Entry`, not to a `Competitor`: a primary and up to three more numbers per entry, not unique across the system. Separately, each `Competitor` has a list of every number they have ever been linked to (`competitor_transponders`, #1177), filled as entries and practice namings are saved. Races never read it; open practice uses it to recognise a driver who is not on the event's entry list.
 
 ## Services around the race (write side)
 
@@ -258,6 +258,7 @@ erDiagram
     }
     overlay_themes ||--o{ overlay_theme_sponsors : "sponsors the theme owns; shown instead of the event's when any; cascade on delete"
     competitors ||--o{ entries : ""
+    competitors ||--o{ competitor_transponders : "every number the driver has had; kept as history"
     events ||--o{ event_sponsors : "name and logo for the overlay's sponsor bar"
     competitors ||--o| competitor_media : "optional headshot and driver sponsors; erased on anonymise and merge"
     entries ||--o| entry_photos : "optional car photo"

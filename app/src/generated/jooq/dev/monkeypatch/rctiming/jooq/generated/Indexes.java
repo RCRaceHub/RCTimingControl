@@ -10,6 +10,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipEventLinks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipExclusions;
 import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorAuditLog;
+import dev.monkeypatch.rctiming.jooq.generated.tables.CompetitorTransponders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.DayGroupClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Entries;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog;
@@ -71,6 +72,7 @@ public class Indexes {
     public static final Index IDX_CHAMPIONSHIP_EXCLUSIONS_CHAMPIONSHIP_ID = Internal.createIndex(DSL.name("idx_championship_exclusions_championship_id"), ChampionshipExclusions.CHAMPIONSHIP_EXCLUSIONS, new OrderField[] { ChampionshipExclusions.CHAMPIONSHIP_EXCLUSIONS.CHAMPIONSHIP_ID }, false);
     public static final Index IDX_CHAMPIONSHIP_EXCLUSIONS_DRIVER_ID = Internal.createIndex(DSL.name("idx_championship_exclusions_driver_id"), ChampionshipExclusions.CHAMPIONSHIP_EXCLUSIONS, new OrderField[] { ChampionshipExclusions.CHAMPIONSHIP_EXCLUSIONS.DRIVER_ID }, false);
     public static final Index IDX_COMPETITOR_AUDIT_LOG_COMPETITOR_ID = Internal.createIndex(DSL.name("idx_competitor_audit_log_competitor_id"), CompetitorAuditLog.COMPETITOR_AUDIT_LOG, new OrderField[] { CompetitorAuditLog.COMPETITOR_AUDIT_LOG.COMPETITOR_ID }, false);
+    public static final Index IDX_COMPETITOR_TRANSPONDERS_NUMBER = Internal.createIndex(DSL.name("idx_competitor_transponders_number"), CompetitorTransponders.COMPETITOR_TRANSPONDERS, new OrderField[] { CompetitorTransponders.COMPETITOR_TRANSPONDERS.TRANSPONDER_NUMBER, CompetitorTransponders.COMPETITOR_TRANSPONDERS.LAST_SEEN_AT }, false);
     public static final Index IDX_ENTRIES_COMPETITOR_ID = Internal.createIndex(DSL.name("idx_entries_competitor_id"), Entries.ENTRIES, new OrderField[] { Entries.ENTRIES.COMPETITOR_ID }, false);
     public static final Index IDX_ENTRIES_EVENT_ID = Internal.createIndex(DSL.name("idx_entries_event_id"), Entries.ENTRIES, new OrderField[] { Entries.ENTRIES.EVENT_ID }, false);
     public static final Index IDX_ENTRIES_EXTERNAL = Internal.createIndex(DSL.name("idx_entries_external"), Entries.ENTRIES, new OrderField[] { Entries.ENTRIES.EXTERNAL_SOURCE, Entries.ENTRIES.EXTERNAL_ENTRY_ID }, true);

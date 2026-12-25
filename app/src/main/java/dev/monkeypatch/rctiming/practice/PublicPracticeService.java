@@ -75,6 +75,8 @@ public class PublicPracticeService {
         }
         List<PublicPracticeRowDto> rows = timingService.getSnapshot(chosen.id()).stream()
                 .filter(r -> !r.isUnknown() && r.racerName() != null && !r.racerName().isBlank())
+                // A name guessed from history stays off the public board until an official confirms it by naming the car
+                .filter(r -> r.matchNote() == null)
                 .map(r -> new PublicPracticeRowDto(r.position(), r.racerName().trim(), r.laps(), r.bestLapMs(),
                         r.bestConsecutiveNMs(), r.lastLapMs(), r.runs()))
                 .toList();
