@@ -10,6 +10,8 @@ Part of the [walkthroughs](../walkthroughs.md), which follow one imaginary club 
 
 2. Press **Generate Rounds**. Say how many practice and qualifying rounds you want and how many finals each class has, then press **Generate Rounds** again. This walkthrough uses one practice round and one qualifying round to stay short; a real meeting usually has three qualifiers.
 
+   If the event has a saved day plan, the button reads **Generate from the plan** instead and opens the plan's review page, where **Generate heats and finals** makes the run order ([Setting up a day](../setting-up-a-day.md)). This walkthrough's event has no plan.
+
    ![The Generate Rounds window](../images/generate-rounds.png)
 
 3. The run order appears down the left, with the next race marked **NEXT**. Select a race to work on it.
