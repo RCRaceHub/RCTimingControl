@@ -488,7 +488,7 @@ public class ChampionshipStandingsQuery {
         Map<Long, FinishedRace> races = new HashMap<>();
         Map<Long, EventResults> results = new HashMap<>();
         Map<Long, Boolean> shikabaneClasses = new HashMap<>();
-        dsl.select(RACES.ID, RACES.ROUND_ID, RACES.EVENT_CLASS_ID, RACES.FINAL_LETTER, RACES.ABANDONED_AT, ROUNDS.TYPE, ROUNDS.EVENT_ID,
+        dsl.select(RACES.ID, RACES.ROUND_ID, RACES.EVENT_CLASS_ID, RACES.FINAL_LETTER, RACES.ABANDONED_AT, RACES.FINALS_ROUND, ROUNDS.TYPE, ROUNDS.EVENT_ID,
                         EVENT_CLASSES.RACING_CLASS_ID,
                         RESULT_SNAPSHOTS.POSITIONS_JSON)
                 .from(RACES)
