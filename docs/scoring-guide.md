@@ -50,11 +50,14 @@ This is the usual club system, called *round by round* in the format editor. A c
 2. Put **everyone on the grid of any heat in that round** into one list, and order it as in section 2: most laps,
    then lowest time. Heats are not scored separately; two heats of ten make one list of twenty.
 3. A driver's **points for the round are their place in that list**: 1 for the best, 2 for the next, and so on.
+   Where the format's **winner scores 0** switch is on (the ROAR, EFRA and BRCA qualifying systems), the best scores 0,
+   then 2, 3 and so on. The examples below use 1, 2, 3; with the switch on, every round winner's 1 becomes a 0.
 4. Drivers with exactly the same laps and exactly the same total time share the place (1, 1, 3). A format can switch
    this off ("tied cars do not share a place", used for BRCA), in which case the order of two tied cars is decided by
    their entry number and each gets their own place.
 5. A driver who was **not in the round at all** (a late arrival, or someone who did not come that round) scores one
-   more than the number of drivers in the round. Withdrawn entries are left out and do not count.
+   more than the number of drivers in the round (under BRCA qualifying, the larger of that and every confirmed entry
+   in the class plus one). Withdrawn entries are left out and do not count.
 6. Under the BRCA rules a driver **on the grid but with no laps** (a car that never started) scores *every confirmed
    entry in the class plus one*, instead of a place. Under other formats that driver is simply last in the round.
 
@@ -70,7 +73,7 @@ Unless the format says otherwise, two drivers on the same total are separated by
 
 1. the most laps over their counting rounds, then
 2. the quickest single lap in those rounds, then
-3. the entry number (only so the order never changes between screens).
+3. the entry's internal id (an arbitrary but fixed order, only so the result never changes between screens).
 
 BRCA formats use a different order: the best single counting round (a 1 + 3 beats a 2 + 2), then the second best, then
 most laps, then least time. Reedy formats can use "most 1sts": the most first places among the counting rounds, then
@@ -142,7 +145,8 @@ The championship does not use heat places. It uses each driver's **place in the 
   everyone in the A final.
 - **A class with no finals:** the result is the class's overall qualifying order.
 - Practice never scores. A final is not placed until every final above it has finished, because its drivers might still
-  bump up. A class that runs its finals in rounds or legs is scored from the combined order.
+  bump up. A class that runs its finals in rounds or legs is scored from the combined order, and nothing is scored for those
+  finals until every leg or round has finished.
 
 *Example.* The A final finishes Ann, Bob, Cat. Cat had bumped up from the B final, which finishes Cat, Dan, Eve.
 
@@ -166,7 +170,7 @@ championship score; if none have been added yet, every class with results scores
 | Setting | Meaning |
 |---|---|
 | Points scale | The points for each event place: place 1 gets the first value, and so on. A place not in the scale scores 0. |
-| Best X from Y | A driver's best X rounds count. If they have X or fewer rounds, all count. Y is shown but does not change any result. Can be set per class. If X is empty, every round counts. |
+| Best X from Y | A driver's best X rounds count. If they have X or fewer rounds, all count. Y is shown but does not change any result. Can be set per class. If X is empty, every round counts (X is at least 1; X = 0 would drop everything). |
 | TQ bonus | Extra points to the **top qualifier** of the class at an event. |
 | A-final bonus | Extra points to whoever **won the A final** of the class at an event. |
 | Exclusions | An official can exclude a driver from an event; that round is worth nothing, bonuses included. |
@@ -178,8 +182,8 @@ For one driver in one class:
 1. For every event, find their **event place** (section 5). Their **round points** are the points scale at that place.
 2. A driver who was on a grid at the event but has no place (they did not start) has a **DNS round** worth 0 points.
    An excluded round is worth 0 too.
-3. **Drops:** keep the best X rounds and drop the rest. "Best" is most points; among rounds worth the same, a real
-   finishing place is better than a DNS, so a 0-point finish is dropped before a DNS.
+3. **Drops:** keep the best X rounds and drop the rest. "Best" is most points; among rounds worth the same, a DNS is
+   kept in preference to a finish that is worth 0, so the 0-point finish is dropped first.
 4. Add the points of the rounds that count.
 5. **Add the bonuses on top.** The TQ bonus is paid for each event where the driver was top qualifier, and the A-final
    bonus for each event where they won the A final. Bonuses are never dropped with a round.
@@ -196,6 +200,7 @@ For one driver in one class:
   complete, and it is not passed to the next car if the TQ is excluded. A driver with no laps cannot be TQ.
 - The **A-final winner** is whoever finished 1st in a finished final lettered A (for a final in legs or rounds, the
   winner of the combined result).
+- A Shikabane (fun day) class never scores in a championship and gets no TQ.
 - A bonus is paid per driver, per class and per event, so winning in two classes or two events earns each, and winning
   two A finals at one event pays once.
 
@@ -261,10 +266,10 @@ numbers; picking one copies its values onto the format or championship.
 | Club default | Race: every round counts, tied cars share a place, A final is one race. Championship: **an empty points scale** (every place scores 0 until you enter one), no bonuses, every round counts | RCTC's own starting point; fill in a scale before running a championship |
 | BRCA 1/10 off-road | Qualifying 0, 2, 3 ... best 2; A final in 3 legs scoring 1, 2, 3 ... best 2 count; championship scale 130 down to 1 (130th place and below get 1), 1 point for TQ, best 4 of 6 | BRCA 2026 1/10 Electric Off-Road Rules (published): 5.2, 15.25, 18.2, 18.3 |
 | ROAR electric | Qualifying 0, 2, 3 ... best 2; three A-main legs scoring 0, 2, 3 ... best 2; winner of legs 1 and 2 sits out leg 3 | ROAR Rule Book 2026 (published): 14.3.6, 14.3.7 |
-| ROAR electric (series scale) | Championship scale 100, 98, 96, 95, then one less per place | **Not published by ROAR.** From the club's own spec file. |
-| EFRA electric | Final legs: three, best 2 count, scoring 1, 2, 3 ... | EFRA Handbook 2026 Appendix 3, 10.3 to 10.6 (published) |
-| EFRA qualifying (5 rounds, best 3) and EFRA GP series scale (150, 147, 145, 144 ...) | Qualifying 0, 2, 3 ...; championship points per place | **Not from rule text.** From the club's own spec file; the names say "from spec". |
-| Reedy open | Best 2 of 4; A final in 2 legs; last leg breaks ties | Public Reedy Race of Champions web pages; how the two legs combine is assumed |
+| ROAR electric (series scale from spec) | Championship scale 100, 98, 96, 95, then one less per place | **Not published by ROAR.** From the club's own spec file. |
+| EFRA electric (from spec) | Qualifying 0, 2, 3 ... best 3 count; final legs: three, best 2 count, scoring 1, 2, 3 ... | Legs: EFRA Handbook 2026 Appendix 3, 10.3 to 10.6 (published). Qualifying: the club's own spec file, not rule text |
+| EFRA GP (series scale from spec) | Championship scale 150, 147, 145, 144 ... | **Not from rule text.** From the club's own spec file |
+| Reedy open | Best 2 rounds count; A final in 2 legs, both counting; 8 cars a final; last leg breaks ties (the number of rounds belongs to the format) | Public Reedy Race of Champions web pages; how the two legs combine is assumed |
 
 If you are reviewing this guide, the unsourced rows are the ones we most want checked against the real rules.
 
