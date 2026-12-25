@@ -420,6 +420,40 @@ describe('RaceHubImportDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('fetches the pictures in batches of 25 and stops when asked', async () => {
+    const links = Array.from({ length: 60 }, (_, i) => ({
+      kind: 'HEADSHOT' as const, competitorId: i + 1, entryId: null, url: `https://cdn.example/${i}.png`,
+    }));
+    api.importRaceHubEntries
+      .mockResolvedValueOnce(result())
+      .mockResolvedValueOnce(result({ dryRun: false, applied: true, photoLinks: links }));
+    let release: () => void = () => {};
+    api.importPhotos
+      .mockResolvedValueOnce({ stored: 25, skipped: 0, failed: 0, items: [] })
+      .mockImplementationOnce(() => new Promise(resolve => {
+        release = () => resolve({ stored: 25, skipped: 0, failed: 0, items: [] });
+      }));
+    renderDialog();
+
+    chooseFile(exportFile());
+    await screen.findByTestId('racehub-preview');
+    const importButton = screen.getByRole('button', { name: 'Import entries' });
+    await waitFor(() => expect(importButton).toBeEnabled());
+    fireEvent.click(importButton);
+    await screen.findByTestId('imported-photos');
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch the pictures' }));
+
+    expect(await screen.findByTestId('imported-photos-progress')).toHaveTextContent('25 of 60');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    release();
+
+    expect(await screen.findByTestId('imported-photos-outcome')).toHaveTextContent('Stopped. 50 saved');
+    expect(api.importPhotos).toHaveBeenCalledTimes(2);
+    expect(api.importPhotos.mock.calls[0][1]).toHaveLength(25);
+    expect(api.importPhotos.mock.calls[1][1]).toHaveLength(25);
+    expect(screen.getByTestId('imported-photos-outcome')).toHaveTextContent('10 not tried');
+  });
+
   it('lists problems that block the import', async () => {
     api.importRaceHubEntries.mockResolvedValue(result({ blocked: true, errors: ['entry x has no entry_version'] }));
     renderDialog();
