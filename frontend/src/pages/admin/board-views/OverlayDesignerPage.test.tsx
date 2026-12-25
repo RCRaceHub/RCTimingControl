@@ -192,12 +192,16 @@ describe('OverlayDesignerPage layout', () => {
     expect(address()).toMatch(/free=chart:65:65$/);
 
     fireEvent.change(screen.getByLabelText('Position chart x'), { target: { value: '34' } });
+    fireEvent.blur(screen.getByLabelText('Position chart x'));
     fireEvent.change(screen.getByLabelText('Position chart width'), { target: { value: '30' } });
+    fireEvent.blur(screen.getByLabelText('Position chart width'));
     expect(address()).toMatch(/free=chart:34:65:30$/);
 
     fireEvent.change(screen.getByLabelText('Race clock zone'), { target: { value: 'free' } });
     fireEvent.change(screen.getByLabelText('Race clock x'), { target: { value: '40' } });
+    fireEvent.blur(screen.getByLabelText('Race clock x'));
     fireEvent.change(screen.getByLabelText('Race clock y'), { target: { value: '65' } });
+    fireEvent.blur(screen.getByLabelText('Race clock y'));
     expect(screen.getByRole('status')).toHaveTextContent('Position chart and Race clock');
 
     fireEvent.keyDown(screen.getByTestId('free-clock'), { key: 'ArrowRight' });

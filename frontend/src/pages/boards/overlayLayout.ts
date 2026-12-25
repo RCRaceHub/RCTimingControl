@@ -127,9 +127,9 @@ export const FREE_PAINT_ORDER: readonly OverlayComponent[] = ['tower', 'battles'
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * A position held inside the frame: x and y between 0 and 100, a width between {@link FREE_MIN_WIDTH} and what
- * is left of the frame to the right of x (so a part cannot be pushed off the edge by a wide width). Returns null
- * for anything that is not a usable position.
+ * A position held inside the frame: x and y between 0 and 100 and a width between {@link FREE_MIN_WIDTH} and 100.
+ * The width is kept as asked, so moving a part right and back does not shrink it; {@link renderWidth} cuts it to the
+ * room left of x when it is drawn. Returns null for anything that is not a usable position.
  */
 export function clampFree(raw: unknown): FreePosition | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -138,8 +138,12 @@ export function clampFree(raw: unknown): FreePosition | null {
   const cx = round1(Math.min(Math.max(x, 0), FREE_MAX));
   const cy = round1(Math.min(Math.max(y, 0), FREE_MAX));
   if (typeof w !== 'number' || !Number.isFinite(w)) return { x: cx, y: cy };
-  const maxW = Math.max(FREE_MIN_WIDTH, FREE_MAX - cx);
-  return { x: cx, y: cy, w: round1(Math.min(Math.max(w, FREE_MIN_WIDTH), maxW)) };
+  return { x: cx, y: cy, w: round1(Math.min(Math.max(w, FREE_MIN_WIDTH), FREE_MAX)) };
+}
+
+/** The width a free part is drawn at: the width asked for, cut to the room left of x; undefined when the part sizes itself. */
+export function renderWidth(position: FreePosition): number | undefined {
+  return position.w === undefined ? undefined : Math.min(position.w, Math.max(FREE_MIN_WIDTH, FREE_MAX - position.x));
 }
 
 /** Free positions from a theme's JSON; unknown parts and unusable positions are dropped, the rest are clamped. */
@@ -187,10 +191,10 @@ export function freeParts(free: OverlayFree): OverlayComponent[] {
 
 /**
  * Pairs of free parts that may overlap, as a rough check for the designer's warning. A part without a width is taken
- * as 25% wide and 12% tall, which is only an estimate: the real size comes from its content.
+ * as 25% wide and 8% tall, as the designer's sketch draws it, which is only an estimate: the real size comes from its content.
  */
-export function overlappingFree(free: OverlayFree, sizeOf: (part: OverlayComponent) => { w: number; h: number } = () => ({ w: 25, h: 12 })): [OverlayComponent, OverlayComponent][] {
-  const parts = freeParts(free);
+export function overlappingFree(free: OverlayFree, off: ReadonlySet<OverlayComponent> = new Set(), sizeOf: (part: OverlayComponent) => { w: number; h: number } = () => ({ w: 25, h: 8 })): [OverlayComponent, OverlayComponent][] {
+  const parts = freeParts(free).filter((c) => !off.has(c));
   const rect = (c: OverlayComponent) => {
     const p = free[c]!;
     const s = sizeOf(c);

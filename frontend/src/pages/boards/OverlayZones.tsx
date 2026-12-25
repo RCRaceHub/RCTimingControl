@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { freeParts, partsInZone, type OverlayComponent, type OverlayFree, type OverlayPlacement, type OverlayZone } from './overlayLayout';
+import { freeParts, renderWidth, partsInZone, type OverlayComponent, type OverlayFree, type OverlayPlacement, type OverlayZone } from './overlayLayout';
 
 /** The strips of text and logos that span their zone, wherever they are dropped. */
 const FULL_WIDTH = new Set<OverlayComponent>(['ticker', 'sponsors']);
@@ -88,13 +88,16 @@ export function OverlayZones({
       </div>
       {zone('bottom-strip')}
       {freeParts(free).filter((part) => blocks[part]).map((part) => {
-        const { x, y, w } = free[part]!;
+        const place = free[part]!;
+        const { x, y } = place;
+        // A strip left without a width fills the rest of the frame instead of shrinking to nothing
+        const w = renderWidth(place) ?? (FULL_WIDTH.has(part) ? 100 - x : undefined);
         return (
           <div
             key={part}
             data-part={part}
             data-free="true"
-            className={cn('absolute empty:hidden has-[>:empty]:hidden', w !== undefined && '[&>*]:!w-full [&>*]:max-w-none')}
+            className={cn('absolute empty:hidden has-[>:empty]:hidden', w !== undefined && '[&>*]:w-full! [&>*]:max-w-none')}
             style={{ left: `${x}%`, top: `${y}%`, ...(w === undefined ? {} : { width: `${w}%` }) }}
           >
             {blocks[part]}

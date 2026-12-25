@@ -529,7 +529,7 @@ export default function OverlayDesignerPage() {
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">Layout on screen</legend>
                 <p className="text-xs text-muted-foreground">
-                  Drag each part to the area of the screen where it should sit. Parts in the same area stack. Choose Free for a part to put it anywhere: drag it on the sketch or type its place.
+                  Drag each part to the area of the screen where it should sit. Parts in the same area stack; free parts do not. Choose Free for a part to put it anywhere: drag it on the sketch or type its place.
                 </p>
                 <OverlayLayoutEditor
                   placement={design.placement}
