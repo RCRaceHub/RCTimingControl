@@ -1,0 +1,151 @@
+package dev.monkeypatch.rctiming.domain.scrutineering;
+
+import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.event.Event;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.event.IllegalStateTransitionException;
+import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceEntry;
+import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * Holds the start of a heat for scrutineering (#1156). The hold is a flag on the race ({@code scrutineering_hold}),
+ * not a race state, so the race state machine is unchanged: the race stays in GRID and Start is refused while the flag
+ * is set. It only ever applies while the {@code scrutineering} experiment is on and the event's mode is Hold.
+ *
+ * <p>The flag is set when the grid is called with unchecked drivers ({@link #applyOnGrid}) or by hand
+ * ({@link #hold}); it clears by itself when the last check is recorded ({@link #releaseIfCleared}), or when a race
+ * director, referee or admin releases it, giving a reason if drivers are still unchecked ({@link #release}). Every
+ * manual hold and release is audited. Runs in the caller's transaction on the write connection.
+ */
+@Service
+@Transactional
+public class ScrutineeringHoldService {
+
+    /** Whether a race is held and which entries on its grid are not yet cleared. */
+    public record HoldState(boolean held, List<Long> uncheckedEntryIds) {}
+
+    private final RaceRepository races;
+    private final RoundRepository rounds;
+    private final RaceEntryRepository raceEntries;
+    private final EventRepository events;
+    private final ScrutineeringCheckService checks;
+    private final ExperimentalSettingsService experiments;
+    private final AuditService audit;
+
+    public ScrutineeringHoldService(RaceRepository races, RoundRepository rounds, RaceEntryRepository raceEntries,
+                                    EventRepository events, ScrutineeringCheckService checks,
+                                    ExperimentalSettingsService experiments, AuditService audit) {
+        this.races = races;
+        this.rounds = rounds;
+        this.raceEntries = raceEntries;
+        this.events = events;
+        this.checks = checks;
+        this.experiments = experiments;
+        this.audit = audit;
+    }
+
+    /** The race's hold and who is unchecked, for race control. 404 for an unknown race. */
+    @Transactional(readOnly = true)
+    public HoldState state(long raceId) {
+        Race race = races.getOrThrow(raceId);
+        return new HoldState(isHeld(race), uncleared(race));
+    }
+
+    /** True when the race's start is held: the flag is set and the event still holds for scrutineering. */
+    @Transactional(readOnly = true)
+    public boolean isHeld(Race race) {
+        return race.isScrutineeringHold() && holdsEnabled(race);
+    }
+
+    /** Refuses the start (HTTP 409) while the race is held. Called by the state machine before a first start. */
+    public void requireNotHeld(Race race) {
+        if (isHeld(race)) {
+            throw new IllegalStateTransitionException("Held for scrutineering: " + uncleared(race).size()
+                    + " driver(s) not yet checked. Finish the checks or release the hold.");
+        }
+    }
+
+    /**
+     * Sets or clears the flag as the grid is called: on when the event holds and any driver is not cleared. The caller
+     * saves the race. Does nothing for an event that does not hold.
+     */
+    public void applyOnGrid(Race race) {
+        race.setScrutineeringHold(holdsEnabled(race) && !uncleared(race).isEmpty());
+    }
+
+    /** Holds a race on the grid by hand. 409 if it is not on the grid or the event does not hold. Audited. */
+    public void hold(Actor actor, long raceId) {
+        Race race = races.getOrThrow(raceId);
+        if (race.getStatus() != RaceStatus.GRID || !holdsEnabled(race)) {
+            throw new StateConflictException("Only a race on the grid, in an event that holds for scrutineering, can be held");
+        }
+        if (!race.isScrutineeringHold()) {
+            race.setScrutineeringHold(true);
+            races.save(race);
+            audit.entry(actor, "SCRUTINEERING_HOLD_SET").entity("race", raceId).race(raceId)
+                    .event(eventOf(race).getId()).summary("Held race " + raceId + " for scrutineering").record();
+        }
+    }
+
+    /**
+     * Releases the hold. If drivers are still unchecked, a reason is required (400 via 409 here when blank) and is
+     * kept in the audit log as the override. Does nothing when the race is not held.
+     */
+    public void release(Actor actor, long raceId, String reason) {
+        Race race = races.getOrThrow(raceId);
+        if (!race.isScrutineeringHold()) {
+            return;
+        }
+        List<Long> open = uncleared(race);
+        boolean overridden = !open.isEmpty();
+        if (overridden && (reason == null || reason.isBlank())) {
+            throw new StateConflictException("Give a reason to start with " + open.size() + " driver(s) unchecked");
+        }
+        race.setScrutineeringHold(false);
+        races.save(race);
+        audit.entry(actor, overridden ? "SCRUTINEERING_HOLD_OVERRIDDEN" : "SCRUTINEERING_HOLD_RELEASED")
+                .entity("race", raceId).race(raceId).event(eventOf(race).getId())
+                .summary(overridden ? "Released the scrutineering hold on race " + raceId + " with "
+                        + open.size() + " driver(s) unchecked: " + reason.strip()
+                        : "Released the scrutineering hold on race " + raceId)
+                .record();
+    }
+
+    /** Clears the flag on its own once every driver is cleared; called after a check is recorded. */
+    public void releaseIfCleared(long raceId) {
+        Race race = races.getOrThrow(raceId);
+        if (race.isScrutineeringHold() && uncleared(race).isEmpty()) {
+            race.setScrutineeringHold(false);
+            races.save(race);
+        }
+    }
+
+    /** The entries on the race's grid, not counting do-not-starts, that are not yet cleared for it. */
+    @Transactional(readOnly = true)
+    public List<Long> uncleared(Race race) {
+        return raceEntries.findByRaceIdOrderByGridPosition(race.getId()).stream()
+                .filter(re -> !re.isDns())
+                .map(RaceEntry::getEntryId)
+                .filter(entryId -> !checks.isClearedOrUnchecklisted(entryId, race.getId()))
+                .toList();
+    }
+
+    private boolean holdsEnabled(Race race) {
+        return experiments.isOn("scrutineering") && eventOf(race).getScrutineeringMode().holds();
+    }
+
+    private Event eventOf(Race race) {
+        return events.getOrThrow(rounds.getOrThrow(race.getRoundId()).getEventId());
+    }
+}

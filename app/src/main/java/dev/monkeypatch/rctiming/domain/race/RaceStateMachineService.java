@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatService;
 import dev.monkeypatch.rctiming.persistence.AfterCommit;
 import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
 import dev.monkeypatch.rctiming.domain.round.BumpUpSeedingService;
 import dev.monkeypatch.rctiming.domain.round.FinalLegSitOutService;
 import dev.monkeypatch.rctiming.domain.result.ResultSnapshotService;
@@ -80,6 +81,7 @@ public class RaceStateMachineService {
     private final PenaltyRepository penaltyRepository;
     private final ShikabaneGridService shikabaneGridService;
     private final FinalLegSitOutService finalLegSitOutService;
+    private final ScrutineeringHoldService scrutineeringHoldService;
     private final Clock clock;
 
     @Autowired
@@ -94,11 +96,12 @@ public class RaceStateMachineService {
                                    MarshalAdjustmentRepository marshalAdjustmentRepository,
                                    PenaltyRepository penaltyRepository,
                                    ShikabaneGridService shikabaneGridService,
-                                   FinalLegSitOutService finalLegSitOutService) {
+                                   FinalLegSitOutService finalLegSitOutService,
+                                   ScrutineeringHoldService scrutineeringHoldService) {
         this(liveTimingHub, roundGeneratorService, raceRepository, lapTimingService, roundRepository,
              resultSnapshotService, eventPublisher, bumpUpSeedingService, raceFormatService, eventClassRepository,
              raceEliminationRepository, racePointPenaltyRepository, marshalAdjustmentRepository, penaltyRepository,
-             shikabaneGridService, finalLegSitOutService, Clock.systemUTC());
+             shikabaneGridService, finalLegSitOutService, scrutineeringHoldService, Clock.systemUTC());
     }
 
     RaceStateMachineService(LiveTimingHub liveTimingHub, RoundGeneratorService roundGeneratorService,
@@ -111,7 +114,8 @@ public class RaceStateMachineService {
                             MarshalAdjustmentRepository marshalAdjustmentRepository,
                             PenaltyRepository penaltyRepository,
                             ShikabaneGridService shikabaneGridService,
-                            FinalLegSitOutService finalLegSitOutService, Clock clock) {
+                            FinalLegSitOutService finalLegSitOutService,
+                            ScrutineeringHoldService scrutineeringHoldService, Clock clock) {
         this.liveTimingHub = liveTimingHub;
         this.roundGeneratorService = roundGeneratorService;
         this.raceRepository = raceRepository;
@@ -128,6 +132,7 @@ public class RaceStateMachineService {
         this.penaltyRepository = penaltyRepository;
         this.shikabaneGridService = shikabaneGridService;
         this.finalLegSitOutService = finalLegSitOutService;
+        this.scrutineeringHoldService = scrutineeringHoldService;
         this.clock = clock;
     }
 
@@ -142,6 +147,7 @@ public class RaceStateMachineService {
         requireAllowed(race, RaceStatus.GRID);
         requireQualifyingComplete(race);
         refreshStartType(race);
+        scrutineeringHoldService.applyOnGrid(race);
         transition(race, RaceStatus.GRID);
     }
 
@@ -167,6 +173,7 @@ public class RaceStateMachineService {
         requireAllowed(race, RaceStatus.RUNNING);
         if (race.getStatus() != RaceStatus.STOPPED) {
             requireQualifyingComplete(race);
+            scrutineeringHoldService.requireNotHeld(race);
         }
         if (race.getStartedAt() == null) {
             race.setStartedAt(clock.instant());
@@ -218,6 +225,7 @@ public class RaceStateMachineService {
      */
     public void restart(Race race) {
         race.setStatus(RaceStatus.PENDING);
+        race.setScrutineeringHold(false);
         race.setStartedAt(null);
         race.setFinishedAt(null);
         race.setAbandonedAt(null);

@@ -120,6 +120,15 @@ public class ScrutineeringCheckService {
         return experiments.isOn("scrutineering") && events.getOrThrow(entry.getEventId()).getScrutineeringMode().collects();
     }
 
+    /**
+     * Like {@link #isCleared} but an entry with no class, or whose class has no checklist, is cleared: there is
+     * nothing to check, so it never holds a heat.
+     */
+    public boolean isClearedOrUnchecklisted(Long entryId, Long raceId) {
+        Entry entry = entries.getOrThrow(entryId);
+        return entry.getEventClassId() == null || isCleared(entryId, raceId);
+    }
+
     private List<ScrutineeringItem> checklistOf(Entry entry) {
         if (entry.getEventClassId() == null) {
             throw new EntityNotFoundException("The entry has no class, so it has no checklist");
