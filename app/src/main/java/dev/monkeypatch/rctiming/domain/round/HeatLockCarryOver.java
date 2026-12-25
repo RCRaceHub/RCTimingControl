@@ -45,13 +45,13 @@ public class HeatLockCarryOver {
     }
 
     /** Which heat: the same key in the old and the new run order. */
-    record HeatKey(String roundType, int roundNumber, Long eventClassId, int heatNumber) {}
+    public record HeatKey(String roundType, int roundNumber, Long eventClassId, int heatNumber) {}
 
     /** A driver's place in a locked heat, and whether the driver is locked themselves. */
-    record Held(Long entryId, Integer gridPosition, boolean locked) {}
+    public record Held(Long entryId, Integer gridPosition, boolean locked) {}
 
     /** The drivers of a heat holding a lock, in grid order, and whether the heat itself is locked. */
-    record HeldHeat(boolean locked, List<Held> drivers) {}
+    public record HeldHeat(boolean locked, List<Held> drivers) {}
 
     /** The locks of a run order about to be replaced; see {@link #capture}. */
     public record Locks(Map<HeatKey, HeldHeat> heats) {
@@ -61,7 +61,10 @@ public class HeatLockCarryOver {
         }
     }
 
-    /** What {@link #restore} did: locks put back, and locks dropped because their heat or driver is gone. */
+    /**
+     * What {@link #restore} did: locks put back, and locks dropped because their heat or driver is gone. A lock is a
+     * locked heat or a locked driver; the other drivers of a locked heat are not counted.
+     */
     public record Restored(int kept, int dropped) {}
 
     /** The locks on the event's heats, with the drivers of every heat that has one, in grid order. */
@@ -84,8 +87,11 @@ public class HeatLockCarryOver {
 
     /**
      * Puts the captured locks onto the event's new heats. A locked heat takes back every driver it held, in their old
-     * places; a locked driver takes back their own place only. Other drivers fill the places that are left in the
-     * order the new deal gave them, and every heat touched is renumbered 1 to N with car numbers following.
+     * places, and sends anyone else the new deal put in it to the smallest other heat of the class; a locked driver
+     * takes back their own place only. Other drivers fill the places that are left in the order the new deal gave
+     * them, and every heat touched is renumbered 1 to N with car numbers following. Locks are held on heats only:
+     * finals cannot be locked, so none is carried over for them. Drivers the official placed by hand on the review
+     * screen can be moved by a lock for the same reason as in any other heat.
      */
     public Restored restore(Long eventId, Locks locks) {
         if (locks.isEmpty()) {
@@ -97,6 +103,15 @@ public class HeatLockCarryOver {
         for (Round round : roundRepository.findByEventIdOrderBySequenceInEvent(eventId)) {
             List<Race> heats = raceRepository.findByRoundIdOrderBySequenceInRound(round.getId()).stream()
                     .filter(r -> r.getFinalLetter() == null).toList();
+            // Lock the heats first, so a driver sent away from one never lands in another that is about to be locked
+            for (Race heat : heats) {
+                HeldHeat held = locks.heats().get(key(round, heat));
+                if (held != null && held.locked()) {
+                    heat.setLocked(true);
+                    raceRepository.save(heat);
+                    kept++;
+                }
+            }
             Set<Race> touched = new LinkedHashSet<>();
             Map<Race, List<Held>> pinned = new LinkedHashMap<>();
             for (Race target : heats) {
@@ -117,14 +132,13 @@ public class HeatLockCarryOver {
                     }
                     if (pin(heats, target, driver, keep, touched)) {
                         pinned.computeIfAbsent(target, k -> new ArrayList<>()).add(driver);
-                        kept++;
+                        kept += driver.locked() ? 1 : 0;
                     } else {
-                        dropped++;
+                        dropped += driver.locked() ? 1 : 0;
                     }
                 }
                 if (held.locked()) {
-                    target.setLocked(true);
-                    raceRepository.save(target);
+                    evict(heats, target, keep, touched);
                 }
                 touched.add(target);
             }
@@ -134,18 +148,18 @@ public class HeatLockCarryOver {
         }
         for (Map.Entry<HeatKey, HeldHeat> gone : locks.heats().entrySet()) {
             if (!matched.contains(gone.getKey())) {
-                dropped += (int) gone.getValue().drivers().stream()
-                        .filter(d -> gone.getValue().locked() || d.locked()).count();
+                dropped += (gone.getValue().locked() ? 1 : 0)
+                        + (int) gone.getValue().drivers().stream().filter(Held::locked).count();
             }
         }
         return new Restored(kept, dropped);
     }
 
     /**
-     * Makes sure the driver is in {@code target}, moving their row from the other heat of the same class in this
-     * round that the new deal put them in. When leaving would empty that heat, a driver of the target who is not
-     * pinned there swaps places with them instead, so no heat is left empty. False when they are in no heat of the
-     * class, or there is nobody to swap.
+     * Makes sure the driver is in {@code target}. If the new deal put them in another heat of the same class in this
+     * round, their row moves, and a driver of the target who is not pinned there takes their place in that heat, so
+     * heat sizes do not drift; with nobody to swap, the move is made only if it leaves no heat empty. False when the
+     * driver is in no heat of the class, or the move would empty a heat.
      */
     private boolean pin(List<Race> heats, Race target, Held driver, Set<Long> keep, Set<Race> touched) {
         for (Race from : heats) {
@@ -157,12 +171,13 @@ public class HeatLockCarryOver {
                 continue;
             }
             if (!from.getId().equals(target.getId())) {
-                if (raceEntryRepository.findByRaceIdOrderByGridPosition(from.getId()).size() < 2) {
-                    RaceEntry swap = raceEntryRepository.findByRaceIdOrderByGridPosition(target.getId()).stream()
-                            .filter(r -> !keep.contains(r.getEntryId())).findFirst().orElse(null);
-                    if (swap == null) {
-                        return false;
-                    }
+                RaceEntry swap = raceEntryRepository.findByRaceIdOrderByGridPosition(target.getId()).stream()
+                        .filter(r -> !keep.contains(r.getEntryId())).reduce((first, last) -> last).orElse(null);
+                if (swap == null
+                        && raceEntryRepository.findByRaceIdOrderByGridPosition(from.getId()).size() < 2) {
+                    return false;
+                }
+                if (swap != null) {
                     swap.setRaceId(from.getId());
                     swap.setGridPosition(null);
                     raceEntryRepository.save(swap);
@@ -179,12 +194,38 @@ public class HeatLockCarryOver {
     }
 
     /**
+     * Sends every driver of the locked heat who is not one it held to the smallest unlocked heat of the same class in
+     * the round, so a locked heat stays closed to the new deal. With no other unlocked heat they stay.
+     */
+    private void evict(List<Race> heats, Race target, Set<Long> keep, Set<Race> touched) {
+        for (RaceEntry extra : raceEntryRepository.findByRaceIdOrderByGridPosition(target.getId())) {
+            if (keep.contains(extra.getEntryId())) {
+                continue;
+            }
+            Race smallest = heats.stream()
+                    .filter(h -> !h.getId().equals(target.getId()) && !h.isLocked()
+                            && Objects.equals(h.getEventClassId(), target.getEventClassId()))
+                    .min(Comparator.comparingInt(h -> raceEntryRepository.findByRaceIdOrderByGridPosition(h.getId())
+                            .size())).orElse(null);
+            if (smallest == null) {
+                return;
+            }
+            extra.setRaceId(smallest.getId());
+            extra.setGridPosition(null);
+            raceEntryRepository.save(extra);
+            touched.add(smallest);
+        }
+    }
+
+    /**
      * Orders the heat so each pinned driver is on the grid place they held (or the nearest free one), the others fill
      * the rest in their present order, and restores the pinned drivers' own locks. Grid places are written only for
      * a heat that had them; car numbers always follow the new order.
      */
     private void arrange(Race heat, List<Held> pinned, HeldHeat held) {
         List<RaceEntry> rows = new ArrayList<>(raceEntryRepository.findByRaceIdOrderByGridPosition(heat.getId()));
+        rows.sort(Comparator.comparing(RaceEntry::getGridPosition, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(RaceEntry::getCarNumber, Comparator.nullsLast(Comparator.naturalOrder())));
         boolean grid = rows.stream().anyMatch(r -> r.getGridPosition() != null)
                 || (held != null && held.drivers().stream().anyMatch(d -> d.gridPosition() != null));
         RaceEntry[] slots = new RaceEntry[rows.size()];
@@ -193,7 +234,7 @@ public class HeatLockCarryOver {
         Set<Long> placed = new LinkedHashSet<>();
         for (Held h : byPlace) {
             RaceEntry row = rows.stream().filter(r -> r.getEntryId().equals(h.entryId())).findFirst().orElse(null);
-            if (row == null || h.gridPosition() == null) {
+            if (row == null || h.gridPosition() == null || h.gridPosition() < 1) {
                 continue;
             }
             int index = Math.min(h.gridPosition(), slots.length) - 1;

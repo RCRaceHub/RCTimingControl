@@ -65,7 +65,8 @@ public class EventRunOrderService {
     public void generateRounds(Actor actor, RoundGenerationRequest request) {
         Event event = eventRepository.getOrThrow(request.eventId());
         roundGeneratorService.generate(request);
-        recordGenerated(actor, event, request, "RUN_ORDER_GENERATED", "Generated", null);
+        recordGenerated(actor, event, request, "RUN_ORDER_GENERATED", "Generated",
+                new HeatLockCarryOver.Restored(0, 0));
     }
 
     /**

@@ -434,8 +434,9 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         runOrder.generateFromPlan(actor, eventId, 2, 1, true);
 
         List<List<Long>> heats = qualifyingHeats(eventId);
-        assertThat(heats.get(0)).containsExactlyInAnyOrder(e.get(1).getId(), locked);
-        assertThat(heats.get(1)).containsExactly(e.get(2).getId());
+        // The deal gives heats of 1 and 2 cars; e3 takes heat 1 and the driver they displace goes to heat 2
+        assertThat(heats.get(0)).containsExactly(locked);
+        assertThat(heats.get(1)).containsExactlyInAnyOrder(e.get(1).getId(), e.get(2).getId());
         assertThat(raceEntryRepository.findByRaceIdAndEntryId(qualifyingRaces(eventId).get(0).getId(), locked))
                 .get().extracting(dev.monkeypatch.rctiming.domain.race.RaceEntry::isLocked).isEqualTo(true);
     }

@@ -205,11 +205,21 @@ public class PracticeSeedingService {
      * Moves the race entries of {@code heats} (one class's heats of a round, in heat order) so the quickest practice
      * times are spread by the snake draft. Runs inside the caller's write transaction.
      *
-     * Locked drivers and everyone in a locked heat (#1119) stay where they are: they are not dealt, a locked heat is
+     * <p>Locked drivers and everyone in a locked heat (#1119) stay where they are: they are not dealt, a locked heat is
      * dealt into by nobody, and the others take the grid places the locked drivers leave free.
      *
      * @return {@code [drivers dealt, drivers with no practice time]}; a class nobody practised is left as it is
      */
+    /** The index in {@code heats} of the heat the row is in now. */
+    private static int heatOf(List<Race> heats, RaceEntry row) {
+        for (int h = 0; h < heats.size(); h++) {
+            if (heats.get(h).getId().equals(row.getRaceId())) {
+                return h;
+            }
+        }
+        throw new IllegalStateException("Race entry " + row.getId() + " is in none of the class's heats");
+    }
+
     private int[] redeal(List<Race> heats, Map<Long, Long> bestByEntry) {
         int heatCount = heats.size();
         boolean hadGrid = false;
@@ -229,7 +239,10 @@ public class PracticeSeedingService {
                 }
                 Entry entry = entryRepository.findById(re.getEntryId()).orElse(null);
                 if (entry == null || entry.getStatus() != EntryStatus.CONFIRMED) {
-                    continue; // a withdrawn driver stays where they are and is not dealt
+                    // a withdrawn driver stays where they are and is not dealt; their place is not given away
+                    keptPlaces.computeIfAbsent(h, k -> new HashSet<>())
+                            .add(re.getGridPosition() != null ? re.getGridPosition() : re.getCarNumber());
+                    continue;
                 }
                 // The place in the old seeding this row came from, by undoing the snake
                 int seed = pos * heatCount + (pos % 2 == 0 ? h : heatCount - 1 - h);
@@ -254,8 +267,19 @@ public class PracticeSeedingService {
         for (int h = 0; h < heatCount; h++) {
             dealt.add(new ArrayList<>());
         }
-        for (int i = 0; i < ranked.size(); i++) {
-            dealt.get(open.get(RoundGeneratorService.snakeHeat(i, open.size()))).add(ranked.get(i));
+        // Each open heat keeps the number of dealt drivers it had, so locks do not change the heat sizes
+        int[] room = new int[heatCount];
+        for (RaceEntry entry : ranked) {
+            room[heatOf(heats, entry)]++;
+        }
+        int slot = 0;
+        for (RaceEntry entry : ranked) {
+            int h = open.get(RoundGeneratorService.snakeHeat(slot, open.size()));
+            while (dealt.get(h).size() >= room[h]) {
+                h = open.get(RoundGeneratorService.snakeHeat(++slot, open.size()));
+            }
+            dealt.get(h).add(entry);
+            slot++;
         }
         for (int h = 0; h < heatCount; h++) {
             List<RaceEntry> inHeat = dealt.get(h);
