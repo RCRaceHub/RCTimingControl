@@ -53,6 +53,7 @@ class ScrutineeringHoldServiceTest {
         race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID);
         Round round = new Round();
         round.setEventId(5L);
+        round.setType(dev.monkeypatch.rctiming.domain.race.RoundType.QUALIFIER);
         event = new Event();
         event.setId(5L);
         event.setName("Club day");
@@ -86,6 +87,17 @@ class ScrutineeringHoldServiceTest {
 
         assertThat(race.isScrutineeringHold()).isTrue();
         assertThat(service.uncleared(race)).containsExactly(12L);
+    }
+
+    @Test
+    void aPracticeHeatIsNeverHeld() {
+        rounds.getOrThrow(3L).setType(dev.monkeypatch.rctiming.domain.race.RoundType.PRACTICE);
+        when(checks.isClearedOrUnchecklisted(12L, 7L)).thenReturn(false);
+
+        service.applyOnGrid(race);
+
+        assertThat(race.isScrutineeringHold()).isFalse();
+        service.requireNotHeld(race);
     }
 
     @Test
