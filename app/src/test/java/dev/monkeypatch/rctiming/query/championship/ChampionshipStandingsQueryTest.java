@@ -489,6 +489,27 @@ class ChampionshipStandingsQueryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aFinalBelowAnUnfinishedFinalIsNotPlacedYetWhenEachFinalHasARoundOfItsOwn() throws Exception {
+        Championship champ = makeChampionship(0, 0, null, null, ScoringSource.FINALS);
+        addPointsScale(champ.getId(), Map.of(1, 10, 2, 8, 3, 6));
+        Event event = makeEvent("Open-a-final-event");
+        linkEventToChampionship(champ.getId(), event.getId(), 1);
+        Long ecId = makeEventClass(event.getId());
+        Race aFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 1).getId(), ecId, "A", 1);
+        aFinal.setStatus(RaceStatus.PENDING);
+        raceRepository.save(aFinal);
+        Race bFinal = makeRace(makeRound(event.getId(), RoundType.FINAL, 2).getId(), ecId, "B", 1);
+        Entry bWinner = makeEntry(makeUser("Open", "Winner").getId(), event.getId(), ecId);
+        makeRaceEntry(bFinal.getId(), bWinner.getId());
+        makeSnapshot(bFinal.getId(), "[" + resultRow(bWinner.getId(), 1, 10, 6000) + "]");
+
+        List<StandingsRowDto> standings = query.computeStandings(champ.getId());
+
+        // The A final is still to run, so a B driver may yet bump up: nothing is scored for the B final
+        assertThat(standings).extracting(StandingsRowDto::totalPoints).containsOnly(0);
+    }
+
+    @Test
     void anOverallTableRanksEveryClassTogetherOnChampionshipPoints() throws Exception {
         Championship champ = makeChampionship(0, 0, null, null, ScoringSource.FINALS);
         champ.setShowOverallTable(true);

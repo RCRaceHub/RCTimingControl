@@ -681,7 +681,7 @@ public class ChampionshipStandingsQuery {
     }
 
     /**
-     * For each round of finals still to be finished, its first unfinished final by letter: the finals below it are
+     * For each set of finals still to be finished, its first unfinished final by letter: the finals below it are
      * not placed until it is done, since a driver may yet bump up out of them.
      */
     private void loadOpenFinals(List<Long> eventIds, Map<Long, EventResults> results) {
@@ -909,17 +909,17 @@ public class ChampionshipStandingsQuery {
      */
     private static Map<Long, Map<Long, Integer>> overallFinalPositions(List<FinishedRace> races,
                                                                        Map<FinalsSet, String> firstOpenFinal) {
-        Map<FinalsSet, List<FinalsPlacing.Final>> finalsByRound = new LinkedHashMap<>();
+        Map<FinalsSet, List<FinalsPlacing.Final>> finalsBySet = new LinkedHashMap<>();
         for (FinishedRace race : races) {
             if ("FINAL".equals(race.roundType())) {
-                finalsByRound.computeIfAbsent(new FinalsSet(race.eventId(), race.racingClassId(), race.finalsRound()),
+                finalsBySet.computeIfAbsent(new FinalsSet(race.eventId(), race.racingClassId(), race.finalsRound()),
                         k -> new ArrayList<>()).add(new FinalsPlacing.Final(race.raceId(), race.finalLetter(),
                         race.positions(), race.grid()));
             }
         }
         Map<Long, Map<Long, Integer>> overall = new HashMap<>();
-        finalsByRound.forEach((roundClass, finals) ->
-                overall.putAll(FinalsPlacing.places(finals, firstOpenFinal.get(roundClass))));
+        finalsBySet.forEach((set, finals) ->
+                overall.putAll(FinalsPlacing.places(finals, firstOpenFinal.get(set))));
         return overall;
     }
 
