@@ -837,6 +837,11 @@ export type PlaceOutlookDriverDto = {
   worstFinal: string;
   locked: boolean;
   canBump: boolean;
+  /** Championship position before the event, and where the projection leaves them; null with no championship. */
+  champNow: number | null;
+  champProjected: number | null;
+  /** For each position up to the projected one, the worst event place that finishes there or better (0: none). */
+  needs: { position: number; worstPlace: number }[];
 };
 
 /** Where each driver of a low-points class is heading while qualifying runs; `available` is false when there is nothing to project. */
@@ -844,6 +849,8 @@ export type PlaceOutlookDto = {
   available: boolean;
   roundsToRun: number;
   hasFinals: boolean;
+  /** The championship the event counts towards for this class, or null for none. */
+  championship: string | null;
   drivers: PlaceOutlookDriverDto[];
 };
 
