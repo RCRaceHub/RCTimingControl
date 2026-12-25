@@ -33,7 +33,8 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
      * Saves the entry and adds each of its numbers to its competitor's transponder list (#1177), so the list holds
      * every number an entry has carried however it got there: a walk-in, an import, a swap on the day or a link in
      * race control. The list gets {@code IMPORT} as the source for an imported entry and {@code ENTRY} otherwise,
-     * and the entry's submitted time as the time seen, so saving an entry again changes nothing.
+     * and the entry's submitted time as the time seen, so saving an entry again changes nothing. A number the driver
+     * did not have yet is dated from this save.
      */
     @Override
     public Entry save(Entry entry) {
@@ -42,11 +43,10 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
             CompetitorTransponderSource source = saved.getExternalSource() == null
                     ? CompetitorTransponderSource.ENTRY : CompetitorTransponderSource.IMPORT;
             Instant seen = saved.getSubmittedAt();
-            for (String number : new String[]{saved.getTransponderNumberSnapshot(), saved.getSecondaryTransponderNumber(),
-                    saved.getThirdTransponderNumber(), saved.getFourthTransponderNumber()}) {
-                if (number != null && !number.isBlank()) {
-                    competitorTransponders.recordUse(saved.getCompetitorId(), number.trim(), source, seen, false);
-                }
+            // A number new to the driver counts from this save, so one swapped in on the day is not dated to the booking
+            Instant firstSeen = saved.getUpdatedAt() != null ? saved.getUpdatedAt() : seen;
+            for (String number : saved.allTransponderNumbers()) {
+                competitorTransponders.recordUse(saved.getCompetitorId(), number.trim(), source, seen, firstSeen, false);
             }
         }
         return saved;

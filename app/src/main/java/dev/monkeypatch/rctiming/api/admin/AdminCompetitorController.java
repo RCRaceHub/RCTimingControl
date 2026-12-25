@@ -1,10 +1,13 @@
 package dev.monkeypatch.rctiming.api.admin;
 
+import dev.monkeypatch.rctiming.api.admin.dto.AddCompetitorTransponderRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.CategoriesRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.KnownTransponderDto;
 import dev.monkeypatch.rctiming.api.admin.dto.MergeRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.NameVisibilityRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SpeechPreviewRequest;
 import dev.monkeypatch.rctiming.api.admin.dto.SpokenNameRequest;
+import dev.monkeypatch.rctiming.api.admin.dto.UpdateCompetitorTransponderRequest;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
@@ -13,6 +16,8 @@ import dev.monkeypatch.rctiming.domain.competitor.CompetitorCategoryService;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorMergeService;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorNameVisibilityService;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorService;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponder;
+import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderService;
 import dev.monkeypatch.rctiming.infrastructure.tts.PiperTtsClient;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorChangeDto;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorDataExportService;
@@ -20,11 +25,6 @@ import dev.monkeypatch.rctiming.query.competitor.CompetitorDuplicateGroupDto;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorQueryService;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorSummaryDto;
 import dev.monkeypatch.rctiming.query.competitor.CompetitorTransponderDto;
-import dev.monkeypatch.rctiming.api.admin.dto.AddCompetitorTransponderRequest;
-import dev.monkeypatch.rctiming.api.admin.dto.KnownTransponderDto;
-import dev.monkeypatch.rctiming.api.admin.dto.UpdateCompetitorTransponderRequest;
-import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponder;
-import dev.monkeypatch.rctiming.domain.competitor.CompetitorTransponderService;
 import dev.monkeypatch.rctiming.security.AdminOnly;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.DirectorOrAdmin;
@@ -135,15 +135,8 @@ public class AdminCompetitorController {
     @PutMapping("/{id}/transponders/{number}")
     @DirectorOrAdmin
     public List<KnownTransponderDto> updateTransponder(@PathVariable Long id, @PathVariable String number,
-                                                            @Valid @RequestBody UpdateCompetitorTransponderRequest body) {
-        List<CompetitorTransponder> saved = null;
-        if (body.label() != null) {
-            saved = transponderService.setLabel(id, number, body.label());
-        }
-        if (body.active() != null) {
-            saved = transponderService.setActive(id, number, body.active());
-        }
-        return toDtos(saved != null ? saved : transponderService.list(id));
+                                                       @Valid @RequestBody UpdateCompetitorTransponderRequest body) {
+        return toDtos(transponderService.update(id, number, body.label(), body.active()));
     }
 
     private static List<KnownTransponderDto> toDtos(List<CompetitorTransponder> list) {

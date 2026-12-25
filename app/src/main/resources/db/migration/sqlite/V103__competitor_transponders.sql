@@ -1,6 +1,6 @@
 -- Every transponder number a competitor has been linked to (#1177): one row per driver and number, kept for good.
--- Filled when a number is used on an entry, linked in race control, named in practice or brought in by an import,
--- and by hand on the competitor. A number may belong to more than one driver (a hire transponder), so the number
+-- Filled when a number is saved on an entry (a walk-in, an import, a swap or a race control link) or named in
+-- practice, and by hand on the competitor. A number may belong to more than one driver (a hire transponder), so the number
 -- alone is not unique. `active` false means the driver no longer uses it; the row stays as history.
 CREATE TABLE competitor_transponders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -14,7 +14,7 @@ CREATE TABLE competitor_transponders (
     created_at BIGINT NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER)),
     CONSTRAINT competitor_transponders_competitor_fkey FOREIGN KEY (competitor_id) REFERENCES competitors(id) ON DELETE CASCADE,
     CONSTRAINT competitor_transponders_key UNIQUE (competitor_id, transponder_number),
-    CONSTRAINT competitor_transponders_source_check CHECK (source IN ('ENTRY', 'IMPORT', 'LINK', 'PRACTICE', 'MANUAL'))
+    CONSTRAINT competitor_transponders_source_check CHECK (source IN ('ENTRY', 'IMPORT', 'PRACTICE', 'MANUAL'))
 );
 CREATE INDEX idx_competitor_transponders_number ON competitor_transponders (transponder_number, last_seen_at);
 
@@ -23,15 +23,15 @@ CREATE INDEX idx_competitor_transponders_number ON competitor_transponders (tran
 INSERT INTO competitor_transponders (competitor_id, transponder_number, source, first_seen_at, last_seen_at)
 SELECT competitor_id, number, MIN(source), MIN(seen_at), MAX(seen_at)
 FROM (
-    SELECT competitor_id, transponder_number AS number, 'ENTRY' AS source, submitted_at AS seen_at FROM entries
+    SELECT competitor_id, TRIM(transponder_number) AS number, 'ENTRY' AS source, submitted_at AS seen_at FROM entries
     UNION ALL
-    SELECT competitor_id, secondary_transponder_number, 'ENTRY', submitted_at FROM entries
+    SELECT competitor_id, TRIM(secondary_transponder_number), 'ENTRY', submitted_at FROM entries
     UNION ALL
-    SELECT competitor_id, third_transponder_number, 'ENTRY', submitted_at FROM entries
+    SELECT competitor_id, TRIM(third_transponder_number), 'ENTRY', submitted_at FROM entries
     UNION ALL
-    SELECT competitor_id, fourth_transponder_number, 'ENTRY', submitted_at FROM entries
+    SELECT competitor_id, TRIM(fourth_transponder_number), 'ENTRY', submitted_at FROM entries
     UNION ALL
-    SELECT competitor_id, transponder_number, 'PRACTICE', created_at FROM practice_drivers
+    SELECT competitor_id, TRIM(transponder_number), 'PRACTICE', created_at FROM practice_drivers
 )
-WHERE competitor_id IS NOT NULL AND number IS NOT NULL AND TRIM(number) <> ''
+WHERE competitor_id IN (SELECT id FROM competitors) AND number IS NOT NULL AND number <> ''
 GROUP BY competitor_id, number;

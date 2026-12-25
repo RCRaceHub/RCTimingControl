@@ -46,7 +46,7 @@ export interface TransponderOwnerDto {
   competitorId: number;
   displayName: string;
   lastSeenAt: string;
-  source: 'ENTRY' | 'IMPORT' | 'LINK' | 'PRACTICE' | 'MANUAL';
+  source: 'ENTRY' | 'IMPORT' | 'PRACTICE' | 'MANUAL';
 }
 
 /** The drivers who have had this number, to suggest when naming a car; empty while the experiment is off. */

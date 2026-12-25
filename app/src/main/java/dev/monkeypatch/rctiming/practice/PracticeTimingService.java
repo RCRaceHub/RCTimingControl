@@ -12,26 +12,26 @@ import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.user.UserRepository;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
+import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerQuery;
 import dev.monkeypatch.rctiming.timing.LapPassingEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
-import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
-import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerQuery;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
-import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -233,9 +233,10 @@ public class PracticeTimingService {
         LivePracticeState state = activeStates.get(sessionId);
         if (state != null) {
             state.linkTransponder(transponderNumber, null, racerName);
-            // A name given by an official replaces whatever the match found
-            state.annotate(transponderNumber, null, 0, false);
-            sessionRepository.findById(sessionId).ifPresent(s -> matchOnce(s, state, transponderNumber));
+            // A name given by an official replaces what the match found; the car is still off the entry list or not
+            boolean notEntered = sessionRepository.findById(sessionId)
+                    .map(s -> isNotEntered(s, transponderNumber)).orElse(false);
+            state.annotate(transponderNumber, null, 0, notEntered);
             timingHub.broadcastTimingUpdate(sessionId, state.calculatePositions());
         }
     }
@@ -255,7 +256,7 @@ public class PracticeTimingService {
      * transponder list holds is named after them, with a note saying when they last had it; several drivers leave
      * it unknown with a count, to choose from. In a session tied to an event, a car whose number is on no active
      * entry of the event is marked not entered, and is still timed. Runs on the timing thread for a new car, so
-     * it makes two indexed reads, once per car and not per passing.
+     * it makes one indexed read of the lists and one of the event's entries, once per car and not per passing.
      */
     private void matchOnce(PracticeSession session, LivePracticeState state, String transponderNumber) {
         if (!state.firstMatch(transponderNumber) || !experiments.isOn(MATCH_SWITCH)) {
@@ -273,9 +274,13 @@ public class PracticeTimingService {
                 suggestions = owners.size();
             }
         }
-        boolean notEntered = session.getEventId() != null && entryRepository.findByEventId(session.getEventId())
+        state.annotate(transponderNumber, matchNote, suggestions, isNotEntered(session, transponderNumber));
+    }
+
+    /** True when the session is tied to an event and no active entry of it holds the number. */
+    private boolean isNotEntered(PracticeSession session, String transponderNumber) {
+        return session.getEventId() != null && entryRepository.findByEventId(session.getEventId())
                 .stream().noneMatch(e -> e.getStatus() != EntryStatus.WITHDRAWN && e.hasTransponder(transponderNumber));
-        state.annotate(transponderNumber, matchNote, suggestions, notEntered);
     }
 
     /**

@@ -797,18 +797,18 @@ export interface CompetitorSummaryDto {
   categories?: string[];
 }
 
-/** One recorded change to a competitor: when, who, and the spoken name before and after (null means none). */
 /** One number in a competitor's transponder list: their whole history with it, in use or not (#1177). */
 export interface KnownTransponderDto {
   transponderNumber: string;
   label: string | null;
-  source: 'ENTRY' | 'IMPORT' | 'LINK' | 'PRACTICE' | 'MANUAL';
+  source: 'ENTRY' | 'IMPORT' | 'PRACTICE' | 'MANUAL';
   /** False when the driver no longer uses it: kept as history, not used to name cars */
   active: boolean;
   firstSeenAt: string;
   lastSeenAt: string;
 }
 
+/** One recorded change to a competitor: when, who, and the spoken name before and after (null means none). */
 export interface CompetitorChangeDto {
   at: string;
   by: string;

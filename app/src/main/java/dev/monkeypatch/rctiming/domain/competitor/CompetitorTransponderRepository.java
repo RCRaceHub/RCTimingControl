@@ -25,29 +25,40 @@ public class CompetitorTransponderRepository {
     }
 
     /**
-     * Notes that the competitor used the number at {@code at}. A new number is added. One the competitor already
-     * has only moves to a later last-seen time (and becomes active again, being in use), so saving the same entry or
-     * importing the same file again changes nothing. When {@code reactivate} is set, a number marked no longer in use
-     * is also brought back whatever the time: for an official adding it by hand. An existing row keeps its source,
-     * first-seen time and label.
+     * Notes that the competitor used the number. A new number is added with {@code insertAt} as first and last seen.
+     * One the competitor already has only moves to a later {@code at} (and is in use again, having been used), never
+     * backwards, so saving the same entry or importing the same file again changes nothing. When {@code reactivate}
+     * is set, a number marked no longer in use is also brought back whatever the time: for an official adding it by
+     * hand. An existing row keeps its source, first-seen time and label.
      */
     @Transactional
     public void recordUse(Long competitorId, String number, CompetitorTransponderSource source, Instant at,
-                          boolean reactivate) {
+                          Instant insertAt, boolean reactivate) {
         dsl.insertInto(COMPETITOR_TRANSPONDERS)
                 .set(COMPETITOR_TRANSPONDERS.COMPETITOR_ID, competitorId)
                 .set(COMPETITOR_TRANSPONDERS.TRANSPONDER_NUMBER, number)
                 .set(COMPETITOR_TRANSPONDERS.SOURCE, source.name())
-                .set(COMPETITOR_TRANSPONDERS.FIRST_SEEN_AT, at)
-                .set(COMPETITOR_TRANSPONDERS.LAST_SEEN_AT, at)
+                .set(COMPETITOR_TRANSPONDERS.FIRST_SEEN_AT, insertAt)
+                .set(COMPETITOR_TRANSPONDERS.LAST_SEEN_AT, insertAt)
                 .onConflict(COMPETITOR_TRANSPONDERS.COMPETITOR_ID, COMPETITOR_TRANSPONDERS.TRANSPONDER_NUMBER)
-                .doUpdate()
+                .doNothing().execute();
+        dsl.update(COMPETITOR_TRANSPONDERS)
                 .set(COMPETITOR_TRANSPONDERS.LAST_SEEN_AT, at)
                 .set(COMPETITOR_TRANSPONDERS.ACTIVE, true)
-                .where(reactivate
-                        ? COMPETITOR_TRANSPONDERS.LAST_SEEN_AT.lt(at).or(COMPETITOR_TRANSPONDERS.ACTIVE.isFalse())
-                        : COMPETITOR_TRANSPONDERS.LAST_SEEN_AT.lt(at))
+                .where(COMPETITOR_TRANSPONDERS.COMPETITOR_ID.eq(competitorId)
+                        .and(COMPETITOR_TRANSPONDERS.TRANSPONDER_NUMBER.eq(number))
+                        .and(COMPETITOR_TRANSPONDERS.LAST_SEEN_AT.lt(at)))
                 .execute();
+        if (reactivate) {
+            setActive(competitorId, number, true);
+        }
+    }
+
+    /** Clears every label on the competitor's numbers, for an anonymise: a label such as a nickname can be personal. */
+    @Transactional
+    public void clearLabels(Long competitorId) {
+        dsl.update(COMPETITOR_TRANSPONDERS).setNull(COMPETITOR_TRANSPONDERS.LABEL)
+                .where(COMPETITOR_TRANSPONDERS.COMPETITOR_ID.eq(competitorId)).execute();
     }
 
     /** Marks the competitor's number in use or no longer in use. Returns false if the competitor has no such number. */
@@ -99,6 +110,14 @@ public class CompetitorTransponderRepository {
                     .execute();
             if (t.active()) {
                 setActive(toId, t.transponderNumber(), true);
+            }
+            if (t.label() != null) {
+                // The kept driver's own label wins; the duplicate's fills a gap
+                dsl.update(COMPETITOR_TRANSPONDERS).set(COMPETITOR_TRANSPONDERS.LABEL, t.label())
+                        .where(COMPETITOR_TRANSPONDERS.COMPETITOR_ID.eq(toId)
+                                .and(COMPETITOR_TRANSPONDERS.TRANSPONDER_NUMBER.eq(t.transponderNumber()))
+                                .and(COMPETITOR_TRANSPONDERS.LABEL.isNull()))
+                        .execute();
             }
         }
         dsl.deleteFrom(COMPETITOR_TRANSPONDERS).where(COMPETITOR_TRANSPONDERS.COMPETITOR_ID.eq(fromId)).execute();

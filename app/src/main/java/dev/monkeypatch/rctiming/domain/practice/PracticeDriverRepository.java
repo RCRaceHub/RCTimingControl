@@ -37,9 +37,10 @@ public class PracticeDriverRepository extends JooqRepository<PracticeDriver, Pra
         PracticeDriver saved = super.save(driver);
         if (saved.getCompetitorId() != null && saved.getTransponderNumber() != null
                 && !saved.getTransponderNumber().isBlank()) {
+            // super.save stamps the creation time of an InsertOnlyCreatedAt entity
+            Instant named = saved.getCreatedAt();
             competitorTransponders.recordUse(saved.getCompetitorId(), saved.getTransponderNumber().trim(),
-                    CompetitorTransponderSource.PRACTICE,
-                    saved.getCreatedAt() != null ? saved.getCreatedAt() : Instant.now(), false);
+                    CompetitorTransponderSource.PRACTICE, named, named, false);
         }
         return saved;
     }

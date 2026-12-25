@@ -57,15 +57,18 @@ public class CompetitorAnonymiseService {
     private final ObjectMapper objectMapper;
     private final AuditService audit;
     private final DriverMediaService driverMedia;
+    private final CompetitorTransponderRepository transponders;
 
     public CompetitorAnonymiseService(CompetitorRepository competitors, CompetitorErasureRepository erasure,
                                       ObjectMapper objectMapper,
-                                      AuditService audit, DriverMediaService driverMedia) {
+                                      AuditService audit, DriverMediaService driverMedia,
+                                      CompetitorTransponderRepository transponders) {
         this.competitors = competitors;
         this.erasure = erasure;
         this.objectMapper = objectMapper;
         this.audit = audit;
         this.driverMedia = driverMedia;
+        this.transponders = transponders;
     }
 
     /** The display name an anonymised competitor is given. */
@@ -101,6 +104,8 @@ public class CompetitorAnonymiseService {
         competitors.save(competitor);
         // The headshot, driver sponsors and car photos are removed from storage as well as unlinked
         driverMedia.eraseForCompetitor(competitorId);
+        // A label on a transponder, such as a nickname, can be personal; the numbers stay as history
+        transponders.clearLabels(competitorId);
 
         int snapshots = rewriteSnapshots(competitorId, Set.copyOf(entryIds), name);
         int payloads = rewriteOutbox(competitorId, Set.copyOf(entryIds), name);

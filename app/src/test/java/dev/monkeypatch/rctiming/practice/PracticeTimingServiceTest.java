@@ -380,6 +380,24 @@ class PracticeTimingServiceTest {
     }
 
     @Test
+    void matchOn_namingANotEnteredCarByHandKeepsItMarkedNotEntered() {
+        runningSession.setEventId(7L);
+        when(experiments.isOn("practiceMatch")).thenReturn(true);
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        when(sessionRepository.findById(42L)).thenReturn(Optional.of(runningSession));
+        when(entryRepository.findByEventId(7L)).thenReturn(List.of());
+
+        service.startSession(runningSession);
+        service.onLapPassing(new LapPassingEvent(0L, "T5", 1_000_000_000L));
+        service.nameTransponder(42L, "T5", "Grace Hopper");
+
+        PracticeTimingRowDto row = service.getSnapshot(42L).get(0);
+        assertThat(row.racerName()).isEqualTo("Grace Hopper");
+        assertThat(row.notEntered()).isTrue();
+        assertThat(row.matchNote()).isNull();
+    }
+
+    @Test
     void matchOn_aCarOnTheEventsEntryListIsNotMarked() {
         runningSession.setEventId(7L);
         Competitor ada = new Competitor();

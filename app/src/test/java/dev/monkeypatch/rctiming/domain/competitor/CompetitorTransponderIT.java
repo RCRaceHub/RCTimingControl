@@ -5,6 +5,8 @@ import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
+import dev.monkeypatch.rctiming.domain.practice.PracticeDriver;
+import dev.monkeypatch.rctiming.domain.practice.PracticeSession;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
@@ -36,6 +38,8 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
     @Autowired RacingClassRepository racingClassRepository;
     @Autowired EventClassRepository eventClassRepository;
     @Autowired CompetitorTransponderService service;
+    @Autowired dev.monkeypatch.rctiming.domain.practice.PracticeSessionRepository practiceSessionRepository;
+    @Autowired dev.monkeypatch.rctiming.domain.practice.PracticeDriverRepository practiceDriverRepository;
     @Autowired CompetitorTransponderRepository transponderRepository;
     @Autowired TransponderOwnerQuery ownerQuery;
 
@@ -59,14 +63,15 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
         String number = first.getTransponderNumberSnapshot();
         entryRepository.save(first);
         entryRepository.save(first);
-        Entry later = entry(sam, seedEventClass(), Instant.parse("2026-12-01T10:00:00Z"));
+        Instant laterSubmitted = Instant.now().plus(java.time.Duration.ofDays(2)).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Entry later = entry(sam, seedEventClass(), laterSubmitted);
         later.setTransponderNumberSnapshot(number);
         entryRepository.save(later);
 
         List<CompetitorTransponder> list = service.list(sam.getId());
         assertThat(list).hasSize(1);
-        assertThat(list.get(0).firstSeenAt()).isEqualTo(Instant.parse("2026-11-01T10:00:00Z"));
-        assertThat(list.get(0).lastSeenAt()).isEqualTo(Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(list.get(0).firstSeenAt()).isBefore(list.get(0).lastSeenAt());
+        assertThat(list.get(0).lastSeenAt()).isEqualTo(laterSubmitted);
     }
 
     @Test
@@ -75,7 +80,8 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
         Competitor jo = competitor("Jo");
         String number = "H" + unique();
         // The newest-first order needs the second add to be later than the first
-        service.recordUse(sam.getId(), CompetitorTransponderSource.ENTRY, List.of(number));
+        transponderRepository.recordUse(sam.getId(), number, CompetitorTransponderSource.ENTRY,
+                Instant.parse("2026-11-01T10:00:00Z"), Instant.parse("2026-11-01T10:00:00Z"), false);
         service.add(jo.getId(), number, "Hire");
 
         assertThat(ownerQuery.ownersOf(number)).extracting(TransponderOwnerDto::displayName)
@@ -98,7 +104,7 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
         entryRepository.save(entry);
         assertThat(service.list(sam.getId()).get(0).active()).isFalse();
 
-        Entry next = entry(sam, seedEventClass(), Instant.now());
+        Entry next = entry(sam, seedEventClass(), Instant.now().plus(java.time.Duration.ofDays(1)));
         next.setTransponderNumberSnapshot(number);
         entryRepository.save(next);
         assertThat(service.list(sam.getId()).get(0).active()).isTrue();
@@ -126,14 +132,61 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
         Competitor dupe = competitor("Dupe");
         String shared = "M" + unique();
         String only = "O" + unique();
-        service.recordUse(keep.getId(), CompetitorTransponderSource.ENTRY, List.of(shared));
-        service.recordUse(dupe.getId(), CompetitorTransponderSource.ENTRY, List.of(shared, only));
+        Instant at = Instant.parse("2026-11-01T10:00:00Z");
+        transponderRepository.recordUse(keep.getId(), shared, CompetitorTransponderSource.ENTRY, at, at, false);
+        transponderRepository.recordUse(dupe.getId(), shared, CompetitorTransponderSource.ENTRY, at, at, false);
+        transponderRepository.recordUse(dupe.getId(), only, CompetitorTransponderSource.ENTRY, at, at, false);
+        service.setLabel(dupe.getId(), only, "Spare");
+        service.setLabel(dupe.getId(), shared, "Dupe label");
+        service.setLabel(keep.getId(), shared, "Keep label");
 
         transponderRepository.moveAll(dupe.getId(), keep.getId());
 
         assertThat(service.list(keep.getId())).extracting(CompetitorTransponder::transponderNumber)
                 .containsExactlyInAnyOrder(shared, only);
         assertThat(service.list(dupe.getId())).isEmpty();
+        assertThat(service.list(keep.getId())).extracting(CompetitorTransponder::label)
+                .containsExactlyInAnyOrder("Keep label", "Spare");
+    }
+
+    @Test
+    void aNumberSwappedInOnTheDayIsDatedFromThatSaveNotTheBooking() {
+        Competitor sam = competitor("Sam");
+        Entry entry = entry(sam, seedEventClass(), Instant.parse("2026-01-01T10:00:00Z"));
+        entryRepository.save(entry);
+        entry.setSecondaryTransponderNumber("SW" + unique());
+        entryRepository.save(entry);
+
+        CompetitorTransponder swapped = service.list(sam.getId()).stream()
+                .filter(t -> t.transponderNumber().equals(entry.getSecondaryTransponderNumber())).findFirst().orElseThrow();
+        assertThat(swapped.firstSeenAt()).isAfter(Instant.parse("2026-06-01T00:00:00Z"));
+    }
+
+    @Test
+    void namingACarInPracticeAddsTheNumberToTheDriversList() {
+        Competitor sam = competitor("Sam");
+        PracticeSession session = new PracticeSession();
+        session.setName("Spontaneous " + unique());
+        session = practiceSessionRepository.save(session);
+        PracticeDriver driver = new PracticeDriver();
+        driver.setPracticeSessionId(session.getId());
+        driver.setTransponderNumber("PR" + unique());
+        driver.setCompetitorId(sam.getId());
+        practiceDriverRepository.save(driver);
+
+        assertThat(service.list(sam.getId())).singleElement().satisfies(t -> {
+            assertThat(t.transponderNumber()).isEqualTo(driver.getTransponderNumber());
+            assertThat(t.source()).isEqualTo(CompetitorTransponderSource.PRACTICE);
+        });
+    }
+
+    @Test
+    void clearingLabelsForAnAnonymiseLeavesTheNumbers() {
+        Competitor sam = competitor("Sam");
+        service.add(sam.getId(), "L" + unique(), "Sam's nickname spare");
+        transponderRepository.clearLabels(sam.getId());
+
+        assertThat(service.list(sam.getId())).hasSize(1).extracting(CompetitorTransponder::label).containsOnlyNulls();
     }
 
     private Competitor competitor(String name) {

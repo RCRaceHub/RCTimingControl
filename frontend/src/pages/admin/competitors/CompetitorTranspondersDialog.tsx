@@ -20,7 +20,6 @@ import { getApiErrorMessage } from '@/lib/errors';
 const SOURCE_LABELS: Record<KnownTransponderDto['source'], string> = {
   ENTRY: 'Event entry',
   IMPORT: 'Import',
-  LINK: 'Race control link',
   PRACTICE: 'Practice',
   MANUAL: 'Added by hand',
 };
