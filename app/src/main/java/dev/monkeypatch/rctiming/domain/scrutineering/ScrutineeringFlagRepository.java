@@ -46,19 +46,10 @@ public class ScrutineeringFlagRepository extends JooqRepository<ScrutineeringFla
                 .fetch(SCRUTINEERING_FLAGS.ENTRY_ID);
     }
 
-    /** Entry ids whose result in the race is voided by a confirmed post-race flag. */
-    public List<Long> findVoidedEntryIds(Long raceId) {
-        return dsl.selectDistinct(SCRUTINEERING_FLAGS.ENTRY_ID).from(SCRUTINEERING_FLAGS)
-                .where(SCRUTINEERING_FLAGS.RACE_ID.eq(raceId)
-                        .and(SCRUTINEERING_FLAGS.KIND.eq(ScrutineeringFlagKind.POST_RACE.name()))
-                        .and(SCRUTINEERING_FLAGS.STATUS.eq(ScrutineeringFlagStatus.CONFIRMED.name())))
-                .fetch(SCRUTINEERING_FLAGS.ENTRY_ID);
-    }
-
     /** Ids of the races on the grid (called, not started) that the entry is in. */
     public List<Long> findGridRaceIdsOfEntry(Long entryId) {
         return dsl.select(RACES.ID).from(RACE_ENTRIES).join(RACES).on(RACES.ID.eq(RACE_ENTRIES.RACE_ID))
-                .where(RACE_ENTRIES.ENTRY_ID.eq(entryId).and(RACES.STATUS.eq("GRID")))
+                .where(RACE_ENTRIES.ENTRY_ID.eq(entryId).and(RACES.STATUS.eq(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID.name())))
                 .fetch(RACES.ID);
     }
 

@@ -15,7 +15,7 @@ import type { ScrutineeringFlag } from '@/lib/scrutineeringApi';
 
 /**
  * The scrutineering flags of the event for the referee and race director (#1161): a failed post-race check waits
- * here to be confirmed, which voids the driver's result in that race, or dismissed; a car flagged for a recheck
+ * here for a referee or the race director to apply a penalty in that race, or dismiss; a car flagged for a recheck
  * cannot start until a scrutineer clears it. Either a referee or the race director can decide. Renders nothing while
  * the scrutineering experiment is off.
  */
@@ -24,19 +24,35 @@ export function ScrutineeringFlagsPanel({ eventId }: { eventId: number }) {
   const { isOfficial } = useRoles();
   const flags = useScrutineeringFlags(eventId, on);
   const races = useOpenRaces(on ? eventId : undefined);
-  const { raiseRecheck, decide } = useFlagActions(eventId);
+  const { raiseRecheck, decide, penalise } = useFlagActions(eventId);
   const [open, setOpen] = useState(false);
   const [entryId, setEntryId] = useState('');
   const [reason, setReason] = useState('');
+  const [penaltyType, setPenaltyType] = useState<'LAP' | 'TIME'>('TIME');
+  const [penaltyValue, setPenaltyValue] = useState('10');
   if (!on || !isOfficial) return null;
 
   const active = (flags.data ?? []).filter(f => f.status === 'OPEN');
-  const voided = (flags.data ?? []).filter(f => f.status === 'CONFIRMED');
   const drivers = new Map<number, string>();
   for (const r of races.data ?? []) for (const d of r.drivers) drivers.set(d.entryId, `${d.name}${d.carNumber ? ` #${d.carNumber}` : ''}`);
   const needsDecision = active.filter(f => f.kind === 'POST_RACE').length;
 
-  function decideFlag(flag: ScrutineeringFlag, action: 'confirm' | 'dismiss') {
+  function penaliseFlag(flag: ScrutineeringFlag) {
+    const value = Number(penaltyValue);
+    if (!(value > 0)) {
+      toast.error('Give the penalty as a number above zero.');
+      return;
+    }
+    penalise.mutate(
+      { flagId: flag.id, penaltyType, value },
+      {
+        onSuccess: () => toast.success('Penalty applied.'),
+        onError: err => toast.error(getApiErrorMessage(err, 'Could not apply the penalty.')),
+      },
+    );
+  }
+
+  function decideFlag(flag: ScrutineeringFlag, action: 'dismiss') {
     decide.mutate(
       { flagId: flag.id, action },
       { onError: err => toast.error(getApiErrorMessage(err, 'Could not update the flag.')) },
@@ -63,7 +79,7 @@ export function ScrutineeringFlagsPanel({ eventId }: { eventId: number }) {
       </Button>
       {open && (
         <div className="space-y-3 py-2 text-sm">
-          {active.length === 0 && voided.length === 0 && <p className="text-muted-foreground">No flags.</p>}
+          {active.length === 0 && <p className="text-muted-foreground">No flags.</p>}
           <ul className="space-y-2">
             {active.map(f => (
               <li key={f.id} className="flex flex-wrap items-center gap-2">
@@ -73,8 +89,25 @@ export function ScrutineeringFlagsPanel({ eventId }: { eventId: number }) {
                 {f.reason && <span className="text-muted-foreground">{f.reason}</span>}
                 {f.kind === 'POST_RACE' ? (
                   <>
-                    <Button size="sm" variant="destructive" disabled={decide.isPending} onClick={() => decideFlag(f, 'confirm')}>
-                      Confirm and void result
+                    <select
+                      aria-label="Penalty type"
+                      className="h-8 rounded border bg-background px-2 text-sm"
+                      value={penaltyType}
+                      onChange={e => setPenaltyType(e.target.value as 'LAP' | 'TIME')}
+                    >
+                      <option value="TIME">Seconds added</option>
+                      <option value="LAP">Laps off</option>
+                    </select>
+                    <Input
+                      aria-label="Penalty amount"
+                      type="number"
+                      min={1}
+                      className="w-20"
+                      value={penaltyValue}
+                      onChange={e => setPenaltyValue(e.target.value)}
+                    />
+                    <Button size="sm" variant="destructive" disabled={penalise.isPending} onClick={() => penaliseFlag(f)}>
+                      Apply penalty
                     </Button>
                     <Button size="sm" variant="outline" disabled={decide.isPending} onClick={() => decideFlag(f, 'dismiss')}>
                       Dismiss
@@ -85,16 +118,6 @@ export function ScrutineeringFlagsPanel({ eventId }: { eventId: number }) {
                     Withdraw
                   </Button>
                 )}
-              </li>
-            ))}
-            {voided.map(f => (
-              <li key={f.id} className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                <Badge variant="outline" className="text-destructive">Voided</Badge>
-                <span className="font-medium text-foreground">{f.driver}</span>
-                {f.race && <span>{f.race}</span>}
-                <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decideFlag(f, 'dismiss')}>
-                  Give the result back
-                </Button>
               </li>
             ))}
           </ul>

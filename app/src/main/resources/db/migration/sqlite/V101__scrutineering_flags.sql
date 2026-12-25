@@ -1,5 +1,5 @@
 -- Scrutineering flags (#1161): a failed post-race check raises a POST_RACE flag that a referee or the race director
--- confirms (the entry's result in that race is voided) or dismisses; a RECHECK flag is raised by a referee or the
+-- acts on (a penalty is applied to the entry in that race) or dismisses; nothing is voided automatically. A RECHECK flag is raised by a referee or the
 -- race director mid-meeting and blocks the entry's next start until a scrutineer clears it.
 CREATE TABLE scrutineering_flags (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -7,7 +7,7 @@ CREATE TABLE scrutineering_flags (
     entry_id BIGINT NOT NULL,
     race_id BIGINT,
     kind VARCHAR(10) NOT NULL CHECK (kind IN ('POST_RACE', 'RECHECK')),
-    status VARCHAR(10) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CONFIRMED', 'DISMISSED', 'CLEARED')),
+    status VARCHAR(10) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'PENALISED', 'DISMISSED', 'CLEARED')),
     reason VARCHAR(500),
     raised_by BIGINT,
     raised_at BIGINT NOT NULL DEFAULT (CAST(unixepoch('subsec') * 1000000 AS INTEGER)),

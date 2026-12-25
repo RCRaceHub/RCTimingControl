@@ -296,7 +296,7 @@ erDiagram
     rounds ||--o{ scrutineering_picks : "random draw per round"
     scrutineering_items ||--o{ scrutineering_picks : ""
     entries ||--o{ scrutineering_flags : "post-race or recheck"
-    races ||--o{ scrutineering_flags : "post-race flag voids the result"
+    races ||--o{ scrutineering_flags : "post-race flag, penalty or dismissal"
     races ||--o{ incident_reports : ""
     entries ||--o{ marshal_adjustments : ""
     championships ||--o{ championship_classes : ""

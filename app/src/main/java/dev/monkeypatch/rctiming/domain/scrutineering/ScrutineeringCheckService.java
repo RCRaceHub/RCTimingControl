@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
+import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
@@ -48,6 +49,7 @@ public class ScrutineeringCheckService {
     private final RoundRepository rounds;
     private final ExperimentalSettingsService experiments;
     private final ScrutineeringFlagRepository flags;
+    private final RaceEntryRepository raceEntries;
     private final Clock clock;
 
     @Autowired
@@ -55,8 +57,9 @@ public class ScrutineeringCheckService {
                                      EntryRepository entries, AuditService audit, EventRepository events,
                                      ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
                                      RaceRepository races, RoundRepository rounds,
-                                     ScrutineeringFlagRepository flags) {
-        this(checks, checklists, entries, audit, events, experiments, pickService, races, rounds, flags,
+                                     ScrutineeringFlagRepository flags,
+                                     RaceEntryRepository raceEntries) {
+        this(checks, checklists, entries, audit, events, experiments, pickService, races, rounds, flags, raceEntries,
                 Clock.systemUTC());
     }
 
@@ -64,7 +67,7 @@ public class ScrutineeringCheckService {
                               EntryRepository entries, AuditService audit, EventRepository events,
                               ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
                               RaceRepository races, RoundRepository rounds, ScrutineeringFlagRepository flags,
-                              Clock clock) {
+                              RaceEntryRepository raceEntries, Clock clock) {
         this.checks = checks;
         this.checklists = checklists;
         this.entries = entries;
@@ -75,6 +78,7 @@ public class ScrutineeringCheckService {
         this.rounds = rounds;
         this.experiments = experiments;
         this.flags = flags;
+        this.raceEntries = raceEntries;
         this.clock = clock;
     }
 
@@ -105,6 +109,13 @@ public class ScrutineeringCheckService {
         }
         ScrutineeringItem item = checklistOf(entry).stream().filter(i -> i.getId().equals(itemId)).findFirst()
                 .orElseThrow(() -> new StateConflictException("That item is not on this entry's checklist"));
+        if (item.isPostRace() != postRace) {
+            throw new StateConflictException(postRace ? "That item is not checked after the race"
+                    : "That item is checked after the race, not before");
+        }
+        if (postRace && raceEntries.findByRaceIdAndEntryId(raceId, entryId).isEmpty()) {
+            throw new StateConflictException("That entry was not in the race");
+        }
         ScrutineeringCheck check = new ScrutineeringCheck();
         check.setItemId(item.getId());
         check.setEntryId(entryId);
@@ -132,6 +143,9 @@ public class ScrutineeringCheckService {
         String line = item.getName() + (note == null ? "" : " (" + note + ")");
         ScrutineeringFlag open = flags.findOpen(entry.getId(), ScrutineeringFlagKind.POST_RACE, raceId).orElse(null);
         if (open != null) {
+            if (open.getReason() != null && open.getReason().contains(line)) {
+                return;
+            }
             String joined = open.getReason() == null ? line : open.getReason() + "; " + line;
             open.setReason(joined.length() > 500 ? joined.substring(0, 500) : joined);
             flags.save(open);

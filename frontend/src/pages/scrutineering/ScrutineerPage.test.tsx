@@ -29,7 +29,7 @@ vi.mock('@/hooks/scrutineering/useScrutineering', () => ({
   usePostRaceRaces: () => ({ data: [] }),
   useRecordPostRaceCheck: () => ({ mutate: vi.fn(), isPending: false }),
   useScrutineeringFlags: () => ({ data: [] }),
-  useFlagActions: () => ({ decide: { mutate: vi.fn(), isPending: false }, raiseRecheck: { mutate: vi.fn(), isPending: false } }),
+  useFlagActions: () => ({ decide: { mutate: vi.fn(), isPending: false }, penalise: { mutate: vi.fn(), isPending: false }, raiseRecheck: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => roles }));
 

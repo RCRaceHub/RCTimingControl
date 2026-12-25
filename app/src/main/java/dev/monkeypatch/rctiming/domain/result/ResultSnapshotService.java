@@ -5,7 +5,6 @@ import dev.monkeypatch.rctiming.domain.round.ShikabaneOrdering;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Clock;
 import dev.monkeypatch.rctiming.domain.format.StartType;
-import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringFlagRepository;
 import dev.monkeypatch.rctiming.domain.race.LapSplit;
 import dev.monkeypatch.rctiming.domain.race.LapSplitRepository;
 import dev.monkeypatch.rctiming.domain.race.MarshalAdjustment;
@@ -88,7 +87,6 @@ public class ResultSnapshotService {
     private final FinalsMarshalPenalties finalsMarshalPenalties;
     private final RaceEliminationRepository raceEliminationRepository;
     private final LapSplitRepository lapSplitRepository;
-    private final ScrutineeringFlagRepository scrutineeringFlags;
 
     @Autowired
     public ResultSnapshotService(RaceRepository raceRepository,
@@ -103,9 +101,8 @@ public class ResultSnapshotService {
                                   MarshalAdjustmentRepository marshalAdjustmentRepository,
                                   FinalsMarshalPenalties finalsMarshalPenalties,
                                   RaceEliminationRepository raceEliminationRepository,
-                                  LapSplitRepository lapSplitRepository,
-                                  ScrutineeringFlagRepository scrutineeringFlags) {
-        this(raceRepository, roundRepository, lapTimingService, resultSnapshotRepository, snapshotJson, raceEntryRepository, entryRepository, competitorRepository, penaltyRepository, marshalAdjustmentRepository, finalsMarshalPenalties, raceEliminationRepository, lapSplitRepository, scrutineeringFlags, Clock.systemUTC());
+                                  LapSplitRepository lapSplitRepository) {
+        this(raceRepository, roundRepository, lapTimingService, resultSnapshotRepository, snapshotJson, raceEntryRepository, entryRepository, competitorRepository, penaltyRepository, marshalAdjustmentRepository, finalsMarshalPenalties, raceEliminationRepository, lapSplitRepository, Clock.systemUTC());
     }
 
     /** For tests: the clock is injected so time can be fixed. */
@@ -122,7 +119,6 @@ public class ResultSnapshotService {
                                   FinalsMarshalPenalties finalsMarshalPenalties,
                                   RaceEliminationRepository raceEliminationRepository,
                                   LapSplitRepository lapSplitRepository,
-                                  ScrutineeringFlagRepository scrutineeringFlags,
                            Clock clock) {
         this.clock = clock;
         this.raceRepository = raceRepository;
@@ -138,7 +134,6 @@ public class ResultSnapshotService {
         this.finalsMarshalPenalties = finalsMarshalPenalties;
         this.raceEliminationRepository = raceEliminationRepository;
         this.lapSplitRepository = lapSplitRepository;
-        this.scrutineeringFlags = scrutineeringFlags;
     }
 
     /**
@@ -253,8 +248,7 @@ public class ResultSnapshotService {
      * count only when given after the finish, since those given during the race changed the live laps the timed
      * result came from. Corrections from before the race last started belong to a run that was restarted, and are left out. A marshal penalty for the
      * finals takes its lap here whenever it was given, since nothing applies it during the race. Cars marked as not
-     * started, by an official or automatically (see {@link #neverCrossedTheLine}), and cars whose result a referee or the
-     * race director voided after a failed post-race check (see {@code ScrutineeringFlagService}), are put last with no laps once everything else is applied.
+     * started, by an official or automatically (see {@link #neverCrossedTheLine}), are put last with no laps once everything else is applied.
      */
     private List<ResultSnapshotDto.ResultRow> corrected(Race race, Instant finishedAt,
                                                         List<ResultSnapshotDto.ResultRow> timed) {
@@ -303,8 +297,6 @@ public class ResultSnapshotService {
                 .filter(RaceEntry::isDns).map(RaceEntry::getEntryId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         notStarted.addAll(neverCrossedTheLine(race, timed, new java.util.HashSet<>(dead), lapDeltas));
-        // A result a referee or the race director voided after a failed post-race check (#1161) is shown as not run
-        notStarted.addAll(scrutineeringFlags.findVoidedEntryIds(race.getId()));
         Set<Long> needsRow = new LinkedHashSet<>(dead);
         needsRow.addAll(notStarted);
         lapDeltas.forEach((entryId, delta) -> {

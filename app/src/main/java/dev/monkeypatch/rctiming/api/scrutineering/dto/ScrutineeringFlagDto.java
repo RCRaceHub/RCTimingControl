@@ -15,7 +15,7 @@ import java.time.Instant;
  * @param raceId         the race a post-race flag is about, null for a recheck
  * @param race           that race's name, or null
  * @param kind           {@code POST_RACE} or {@code RECHECK}
- * @param status         {@code OPEN}, {@code CONFIRMED} (the result is voided), {@code DISMISSED} or {@code CLEARED}
+ * @param status         {@code OPEN}, {@code PENALISED} (a penalty was applied), {@code DISMISSED} or {@code CLEARED}
  * @param reason         why it was raised: the failed items, or what the official asked to look at
  * @param raisedAt       when it was raised
  * @param resolvedAt     when it was decided, or null

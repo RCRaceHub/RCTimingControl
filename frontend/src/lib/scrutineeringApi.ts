@@ -59,7 +59,7 @@ export interface RecordCheckInput {
 }
 
 export type ScrutineeringFlagKind = 'POST_RACE' | 'RECHECK';
-export type ScrutineeringFlagStatus = 'OPEN' | 'CONFIRMED' | 'DISMISSED' | 'CLEARED';
+export type ScrutineeringFlagStatus = 'OPEN' | 'PENALISED' | 'DISMISSED' | 'CLEARED';
 
 /** A failed post-race check waiting for a decision, or a car flagged for a recheck (#1161). */
 export interface ScrutineeringFlag {
@@ -99,7 +99,10 @@ export const scrutineeringApi = {
     (await api.get<ScrutineeringFlag[]>(`/api/v1/scrutineering/events/${eventId}/flags`)).data,
   raiseRecheck: async (entryId: number, note?: string) =>
     (await api.post<ScrutineeringFlag>(`/api/v1/scrutineering/entries/${entryId}/recheck`, { note })).data,
-  decideFlag: async (flagId: number, action: 'confirm' | 'dismiss' | 'clear', note?: string) =>
+  penaliseFlag: async (flagId: number, penaltyType: 'LAP' | 'TIME', value: number, note?: string) =>
+    (await api.post<ScrutineeringFlag>(`/api/v1/scrutineering/flags/${flagId}/penalise`, { penaltyType, value, note }))
+      .data,
+  decideFlag: async (flagId: number, action: 'dismiss' | 'clear', note?: string) =>
     (await api.post<ScrutineeringFlag>(`/api/v1/scrutineering/flags/${flagId}/${action}`, { note })).data,
   record: async (entryId: number, input: RecordCheckInput) =>
     (await api.post<ScrutineeringItemStatus[]>(`/api/v1/scrutineering/entries/${entryId}/checks`, input)).data,

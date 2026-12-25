@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.domain.scrutineering;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -18,13 +19,14 @@ import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceAuditLabels;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
-import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
+import dev.monkeypatch.rctiming.domain.race.PenaltyType;
+import dev.monkeypatch.rctiming.domain.racecontrol.RefereeService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.ApplicationEventPublisher;
 
 /** Deciding flags: a post-race flag voids a result only when confirmed, a recheck holds the car until cleared (#1161). */
 class ScrutineeringFlagServiceTest {
@@ -35,7 +37,7 @@ class ScrutineeringFlagServiceTest {
     private final EntryRepository entries = mock(EntryRepository.class);
     private final RaceRepository races = mock(RaceRepository.class);
     private final AuditService audit = mock(AuditService.class, RETURNS_DEEP_STUBS);
-    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final RefereeService referee = mock(RefereeService.class);
     private final RaceAuditLabels labels = mock(RaceAuditLabels.class);
     private final Actor actor = Actor.official(4L);
 
@@ -43,7 +45,7 @@ class ScrutineeringFlagServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ScrutineeringFlagService(flags, checks, holds, entries, races, audit, publisher, labels,
+        service = new ScrutineeringFlagService(flags, checks, holds, entries, races, audit, referee, labels,
                 Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC));
         when(flags.save(any(ScrutineeringFlag.class))).thenAnswer(i -> {
             ScrutineeringFlag f = i.getArgument(0);
@@ -55,50 +57,43 @@ class ScrutineeringFlagServiceTest {
     }
 
     @Test
-    void confirmingAFailedPostRaceCheckVoidsTheResultByRebuildingIt() {
+    void actingOnAFailedPostRaceCheckAppliesAPenaltyAndNothingIsVoided() {
         ScrutineeringFlag flag = flag(ScrutineeringFlagKind.POST_RACE, ScrutineeringFlagStatus.OPEN, 7L);
+        flag.setReason("Weight (1570 g)");
         when(flags.getOrThrow(11L)).thenReturn(flag);
         when(races.getOrThrow(7L)).thenReturn(race(RaceStatus.FINISHED));
 
-        service.confirm(actor, 11L, "  under weight  ");
+        service.penalise(actor, 11L, PenaltyType.TIME, new BigDecimal("10"), "  under weight  ");
 
-        assertThat(flag.getStatus()).isEqualTo(ScrutineeringFlagStatus.CONFIRMED);
-        assertThat(flag.getResolvedBy()).isEqualTo(4L);
+        assertThat(flag.getStatus()).isEqualTo(ScrutineeringFlagStatus.PENALISED);
         assertThat(flag.getResolutionNote()).isEqualTo("under weight");
-        verify(publisher).publishEvent(new FinishedRaceCorrected(7L));
+        verify(referee).applyPenalty(7L, 3L, PenaltyType.TIME, new BigDecimal("10"),
+                "Failed post-race check: Weight (1570 g)", 4L);
     }
 
     @Test
-    void aFlagThatIsNotAnOpenPostRaceFlagCannotBeConfirmed() {
+    void aFlagThatIsNotAnOpenPostRaceFlagCannotBePenalised() {
         ScrutineeringFlag recheck = flag(ScrutineeringFlagKind.RECHECK, ScrutineeringFlagStatus.OPEN, null);
         ScrutineeringFlag decided = flag(ScrutineeringFlagKind.POST_RACE, ScrutineeringFlagStatus.DISMISSED, 7L);
         when(flags.getOrThrow(11L)).thenReturn(recheck);
         when(flags.getOrThrow(12L)).thenReturn(decided);
 
-        assertThatThrownBy(() -> service.confirm(actor, 11L, null)).isInstanceOf(StateConflictException.class);
-        assertThatThrownBy(() -> service.confirm(actor, 12L, null)).isInstanceOf(StateConflictException.class);
-        verify(publisher, never()).publishEvent(any(Object.class));
+        assertThatThrownBy(() -> service.penalise(actor, 11L, PenaltyType.LAP, BigDecimal.ONE, null))
+                .isInstanceOf(StateConflictException.class);
+        assertThatThrownBy(() -> service.penalise(actor, 12L, PenaltyType.LAP, BigDecimal.ONE, null))
+                .isInstanceOf(StateConflictException.class);
+        verify(referee, never()).applyPenalty(anyLong(), anyLong(), any(), any(), any(), anyLong());
     }
 
     @Test
-    void dismissingAConfirmedFlagGivesTheResultBack() {
-        ScrutineeringFlag flag = flag(ScrutineeringFlagKind.POST_RACE, ScrutineeringFlagStatus.CONFIRMED, 7L);
-        when(flags.getOrThrow(11L)).thenReturn(flag);
-
-        service.dismiss(actor, 11L, "re-weighed fine");
-
-        assertThat(flag.getStatus()).isEqualTo(ScrutineeringFlagStatus.DISMISSED);
-        verify(publisher).publishEvent(new FinishedRaceCorrected(7L));
-    }
-
-    @Test
-    void dismissingAnOpenPostRaceFlagLeavesTheResultAlone() {
+    void dismissingAPostRaceFlagLeavesTheResultAlone() {
         ScrutineeringFlag flag = flag(ScrutineeringFlagKind.POST_RACE, ScrutineeringFlagStatus.OPEN, 7L);
         when(flags.getOrThrow(11L)).thenReturn(flag);
 
         service.dismiss(actor, 11L, null);
 
-        verify(publisher, never()).publishEvent(any(Object.class));
+        assertThat(flag.getStatus()).isEqualTo(ScrutineeringFlagStatus.DISMISSED);
+        verify(referee, never()).applyPenalty(anyLong(), anyLong(), any(), any(), any(), anyLong());
     }
 
     @Test

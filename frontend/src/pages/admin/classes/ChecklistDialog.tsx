@@ -92,7 +92,7 @@ function Editor({ racingClassId, initial, onClose }: {
             <label className="col-span-4 flex items-center gap-2 text-sm">
               <input type="checkbox" aria-label={`Item ${i + 1} is checked after the race`} checked={item.postRace}
                 onChange={e => change(i, e.target.checked ? { postRace: true, applies: 'ALL' } : { postRace: false })} />
-              Checked after the race (a fail can void the result)
+              Checked after the race (a fail raises a flag for a referee)
             </label>
           </div>
         ))}

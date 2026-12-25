@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.api.scrutineering;
 
 import dev.monkeypatch.rctiming.api.scrutineering.dto.FlagNoteRequest;
+import dev.monkeypatch.rctiming.api.scrutineering.dto.PenaliseFlagRequest;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.ScrutineeringFlagDto;
 import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringFlagService;
@@ -53,17 +54,19 @@ public class ScrutineeringFlagController {
                 request == null ? null : request.note())));
     }
 
-    /** Confirms a failed post-race check, which voids the result in that race. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN. */
+    /**
+     * Acts on a failed post-race check by giving the driver a lap or time penalty in that race. {@code POST};
+     * RACE_DIRECTOR, REFEREE or ADMIN; 409 unless the flag is open and the race finished; 400 for a bad penalty.
+     */
     @Audited("audit_log")
-    @PostMapping("/flags/{flagId}/confirm")
+    @PostMapping("/flags/{flagId}/penalise")
     @RaceControlStaff
-    public ScrutineeringFlagDto confirm(@PathVariable Long flagId,
-                                        @Valid @RequestBody(required = false) FlagNoteRequest request) {
-        return ScrutineeringFlagDto.from(flags.view(flags.confirm(CurrentOfficial.actor(), flagId,
-                request == null ? null : request.note())));
+    public ScrutineeringFlagDto penalise(@PathVariable Long flagId, @Valid @RequestBody PenaliseFlagRequest request) {
+        return ScrutineeringFlagDto.from(flags.view(flags.penalise(CurrentOfficial.actor(), flagId,
+                request.penaltyType(), request.value(), request.note())));
     }
 
-    /** Dismisses a flag, giving a voided result back. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN. */
+    /** Dismisses a post-race flag with no action, or withdraws a recheck. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN. */
     @Audited("audit_log")
     @PostMapping("/flags/{flagId}/dismiss")
     @RaceControlStaff

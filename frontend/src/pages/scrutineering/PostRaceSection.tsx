@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Checks made after a race (#1161): the last finished races with the drivers whose class has after-the-race items.
- * A fail raises a flag that a referee or the race director must confirm before the driver's time is voided. Renders
+ * A fail raises a flag that a referee or the race director then acts on with a penalty, or dismisses. Renders
  * nothing when no class has such an item.
  */
 export function PostRaceSection({ eventId }: { eventId: number | undefined }) {
@@ -25,7 +25,10 @@ export function PostRaceSection({ eventId }: { eventId: number | undefined }) {
       { entryId, input: { itemId, raceId, result, note: result === 'FAIL' ? note : undefined } },
       {
         onSuccess: () => {
-          if (result === 'FAIL') toast.warning('Fail recorded. A referee or the race director decides whether the time is voided.');
+          if (result === 'FAIL') {
+            setNote('');
+            toast.warning('Fail recorded. A referee or the race director decides on a penalty.');
+          }
         },
         onError: err => toast.error(getApiErrorMessage(err, 'Could not record the check.')),
       },

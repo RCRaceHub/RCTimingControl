@@ -77,8 +77,13 @@ export function useFlagActions(eventId: number | undefined) {
       onSuccess: refresh,
     }),
     decide: useMutation({
-      mutationFn: ({ flagId, action, note }: { flagId: number; action: 'confirm' | 'dismiss' | 'clear'; note?: string }) =>
+      mutationFn: ({ flagId, action, note }: { flagId: number; action: 'dismiss' | 'clear'; note?: string }) =>
         scrutineeringApi.decideFlag(flagId, action, note),
+      onSuccess: refresh,
+    }),
+    penalise: useMutation({
+      mutationFn: ({ flagId, penaltyType, value }: { flagId: number; penaltyType: 'LAP' | 'TIME'; value: number }) =>
+        scrutineeringApi.penaliseFlag(flagId, penaltyType, value),
       onSuccess: refresh,
     }),
   };

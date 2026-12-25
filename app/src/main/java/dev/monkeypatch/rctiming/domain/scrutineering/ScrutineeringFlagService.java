@@ -8,12 +8,13 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceAuditLabels;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.PenaltyType;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
-import dev.monkeypatch.rctiming.resultsexport.FinishedRaceCorrected;
+import dev.monkeypatch.rctiming.domain.racecontrol.RefereeService;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,14 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
  * Decides scrutineering flags (#1161). Two kinds exist (see {@link ScrutineeringFlagKind}):
  * <ul>
  *   <li>A <b>post-race</b> flag is raised by {@link ScrutineeringCheckService} when a post-race check fails. A referee
- *       or the race director (either one) {@linkplain #confirm confirms} it, which voids the entry's result in that
- *       race (BRCA 17.14), or {@linkplain #dismiss dismisses} it. Nothing is voided before somebody confirms.</li>
+ *       or the race director (either one) {@linkplain #penalise applies a penalty} to the entry in that race, using
+ *       the ordinary lap or time penalty (BRCA 17.14), or {@linkplain #dismiss dismisses} it. Nothing happens to the
+ *       result on its own.</li>
  *   <li>A <b>recheck</b> flag is {@linkplain #raiseRecheck raised} by a referee or the race director and keeps the
  *       entry from starting until a scrutineer {@linkplain #clear clears} it, or an official dismisses it.</li>
  * </ul>
- * A confirmed or reversed void publishes {@link FinishedRaceCorrected}, so the stored result, championship points and
- * the results export are rebuilt: the voided entry is listed last with no laps, as a car that did not start (see
- * {@code ResultSnapshotService}). Every decision is audited. Runs in the caller's request transaction on the write
+ * The penalty goes through {@link RefereeService#applyPenalty}, so the stored result, championship points and the
+ * results export are rebuilt as for any other penalty. Every decision is audited. Runs in the caller's request transaction on the write
  * connection; failures are HTTP 404 (unknown flag) or 409 (wrong state).
  */
 @Service
@@ -41,21 +42,21 @@ public class ScrutineeringFlagService {
     private final EntryRepository entries;
     private final RaceRepository races;
     private final AuditService audit;
-    private final ApplicationEventPublisher publisher;
+    private final RefereeService referee;
     private final RaceAuditLabels labels;
     private final Clock clock;
 
     @Autowired
     public ScrutineeringFlagService(ScrutineeringFlagRepository flags, ScrutineeringCheckService checks,
                                     ScrutineeringHoldService holds, EntryRepository entries, RaceRepository races,
-                                    AuditService audit, ApplicationEventPublisher publisher,
+                                    AuditService audit, RefereeService referee,
                                     RaceAuditLabels labels) {
-        this(flags, checks, holds, entries, races, audit, publisher, labels, Clock.systemUTC());
+        this(flags, checks, holds, entries, races, audit, referee, labels, Clock.systemUTC());
     }
 
     ScrutineeringFlagService(ScrutineeringFlagRepository flags, ScrutineeringCheckService checks,
                              ScrutineeringHoldService holds, EntryRepository entries, RaceRepository races,
-                             AuditService audit, ApplicationEventPublisher publisher, RaceAuditLabels labels,
+                             AuditService audit, RefereeService referee, RaceAuditLabels labels,
                              Clock clock) {
         this.flags = flags;
         this.checks = checks;
@@ -63,7 +64,7 @@ public class ScrutineeringFlagService {
         this.entries = entries;
         this.races = races;
         this.audit = audit;
-        this.publisher = publisher;
+        this.referee = referee;
         this.labels = labels;
         this.clock = clock;
     }
@@ -116,42 +117,41 @@ public class ScrutineeringFlagService {
     }
 
     /**
-     * Confirms a failed post-race check: the entry's result in the race is voided. Open to a referee or the race
-     * director, either of whom is enough. 409 unless the flag is a post-race flag that is still open.
+     * Acts on a failed post-race check by giving the entry a penalty in the race (a whole number of laps or seconds
+     * of time, as the referee screen does). Open to a referee or the race director, either of whom is enough. The
+     * flag's reason becomes the penalty's reason. 409 unless the flag is a post-race flag that is still open; 400 for a
+     * penalty {@link RefereeService#applyPenalty} refuses.
      */
-    public ScrutineeringFlag confirm(Actor actor, long flagId, String note) {
+    public ScrutineeringFlag penalise(Actor actor, long flagId, PenaltyType type, BigDecimal value, String note) {
         ScrutineeringFlag flag = flags.getOrThrow(flagId);
         if (flag.getKind() != ScrutineeringFlagKind.POST_RACE || flag.getStatus() != ScrutineeringFlagStatus.OPEN) {
-            throw new StateConflictException("Only an open post-race flag can be confirmed");
+            throw new StateConflictException("Only an open post-race flag can be penalised");
         }
         Race race = races.getOrThrow(flag.getRaceId());
         if (race.getStatus() != RaceStatus.FINISHED) {
             throw new StateConflictException("The race has not finished");
         }
-        resolve(flag, ScrutineeringFlagStatus.CONFIRMED, actor, note);
-        audit.entry(actor, "SCRUTINEERING_FLAG_CONFIRMED").entity("scrutineering_flag", flagId)
+        String reason = "Failed post-race check" + (flag.getReason() == null ? "" : ": " + flag.getReason());
+        referee.applyPenalty(flag.getRaceId(), flag.getEntryId(), type, value, reason, actor.userId());
+        resolve(flag, ScrutineeringFlagStatus.PENALISED, actor, note);
+        audit.entry(actor, "SCRUTINEERING_FLAG_PENALISED").entity("scrutineering_flag", flagId)
                 .event(flag.getEventId()).race(flag.getRaceId())
-                .summary("Confirmed the failed post-race check of entry " + flag.getEntryId()
-                        + ": the result in race " + flag.getRaceId() + " is voided").record();
-        publisher.publishEvent(new FinishedRaceCorrected(flag.getRaceId()));
+                .summary("Acted on the failed post-race check of entry " + flag.getEntryId() + " with a " + type
+                        + " penalty of " + value.stripTrailingZeros().toPlainString()).record();
         return flag;
     }
 
-    /**
-     * Dismisses a flag. A post-race flag, open or already confirmed, is not upheld (a confirmed one gives the
-     * result back); an open recheck is withdrawn. 409 for a flag already cleared or dismissed.
-     */
+    /** Dismisses a post-race flag with no action, or withdraws an open recheck. 409 for a flag already decided. */
     public ScrutineeringFlag dismiss(Actor actor, long flagId, String note) {
         ScrutineeringFlag flag = flags.getOrThrow(flagId);
-        boolean wasVoid = flag.getStatus() == ScrutineeringFlagStatus.CONFIRMED;
-        if (flag.getStatus() != ScrutineeringFlagStatus.OPEN && !wasVoid) {
+        if (flag.getStatus() != ScrutineeringFlagStatus.OPEN) {
             throw new StateConflictException("That flag is already decided");
         }
         resolve(flag, ScrutineeringFlagStatus.DISMISSED, actor, note);
         audit.entry(actor, "SCRUTINEERING_FLAG_DISMISSED").entity("scrutineering_flag", flagId)
-                .event(flag.getEventId()).summary("Dismissed the scrutineering flag on entry " + flag.getEntryId()
-                        + (wasVoid ? ", giving the voided result back" : "")).record();
-        afterDecision(flag, wasVoid);
+                .event(flag.getEventId()).summary("Dismissed the scrutineering flag on entry " + flag.getEntryId())
+                .record();
+        afterDecision(flag);
         return flag;
     }
 
@@ -164,16 +164,13 @@ public class ScrutineeringFlagService {
         resolve(flag, ScrutineeringFlagStatus.CLEARED, actor, note);
         audit.entry(actor, "SCRUTINEERING_FLAG_CLEARED").entity("scrutineering_flag", flagId)
                 .event(flag.getEventId()).summary("Cleared the recheck of entry " + flag.getEntryId()).record();
-        afterDecision(flag, false);
+        afterDecision(flag);
         return flag;
     }
 
-    private void afterDecision(ScrutineeringFlag flag, boolean wasVoid) {
+    private void afterDecision(ScrutineeringFlag flag) {
         if (flag.getKind() == ScrutineeringFlagKind.RECHECK) {
             holds.releaseGridRacesOf(flag.getEntryId());
-        }
-        if (wasVoid) {
-            publisher.publishEvent(new FinishedRaceCorrected(flag.getRaceId()));
         }
     }
 

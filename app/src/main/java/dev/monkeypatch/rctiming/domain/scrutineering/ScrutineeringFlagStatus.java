@@ -4,9 +4,9 @@ package dev.monkeypatch.rctiming.domain.scrutineering;
 public enum ScrutineeringFlagStatus {
     /** Raised and not yet decided. */
     OPEN,
-    /** A post-race flag a referee or the race director confirmed: the entry's result in the race is voided. */
-    CONFIRMED,
-    /** Decided against: a post-race flag not upheld, or a recheck an official withdrew. */
+    /** A post-race flag a referee or the race director acted on by applying a penalty in the race. */
+    PENALISED,
+    /** Decided against: a post-race flag with no action taken, or a recheck an official withdrew. */
     DISMISSED,
     /** A recheck a scrutineer cleared. */
     CLEARED
