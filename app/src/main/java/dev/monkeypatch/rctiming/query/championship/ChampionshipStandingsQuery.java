@@ -172,7 +172,8 @@ public class ChampionshipStandingsQuery {
      * What the place predictions need to score an event that has not finished: the championship's standing for one
      * class as it stood before the event.
      *
-     * @param championshipId   the championship used: the lowest-numbered one that includes the event and scores the class
+     * @param championshipId   the championship used: the lowest-numbered one that includes the event and scores
+     *                         the class
      * @param championshipName its name
      * @param bestX            rounds that count for the class, or null for every round
      * @param pointsScale      points by event place
@@ -187,7 +188,7 @@ public class ChampionshipStandingsQuery {
     /**
      * The class's championship standing from before {@code eventId}, for projecting where drivers would end if the
      * event finished as predicted. The event's own round is taken out of each row (with the points it counted for),
-     * and the other rounds are left unmarked so the projection drops and ranks them again. Bonuses already earned are
+     * and the other rounds are marked for best X, and the projection drops and ranks them again with the event's round added. Bonuses already earned are
      * kept, including a TQ bonus for this event once it is known. Empty when the event is in no championship that
      * scores the class.
      */
@@ -220,7 +221,9 @@ public class ChampionshipStandingsQuery {
                         .map(r -> new RoundResultDto(r.roundNumber(), r.eventId(), r.eventName(), r.position(),
                                 r.points(), r.excluded(), false))
                         .toList();
-                int total = bonuses + others.stream().filter(r -> !r.excluded())
+                // The best X rounds count, so the standing now matches the real table
+                others = StandingsRanking.dropWorst(others, rules.bestXFromY(racingClassId).x());
+                int total = bonuses + others.stream().filter(r -> !r.dropped() && !r.excluded())
                         .mapToInt(RoundResultDto::points).sum();
                 before.add(new StandingsRowDto(row.driverId(), row.displayName(), row.racingClassId(), total, 0,
                         others, row.category()));

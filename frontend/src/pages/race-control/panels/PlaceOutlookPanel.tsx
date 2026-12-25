@@ -64,17 +64,29 @@ export function PlaceOutlookPanel({ eventClassId }: Props) {
           {data.drivers.map((d) => (
             <Fragment key={d.entryId}>
               <tr
-                className={data.championship ? 'cursor-pointer border-t hover:bg-muted/50' : 'border-t'}
-                onClick={() => data.championship && setOpen(open === d.entryId ? null : d.entryId)}
+                className={data.championship ? 'border-t hover:bg-muted/50' : 'border-t'}
               >
                 <td className="pr-2">{d.rank}</td>
-                <td className="pr-2">{d.displayName}</td>
+                <td className="pr-2">
+                  {data.championship ? (
+                    <button
+                      type="button"
+                      className="text-left underline-offset-2 hover:underline"
+                      aria-expanded={open === d.entryId}
+                      onClick={() => setOpen(open === d.entryId ? null : d.entryId)}
+                    >
+                      {d.displayName}
+                    </button>
+                  ) : (
+                    d.displayName
+                  )}
+                </td>
                 <td className="pr-2">{d.bestRank === d.worstRank ? d.rank : `${d.bestRank}-${d.worstRank}`}</td>
                 {data.hasFinals && <td className="pr-2">{finalLabel(d)}</td>}
                 <td className="pr-2">{d.rank}</td>
                 {data.championship && (
                   <td>
-                    {d.champProjected == null ? '' : `${ordinal(d.champProjected)}`}
+                    {d.champProjected == null ? '' : ordinal(d.champProjected)}
                     {d.champNow != null && d.champNow !== d.champProjected && (
                       <span className="text-muted-foreground"> (now {ordinal(d.champNow)})</span>
                     )}

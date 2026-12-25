@@ -23,9 +23,11 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
 
@@ -117,15 +119,18 @@ public class PlaceOutlookQuery {
             ProjectionBasis b = basis.get();
             championship = new PlaceOutlook.Championship(b.championshipName());
             List<StandingsRowDto> before = new ArrayList<>(b.before());
+            Set<Long> inTable = new HashSet<>();
+            before.forEach(row -> inTable.add(row.driverId()));
             Map<Long, Integer> places = new HashMap<>();
             for (PlacePredictor.Prediction p : predictions) {
                 Long driverId = competitorOf.get(p.entryId());
                 if (driverId == null) {
                     continue;
                 }
-                places.put(driverId, p.rank());
+                // A competitor with two entries in the class is taken at their better place
+                places.merge(driverId, p.rank(), Math::min);
                 // A driver with no points yet is in the table at the bottom, as the real standings seed them
-                if (before.stream().noneMatch(row -> driverId.equals(row.driverId()))) {
+                if (inTable.add(driverId)) {
                     before.add(new StandingsRowDto(driverId, names.get(p.entryId()), eventClass.getRacingClassId(),
                             0, 0, List.of()));
                 }
@@ -135,7 +140,7 @@ public class PlaceOutlookQuery {
             ChampionshipProjection.needs(before, b.bestX(), b.pointsScale(), b.roundNumber(), eventClass.getEventId(),
                     b.eventName(), places, ranked.size()).forEach(n -> needs.put(n.driverId(), n));
         }
-        PlaceOutlook.Championship champ = championship;
+        PlaceOutlook.Championship championshipInfo = championship;
         List<PlaceOutlook.Driver> out = predictions.stream().map(p -> {
             Long driverId = competitorOf.get(p.entryId());
             ChampionshipProjection.Needs n = driverId == null ? null : needs.get(driverId);
@@ -150,7 +155,7 @@ public class PlaceOutlookQuery {
                     driverId == null ? null : championshipNow.get(driverId),
                     n == null ? null : n.projectedPosition(), list);
         }).toList();
-        return new PlaceOutlook(true, roundsToRun, plan != null, out, champ);
+        return new PlaceOutlook(true, roundsToRun, plan != null, out, championshipInfo);
     }
 
     private String name(Long entryId) {

@@ -64,7 +64,6 @@ describe('resultGapLabel', () => {
   });
 });
 
-
 describe('ordinal', () => {
   it('gives each place its suffix', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual([
