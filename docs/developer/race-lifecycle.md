@@ -24,6 +24,8 @@ stateDiagram-v2
     end note
 ```
 
+**Scrutineering hold (#1156).** The hold is a flag on the race (`races.scrutineering_hold`), not a state, so the table above is unchanged. `callGrid` sets it when the event's mode is Hold and any driver on the grid is not cleared (`ScrutineeringHoldService.applyOnGrid`); the first `start` is refused with HTTP 409 while it is set; recording the last needed check, or a race director, referee or admin releasing it (with a reason when drivers are unchecked, audited), clears it; `restart` clears it. Auto run's tick catches the refusal and holds with the message shown on race control. The flag is ignored while the `scrutineering` experiment is off.
+
 `callGrid` and the first `start` of a final also require every qualifying heat of its class to be finished (an abandoned heat counts as finished).
 
 ## What happens when a race reaches FINISHED
