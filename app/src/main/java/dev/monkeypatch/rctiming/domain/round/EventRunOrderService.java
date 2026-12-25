@@ -36,6 +36,7 @@ public class EventRunOrderService {
     private final RacingClassRepository racingClassRepository;
     private final AuditService audit;
     private final PlannedRoundGenerator plannedRoundGenerator;
+    private final HeatLockCarryOver heatLocks;
 
     public EventRunOrderService(RoundGeneratorService roundGeneratorService,
                                 BumpUpSeedingService bumpUpSeedingService,
@@ -44,7 +45,8 @@ public class EventRunOrderService {
                                 EventClassRepository eventClassRepository,
                                 RacingClassRepository racingClassRepository,
                                 AuditService audit,
-                                PlannedRoundGenerator plannedRoundGenerator) {
+                                PlannedRoundGenerator plannedRoundGenerator,
+                                HeatLockCarryOver heatLocks) {
         this.roundGeneratorService = roundGeneratorService;
         this.bumpUpSeedingService = bumpUpSeedingService;
         this.qualifyingStandingsService = qualifyingStandingsService;
@@ -53,6 +55,7 @@ public class EventRunOrderService {
         this.racingClassRepository = racingClassRepository;
         this.audit = audit;
         this.plannedRoundGenerator = plannedRoundGenerator;
+        this.heatLocks = heatLocks;
     }
 
     /**
@@ -62,14 +65,21 @@ public class EventRunOrderService {
     public void generateRounds(Actor actor, RoundGenerationRequest request) {
         Event event = eventRepository.getOrThrow(request.eventId());
         roundGeneratorService.generate(request);
-        recordGenerated(actor, event, request, "RUN_ORDER_GENERATED", "Generated");
+        recordGenerated(actor, event, request, "RUN_ORDER_GENERATED", "Generated",
+                new HeatLockCarryOver.Restored(0, 0));
     }
 
-    /** Replaces the run order with a new one while no race has started, such as after entries or heat sizes change. */
+    /**
+     * Replaces the run order with a new one while no race has started, such as after entries or heat sizes change.
+     * Heat organiser locks (#1119) are carried over: a locked driver or heat keeps its drivers and grid places where
+     * the new heats still have them; the audit entry says how many locks were kept and how many had to be dropped.
+     */
     public void regenerateRounds(Actor actor, RoundGenerationRequest request) {
         Event event = eventRepository.getOrThrow(request.eventId());
+        HeatLockCarryOver.Locks locks = heatLocks.capture(request.eventId());
         roundGeneratorService.regenerate(request);
-        recordGenerated(actor, event, request, "RUN_ORDER_REGENERATED", "Regenerated");
+        HeatLockCarryOver.Restored restored = heatLocks.restore(request.eventId(), locks);
+        recordGenerated(actor, event, request, "RUN_ORDER_REGENERATED", "Regenerated", restored);
     }
 
     /**
@@ -95,16 +105,19 @@ public class EventRunOrderService {
     public int generateFromPlan(Actor actor, Long eventId, Integer maxCarsPerHeat, int minCarsPerHeat, boolean replace,
                                 List<PlannedRoundGenerator.HeatLineup> lineups) {
         Event event = eventRepository.getOrThrow(eventId);
+        HeatLockCarryOver.Locks locks = replace ? heatLocks.capture(eventId) : null;
         if (replace) {
             roundGeneratorService.clearRunOrder(eventId);
         }
         int races = plannedRoundGenerator.generate(eventId, maxCarsPerHeat, minCarsPerHeat, lineups);
+        HeatLockCarryOver.Restored restored = replace ? heatLocks.restore(eventId, locks) : null;
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("fromDayPlan", true);
         after.put("maxCarsPerHeat", maxCarsPerHeat);
         after.put("minCarsPerHeat", minCarsPerHeat);
         after.put("races", races);
         after.put("groupsArrangedByHand", lineups.size());
+        putLocks(after, restored);
         audit.entry(actor, replace ? "RUN_ORDER_REGENERATED" : "RUN_ORDER_GENERATED")
                 .entity("event", event.getId()).event(event.getId())
                 .summary((replace ? "Regenerated" : "Generated") + " the run order for " + event.getName()
@@ -124,12 +137,22 @@ public class EventRunOrderService {
         return plannedRoundGenerator.preview(eventId, maxCarsPerHeat, minCarsPerHeat);
     }
 
-    private void recordGenerated(Actor actor, Event event, RoundGenerationRequest request, String action, String verb) {
+    /** Adds how many heat locks were put back and dropped, when there were any. */
+    private static void putLocks(Map<String, Object> after, HeatLockCarryOver.Restored restored) {
+        if (restored != null && (restored.kept() > 0 || restored.dropped() > 0)) {
+            after.put("locksKept", restored.kept());
+            after.put("locksDropped", restored.dropped());
+        }
+    }
+
+    private void recordGenerated(Actor actor, Event event, RoundGenerationRequest request, String action, String verb,
+                                 HeatLockCarryOver.Restored restored) {
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("practiceRoundsCount", request.practiceRoundsCount());
         after.put("qualifyingRoundsCount", request.qualifyingRoundsCount());
         after.put("maxCarsPerHeat", request.maxCarsPerHeat());
         after.put("classFinalsConfigs", request.classFinalsConfigs());
+        putLocks(after, restored);
         audit.entry(actor, action).entity("event", event.getId()).event(event.getId())
                 .summary(verb + " the run order for " + event.getName() + ": "
                         + request.practiceRoundsCount() + " practice and "
