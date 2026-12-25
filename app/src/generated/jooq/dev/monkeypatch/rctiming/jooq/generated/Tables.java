@@ -4,8 +4,8 @@
 package dev.monkeypatch.rctiming.jooq.generated;
 
 
-import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ApiTokens;
+import dev.monkeypatch.rctiming.jooq.generated.tables.AudioTemplates;
 import dev.monkeypatch.rctiming.jooq.generated.tables.AuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.BoardViews;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses;
@@ -35,7 +35,6 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ExperimentalSettings;
-import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.GoverningBodyAffiliations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports;
 import dev.monkeypatch.rctiming.jooq.generated.tables.LapSectors;
@@ -65,7 +64,10 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
+import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Tracks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
@@ -80,14 +82,14 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Users;
 public class Tables {
 
     /**
-     * The table <code>audio_templates</code>.
-     */
-    public static final AudioTemplates AUDIO_TEMPLATES = AudioTemplates.AUDIO_TEMPLATES;
-
-    /**
      * The table <code>api_tokens</code>.
      */
     public static final ApiTokens API_TOKENS = ApiTokens.API_TOKENS;
+
+    /**
+     * The table <code>audio_templates</code>.
+     */
+    public static final AudioTemplates AUDIO_TEMPLATES = AudioTemplates.AUDIO_TEMPLATES;
 
     /**
      * The table <code>audit_log</code>.
@@ -233,10 +235,6 @@ public class Tables {
      * The table <code>experimental_settings</code>.
      */
     public static final ExperimentalSettings EXPERIMENTAL_SETTINGS = ExperimentalSettings.EXPERIMENTAL_SETTINGS;
-    /**
-     * The table <code>spoken_abbreviations</code>.
-     */
-    public static final SpokenAbbreviations SPOKEN_ABBREVIATIONS = SpokenAbbreviations.SPOKEN_ABBREVIATIONS;
 
     /**
      * The table <code>governing_body_affiliations</code>.
@@ -384,9 +382,24 @@ public class Tables {
     public static final ScoringSystems SCORING_SYSTEMS = ScoringSystems.SCORING_SYSTEMS;
 
     /**
+     * The table <code>scrutineering_checks</code>.
+     */
+    public static final ScrutineeringChecks SCRUTINEERING_CHECKS = ScrutineeringChecks.SCRUTINEERING_CHECKS;
+
+    /**
+     * The table <code>scrutineering_items</code>.
+     */
+    public static final ScrutineeringItems SCRUTINEERING_ITEMS = ScrutineeringItems.SCRUTINEERING_ITEMS;
+
+    /**
      * The table <code>split_decoders</code>.
      */
     public static final SplitDecoders SPLIT_DECODERS = SplitDecoders.SPLIT_DECODERS;
+
+    /**
+     * The table <code>spoken_abbreviations</code>.
+     */
+    public static final SpokenAbbreviations SPOKEN_ABBREVIATIONS = SpokenAbbreviations.SPOKEN_ABBREVIATIONS;
 
     /**
      * The table <code>track_lap_thresholds</code>.

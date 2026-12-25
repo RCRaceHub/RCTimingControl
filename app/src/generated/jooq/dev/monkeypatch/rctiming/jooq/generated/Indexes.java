@@ -38,6 +38,8 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.RefreshTokens;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultSnapshots;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
 
 import org.jooq.Index;
@@ -110,5 +112,8 @@ public class Indexes {
     public static final Index IDX_RESULTS_OUTBOX_DUE = Internal.createIndex(DSL.name("idx_results_outbox_due"), ResultsOutbox.RESULTS_OUTBOX, new OrderField[] { ResultsOutbox.RESULTS_OUTBOX.STATUS, ResultsOutbox.RESULTS_OUTBOX.NEXT_ATTEMPT_AT }, false);
     public static final Index IDX_ROUNDS_DAY_SPAN_ID = Internal.createIndex(DSL.name("idx_rounds_day_span_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.DAY_SPAN_ID }, false);
     public static final Index IDX_ROUNDS_EVENT_ID = Internal.createIndex(DSL.name("idx_rounds_event_id"), Rounds.ROUNDS, new OrderField[] { Rounds.ROUNDS.EVENT_ID }, false);
+    public static final Index IDX_SCRUTINEERING_CHECKS_ENTRY = Internal.createIndex(DSL.name("idx_scrutineering_checks_entry"), ScrutineeringChecks.SCRUTINEERING_CHECKS, new OrderField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ENTRY_ID, ScrutineeringChecks.SCRUTINEERING_CHECKS.ITEM_ID }, false);
+    public static final Index IDX_SCRUTINEERING_ITEMS_EVENT_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_event_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.EVENT_CLASS_ID }, false);
+    public static final Index IDX_SCRUTINEERING_ITEMS_RACING_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_racing_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.RACING_CLASS_ID }, false);
     public static final Index IDX_UNKNOWN_TRANSPONDER_LINK_RACE = Internal.createIndex(DSL.name("idx_unknown_transponder_link_race"), UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK, new OrderField[] { UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK.RACE_ID }, false);
 }

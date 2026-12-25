@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ChampionshipClasses.ChampionshipClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassLinks.RacehubClassLinksPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems.ScrutineeringItemsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds.TrackLapThresholdsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.RacingClassesRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
@@ -218,6 +219,19 @@ public class RacingClasses extends TableImpl<RacingClassesRecord> {
             _racehubClassLinks = new RacehubClassLinksPath(this, null, Keys.RACEHUB_CLASS_LINKS__RACEHUB_CLASS_LINKS_RACING_CLASS_ID_FKEY.getInverseKey());
 
         return _racehubClassLinks;
+    }
+
+    private transient ScrutineeringItemsPath _scrutineeringItems;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_items</code> table
+     */
+    public ScrutineeringItemsPath scrutineeringItems() {
+        if (_scrutineeringItems == null)
+            _scrutineeringItems = new ScrutineeringItemsPath(this, null, Keys.SCRUTINEERING_ITEMS__SCRUTINEERING_ITEMS_RACING_CLASS_FKEY.getInverseKey());
+
+        return _scrutineeringItems;
     }
 
     @Override

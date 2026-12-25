@@ -1,0 +1,141 @@
+package dev.monkeypatch.rctiming.domain.scrutineering;
+
+import dev.monkeypatch.rctiming.domain.EntityNotFoundException;
+import dev.monkeypatch.rctiming.domain.StateConflictException;
+import dev.monkeypatch.rctiming.domain.audit.Actor;
+import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.entry.Entry;
+import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Records scrutineering checks and works out where an entry stands (#1156). A check is only ever added, so a recheck
+ * after a car change is a new row and the history is kept. Runs on the write connection in the caller's request.
+ *
+ * <p>An entry is <em>cleared for a race</em> when every checklist item that applies to everyone has a pass that still
+ * counts: the latest pre-race check of the item is a PASS, recorded for this race if the item's pass lasts for one
+ * heat, or any time if it lasts for the meeting. Items drawn at random join this rule once random picks exist
+ * (#1159). A latest FAIL means the entry is <em>failed</em>, which also keeps it from being cleared.
+ */
+@Service
+@Transactional
+public class ScrutineeringCheckService {
+
+    /** Where one checklist item stands for one entry. */
+    public enum ItemState { PASSED, FAILED, UNCHECKED }
+
+    /** One item of an entry's checklist and where it stands. */
+    public record ItemStatus(ScrutineeringItem item, ItemState state, String note) {}
+
+    private final ScrutineeringCheckRepository checks;
+    private final ScrutineeringChecklistService checklists;
+    private final EntryRepository entries;
+    private final AuditService audit;
+    private final EventRepository events;
+    private final ExperimentalSettingsService experiments;
+    private final Clock clock;
+
+    @Autowired
+    public ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
+                                     EntryRepository entries, AuditService audit, EventRepository events,
+                                     ExperimentalSettingsService experiments) {
+        this(checks, checklists, entries, audit, events, experiments, Clock.systemUTC());
+    }
+
+    ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
+                              EntryRepository entries, AuditService audit, EventRepository events,
+                              ExperimentalSettingsService experiments, Clock clock) {
+        this.checks = checks;
+        this.checklists = checklists;
+        this.entries = entries;
+        this.audit = audit;
+        this.events = events;
+        this.experiments = experiments;
+        this.clock = clock;
+    }
+
+    /**
+     * Records one check for an entry in the window of a race. 404 if the entry does not exist; 409 if the event
+     * does not collect scrutineering (the experiment is off or the event's mode is Off) or the item is not on the
+     * entry's class checklist.
+     */
+    public ScrutineeringCheck record(Actor actor, Long entryId, Long itemId, Long raceId,
+                                     ScrutineeringResult result, boolean postRace, String note) {
+        Entry entry = entries.getOrThrow(entryId);
+        if (!collects(entry)) {
+            throw new StateConflictException("This event is not collecting scrutineering checks");
+        }
+        ScrutineeringItem item = checklistOf(entry).stream().filter(i -> i.getId().equals(itemId)).findFirst()
+                .orElseThrow(() -> new StateConflictException("That item is not on this entry's checklist"));
+        ScrutineeringCheck check = new ScrutineeringCheck();
+        check.setItemId(item.getId());
+        check.setEntryId(entryId);
+        check.setRaceId(raceId);
+        check.setResult(result);
+        check.setPostRace(postRace);
+        check.setNote(note == null || note.isBlank() ? null : note.strip());
+        check.setCheckedBy(actor.userId());
+        check.setCheckedAt(clock.instant());
+        ScrutineeringCheck saved = checks.save(check);
+        audit.entry(actor, "SCRUTINEERING_CHECK_RECORDED").entity("entry", entryId).event(entry.getEventId())
+                .summary((postRace ? "Post-race check " : "Check ") + item.getName() + ": " + result)
+                .after(result.name()).record();
+        return saved;
+    }
+
+    /** Where each item of the entry's checklist stands for the race, in checklist order. */
+    public List<ItemStatus> statusFor(Long entryId, Long raceId) {
+        Entry entry = entries.getOrThrow(entryId);
+        List<ScrutineeringCheck> history = checks.findByEntryId(entryId);
+        List<ItemStatus> statuses = new ArrayList<>();
+        for (ScrutineeringItem item : checklistOf(entry)) {
+            ScrutineeringCheck latest = null;
+            for (ScrutineeringCheck c : history) {
+                if (c.getItemId().equals(item.getId()) && !c.isPostRace()) {
+                    latest = c;
+                }
+            }
+            statuses.add(new ItemStatus(item, stateOf(item, latest, raceId), latest == null ? null : latest.getNote()));
+        }
+        return statuses;
+    }
+
+    /** True when every item that applies to everyone counts as passed for the race. */
+    public boolean isCleared(Long entryId, Long raceId) {
+        return statusFor(entryId, raceId).stream()
+                .filter(s -> s.item().getApplies() == ScrutineeringApplies.ALL)
+                .allMatch(s -> s.state() == ItemState.PASSED);
+    }
+
+    /** True when the experiment is on and the entry's event has scrutineering switched on. */
+    boolean collects(Entry entry) {
+        return experiments.isOn("scrutineering") && events.getOrThrow(entry.getEventId()).getScrutineeringMode().collects();
+    }
+
+    private List<ScrutineeringItem> checklistOf(Entry entry) {
+        if (entry.getEventClassId() == null) {
+            throw new EntityNotFoundException("The entry has no class, so it has no checklist");
+        }
+        return checklists.forEventClass(entry.getEventClassId());
+    }
+
+    private static ItemState stateOf(ScrutineeringItem item, ScrutineeringCheck latest, Long raceId) {
+        if (latest == null) {
+            return ItemState.UNCHECKED;
+        }
+        if (latest.getResult() == ScrutineeringResult.FAIL) {
+            return ItemState.FAILED;
+        }
+        boolean counts = item.getCarryOver() == ScrutineeringCarryOver.ONCE
+                || (raceId != null && raceId.equals(latest.getRaceId()));
+        return counts ? ItemState.PASSED : ItemState.UNCHECKED;
+    }
+}
