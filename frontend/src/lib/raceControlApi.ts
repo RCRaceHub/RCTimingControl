@@ -391,6 +391,8 @@ export type RaceEntryDto = {
   previousLabel: string | null;
   previousPosition: number | null;
   previousBestLapMs: number | null;
+  /** The entry's primary and secondary transponder numbers, for clash warnings (#1120). */
+  transponders: string[];
 };
 
 export type LinkTransponderRequest = {

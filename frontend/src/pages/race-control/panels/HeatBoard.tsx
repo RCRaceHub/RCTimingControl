@@ -5,7 +5,10 @@ import { Button } from '@/components/ui/button';
 import { getRaceEntries, type RunOrderItemDto } from '@/lib/raceControlApi';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 import { useApplyHeatLayout, useSetHeatLock } from '@/hooks/race-control/useHeatBoard';
-import { heatDraftReducer, newHeatDraft, previousText, refusal, sizes, type HeatLayout } from '@/lib/heatDraft';
+import {
+  clashCount, heatClashes, heatDraftReducer, newHeatDraft, planBalance, previousText, refusal, sizes,
+  type BalanceMode, type HeatLayout,
+} from '@/lib/heatDraft';
 import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import { isEntryDrag, readEntryDrag, startEntryDrag } from '@/lib/dragEntry';
@@ -35,6 +38,8 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
   const apply = useApplyHeatLayout();
   const lock = useSetHeatLock();
   const [dropTarget, setDropTarget] = useState<number | null>(null);
+  const [balancing, setBalancing] = useState(false);
+  const [balanceMode, setBalanceMode] = useState<BalanceMode>('SIZES');
 
   const loaded = results.every(r => r.data);
   // The results array changes identity each render, so the layout follows when each answer was last updated
@@ -52,6 +57,7 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
   const lockedHeats = useMemo(() => new Set(heats.filter(h => h.locked).map(h => h.raceId)), [heats]);
   const raceIds = heats.map(h => h.raceId);
   const staged = draft.steps.length;
+  const clashTotal = clashCount(draft.layout);
   const waiting = (h: RunOrderItemDto) => canMove && h.status === 'PENDING';
 
   const tryMove = (raceId: number, entryId: number, targetRaceId: number | null, targetPosition?: number) => {
@@ -77,6 +83,18 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
     });
   };
 
+  const onBalance = () => {
+    // A heat that has been called, is running or has finished cannot take changes, so Balance leaves it alone
+    const frozen = new Set([...lockedHeats, ...heats.filter(h => h.status !== 'PENDING').map(h => h.raceId)]);
+    const plan = planBalance(draft, raceIds, frozen, balanceMode, allRounds);
+    setBalancing(false);
+    if (plan.steps.length === 0) {
+      toast.info('The heats are already balanced');
+      return;
+    }
+    dispatch({ type: 'stage', layout: plan.layout, steps: plan.steps });
+  };
+
   const onApply = () => {
     apply.mutate(draft.steps, {
       onSuccess: () => {
@@ -94,6 +112,8 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
       <div className="flex gap-3 overflow-x-auto pb-1">
         {heats.map(h => {
           const cards = draft.layout[h.raceId] ?? [];
+          const clashes = heatClashes(cards);
+          const clashing = new Set(Object.values(clashes).map(c => c.number)).size;
           const movable = waiting(h) && !h.locked;
           return (
             <section
@@ -101,6 +121,7 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
               aria-label={`Board heat ${h.heatNumber}`}
               className={cn('w-64 shrink-0 space-y-1.5 rounded border bg-card p-2',
                 h.locked && 'border-warning border-2',
+                clashing > 0 && 'border-destructive',
                 h.status !== 'PENDING' && 'bg-muted/50 opacity-80',
                 dropTarget === h.raceId && 'outline outline-2 outline-primary')}
               onDragOver={movable ? ev => {
@@ -127,6 +148,11 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
                   <span className="ml-1.5 text-xs font-normal text-muted-foreground">
                     {cards.length} {h.status === 'PENDING' ? 'cars' : 'cars · called'}
                   </span>
+                  {clashing > 0 && (
+                    <span className="ml-1.5 text-xs font-normal text-destructive">
+                      ⚠ {clashing} {clashing === 1 ? 'clash' : 'clashes'}
+                    </span>
+                  )}
                 </h4>
                 {canMove && h.status === 'PENDING' && (
                   <Button
@@ -144,11 +170,13 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
               <ol className="space-y-1.5">
                 {cards.map((d, pos) => {
                   const previous = previousText(d);
+                  const clash = clashes[d.entryId];
                   return (
                     <li
                       key={d.entryId}
                       className={cn('relative rounded border px-2 py-1 text-sm',
-                        d.locked && 'bg-warning/15', movable && !d.locked && 'cursor-grab')}
+                        d.locked && 'bg-warning/15', clash && 'border-destructive bg-destructive/10',
+                        movable && !d.locked && 'cursor-grab')}
                       draggable={movable && !d.locked}
                       onDragStart={ev => startEntryDrag(ev, { raceId: h.raceId, entryId: d.entryId })}
                       onDragEnd={() => setDropTarget(null)}
@@ -165,9 +193,15 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
                       <span className="absolute right-2 top-1 font-semibold">{d.carNumber}</span>
                       <div className="pr-6 font-medium">
                         {d.racerName}
+                        {clash && <span aria-label="transponder clash"> ⚠</span>}
                         {d.locked && <span aria-label="locked"> 🔒</span>}
                       </div>
                       <div className="text-xs text-muted-foreground">{previous ?? 'No earlier result'}</div>
+                      {clash && (
+                        <div className="text-xs text-destructive">
+                          Same transponder ({clash.number}) as {clash.names.join(', ')} in this heat
+                        </div>
+                      )}
                       {canMove && h.status === 'PENDING' && (
                         <button
                           type="button"
@@ -187,6 +221,29 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
           );
         })}
       </div>
+      {canMove && balancing && (
+        <div className="space-y-2 rounded border bg-card p-3 text-sm" aria-label="Balance heats">
+          <p className="font-medium">Balance the heats that are not locked</p>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="balance-mode" checked={balanceMode === 'SIZES'}
+                   onChange={() => setBalanceMode('SIZES')} />
+            Even up heat sizes only (fewest moves)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="balance-mode" checked={balanceMode === 'RESULTS'}
+                   onChange={() => setBalanceMode('RESULTS')} />
+            Spread by earlier results (fastest best lap across the heats, snake order)
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Locked drivers and heats stay put; a driver with no earlier result goes last. This only stages the
+            changes: you can undo them, drag cards or discard before Apply.
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setBalancing(false)}>Cancel</Button>
+            <Button type="button" size="sm" onClick={onBalance}>Stage the changes</Button>
+          </div>
+        </div>
+      )}
       {canMove && (
         <div
           className="flex flex-wrap items-center gap-2 rounded border bg-card p-2 text-sm"
@@ -199,8 +256,15 @@ export function HeatBoard({ heats, canMove, allRounds }: Props) {
                 Heat sizes {sizes(draft.base, raceIds)} → {sizes(draft.layout, raceIds)}
               </span>
             )}
+            {clashTotal > 0 && (
+              <span className="ml-2 text-destructive">
+                ⚠ {clashTotal} {clashTotal === 1 ? 'driver shares' : 'drivers share'} a transponder with a heat-mate
+              </span>
+            )}
           </span>
           <span className="ml-auto flex gap-1.5">
+            <Button type="button" size="sm" variant="outline" aria-expanded={balancing}
+                    onClick={() => setBalancing(b => !b)}>Balance…</Button>
             <Button type="button" size="sm" variant="outline" disabled={draft.past.length === 0}
                     onClick={() => dispatch({ type: 'undo' })}>↶ Undo</Button>
             <Button type="button" size="sm" variant="outline" disabled={draft.future.length === 0}

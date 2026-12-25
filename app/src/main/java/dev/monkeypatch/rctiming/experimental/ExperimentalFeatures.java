@@ -34,8 +34,9 @@ public class ExperimentalFeatures {
                     "Race control's Heat line-ups panel gets a Board tab: a column per heat with a card for each "
                             + "driver, showing how they did in the class's earlier rounds. Drag cards between heats "
                             + "or to another grid place to stage changes, undo and redo them, then press Apply to "
-                            + "make them all at once. Lock a driver or a heat to keep it as it is. The list view "
-                            + "stays."));
+                            + "make them all at once. Lock a driver or a heat to keep it as it is. Balance evens up "
+                            + "the heats, and two drivers of a heat who share a transponder number are flagged. The "
+                            + "list view stays."));
 
     private final List<ExperimentalFeature> features;
 

@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.query.racecontrol;
 
+import java.util.List;
+
 /**
  * One driver on a race's grid ({@link RaceEntriesQuery}).
  *
@@ -11,6 +13,9 @@ package dev.monkeypatch.rctiming.query.racecontrol;
  *                      the driver has no earlier result (#1118)
  * @param previousPosition the driver's place in that result, or null
  * @param previousBestLapMs the driver's best lap in that result in milliseconds, or null
+ * @param transponders the entry's primary and, if it has one, secondary transponder number, so the heat organiser
+ *                     can warn when two drivers of a heat share a number (#1120)
  */
 public record RaceEntryDto(long entryId, String racerName, String carNumber, Integer gridPosition, boolean locked,
-                           String previousLabel, Integer previousPosition, Long previousBestLapMs) {}
+                           String previousLabel, Integer previousPosition, Long previousBestLapMs,
+                           List<String> transponders) {}

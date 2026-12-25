@@ -45,6 +45,7 @@ class RaceEntriesQueryIT extends AbstractIntegrationTest {
                 Long.class, "Alan Turing " + run);
         entryId = entry(competitorId, "91" + run);
         otherEntryId = entry(otherCompetitorId, "92" + run);
+        jdbc.update("update entries set secondary_transponder_number = '4242' where id = ?", otherEntryId);
         q1Heat = race(round(1), 1, 1);
         q2Heat = race(round(2), 1, 2);
         jdbc.update("insert into race_entries (race_id, entry_id, grid_position, car_number) values (?, ?, 1, 1)",
@@ -84,11 +85,13 @@ class RaceEntriesQueryIT extends AbstractIntegrationTest {
         assertThat(grid).extracting(RaceEntryDto::entryId).containsExactly(entryId, otherEntryId);
         RaceEntryDto driver = grid.get(0);
         assertThat(driver.locked()).isTrue();
+        assertThat(driver.transponders()).hasSize(1);
         assertThat(driver.previousLabel()).isEqualTo("Q1");
         assertThat(driver.previousPosition()).isEqualTo(3);
         assertThat(driver.previousBestLapMs()).isEqualTo(14203L);
         RaceEntryDto other = grid.get(1);
         assertThat(other.locked()).isFalse();
+        assertThat(other.transponders()).hasSize(2).endsWith("4242");
         assertThat(other.previousLabel()).isNull();
         assertThat(other.previousPosition()).isNull();
     }
