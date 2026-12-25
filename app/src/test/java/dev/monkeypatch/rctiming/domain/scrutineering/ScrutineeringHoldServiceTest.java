@@ -49,6 +49,7 @@ class ScrutineeringHoldServiceTest {
         race = new Race();
         race.setId(7L);
         race.setRoundId(3L);
+        race.setStatus(dev.monkeypatch.rctiming.domain.race.RaceStatus.GRID);
         Round round = new Round();
         round.setEventId(5L);
         event = new Event();

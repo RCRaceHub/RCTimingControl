@@ -49,8 +49,8 @@ public class ScrutineeringHoldController {
      */
     @Audited("audit_log")
     @DeleteMapping
-    public ScrutineeringHoldDto release(@PathVariable long raceId, @Valid @RequestBody ReleaseHoldRequest request) {
-        holds.release(CurrentOfficial.actor(), raceId, request.reason());
+    public ScrutineeringHoldDto release(@PathVariable long raceId, @Valid @RequestBody(required = false) ReleaseHoldRequest request) {
+        holds.release(CurrentOfficial.actor(), raceId, request == null ? null : request.reason());
         return ScrutineeringHoldDto.from(holds.state(raceId));
     }
 }

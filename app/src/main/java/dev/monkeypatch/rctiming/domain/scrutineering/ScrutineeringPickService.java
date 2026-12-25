@@ -3,10 +3,13 @@ package dev.monkeypatch.rctiming.domain.scrutineering;
 import dev.monkeypatch.rctiming.domain.StateConflictException;
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.event.EventRepository;
 import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntry;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.race.RoundRepository;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,23 +38,33 @@ public class ScrutineeringPickService {
     private final RaceRepository races;
     private final RaceEntryRepository raceEntries;
     private final AuditService audit;
+    private final RoundRepository rounds;
+    private final EventRepository events;
+    private final ExperimentalSettingsService experiments;
     private final RandomGenerator random;
 
     @Autowired
     public ScrutineeringPickService(ScrutineeringPickRepository picks, ScrutineeringChecklistService checklists,
-                                    RaceRepository races, RaceEntryRepository raceEntries, AuditService audit) {
+                                    RaceRepository races, RaceEntryRepository raceEntries, AuditService audit,
+                                    RoundRepository rounds, EventRepository events,
+                                    ExperimentalSettingsService experiments) {
         // SecureRandom, not RandomGenerator.getDefault(): the installers' trimmed Java runtime has no jdk.random module
-        this(picks, checklists, races, raceEntries, audit, new java.security.SecureRandom());
+        this(picks, checklists, races, raceEntries, audit, rounds, events, experiments,
+                new java.security.SecureRandom());
     }
 
     ScrutineeringPickService(ScrutineeringPickRepository picks, ScrutineeringChecklistService checklists,
                              RaceRepository races, RaceEntryRepository raceEntries, AuditService audit,
-                             RandomGenerator random) {
+                             RoundRepository rounds, EventRepository events,
+                             ExperimentalSettingsService experiments, RandomGenerator random) {
         this.picks = picks;
         this.checklists = checklists;
         this.races = races;
         this.raceEntries = raceEntries;
         this.audit = audit;
+        this.rounds = rounds;
+        this.events = events;
+        this.experiments = experiments;
         this.random = random;
     }
 
@@ -68,6 +81,7 @@ public class ScrutineeringPickService {
 
     /** Every pick of the round, drawing it first if it has not been. */
     public List<ScrutineeringPick> picksOf(Long roundId) {
+        requireCollecting(roundId);
         ensureDrawn(roundId);
         return picks.findByRoundId(roundId);
     }
@@ -80,6 +94,7 @@ public class ScrutineeringPickService {
 
     /** Throws the item's picks away and draws again. Audited. */
     public void redraw(Actor actor, Long roundId, Long itemId) {
+        requireCollecting(roundId);
         ensureDrawn(roundId);
         for (Map.Entry<Long, Set<Long>> group : driversByClass(roundId).entrySet()) {
             for (ScrutineeringItem item : checklists.forEventClass(group.getKey())) {
@@ -97,6 +112,7 @@ public class ScrutineeringPickService {
 
     /** Picks one more driver for a random item by hand. 409 if the item is not a random one of the entry's class. */
     public void add(Actor actor, Long roundId, Long itemId, Long entryId) {
+        requireCollecting(roundId);
         ensureDrawn(roundId);
         if (picks.isPicked(roundId, itemId, entryId)) {
             return;
@@ -111,6 +127,14 @@ public class ScrutineeringPickService {
         save(roundId, itemId, entryId);
         audit.entry(actor, "SCRUTINEERING_PICK_ADDED").entity("entry", entryId)
                 .summary("Added a driver to the random picks of item " + itemId + " in round " + roundId).record();
+    }
+
+    /** 409 unless the experiment is on and the round's event collects checks, so a draw never happens for an event that does not. */
+    private void requireCollecting(Long roundId) {
+        Long eventId = rounds.getOrThrow(roundId).getEventId();
+        if (!experiments.isOn("scrutineering") || !events.getOrThrow(eventId).getScrutineeringMode().collects()) {
+            throw new StateConflictException("This event is not collecting scrutineering checks");
+        }
     }
 
     private void draw(Long roundId, ScrutineeringItem item, Set<Long> drivers) {

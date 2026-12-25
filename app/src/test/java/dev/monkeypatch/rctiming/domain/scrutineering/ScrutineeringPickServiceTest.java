@@ -34,7 +34,10 @@ class ScrutineeringPickServiceTest {
     @BeforeEach
     void setUp() {
         service = new ScrutineeringPickService(picks, checklists, races, raceEntries,
-                mock(AuditService.class), alwaysFirst);
+                mock(AuditService.class),
+                mock(dev.monkeypatch.rctiming.domain.race.RoundRepository.class),
+                mock(dev.monkeypatch.rctiming.domain.event.EventRepository.class),
+                mock(dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService.class), alwaysFirst);
         Race heat1 = race(1L);
         Race heat2 = race(2L);
         when(races.findByRoundIdOrderBySequenceInRound(9L)).thenReturn(List.of(heat1, heat2));

@@ -62,10 +62,10 @@ public class ScrutineeringHoldService {
         return new HoldState(isHeld(race), uncleared(race));
     }
 
-    /** True when the race's start is held: the flag is set and the event still holds for scrutineering. */
+    /** True when the race's start is held: the flag is set, the race is on the grid and the event still holds for scrutineering. */
     @Transactional(readOnly = true)
     public boolean isHeld(Race race) {
-        return race.isScrutineeringHold() && holdsEnabled(race);
+        return race.isScrutineeringHold() && race.getStatus() == RaceStatus.GRID && holdsEnabled(race);
     }
 
     /** Refuses the start (HTTP 409) while the race is held. Called by the state machine before a first start. */
@@ -99,7 +99,7 @@ public class ScrutineeringHoldService {
     }
 
     /**
-     * Releases the hold. If drivers are still unchecked, a reason is required (400 via 409 here when blank) and is
+     * Releases the hold. If drivers are still unchecked, a reason is required (409 when blank) and is
      * kept in the audit log as the override. Does nothing when the race is not held.
      */
     public void release(Actor actor, long raceId, String reason) {

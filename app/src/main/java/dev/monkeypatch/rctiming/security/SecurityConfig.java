@@ -84,9 +84,9 @@ public class SecurityConfig {
                         // Club logos and TTS clips are public content served from local disk —
                         // see FilesystemObjectStorageService / StaticStorageConfig.
                         .requestMatchers(HttpMethod.GET, "/storage/**").permitAll()
-                        // The scrutineer's own screen (#1156): the one place a scrutineer-only account may go, besides
-                        // the sign-in calls it needs
-                        .requestMatchers("/api/v1/scrutineering/**", "/api/v1/auth/**").hasAnyRole(OFFICIAL_ROLES)
+                        // The scrutineer's own screen (#1156): the one place a scrutineer-only account may go. The
+                        // sign-in calls it needs are permitAll above
+                        .requestMatchers("/api/v1/scrutineering/**").hasAnyRole(OFFICIAL_ROLES)
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(STAFF_ROLES)
                         // The outside-tool API (#750): only a valid API token, never an official's sign-in, and
                         // deny by default. An address is open to a token only by a rule below naming the scope it needs

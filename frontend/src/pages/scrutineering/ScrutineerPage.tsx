@@ -43,7 +43,16 @@ export default function ScrutineerPage() {
     () => races.data?.find(r => r.raceId === raceId) ?? races.data?.[0],
     [races.data, raceId],
   );
-  const columns = race?.drivers[0]?.items ?? [];
+  // Drivers of different classes have different checklists, so each group of drivers sharing one gets its own table
+  const groups = useMemo(() => {
+    const byItems = new Map<string, ScrutineerDriver[]>();
+    for (const d of race?.drivers ?? []) {
+      if (!matchesSearch(d, search)) continue;
+      const key = d.items.map(i => i.item.id).join(',');
+      byItems.set(key, [...(byItems.get(key) ?? []), d]);
+    }
+    return [...byItems.values()];
+  }, [race, search]);
 
   function submit(r: ScrutineerRace, d: ScrutineerDriver, itemId: number, result: 'PASS' | 'FAIL', failNote?: string) {
     record.mutate(
@@ -136,65 +145,67 @@ export default function ScrutineerPage() {
       )}
 
       {race && (
-        <div className="print:hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Grid</TableHead>
-                <TableHead>Driver</TableHead>
-                {columns.map(c => (
-                  <TableHead key={c.item.id} title={c.item.limitText ?? undefined}>{c.item.name}</TableHead>
-                ))}
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {race.drivers.filter(d => matchesSearch(d, search)).map(d => (
-                <TableRow key={d.entryId}>
-                  <TableCell>{d.gridPosition ?? ''}</TableCell>
-                  <TableCell>
-                    <span className="font-medium">{d.name}</span>
-                    {d.carNumber && <span className="ml-2 text-muted-foreground">#{d.carNumber}</span>}
-                  </TableCell>
-                  {d.items.map(s => (
-                    <TableCell key={s.item.id}>
-                      {!s.required ? (
-                        <span className="text-muted-foreground" title="Not picked this round">–</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            disabled={!canRecordChecks || record.isPending}
-                            aria-label={`Pass ${s.item.name} for ${d.name}`}
-                            className={cn(s.state === 'PASSED' && 'bg-success/15 text-success')}
-                            onClick={() => submit(race, d, s.item.id, 'PASS')}
-                          >
-                            <Check className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            disabled={!canRecordChecks || record.isPending}
-                            aria-label={`Fail ${s.item.name} for ${d.name}`}
-                            className={cn(s.state === 'FAILED' && 'bg-destructive/15 text-destructive')}
-                            onClick={() => { setNote(''); setPending({ race, driver: d, itemId: s.item.id, itemName: s.item.name }); }}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </span>
-                      )}
-                    </TableCell>
+        <div className="space-y-6 print:hidden">
+          {groups.map(group => (
+            <Table key={group[0].entryId}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Grid</TableHead>
+                  <TableHead>Driver</TableHead>
+                  {group[0].items.map(c => (
+                    <TableHead key={c.item.id} title={c.item.limitText ?? undefined}>{c.item.name}</TableHead>
                   ))}
-                  <TableCell>
-                    {d.failed ? <span className="text-destructive">Failed</span>
-                      : d.cleared ? <span className="text-success">Checked</span>
-                      : <span className="text-warning">Unchecked</span>}
-                  </TableCell>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {group.map(d => (
+                  <TableRow key={d.entryId}>
+                    <TableCell>{d.gridPosition ?? ''}</TableCell>
+                    <TableCell>
+                      <span className="font-medium">{d.name}</span>
+                      {d.carNumber && <span className="ml-2 text-muted-foreground">#{d.carNumber}</span>}
+                    </TableCell>
+                    {d.items.map(s => (
+                      <TableCell key={s.item.id}>
+                        {!s.required ? (
+                          <span className="text-muted-foreground" title="Not picked this round">–</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={!canRecordChecks || record.isPending}
+                              aria-label={`Pass ${s.item.name} for ${d.name}`}
+                              className={cn(s.state === 'PASSED' && 'bg-success/15 text-success')}
+                              onClick={() => submit(race, d, s.item.id, 'PASS')}
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={!canRecordChecks || record.isPending}
+                              aria-label={`Fail ${s.item.name} for ${d.name}`}
+                              className={cn(s.state === 'FAILED' && 'bg-destructive/15 text-destructive')}
+                              onClick={() => { setNote(''); setPending({ race, driver: d, itemId: s.item.id, itemName: s.item.name }); }}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </span>
+                        )}
+                      </TableCell>
+                    ))}
+                    <TableCell>
+                      {d.failed ? <span className="text-destructive">Failed</span>
+                        : d.cleared ? <span className="text-success">Checked</span>
+                        : <span className="text-warning">Unchecked</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ))}
         </div>
       )}
 

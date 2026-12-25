@@ -44,6 +44,11 @@ export function useSaveScrutineeringTemplate(racingClassId: number) {
   });
 }
 
+/** The BRCA suggestions, read only when asked for. */
+export function useLoadSuggestions() {
+  return useMutation({ mutationFn: scrutineeringApi.suggestions });
+}
+
 /** The event's scrutineering mode. */
 export function useScrutineeringMode(eventId: number, enabled: boolean) {
   return useQuery({ queryKey: keys.mode(eventId), queryFn: () => scrutineeringApi.getMode(eventId), enabled });

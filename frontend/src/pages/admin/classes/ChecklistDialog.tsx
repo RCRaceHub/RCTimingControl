@@ -3,17 +3,25 @@ import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { QueryError } from '@/components/QueryError';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useSaveScrutineeringTemplate, useScrutineeringTemplate } from '@/hooks/scrutineering/useScrutineering';
+import { useLoadSuggestions, useSaveScrutineeringTemplate, useScrutineeringTemplate } from '@/hooks/scrutineering/useScrutineering';
 import { getApiErrorMessage } from '@/lib/errors';
-import { scrutineeringApi } from '@/lib/scrutineeringApi';
 import type { ScrutineeringItem } from '@/lib/scrutineeringApi';
 
 const BLANK: ScrutineeringItem = {
   name: '', limitText: '', applies: 'ALL', randomPercent: 10, carryOver: 'EVERY_HEAT', postRace: false,
 };
+
+/** An item being edited, with a key of its own so removing a row in the middle keeps each row's typing. */
+type Row = ScrutineeringItem & { rowKey: number };
+let nextRowKey = 1;
+/** The saved fields of a row. The after-the-race option is not built yet, so it is never set. */
+const toItem = (row: Row): ScrutineeringItem => ({
+  id: row.id, name: row.name, limitText: row.limitText, applies: row.applies, randomPercent: row.randomPercent,
+  carryOver: row.carryOver, postRace: false,
+});
+const toRows = (items: ScrutineeringItem[]): Row[] => items.map(i => ({ ...i, rowKey: nextRowKey++ }));
 
 /** The editor itself, mounted once the saved checklist has loaded so it starts from it. */
 function Editor({ racingClassId, initial, onClose }: {
@@ -21,18 +29,18 @@ function Editor({ racingClassId, initial, onClose }: {
   initial: ScrutineeringItem[];
   onClose: () => void;
 }) {
-  const [items, setItems] = useState<ScrutineeringItem[]>(initial);
+  const [items, setItems] = useState<Row[]>(() => toRows(initial));
   const save = useSaveScrutineeringTemplate(racingClassId);
+  const suggestions = useLoadSuggestions();
 
   const change = (index: number, patch: Partial<ScrutineeringItem>) =>
     setItems(list => list.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
-  async function loadSuggestions() {
-    try {
-      setItems(await scrutineeringApi.suggestions());
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Could not load the suggestions.'));
-    }
+  function loadSuggestions() {
+    suggestions.mutate(undefined, {
+      onSuccess: loaded => setItems(toRows(loaded)),
+      onError: err => toast.error(getApiErrorMessage(err, 'Could not load the suggestions.')),
+    });
   }
 
   function submit() {
@@ -40,7 +48,7 @@ function Editor({ racingClassId, initial, onClose }: {
       toast.error('Every item needs a name.');
       return;
     }
-    save.mutate(items, {
+    save.mutate(items.map(row => toItem(row)), {
       onSuccess: () => { toast.success('Checklist saved.'); onClose(); },
       onError: err => toast.error(getApiErrorMessage(err, 'Could not save the checklist.')),
     });
@@ -51,7 +59,7 @@ function Editor({ racingClassId, initial, onClose }: {
       <div className="max-h-[60vh] space-y-3 overflow-y-auto">
         {items.length === 0 && <p className="text-sm text-muted-foreground">No items yet.</p>}
         {items.map((item, i) => (
-          <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-md border p-2">
+          <div key={item.rowKey} className="grid grid-cols-12 items-center gap-2 rounded-md border p-2">
             <Input aria-label={`Item ${i + 1} name`} placeholder="Item, such as Weight" className="col-span-3"
               value={item.name} maxLength={100} onChange={e => change(i, { name: e.target.value })} />
             <Input aria-label={`Item ${i + 1} limit`} placeholder="Limit shown to the scrutineer" className="col-span-4"
@@ -78,18 +86,14 @@ function Editor({ racingClassId, initial, onClose }: {
             <select aria-label={`Item ${i + 1} pass lasts`} className="col-span-4 col-start-4 h-9 rounded-md border bg-background px-2 text-sm"
               value={item.carryOver} onChange={e => change(i, { carryOver: e.target.value as 'EVERY_HEAT' | 'ONCE' })}>
               <option value="EVERY_HEAT">A pass lasts one heat</option>
-              <option value="ONCE">A pass lasts the meeting, until the car changes</option>
+              <option value="ONCE">A pass lasts the meeting</option>
             </select>
-            <label className="col-span-4 flex items-center gap-2 text-sm">
-              <Checkbox checked={item.postRace} onCheckedChange={c => change(i, { postRace: c === true })} />
-              Also check after the race
-            </label>
           </div>
         ))}
       </div>
       <DialogFooter className="sm:justify-between">
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setItems(list => [...list, { ...BLANK }])}>
+          <Button variant="outline" onClick={() => setItems(list => [...list, ...toRows([BLANK])])}>
             <Plus className="mr-1 h-4 w-4" />Add item
           </Button>
           <Button variant="outline" onClick={loadSuggestions}>Load BRCA suggestions</Button>
