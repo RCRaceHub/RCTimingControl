@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -175,6 +176,8 @@ public class ScrutineeringCheckService {
             return List.of();
         }
         List<ScrutineeringCheck> history = checks.findByEntryId(entryId);
+        // A restarted race is a new run: post-race checks from before it started again do not count
+        Instant runStart = races.findById(raceId).map(Race::getStartedAt).orElse(null);
         List<ItemStatus> statuses = new ArrayList<>();
         for (ScrutineeringItem item : checklistOf(entry)) {
             if (!item.isPostRace()) {
@@ -182,7 +185,8 @@ public class ScrutineeringCheckService {
             }
             ScrutineeringCheck latest = null;
             for (ScrutineeringCheck c : history) {
-                if (c.getItemId().equals(item.getId()) && c.isPostRace() && raceId.equals(c.getRaceId())) {
+                if (c.getItemId().equals(item.getId()) && c.isPostRace() && raceId.equals(c.getRaceId())
+                        && (runStart == null || !c.getCheckedAt().isBefore(runStart))) {
                     latest = c;
                 }
             }
