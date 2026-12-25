@@ -435,11 +435,18 @@ public class ChampionshipStandingsQuery {
 
     /** A finished race at a linked event, with its result rows best first. */
     private record FinishedRace(Long raceId, Long roundId, Long eventId, String roundType, String finalLetter,
-                                Long racingClassId, boolean scores, boolean abandoned,
+                                Integer finalsRound, Long racingClassId, boolean scores, boolean abandoned,
                                 List<ResultSnapshotDto.ResultRow> positions, Set<Long> grid) {}
 
-    /** The finals of one class in one round of finals, which are placed together. */
+    /** The finals of one class in one round, which the legs check looks a final up by. */
     private record RoundClass(Long roundId, Long racingClassId) {}
+
+    /**
+     * The finals of one class that are placed together: A, B, C and so on of one event and one round of finals
+     * ({@code finalsRound} is null when the class has just one). Each final has a round of its own in the run order,
+     * so the round id cannot be the key, or every final's winner would be placed 1st.
+     */
+    private record FinalsSet(Long eventId, Long racingClassId, Integer finalsRound) {}
 
     /** The competitor and racing class of an entry on the grid of a finished race. */
     private record EntryRef(Long driverId, Long racingClassId) {}
@@ -450,7 +457,7 @@ public class ChampionshipStandingsQuery {
      */
     private record EventResults(List<FinishedRace> races, Map<Long, EntryRef> scoringEntries,
                                 Map<Long, EntryRef> allEntries, Map<Long, String> displayNames,
-                                Map<Long, Long> topQualifiers, Map<RoundClass, String> firstOpenFinal,
+                                Map<Long, Long> topQualifiers, Map<FinalsSet, String> firstOpenFinal,
                                 Map<Long, List<Long>> qualifyingOrder) {
 
         static final EventResults NONE =
@@ -494,7 +501,7 @@ public class ChampionshipStandingsQuery {
                     Long raceId = r.get(RACES.ID);
                     String roundType = r.get(ROUNDS.TYPE);
                     FinishedRace race = new FinishedRace(raceId, r.get(RACES.ROUND_ID), r.get(ROUNDS.EVENT_ID),
-                            roundType, r.get(RACES.FINAL_LETTER),
+                            roundType, r.get(RACES.FINAL_LETTER), r.get(RACES.FINALS_ROUND),
                             r.get(EVENT_CLASSES.RACING_CLASS_ID),
                             // A Shikabane zombie round is a last chance for a place in A, not a final of its own
                             "FINAL".equals(roundType) && !"Z".equals(r.get(RACES.FINAL_LETTER))
@@ -620,7 +627,8 @@ public class ChampionshipStandingsQuery {
                     row == null ? "" : row.carNumber(), standing.laps(), standing.timeMs(), null, null));
         }
         return new FinishedRace(first.raceId(), first.roundId(), first.eventId(), first.roundType(),
-                first.finalLetter(), first.racingClassId(), first.scores(), false, rows, first.grid());
+                first.finalLetter(), first.finalsRound(), first.racingClassId(), first.scores(), false, rows,
+                first.grid());
     }
 
     /** A final that is one of several rounds of finals. */
@@ -668,7 +676,7 @@ public class ChampionshipStandingsQuery {
                     .toList();
             FinishedRace first = finished.get(0);
             event.races().add(new FinishedRace(first.raceId(), first.roundId(), first.eventId(), first.roundType(),
-                    "A", first.racingClassId(), first.scores(), false, rows, grid));
+                    "A", first.finalsRound(), first.racingClassId(), first.scores(), false, rows, grid));
         });
     }
 
@@ -677,7 +685,7 @@ public class ChampionshipStandingsQuery {
      * not placed until it is done, since a driver may yet bump up out of them.
      */
     private void loadOpenFinals(List<Long> eventIds, Map<Long, EventResults> results) {
-        dsl.select(ROUNDS.EVENT_ID, RACES.ROUND_ID, EVENT_CLASSES.RACING_CLASS_ID, RACES.FINAL_LETTER)
+        dsl.select(ROUNDS.EVENT_ID, RACES.FINALS_ROUND, EVENT_CLASSES.RACING_CLASS_ID, RACES.FINAL_LETTER)
                 .from(RACES)
                 .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
                 .join(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(RACES.EVENT_CLASS_ID))
@@ -689,7 +697,8 @@ public class ChampionshipStandingsQuery {
                     String letter = r.get(RACES.FINAL_LETTER);
                     if (event != null && letter != null) {
                         event.firstOpenFinal().merge(
-                                new RoundClass(r.get(RACES.ROUND_ID), r.get(EVENT_CLASSES.RACING_CLASS_ID)), letter,
+                                new FinalsSet(r.get(ROUNDS.EVENT_ID), r.get(EVENT_CLASSES.RACING_CLASS_ID),
+                                        r.get(RACES.FINALS_ROUND)), letter,
                                 (a, b) -> a.compareTo(b) <= 0 ? a : b);
                     }
                 });
@@ -899,11 +908,11 @@ public class ChampionshipStandingsQuery {
      * and classes are kept apart.
      */
     private static Map<Long, Map<Long, Integer>> overallFinalPositions(List<FinishedRace> races,
-                                                                       Map<RoundClass, String> firstOpenFinal) {
-        Map<RoundClass, List<FinalsPlacing.Final>> finalsByRound = new LinkedHashMap<>();
+                                                                       Map<FinalsSet, String> firstOpenFinal) {
+        Map<FinalsSet, List<FinalsPlacing.Final>> finalsByRound = new LinkedHashMap<>();
         for (FinishedRace race : races) {
             if ("FINAL".equals(race.roundType())) {
-                finalsByRound.computeIfAbsent(new RoundClass(race.roundId(), race.racingClassId()),
+                finalsByRound.computeIfAbsent(new FinalsSet(race.eventId(), race.racingClassId(), race.finalsRound()),
                         k -> new ArrayList<>()).add(new FinalsPlacing.Final(race.raceId(), race.finalLetter(),
                         race.positions(), race.grid()));
             }
