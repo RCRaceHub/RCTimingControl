@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { partsInZone, type OverlayComponent, type OverlayPlacement, type OverlayZone } from './overlayLayout';
+import { freeParts, renderWidth, partsInZone, type OverlayComponent, type OverlayFree, type OverlayPlacement, type OverlayZone } from './overlayLayout';
 
 /** The strips of text and logos that span their zone, wherever they are dropped. */
 const FULL_WIDTH = new Set<OverlayComponent>(['ticker', 'sponsors']);
@@ -9,15 +9,18 @@ const FULL_WIDTH = new Set<OverlayComponent>(['ticker', 'sponsors']);
 function Zone({
   zone,
   placement,
+  free,
   blocks,
   className,
 }: {
   zone: OverlayZone;
   placement: OverlayPlacement;
+  free: OverlayFree;
   blocks: Partial<Record<OverlayComponent, ReactNode>>;
   className?: string;
 }) {
-  const parts = partsInZone(placement, zone).filter((part) => blocks[part]);
+  // Free parts are drawn by OverlayZones itself, so they do not take space in a zone
+  const parts = partsInZone(placement, zone).filter((part) => blocks[part] && !free[part]);
   return (
     <div
       data-zone={zone}
@@ -48,18 +51,25 @@ function Zone({
  * the sponsor bar and ticker nearest the edge, so nothing needs a hand-worked offset to clear its neighbours. The
  * page is transparent apart from the parts themselves, and only the parts take up space.
  *
+ * Parts in `free` leave their zone and are drawn at their own place on the frame (#671): left and top as a percentage
+ * of the frame, and a width when one is set. They are painted in a fixed order so an overlap always has the same
+ * part on top.
+ *
  * @param placement the zone each part sits in
+ * @param free the parts placed by position instead of zone
  * @param blocks what to draw for each part; a part left out (or null) is not shown
  */
 export function OverlayZones({
   placement,
+  free = {},
   blocks,
 }: {
   placement: OverlayPlacement;
+  free?: OverlayFree;
   blocks: Partial<Record<OverlayComponent, ReactNode>>;
 }) {
   const zone = (name: OverlayZone, className?: string) => (
-    <Zone zone={name} placement={placement} blocks={blocks} className={className} />
+    <Zone zone={name} placement={placement} free={free} blocks={blocks} className={className} />
   );
   return (
     <div className="fixed inset-0 flex flex-col font-sans">
@@ -77,6 +87,23 @@ export function OverlayZones({
         </div>
       </div>
       {zone('bottom-strip')}
+      {freeParts(free).filter((part) => blocks[part]).map((part) => {
+        const place = free[part]!;
+        const { x, y } = place;
+        // A strip left without a width fills the rest of the frame instead of shrinking to nothing
+        const w = renderWidth(place) ?? (FULL_WIDTH.has(part) ? 100 - x : undefined);
+        return (
+          <div
+            key={part}
+            data-part={part}
+            data-free="true"
+            className={cn('absolute empty:hidden has-[>:empty]:hidden', w !== undefined && '[&>*]:w-full! [&>*]:max-w-none')}
+            style={{ left: `${x}%`, top: `${y}%`, ...(w === undefined ? {} : { width: `${w}%` }) }}
+          >
+            {blocks[part]}
+          </div>
+        );
+      })}
     </div>
   );
 }

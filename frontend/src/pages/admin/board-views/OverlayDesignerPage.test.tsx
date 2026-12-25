@@ -185,6 +185,34 @@ describe('OverlayDesignerPage layout', () => {
     expect(address()).not.toContain('place=');
   });
 
+  it('sets a part free, types its place, warns on overlap and snaps it back', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Position chart zone'), { target: { value: 'free' } });
+    expect(screen.getByTestId('free-chart')).toBeInTheDocument();
+    expect(address()).toMatch(/free=chart:65:65$/);
+
+    fireEvent.change(screen.getByLabelText('Position chart x'), { target: { value: '34' } });
+    fireEvent.blur(screen.getByLabelText('Position chart x'));
+    fireEvent.change(screen.getByLabelText('Position chart width'), { target: { value: '30' } });
+    fireEvent.blur(screen.getByLabelText('Position chart width'));
+    expect(address()).toMatch(/free=chart:34:65:30$/);
+
+    fireEvent.change(screen.getByLabelText('Race clock zone'), { target: { value: 'free' } });
+    fireEvent.change(screen.getByLabelText('Race clock x'), { target: { value: '40' } });
+    fireEvent.blur(screen.getByLabelText('Race clock x'));
+    fireEvent.change(screen.getByLabelText('Race clock y'), { target: { value: '65' } });
+    fireEvent.blur(screen.getByLabelText('Race clock y'));
+    expect(screen.getByRole('status')).toHaveTextContent('Position chart and Race clock');
+
+    fireEvent.keyDown(screen.getByTestId('free-clock'), { key: 'ArrowRight' });
+    expect(address()).toContain('clock:41:65');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Snap Position chart back to its zone' }));
+    expect(address()).not.toContain('chart:34');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+    expect(address()).not.toContain('free=');
+  });
+
   it('loads the layout of a saved theme and dims a part that is switched off', async () => {
     vi.mocked(overlayThemesAdminApi.list).mockResolvedValue([
       { id: 4, name: 'Top', design: { showChart: false, placement: { chart: 'top-left' } }, isDefault: false },

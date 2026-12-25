@@ -6,7 +6,10 @@ import type { HighlightMark, RaceHighlightsDto, TickerDto } from '@/lib/boardsAp
 import type { GapMode } from '@/hooks/useGapView';
 import { DEFAULT_CLOSE_MS } from '@/lib/lapProgress';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
-import { defaultPlacement, parsePlacementParam, placementFromTheme, placementParam, type OverlayPlacement } from './overlayLayout';
+import {
+  defaultPlacement, freeFromTheme, freeParam, parseFreeParam, parsePlacementParam, placementFromTheme, placementParam,
+  type OverlayFree, type OverlayPlacement,
+} from './overlayLayout';
 
 /** How often the boards re-poll their public endpoints. */
 export const BOARD_POLL_MS = 5000;
@@ -179,6 +182,7 @@ export function parseOverlayOptions(params: URLSearchParams, defaultCloseMs: num
     gapEverySeconds: parseGapEvery(params.get('gapevery')),
     separatorImage: parseSeparatorImage(params.get('separator')),
     placement: parsePlacementParam(params.get('place')),
+    free: parseFreeParam(params.get('free')),
     ...parseLiveRaceOptions(params, defaultCloseMs, OVERLAY_DEFAULT_ROW_ICONS),
     // After the spread on purpose: the overlay's key is off unless asked, the boards' is on
     showLegend: parseLegendParam(params.get('legend'), false),
@@ -345,6 +349,8 @@ export type OverlayDesign = {
   overrunColour: string | null;
   /** The zone of the screen each part of the overlay sits in (#667). */
   placement: OverlayPlacement;
+  /** Parts taken out of their zone and put at a set place on the frame (#671). */
+  free: OverlayFree;
 };
 
 /** The overlay as it opens with no options on its address. */
@@ -379,6 +385,7 @@ export const DEFAULT_OVERLAY_DESIGN: OverlayDesign = {
   closeSeconds: null,
   overrunColour: null,
   placement: defaultPlacement(),
+  free: {},
 };
 
 /**
@@ -387,7 +394,7 @@ export const DEFAULT_OVERLAY_DESIGN: OverlayDesign = {
  * build still opens. The event is not part of a theme and comes back null.
  */
 export function overlayDesignFromTheme(raw: unknown): OverlayDesign {
-  const design: OverlayDesign = { ...DEFAULT_OVERLAY_DESIGN, tickerItems: [...DEFAULT_OVERLAY_DESIGN.tickerItems], placement: defaultPlacement() };
+  const design: OverlayDesign = { ...DEFAULT_OVERLAY_DESIGN, tickerItems: [...DEFAULT_OVERLAY_DESIGN.tickerItems], placement: defaultPlacement(), free: {} };
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return design;
   const r = raw as Record<string, unknown>;
   for (const key of ['showClass', 'showChart', 'showSponsors', 'showQualifying', 'showBumpLine', 'showTqPace', 'showClassTags',
@@ -410,6 +417,7 @@ export function overlayDesignFromTheme(raw: unknown): OverlayDesign {
   if (typeof r.separatorImage === 'string') design.separatorImage = parseSeparatorImage(r.separatorImage);
   if (typeof r.overrunColour === 'string') design.overrunColour = parseOverrunColour(r.overrunColour);
   design.placement = placementFromTheme(r.placement);
+  design.free = freeFromTheme(r.free);
   if (Array.isArray(r.tickerItems)) {
     design.tickerItems = TICKER_ITEMS.filter((item) => (r.tickerItems as unknown[]).includes(item));
   }
@@ -471,6 +479,8 @@ export function overlayQuery(design: OverlayDesign): string {
   if (overrun !== null) q.set('overrun', overrun.slice(1));
   const place = placementParam(design.placement);
   if (place) q.set('place', place);
+  const free = freeParam(design.free);
+  if (free) q.set('free', free);
   const text = q.toString().replace(/%2C/g, ',').replace(/%3A/g, ':');
   return text ? `?${text}` : '';
 }
