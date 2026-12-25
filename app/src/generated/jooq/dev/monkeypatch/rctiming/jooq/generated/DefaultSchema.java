@@ -66,6 +66,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
@@ -409,6 +410,11 @@ public class DefaultSchema extends SchemaImpl {
     public final ScrutineeringDraws SCRUTINEERING_DRAWS = ScrutineeringDraws.SCRUTINEERING_DRAWS;
 
     /**
+     * The table <code>scrutineering_flags</code>.
+     */
+    public final ScrutineeringFlags SCRUTINEERING_FLAGS = ScrutineeringFlags.SCRUTINEERING_FLAGS;
+
+    /**
      * The table <code>scrutineering_items</code>.
      */
     public final ScrutineeringItems SCRUTINEERING_ITEMS = ScrutineeringItems.SCRUTINEERING_ITEMS;
@@ -531,6 +537,7 @@ public class DefaultSchema extends SchemaImpl {
             ScoringSystems.SCORING_SYSTEMS,
             ScrutineeringChecks.SCRUTINEERING_CHECKS,
             ScrutineeringDraws.SCRUTINEERING_DRAWS,
+            ScrutineeringFlags.SCRUTINEERING_FLAGS,
             ScrutineeringItems.SCRUTINEERING_ITEMS,
             ScrutineeringPicks.SCRUTINEERING_PICKS,
             SplitDecoders.SPLIT_DECODERS,

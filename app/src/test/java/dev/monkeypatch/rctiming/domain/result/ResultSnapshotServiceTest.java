@@ -57,6 +57,8 @@ class ResultSnapshotServiceTest {
     private final RaceEntryRepository raceEntryRepository = mock(RaceEntryRepository.class);
     private final EntryRepository entryRepository = mock(EntryRepository.class);
     private final LapSplitRepository lapSplitRepository = mock(LapSplitRepository.class);
+    private final dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringFlagRepository scrutineeringFlags =
+            mock(dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringFlagRepository.class);
     private ResultSnapshotService service;
 
     @BeforeEach
@@ -65,7 +67,7 @@ class ResultSnapshotServiceTest {
                 snapshots, snapshotJson, raceEntryRepository, entryRepository, mock(CompetitorRepository.class),
                 mock(PenaltyRepository.class), mock(MarshalAdjustmentRepository.class),
                 mock(FinalsMarshalPenalties.class), mock(RaceEliminationRepository.class),
-                lapSplitRepository);
+                lapSplitRepository, scrutineeringFlags);
         Race race = new Race();
         race.setId(7L);
         race.setRoundId(3L);
@@ -161,6 +163,19 @@ class ResultSnapshotServiceTest {
         assertThat(rows.get(1).dns()).isTrue();
         assertThat(rows.get(1).lapsCompleted()).isZero();
         assertThat(rows.get(0).dns()).isFalse();
+    }
+
+    @Test
+    void aResultVoidedAfterAFailedPostRaceCheckIsListedLastWithNoLapsAndTheOthersMoveUp() {
+        gridOf(1L, 2L, 3L);
+        when(scrutineeringFlags.findVoidedEntryIds(7L)).thenReturn(List.of(1L));
+
+        List<ResultRow> rows = correctedRowsFor(RoundType.QUALIFIER, List.of(ran(1L), ran(2L), ran(3L)));
+
+        assertThat(rows).extracting(ResultRow::entryId).containsExactly(2L, 3L, 1L);
+        assertThat(rows.get(2).dns()).isTrue();
+        assertThat(rows.get(2).lapsCompleted()).isZero();
+        assertThat(rows.get(0).position()).isEqualTo(1);
     }
 
     @Test

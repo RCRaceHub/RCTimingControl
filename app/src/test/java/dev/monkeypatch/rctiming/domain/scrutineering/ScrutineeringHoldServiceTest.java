@@ -37,6 +37,7 @@ class ScrutineeringHoldServiceTest {
     private final ScrutineeringCheckService checks = mock(ScrutineeringCheckService.class);
     private final ExperimentalSettingsService experiments = mock(ExperimentalSettingsService.class);
     private final AuditService audit = mock(AuditService.class, RETURNS_DEEP_STUBS);
+    private final ScrutineeringFlagRepository flags = mock(ScrutineeringFlagRepository.class);
     private final Actor actor = Actor.official(1L);
 
     private ScrutineeringHoldService service;
@@ -45,7 +46,7 @@ class ScrutineeringHoldServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ScrutineeringHoldService(races, rounds, raceEntries, events, checks, experiments, audit);
+        service = new ScrutineeringHoldService(races, rounds, raceEntries, events, checks, experiments, audit, flags);
         race = new Race();
         race.setId(7L);
         race.setRoundId(3L);
@@ -75,6 +76,16 @@ class ScrutineeringHoldServiceTest {
 
         assertThat(race.isScrutineeringHold()).isTrue();
         assertThatThrownBy(() -> service.requireNotHeld(race)).isInstanceOf(IllegalStateTransitionException.class);
+    }
+
+    @Test
+    void aDriverFlaggedForARecheckHoldsTheHeatEvenWithEveryCheckPassed() {
+        when(flags.findOpenRecheckEntryIds(5L)).thenReturn(List.of(12L));
+
+        service.applyOnGrid(race);
+
+        assertThat(race.isScrutineeringHold()).isTrue();
+        assertThat(service.uncleared(race)).containsExactly(12L);
     }
 
     @Test

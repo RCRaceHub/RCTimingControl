@@ -20,6 +20,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.PracticeSessions.PracticeS
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacehubClassMappings.RacehubClassMappingsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox.ResultsOutboxPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.RoundsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringFlags.ScrutineeringFlagsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Tracks.TracksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.EventsRecord;
 import dev.monkeypatch.rctiming.persistence.convert.InstantMicrosConverter;
@@ -438,6 +439,19 @@ public class Events extends TableImpl<EventsRecord> {
             _rounds = new RoundsPath(this, null, Keys.ROUNDS__ROUNDS_EVENT_ID_FKEY.getInverseKey());
 
         return _rounds;
+    }
+
+    private transient ScrutineeringFlagsPath _scrutineeringFlags;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_flags</code> table
+     */
+    public ScrutineeringFlagsPath scrutineeringFlags() {
+        if (_scrutineeringFlags == null)
+            _scrutineeringFlags = new ScrutineeringFlagsPath(this, null, Keys.SCRUTINEERING_FLAGS__SCRUTINEERING_FLAGS_EVENT_FKEY.getInverseKey());
+
+        return _scrutineeringFlags;
     }
 
     @Override

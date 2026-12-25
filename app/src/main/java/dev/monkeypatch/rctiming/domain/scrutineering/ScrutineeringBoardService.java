@@ -44,6 +44,9 @@ public class ScrutineeringBoardService {
     public record BoardRace(long raceId, long roundId, String label, String status, boolean held,
                             List<BoardDriver> drivers) {}
 
+    /** One finished race with the drivers that have post-race items to check. */
+    public record PostRaceRace(long raceId, String label, List<BoardDriver> drivers) {}
+
     private final EventRepository events;
     private final RaceRepository races;
     private final RunOrderQuery runOrder;
@@ -91,13 +94,49 @@ public class ScrutineeringBoardService {
                 .toList();
     }
 
+    /**
+     * The last {@value #OPEN_RACES} finished races of the event (newest first) with the drivers whose class has
+     * post-race checks, each item's latest post-race result. Empty when the event does not collect checks.
+     */
+    public List<PostRaceRace> postRaceRaces(long eventId) {
+        Event event = events.getOrThrow(eventId);
+        if (!experiments.isOn("scrutineering") || !event.getScrutineeringMode().collects()) {
+            return List.of();
+        }
+        List<RunOrderItemDto> finished = runOrder.findForEvent(eventId).stream()
+                .filter(i -> !"PRACTICE".equals(i.roundType()) && "FINISHED".equals(i.status()))
+                .toList();
+        List<PostRaceRace> out = new java.util.ArrayList<>();
+        for (int i = finished.size() - 1; i >= 0 && out.size() < OPEN_RACES; i--) {
+            RunOrderItemDto item = finished.get(i);
+            List<BoardDriver> drivers = raceEntries.findForRace(item.raceId()).stream()
+                    .map(d -> postRaceDriver(d, item.raceId()))
+                    .filter(d -> !d.items().isEmpty()).toList();
+            if (!drivers.isEmpty()) {
+                out.add(new PostRaceRace(item.raceId(), label(item), drivers));
+            }
+        }
+        return out;
+    }
+
+    private BoardDriver postRaceDriver(RaceEntryDto driver, long raceId) {
+        List<ScrutineeringCheckService.ItemStatus> items = checks.postRaceStatusFor(driver.entryId(), raceId);
+        boolean failed = items.stream().anyMatch(s -> s.state() == ScrutineeringCheckService.ItemState.FAILED);
+        boolean cleared = items.stream().allMatch(s -> s.state() == ScrutineeringCheckService.ItemState.PASSED);
+        return new BoardDriver(driver.entryId(), driver.racerName(), driver.carNumber(), driver.gridPosition(),
+                driver.transponders(), cleared, failed, items);
+    }
+
+    private static String label(RunOrderItemDto item) {
+        return item.className() + " "
+                + (item.finalLetter() != null ? "Final " + item.finalLetter() : "Heat " + item.heatNumber());
+    }
+
     private BoardRace boardRace(RunOrderItemDto item) {
         Race race = races.getOrThrow(item.raceId());
         List<BoardDriver> drivers = raceEntries.findForRace(item.raceId()).stream()
                 .map(d -> boardDriver(d, item.raceId())).toList();
-        String label = item.className() + " "
-                + (item.finalLetter() != null ? "Final " + item.finalLetter() : "Heat " + item.heatNumber());
-        return new BoardRace(item.raceId(), race.getRoundId(), label, item.status(), holds.isHeld(race), drivers);
+        return new BoardRace(item.raceId(), race.getRoundId(), label(item), item.status(), holds.isHeld(race), drivers);
     }
 
     private BoardDriver boardDriver(RaceEntryDto driver, long raceId) {

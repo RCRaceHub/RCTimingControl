@@ -42,10 +42,12 @@ public class ScrutineeringHoldService {
     private final ScrutineeringCheckService checks;
     private final ExperimentalSettingsService experiments;
     private final AuditService audit;
+    private final ScrutineeringFlagRepository flags;
 
     public ScrutineeringHoldService(RaceRepository races, RoundRepository rounds, RaceEntryRepository raceEntries,
                                     EventRepository events, ScrutineeringCheckService checks,
-                                    ExperimentalSettingsService experiments, AuditService audit) {
+                                    ExperimentalSettingsService experiments, AuditService audit,
+                                    ScrutineeringFlagRepository flags) {
         this.races = races;
         this.rounds = rounds;
         this.raceEntries = raceEntries;
@@ -53,6 +55,7 @@ public class ScrutineeringHoldService {
         this.checks = checks;
         this.experiments = experiments;
         this.audit = audit;
+        this.flags = flags;
     }
 
     /** The race's hold and who is unchecked, for race control. 404 for an unknown race. */
@@ -131,13 +134,38 @@ public class ScrutineeringHoldService {
         }
     }
 
-    /** The entries on the race's grid, not counting do-not-starts, that are not yet cleared for it. */
+    /**
+     * Holds every race on the grid that the entry is in, when the event holds. Called when an official flags the
+     * entry for a recheck, so a heat already called cannot start with that car (#1161). Does nothing for an event
+     * that does not hold.
+     */
+    public void holdGridRacesOf(long entryId) {
+        for (long raceId : flags.findGridRaceIdsOfEntry(entryId)) {
+            Race race = races.getOrThrow(raceId);
+            if (holdsEnabled(race) && !race.isScrutineeringHold()) {
+                race.setScrutineeringHold(true);
+                races.save(race);
+            }
+        }
+    }
+
+    /** Lifts the hold of every grid race the entry is in that has nobody left unchecked; called when a recheck is cleared. */
+    public void releaseGridRacesOf(long entryId) {
+        flags.findGridRaceIdsOfEntry(entryId).forEach(this::releaseIfCleared);
+    }
+
+    /**
+     * The entries on the race's grid, not counting do-not-starts, that are not yet cleared for it: the ones with a
+     * checklist item still unchecked or failed, and the ones an official has flagged for a recheck that no scrutineer
+     * has cleared yet.
+     */
     @Transactional(readOnly = true)
     public List<Long> uncleared(Race race) {
+        List<Long> recheck = flags.findOpenRecheckEntryIds(rounds.getOrThrow(race.getRoundId()).getEventId());
         return raceEntries.findByRaceIdOrderByGridPosition(race.getId()).stream()
                 .filter(re -> !re.isDns())
                 .map(RaceEntry::getEntryId)
-                .filter(entryId -> !checks.isClearedOrUnchecklisted(entryId, race.getId()))
+                .filter(entryId -> recheck.contains(entryId) || !checks.isClearedOrUnchecklisted(entryId, race.getId()))
                 .toList();
     }
 
