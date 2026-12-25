@@ -33,6 +33,9 @@ import java.util.List;
 @Transactional
 public class ScrutineeringHoldService {
 
+    /** How the refusal of a held start begins; auto run recognises it to say when the checks are done. */
+    public static final String HELD_MESSAGE_PREFIX = "Held for scrutineering: ";
+
     /** Whether a race is held and which entries on its grid are not yet cleared. */
     public record HoldState(boolean held, List<Long> uncheckedEntryIds) {}
 
@@ -75,7 +78,7 @@ public class ScrutineeringHoldService {
     /** Refuses the start (HTTP 409) while the race is held. Called by the state machine before a first start. */
     public void requireNotHeld(Race race) {
         if (isHeld(race)) {
-            throw new IllegalStateTransitionException("Held for scrutineering: " + uncleared(race).size()
+            throw new IllegalStateTransitionException(HELD_MESSAGE_PREFIX + uncleared(race).size()
                     + " driver(s) not yet checked. Finish the checks or release the hold.");
         }
     }

@@ -404,6 +404,24 @@ class AutoRunServiceTest {
     }
 
     @Test
+    void aHoldForScrutineeringSaysWhenTheChecksAreDoneAndStillWaitsForResume() {
+        Race race = addRace(1, RoundType.QUALIFIER, RaceStatus.PENDING);
+        org.mockito.Mockito.doThrow(new dev.monkeypatch.rctiming.domain.event.IllegalStateTransitionException(
+                "Held for scrutineering: 6 driver(s) not yet checked. Finish the checks or release the hold."))
+                .when(stateMachine).callGrid(any());
+        service.go(Actor.system("test"), EVENT_ID);
+        clock.advance(Duration.ofSeconds(150));
+        service.tick();
+        race.setScrutineeringHold(true);
+        assertThat(service.state(EVENT_ID).heldMessage()).contains("6 driver(s) not yet checked");
+
+        race.setScrutineeringHold(false);
+
+        assertThat(service.state(EVENT_ID).phase()).isEqualTo(AutoRunService.Phase.HELD);
+        assertThat(service.state(EVENT_ID).heldMessage()).contains("checks are done").contains("Resume");
+    }
+
+    @Test
     void anotherRaceFinishingDoesNotRestartTheCountdown() {
         addRace(1, RoundType.QUALIFIER, RaceStatus.PENDING);
         Race other = addRace(3, RoundType.QUALIFIER, RaceStatus.PENDING);

@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
 import dev.monkeypatch.rctiming.domain.race.RaceStateMachineService;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
@@ -647,8 +648,24 @@ public class AutoRunService {
                     clock.instant());
         }
         return new AutoRunState(event.getId(), true, plan.phase, plan.raceId, plan.label, plan.startAt,
-                plan.heldReason, plan.heldMessage, event.getAutoRunGapSeconds(),
+                plan.heldReason, heldMessageOf(plan), event.getAutoRunGapSeconds(),
                 plan.raceId == null ? null : planGapBefore(plan.raceId).orElse(null), event.isAutoRunHoldBeforeFinals(),
                 event.isAutoRunAutoStart(), clock.instant());
+    }
+
+    /**
+     * The held message to show. Auto run stays held after a refused start until an official presses Resume, which is
+     * deliberate for every refusal. For a start refused because the heat was held for scrutineering, the refusal text
+     * says how many drivers were unchecked at that moment; once the checks are done (the race's hold flag is
+     * clear) it would be out of date, so it says the checks are done and auto run is waiting for Resume.
+     */
+    private String heldMessageOf(Plan plan) {
+        String message = plan.heldMessage;
+        if (plan.heldReason == HeldReason.REFUSED && message != null && plan.raceId != null
+                && message.startsWith(ScrutineeringHoldService.HELD_MESSAGE_PREFIX)
+                && raceRepository.findById(plan.raceId).map(r -> !r.isScrutineeringHold()).orElse(false)) {
+            return "Scrutineering checks are done. Auto run is waiting for you to press Resume.";
+        }
+        return message;
     }
 }
