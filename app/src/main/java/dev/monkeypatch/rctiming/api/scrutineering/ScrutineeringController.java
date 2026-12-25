@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.scrutineering;
 
 import dev.monkeypatch.rctiming.api.scrutineering.dto.ItemStatusDto;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.RecordCheckRequest;
+import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringCheckService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringPickService;
@@ -54,6 +55,7 @@ public class ScrutineeringController {
      * Records a check, lifts the race's hold if that was the last one needed, and answers with the entry's status. {@code POST}; scrutineer or admin; 404 for
      * an unknown entry; 409 if the event is not collecting checks or the item is not on the entry's checklist.
      */
+    @Audited("audit_log")
     @PostMapping("/entries/{entryId}/checks")
     @ScrutineerOrAdmin
     @ResponseStatus(HttpStatus.CREATED)
@@ -71,6 +73,7 @@ public class ScrutineeringController {
     }
 
     /** Draws one random item of the round again. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN; 409 if not random. */
+    @Audited("audit_log")
     @PostMapping("/rounds/{roundId}/items/{itemId}/redraw")
     @RaceControlStaff
     public List<PickDto> redraw(@PathVariable Long roundId, @PathVariable Long itemId) {
@@ -79,6 +82,7 @@ public class ScrutineeringController {
     }
 
     /** Picks one more driver by hand. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN; 409 if not valid. */
+    @Audited("audit_log")
     @PostMapping("/rounds/{roundId}/items/{itemId}/picks")
     @RaceControlStaff
     public List<PickDto> addPick(@PathVariable Long roundId, @PathVariable Long itemId,

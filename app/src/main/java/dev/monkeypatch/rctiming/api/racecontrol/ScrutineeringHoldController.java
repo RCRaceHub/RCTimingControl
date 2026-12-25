@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.api.racecontrol;
 
 import dev.monkeypatch.rctiming.api.racecontrol.dto.ReleaseHoldRequest;
 import dev.monkeypatch.rctiming.api.racecontrol.dto.ScrutineeringHoldDto;
+import dev.monkeypatch.rctiming.domain.audit.Audited;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.RaceControlStaff;
@@ -36,6 +37,7 @@ public class ScrutineeringHoldController {
     }
 
     /** Holds a race on the grid. {@code POST}; 409 if it is not on the grid or the event does not hold. */
+    @Audited("audit_log")
     @PostMapping
     public ScrutineeringHoldDto hold(@PathVariable long raceId) {
         holds.hold(CurrentOfficial.actor(), raceId);
@@ -45,6 +47,7 @@ public class ScrutineeringHoldController {
     /**
      * Releases the hold. {@code DELETE}; 409 without a reason while drivers are unchecked.
      */
+    @Audited("audit_log")
     @DeleteMapping
     public ScrutineeringHoldDto release(@PathVariable long raceId, @Valid @RequestBody ReleaseHoldRequest request) {
         holds.release(CurrentOfficial.actor(), raceId, request.reason());
