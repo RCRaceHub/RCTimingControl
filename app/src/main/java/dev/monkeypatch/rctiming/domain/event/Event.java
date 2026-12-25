@@ -60,6 +60,9 @@ public class Event implements CreatedAt, UpdatedAt, Identified {
     /** Which finals are run in legs when the rounds are generated; the A final only until race control chooses. */
     private FinalLegsScope finalLegsScope = FinalLegsScope.A_ONLY;
 
+    /** Whether the event collects scrutineering checks and holds starts for them (#1156). */
+    private ScrutineeringMode scrutineeringMode = ScrutineeringMode.OFF;
+
     /**
      * When race control confirmed the finals line-ups on the review screen that follows qualifying, or null while
      * they are unconfirmed. Calculating the finals again clears it.
@@ -70,6 +73,9 @@ public class Event implements CreatedAt, UpdatedAt, Identified {
     public void setFinalsLineupConfirmedAt(Instant finalsLineupConfirmedAt) {
         this.finalsLineupConfirmedAt = finalsLineupConfirmedAt;
     }
+
+    public ScrutineeringMode getScrutineeringMode() { return scrutineeringMode; }
+    public void setScrutineeringMode(ScrutineeringMode scrutineeringMode) { this.scrutineeringMode = scrutineeringMode; }
 
     public FinalLegsScope getFinalLegsScope() { return finalLegsScope; }
     public void setFinalLegsScope(FinalLegsScope finalLegsScope) { this.finalLegsScope = finalLegsScope; }

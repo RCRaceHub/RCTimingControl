@@ -36,7 +36,12 @@ public class ExperimentalFeatures {
                             + "or to another grid place to stage changes, undo and redo them, then press Apply to "
                             + "make them all at once. Lock a driver or a heat to keep it as it is. Balance evens up "
                             + "the heats, and two drivers of a heat who share a transponder number are flagged. The "
-                            + "list view stays."));
+                            + "list view stays."),
+            new ExperimentalFeature("scrutineering", "Scrutineering checks",
+                    "Each event can collect technical checks on the cars (per-class checklists, random picks, a "
+                            + "scrutineer screen) and optionally hold a heat's start until its drivers are checked. "
+                            + "Each event chooses Off, Record only or Hold; with this switch off, events run as "
+                            + "before."));
 
     private final List<ExperimentalFeature> features;
 

@@ -164,6 +164,25 @@ public class EventService {
         return scope;
     }
 
+    /**
+     * Sets how the event uses scrutineering (#1156), recording the change only when it differs.
+     *
+     * @return the mode now in force
+     */
+    public ScrutineeringMode setScrutineeringMode(Actor actor, Long id, ScrutineeringMode mode) {
+        Event event = eventRepository.getOrThrow(id);
+        ScrutineeringMode before = event.getScrutineeringMode();
+        if (before == mode) {
+            return mode;
+        }
+        event.setScrutineeringMode(mode);
+        eventRepository.save(event);
+        audit.entry(actor, "SCRUTINEERING_MODE_CHANGED").entity("event", id).event(id)
+                .summary("Set scrutineering to \"" + mode.label() + "\" for " + event.getName())
+                .before(before.name()).after(mode.name()).record();
+        return mode;
+    }
+
     /** Sets how auto run (#338) paces the event, recording the change only when something differs. */
     public Event setAutoRunSettings(Actor actor, Long id, int gapSeconds,
                                  boolean holdBeforeFinals, boolean autoStart) {
