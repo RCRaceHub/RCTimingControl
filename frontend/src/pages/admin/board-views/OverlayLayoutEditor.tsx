@@ -154,7 +154,7 @@ export function OverlayLayoutEditor({
     <div className="space-y-3">
       <div
         ref={frame}
-        className="relative aspect-video"
+        className="relative grid aspect-video"
         data-testid="layout-frame"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -170,7 +170,7 @@ export function OverlayLayoutEditor({
         }}
       >
         <div
-          className="grid h-full grid-cols-3 grid-rows-[auto_1fr_1fr_auto] gap-1.5 rounded-md border bg-muted/40 p-1.5"
+          className="grid grid-cols-3 grid-rows-[auto_1fr_1fr_auto] gap-1.5 rounded-md border bg-muted/40 p-1.5"
           data-testid="layout-canvas"
         >
           {OVERLAY_ZONES.map((zone) => (
