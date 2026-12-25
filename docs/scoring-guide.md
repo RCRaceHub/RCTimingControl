@@ -113,8 +113,18 @@ lap off the driver's first final.)
 
 ### 3.6 Other qualifying types
 
-The format editor also lists *FTQ*, *fastest lap* and *consecutive laps*. Today all three rank the same way: total laps
-over the class's finished qualifying heats, then best single lap. They are not yet scored differently.
+The format editor also lists *FTQ*, *fastest lap* and *consecutive laps*:
+
+- **FTQ** ranks on total laps over the class's finished qualifying heats, then best single lap.
+- **Fastest lap** ranks on each driver's best single lap from any heat, quickest first. A tie goes to the driver with
+  more laps in all.
+- **Consecutive laps** ranks on each driver's quickest run of N laps in a row inside one heat. N is a setting in the
+  format's Qualifying block (1 to 20, default 3). A run never joins two heats, and a lap with no time ends a run.
+  A driver who never completes a full run is listed after everyone who has one, ordered by most laps, then best lap.
+  A tie on the run goes to more laps, then best lap.
+
+The same order is used everywhere: the qualifying table, finals seeding, the top qualifier, printouts, the public
+boards and, for a class with no finals, championship points. The table shows the ranking column in bold.
 
 ## 4. Finals
 

@@ -43,4 +43,32 @@ describe('QualifyingTablePanel', () => {
     expect(screen.getByText('Bob Racer')).toBeInTheDocument();
     expect(screen.getByText(/3 of 3 qualifying heats finished/)).toBeInTheDocument();
   });
+
+  it('ranks by the best run of laps in a row and shows a dash for a driver with no full run', async () => {
+    const [base] = table();
+    mockGet.mockResolvedValue([
+      {
+        ...base,
+        rankedBy: 'CONSECUTIVE_LAPS',
+        consecutiveLaps: 3,
+        rows: [
+          { ...base.rows[0], bestRunMs: 37000 },
+          { ...base.rows[1], bestRunMs: null },
+        ],
+      },
+    ]);
+    renderPanel();
+    await waitFor(() => expect(screen.getByText('Best 3 laps')).toBeInTheDocument());
+    expect(screen.getByText('37.000')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/best 3 laps in a row within one heat/)).toBeInTheDocument();
+  });
+
+  it('says fastest lap tables are ranked by the best single lap', async () => {
+    const [base] = table();
+    mockGet.mockResolvedValue([{ ...base, rankedBy: 'FASTEST_LAP' }]);
+    renderPanel();
+    await waitFor(() => expect(screen.getByText(/best single lap in any heat/)).toBeInTheDocument());
+    expect(screen.queryByText(/Best \d+ laps/)).not.toBeInTheDocument();
+  });
 });

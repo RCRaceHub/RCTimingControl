@@ -37,6 +37,24 @@ class RaceFormatConfigSerdeTest {
     }
 
     @Test
+    void consecutiveLaps_roundTripsClampsAndDefaultsToThreeWhenAbsent() throws JacksonException {
+        RaceFormatConfig timed = new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.CONSECUTIVE_LAPS, 2, 3, null,
+                JumpStartRule.LOSE_EARLY_LAP, 5);
+        RaceFormatConfig bump = new BumpUpConfig(3, 5, 0, 10, 2, StartType.STAGGER, StartType.GRID,
+                QualifyingType.CONSECUTIVE_LAPS, 2, 5, 1, 0,
+                new Pacing(6, null, null, false, false, false, null, 7));
+
+        assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(timed), RaceFormatConfig.class).consecutiveLaps())
+                .isEqualTo(5);
+        assertThat(jsonMapper.readValue(jsonMapper.writeValueAsString(bump), RaceFormatConfig.class).consecutiveLaps())
+                .isEqualTo(7);
+        String old = "{\"type\":\"TIMED\",\"durationMinutes\":5,\"startType\":\"GRID\",\"qualifyingType\":\"CONSECUTIVE_LAPS\","
+                + "\"racePaddingMinutes\":2,\"staggerIntervalSeconds\":3}";
+        assertThat(jsonMapper.readValue(old, RaceFormatConfig.class).consecutiveLaps()).isEqualTo(3);
+        assertThat(new Pacing(6, null, null, false, false, false, null, 99).consecutiveLaps()).isEqualTo(20);
+    }
+
+    @Test
     void jumpStartRule_roundTripsOnEveryFormatKindAndDefaultsWhenAbsent() throws JacksonException {
         RaceFormatConfig timed = new TimedRaceConfig(5, StartType.STAGGER, QualifyingType.FTQ, 2, 3, null,
                 JumpStartRule.COUNT_AND_PENALISE);

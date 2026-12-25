@@ -39,6 +39,8 @@ export interface TimedRaceConfig {
   racePaddingMinutes: number;
   staggerIntervalSeconds: number;
   jumpStartRule?: JumpStartRule;
+  /** Laps in a row the Consecutive Laps qualifying type adds up (1 to 20); absent (older saved formats) reads as 3. */
+  consecutiveLaps?: number;
 }
 
 /** The heat size and gaps between races that every heat-and-finals format shares (backend `Pacing`, flat in the JSON). */
@@ -53,6 +55,8 @@ export interface Pacing {
   rotateHeats?: boolean;
   /** What a stagger start does with a car that crosses early; absent is LOSE_EARLY_LAP. */
   jumpStartRule?: JumpStartRule;
+  /** Laps in a row the Consecutive Laps qualifying type adds up (1 to 20); absent reads as 3. */
+  consecutiveLaps?: number;
   /** Tie on qualifying points goes to the most 1sts, then 2nds, then the fastest counting round (Reedy); absent is off. */
   firstsTieBreak?: boolean;
   /** The class is decided by its heats alone: no finals are made and no finals span is needed (Reedy Invitational). */

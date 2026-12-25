@@ -29,6 +29,17 @@ public sealed interface RaceFormatConfig
     /** The longest gap a format may set, in seconds. */
     int MAX_GAP_SECONDS = 3600;
 
+    /** The laps in a row the Consecutive Laps qualifying type adds up when a format sets none. */
+    int DEFAULT_CONSECUTIVE_LAPS = 3;
+
+    /** The most laps in a row a format may ask Consecutive Laps qualifying to add up. */
+    int MAX_CONSECUTIVE_LAPS = 20;
+
+    /** A saved count read safely: 0 or less (none saved) is the default, and more than the maximum is the maximum. */
+    static int clampConsecutiveLaps(int laps) {
+        return laps <= 0 ? DEFAULT_CONSECUTIVE_LAPS : Math.min(MAX_CONSECUTIVE_LAPS, laps);
+    }
+
     /** The format's heat size and gaps between races; a timed format, which is one race, answers the defaults. */
     default Pacing pacing() {
         return Pacing.DEFAULTS;
@@ -63,6 +74,14 @@ public sealed interface RaceFormatConfig
     /** What a stagger start does with a car that crosses the line early (#1038); see {@link JumpStartRule}. */
     default JumpStartRule jumpStartRule() {
         return pacing().jumpStartRule();
+    }
+
+    /**
+     * How many laps in a row the Consecutive Laps qualifying type adds up, within one heat; see {@link Pacing}. Only
+     * that qualifying type reads it.
+     */
+    default int consecutiveLaps() {
+        return pacing().consecutiveLaps();
     }
 
     /** The pause between races in qualifying and practice, in seconds. */

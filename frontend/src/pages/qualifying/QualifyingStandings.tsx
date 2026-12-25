@@ -7,6 +7,7 @@ import { fmtMs } from '@/lib/format';
 import { BOARD_POLL_MS } from '@/pages/boards/boardFormat';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
 import { RoundHeaderCells, RoundPlaceCells, roundCount } from '@/components/QualifyingRounds';
+import { rankingNote, runColumnHeading } from '@/lib/qualifyingRanking';
 
 function ClassTable({ table }: { table: QualifyingBoardTable }) {
   const { matches } = useMyName();
@@ -14,6 +15,8 @@ function ClassTable({ table }: { table: QualifyingBoardTable }) {
   const hasChampPoints = table.rows.some((r) => r.championshipPoints != null);
   const hasHeats = table.rows.some((r) => r.heat != null);
   const rounds = roundCount(table.rows);
+  const runHeading = runColumnHeading(table);
+  const note = rankingNote(table);
   return (
     <section className="space-y-2 break-inside-avoid print:break-after-page print:last:break-after-auto">
       <div className="flex items-baseline justify-between gap-4">
@@ -35,8 +38,9 @@ function ClassTable({ table }: { table: QualifyingBoardTable }) {
                 <th className="px-3 py-2">Driver</th>
                 <RoundHeaderCells count={rounds} className="px-3 py-2 text-right" />
                 {byPoints && <th className="px-3 py-2 text-right">Points</th>}
+                {runHeading && <th className="px-3 py-2 text-right font-bold text-foreground">{runHeading}</th>}
                 <th className="px-3 py-2 text-right">Laps</th>
-                <th className="px-3 py-2 text-right">Best lap</th>
+                <th className={cn('px-3 py-2 text-right', table.rankedBy === 'FASTEST_LAP' && 'font-bold text-foreground')}>Best lap</th>
                 {hasChampPoints && <th className="px-3 py-2 text-right">Champ. pts</th>}
               </tr>
             </thead>
@@ -49,8 +53,9 @@ function ClassTable({ table }: { table: QualifyingBoardTable }) {
                   <td className="px-3 py-2">{row.driverName}</td>
                   <RoundPlaceCells rounds={row.rounds} count={rounds} className="px-3 py-2 text-right tabular-nums" />
                   {byPoints && <td className="px-3 py-2 text-right tabular-nums">{row.points}</td>}
+                  {runHeading && <td className="px-3 py-2 text-right font-mono font-bold tabular-nums">{row.bestRunMs != null ? fmtMs(row.bestRunMs) : '—'}</td>}
                   <td className="px-3 py-2 text-right tabular-nums">{row.lapsCompleted}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{fmtMs(row.bestLapMs)}</td>
+                  <td className={cn('px-3 py-2 text-right font-mono tabular-nums', table.rankedBy === 'FASTEST_LAP' && 'font-bold')}>{fmtMs(row.bestLapMs)}</td>
                   {hasChampPoints && <td className="px-3 py-2 text-right tabular-nums">{row.championshipPoints ?? '—'}</td>}
                 </tr>
               ))}
@@ -58,6 +63,7 @@ function ClassTable({ table }: { table: QualifyingBoardTable }) {
           </table>
         </div>
       )}
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
       {byPoints && (
         <p className="text-xs text-muted-foreground">
           Ranked by low points: the lowest total over a driver's best rounds wins, and a tie goes to the most laps,
