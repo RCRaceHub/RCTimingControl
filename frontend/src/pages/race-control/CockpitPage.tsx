@@ -32,6 +32,7 @@ import { FinishedPanel } from './panels/FinishedPanel';
 import { QualifyingTablePanel } from './panels/QualifyingTablePanel';
 import { FinalsLineupPanel } from './panels/FinalsLineupPanel';
 import { HeatLineupsPanel } from './panels/HeatLineupsPanel';
+import { PlaceOutlookPanel } from './panels/PlaceOutlookPanel';
 import { AudioSettingsPanel } from './panels/AudioSettingsPanel';
 import { RaceClockDisplay } from './panels/RaceClockDisplay';
 import {
@@ -699,6 +700,9 @@ function CockpitView() {
                 onSelect={setSelectedRaceId}
                 canMove={canControlRace}
               />
+            )}
+            {sections.isShown('lineups') && selectedRace.roundType === 'QUALIFIER' && (
+              <PlaceOutlookPanel eventClassId={selectedRace.eventClassId} />
             )}
           </div>
         );

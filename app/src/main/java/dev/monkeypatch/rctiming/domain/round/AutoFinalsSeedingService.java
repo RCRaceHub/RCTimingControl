@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -228,6 +229,31 @@ public class AutoFinalsSeedingService {
             // A class whose format override cannot be read must not break the line-up of every other class
             return 0;
         }
+    }
+
+    /**
+     * How a field of {@code field} drivers would be split over the class's finals, for the place predictions: the
+     * finals the class has (grown to fit, as calculating the finals does), the cars on each grid and the bump places.
+     * Read only. Empty when the class has no finals or its format cannot be read.
+     */
+    public Optional<FinalsShape> finalsShape(EventClass eventClass, int field) {
+        int has = Objects.requireNonNullElse(eventClass.getFinalsCount(), 0);
+        if (has < 1 || field < 1) {
+            return Optional.empty();
+        }
+        try {
+            RaceFormatConfig config = raceFormatService.getEffectiveConfig(eventClass);
+            int finalsCount = Math.max(has, finalsNeeded(config, field, null));
+            int[] layout = layout(config, field, finalsCount, null);
+            boolean fillTopFirst = config instanceof PointsFinalsConfig points && points.fillTopFirst();
+            return Optional.of(new FinalsShape(finalsCount, layout[0], layout[1], fillTopFirst));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** The split of a field over a class's finals: see {@link #finalsShape}. */
+    public record FinalsShape(int finalsCount, int carsPerFinal, int bumpCount, boolean fillTopFirst) {
     }
 
     /** The cars per final a format fixes, or 0 for none. */
