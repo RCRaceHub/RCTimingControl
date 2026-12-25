@@ -193,6 +193,8 @@ export function OverlayLayoutEditor({
                 // Shift held: the drop is "anywhere", so leave it to the frame, which sets the part free here
                 if (e.shiftKey) return;
                 e.preventDefault();
+                // Without this the drop bubbles to the frame, which would set the part free as well
+                e.stopPropagation();
                 const part = e.dataTransfer.getData(DRAG_TYPE);
                 if ((OVERLAY_COMPONENTS as readonly string[]).includes(part)) move(part as OverlayComponent, zone);
               }}
