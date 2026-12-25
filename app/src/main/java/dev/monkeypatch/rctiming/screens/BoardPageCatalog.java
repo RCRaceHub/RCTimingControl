@@ -36,7 +36,8 @@ public class BoardPageCatalog {
                 new Page("Now and next", "/boards/now-next"),
                 new Page("Results", "/boards/results"),
                 new Page("Live race", "/boards/live-race"),
-                new Page("Live top", "/boards/top")));
+                new Page("Live top", "/boards/top"),
+                new Page("Scrutineering", "/boards/scrutineering")));
         boardViews.list().forEach(view -> pages.add(new Page("View: " + view.getName(), "/boards/view/" + view.getSlug())));
         return new Choices(lan.urls(), pages);
     }

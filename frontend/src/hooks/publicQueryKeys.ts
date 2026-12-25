@@ -26,6 +26,7 @@ export const publicQueryKeys = {
     clock: (raceId: number | null) => ['boards', 'clock', raceId] as const,
     forcedClose: (raceId: number | null) => ['boards', 'forced-close', raceId] as const,
     positionHistory: (raceId: number | null, laps: number) => ['boards', 'position-history', raceId, laps] as const,
+    scrutineering: (eventId: number | null) => ['boards', 'scrutineering', eventId] as const,
     ticker: (eventId: number | null) => ['boards', 'ticker', eventId] as const,
     defaultOverlayTheme: () => ['boards', 'overlay-theme', 'default'] as const,
     overlayTheme: (id: number | null) => ['boards', 'overlay-theme', id] as const,
