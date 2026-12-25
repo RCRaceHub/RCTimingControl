@@ -450,6 +450,8 @@ describe('RaceHubImportDialog', () => {
     expect(await screen.findByTestId('imported-photos-outcome')).toHaveTextContent('Stopped. 50 saved');
     expect(api.importPhotos).toHaveBeenCalledTimes(2);
     expect(api.importPhotos.mock.calls[0][1]).toHaveLength(25);
+    expect(api.importPhotos.mock.calls[1][1]).toHaveLength(25);
+    expect(screen.getByTestId('imported-photos-outcome')).toHaveTextContent('10 not tried');
   });
 
   it('lists problems that block the import', async () => {

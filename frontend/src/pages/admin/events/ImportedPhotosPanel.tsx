@@ -21,11 +21,14 @@ export function ImportedPhotosPanel({ eventId, links, onDone }: ImportedPhotosPa
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [removeBackground, setRemoveBackground] = useState(false);
   const [progress, setProgress] = useState<PhotoFetchProgress | null>(null);
+  const [stopping, setStopping] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const fetchPhotos = useFetchImportedPhotos(eventId);
   // Closing the dialog unmounts this panel: stop fetching, keep what is saved
   useEffect(() => () => abortRef.current?.abort(), []);
   const start = () => {
+    setProgress(null);
+    setStopping(false);
     const controller = new AbortController();
     abortRef.current = controller;
     fetchPhotos.mutate({
@@ -85,6 +88,9 @@ export function ImportedPhotosPanel({ eventId, links, onDone }: ImportedPhotosPa
               )}
             </div>
           )}
+          {stopping && fetchPhotos.isPending && (
+            <p className="text-sm text-muted-foreground">Stopping… finishing the batch in hand</p>
+          )}
           {fetchPhotos.isError && (
             <p className="text-sm text-destructive">The pictures could not be fetched. Try again.</p>
           )}
@@ -95,9 +101,11 @@ export function ImportedPhotosPanel({ eventId, links, onDone }: ImportedPhotosPa
         <div className="space-y-2" data-testid="imported-photos-outcome">
           <p className="text-sm">
             {outcome.stopped && <>Stopped. </>}
+            {outcome.error && <>{outcome.error}. </>}
             {outcome.stored} saved, {outcome.skipped} skipped, {outcome.failed} failed
             {removeBackground && <> · background removed from {outcome.cutOut}</>}
             {outcome.cutOutFailed > 0 && <> ({outcome.cutOutFailed} kept as fetched)</>}.
+            {outcome.notTried > 0 && <> {outcome.notTried} not tried; import the file again to fetch them.</>}
           </p>
           {(failures.length > 0 || outcome.cutOutFailures.length > 0) && (
             <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-0.5">
@@ -124,7 +132,14 @@ export function ImportedPhotosPanel({ eventId, links, onDone }: ImportedPhotosPa
         ) : (
           <>
             {fetchPhotos.isPending ? (
-              <Button variant="outline" onClick={() => abortRef.current?.abort()}>
+              <Button
+                variant="outline"
+                disabled={stopping}
+                onClick={() => {
+                  setStopping(true);
+                  abortRef.current?.abort();
+                }}
+              >
                 Stop
               </Button>
             ) : (

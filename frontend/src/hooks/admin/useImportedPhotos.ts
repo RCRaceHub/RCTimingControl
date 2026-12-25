@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/lib/adminApi';
 import type { ImportedPhotoItem, ImportedPhotoLink, ImportedPhotosResult } from '@/lib/adminApi';
 import { removeBackground } from '@/lib/backgroundRemoval';
+import { getApiErrorMessage } from '@/lib/errors';
 import { adminQueryKeys } from './adminQueryKeys';
 
 /** Links sent to the server in one request, so progress shows and a stop takes effect between batches. */
@@ -15,6 +16,10 @@ export interface FetchedPhotosOutcome extends ImportedPhotosResult {
   cutOutFailures: ImportedPhotoItem[];
   /** True when the official stopped the fetch (or closed the dialog) before every link was tried */
   stopped: boolean;
+  /** Links never tried, because of a stop or a failed request */
+  notTried: number;
+  /** Set when a request failed part-way: what was fetched before it is kept and counted above */
+  error: string | null;
 }
 
 /** How far a fetch has got: links tried so far, out of all of them, and the cut-outs done of those stored. */
@@ -34,7 +39,9 @@ async function download(url: string): Promise<File> {
 }
 
 function reason(e: unknown): string {
-  return e instanceof Error && e.message ? e.message : 'The background could not be removed';
+  const fallback = 'The background could not be removed';
+  // A model or download failure is a plain Error with its own wording; an upload failure is an API error
+  return e instanceof Error && !('response' in e) && e.message ? e.message : getApiErrorMessage(e, fallback);
 }
 
 /**
@@ -56,7 +63,7 @@ export function useFetchImportedPhotos(eventId: number) {
       onProgress?: (progress: PhotoFetchProgress) => void;
     }): Promise<FetchedPhotosOutcome> => {
       const { links, signal, onProgress } = args;
-      const batches = Math.max(1, Math.ceil(links.length / PHOTO_BATCH_SIZE));
+      const batches = Math.ceil(links.length / PHOTO_BATCH_SIZE);
       const total: FetchedPhotosOutcome = {
         stored: 0,
         skipped: 0,
@@ -66,21 +73,34 @@ export function useFetchImportedPhotos(eventId: number) {
         cutOutFailed: 0,
         cutOutFailures: [],
         stopped: false,
+        notTried: 0,
+        error: null,
       };
       let cutOutTotal = 0;
+      onProgress?.({ done: 0, total: links.length, batch: 1, batches, cutOutDone: 0, cutOutTotal: 0 });
+      let tried = 0;
       for (let b = 0; b < batches; b++) {
         if (signal?.aborted) {
           total.stopped = true;
           break;
         }
         const batch = links.slice(b * PHOTO_BATCH_SIZE, (b + 1) * PHOTO_BATCH_SIZE);
-        const result = await adminApi.importPhotos(eventId, batch, args.replaceExisting);
+        let result: ImportedPhotosResult;
+        try {
+          result = await adminApi.importPhotos(eventId, batch, args.replaceExisting);
+        } catch (e) {
+          // Keep what the earlier batches saved rather than report the whole fetch as lost
+          total.error = getApiErrorMessage(e, 'A request to the server failed');
+          break;
+        }
+        tried += batch.length;
         total.stored += result.stored;
         total.skipped += result.skipped;
         total.failed += result.failed;
         total.items.push(...result.items);
         const toCut = args.removeBackground
-          ? result.items.filter(i => i.status === 'STORED' && i.storedUrl)
+          ? result.items.filter((i): i is ImportedPhotoItem & { storedUrl: string } =>
+              i.status === 'STORED' && !!i.storedUrl)
           : [];
         cutOutTotal += toCut.length;
         const report = () =>
@@ -99,7 +119,7 @@ export function useFetchImportedPhotos(eventId: number) {
             break;
           }
           try {
-            const file = new File([await removeBackground(await download(item.storedUrl as string))], 'photo.png', {
+            const file = new File([await removeBackground(await download(item.storedUrl))], 'photo.png', {
               type: 'image/png',
             });
             if (item.kind === 'HEADSHOT' && item.competitorId != null) {
@@ -116,6 +136,7 @@ export function useFetchImportedPhotos(eventId: number) {
         }
         if (total.stopped) break;
       }
+      total.notTried = links.length - tried;
       return total;
     },
     onSettled: () => {
