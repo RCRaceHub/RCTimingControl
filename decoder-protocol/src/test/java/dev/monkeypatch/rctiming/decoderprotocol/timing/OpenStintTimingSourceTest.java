@@ -243,6 +243,33 @@ class OpenStintTimingSourceTest {
     }
 
     @Test
+    void aSocketThatHearsNothingIsReplacedAndTheNewOneStillReadsPassings() throws Exception {
+        AtomicLong now = new AtomicLong(1_000_000);
+        source.stop();
+        states.clear();
+        OpenStintTimingSource quiet = new OpenStintTimingSource("127.0.0.1", port, passings::add, states::add, now::get);
+        source = quiet;
+        quiet.start();
+        // Nothing is sent, so the first socket hears nothing; time passes on the injected clock once it is open
+        long opened = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (quiet.socketsOpened() < 1 && System.nanoTime() < opened) {
+            TimeUnit.MILLISECONDS.sleep(20);
+        }
+        TimeUnit.MILLISECONDS.sleep(100);
+        now.addAndGet(OpenStintTimingSource.SILENCE_MS + 1_000);
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (quiet.socketsOpened() < 2 && System.nanoTime() < end) {
+            TimeUnit.MILLISECONDS.sleep(20);
+        }
+        assertThat(quiet.socketsOpened()).isGreaterThanOrEqualTo(2);
+        startPump();
+        awaitState(ConnectionState.CONNECTED);
+        settle();
+        publisher.send("P 1000 OPN 7 3.5 10 100 8.0");
+        assertThat(next().transponderNumber()).isEqualTo("7");
+    }
+
+    @Test
     void stopBeforeStartIsHarmless() {
         source.stop();
         source.stop();
