@@ -40,6 +40,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -117,6 +118,16 @@ public class QualifyingStandingsService {
         }
         // Not ranked by points, or no round has finished yet: order by laps so the table is never blank mid-round
         return totalLaps(eventClassId);
+    }
+
+    /**
+     * The rounds that count towards a low-points class's qualifying total, for the place predictions.
+     *
+     * @return the number of best rounds that count (0 for all of them), or empty when the class's qualifying is not
+     *         ranked round by round
+     */
+    public OptionalInt bestRoundsFor(Long eventClassId) {
+        return roundByRoundRules(eventClassId).map(r -> OptionalInt.of(r.bestRounds())).orElse(OptionalInt.empty());
     }
 
     /**

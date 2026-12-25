@@ -37,6 +37,11 @@ public class ExperimentalFeatures {
                             + "make them all at once. Lock a driver or a heat to keep it as it is. Balance evens up "
                             + "the heats, and two drivers of a heat who share a transponder number are flagged. The "
                             + "list view stays."),
+            new ExperimentalFeature("placeOutlook", "Place outlook in race control",
+                    "Race control gets an Outlook panel for a class ranked by low points: where each driver is "
+                            + "heading while qualifying runs (the best and worst rank the rounds still to run could "
+                            + "leave them in, and the final that leads to). Assumes each driver finishes where "
+                            + "they start. Officials only."),
             new ExperimentalFeature("scrutineering", "Scrutineering checks",
                     "Each event can collect technical checks on the cars (per-class checklists, random picks, a "
                             + "scrutineer screen) and optionally hold a heat's start until its drivers are checked. "
