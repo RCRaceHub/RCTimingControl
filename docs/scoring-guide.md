@@ -122,6 +122,19 @@ Pressing **Calculate finals** seeds the finals in qualifying order: the best qua
 block in B, and so on. The lowest final is always the smallest and runs first. Where a format has **bump-ups**, the
 best finishers of a lower final move up to the back of the grid above once the lower final has finished.
 
+**How many finals there are.** The number of finals in the format is a minimum, not a limit. When **Calculate finals**
+is pressed, RCTC works out how many finals the field needs at the **cars per final** in force (the number the official
+sets in the Finals line-up panel, which starts at the format's own grid size) and **adds finals if the generated ones
+cannot hold everyone**, so nobody is left out of every final. Counting from the top, the first final holds the cars
+per final and each one below holds the cars per final less the bump places (none in a Points Finals format), and extra
+finals are added until the field fits, to a limit of 26 (A to Z). The lowest final takes whoever is left, so it is the
+smallest and runs first.
+
+*Example.* 12 drivers, a format that generated two finals, cars per final 5: two finals hold only 10, so a third is
+added. The A final has ranks 1 to 5, B has 6 to 10 and the new C final has the last 2. With cars per final 6, two finals
+are enough (A has 6, B has 6) and no C final is added. If you calculate again with more cars per final, a final that is
+no longer needed is removed from the run order again.
+
 Some formats run a final as **legs** (for example BRCA, ROAR and EFRA run the A final in three legs; Reedy in two).
 
 ### 4.1 A final in legs

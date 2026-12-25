@@ -117,6 +117,19 @@ public class RaceRepository extends JooqRepository<Race, RacesRecord> {
                                 RaceStatus.STOPPED.name()))));
     }
 
+    /**
+     * Whether any race of the event is on the grid, running or stopped: a race an official still has to finish,
+     * abandon or take back to pending, which the event cannot be completed over. Races never started (pending) and
+     * races already finished do not count. Runs in the caller's transaction.
+     */
+    public boolean existsInProgressAtEvent(Long eventId) {
+        return dsl.fetchExists(DSL.selectOne().from(RACES)
+                .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
+                .where(ROUNDS.EVENT_ID.eq(eventId)
+                        .and(RACES.STATUS.in(RaceStatus.GRID.name(), RaceStatus.RUNNING.name(),
+                                RaceStatus.STOPPED.name()))));
+    }
+
     /** For BumpUpSeedingService: a class's races in rounds of the given type, such as its finals. */
     public List<Race> findByEventClassIdAndRoundType(Long eventClassId, RoundType roundType) {
         return dsl.select(RACES.fields()).from(RACES)

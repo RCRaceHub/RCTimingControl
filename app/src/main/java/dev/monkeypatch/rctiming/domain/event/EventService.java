@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.domain.event;
 
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.audit.AuditService;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,15 +24,18 @@ import java.util.Set;
 public class EventService {
 
     private final EventRepository eventRepository;
+    private final RaceRepository raceRepository;
     private final EventStateMachineService stateMachineService;
     private final ApplicationEventPublisher events;
     private final AuditService audit;
 
     public EventService(EventRepository eventRepository,
+                        RaceRepository raceRepository,
                         EventStateMachineService stateMachineService,
                         ApplicationEventPublisher events,
                         AuditService audit) {
         this.eventRepository = eventRepository;
+        this.raceRepository = raceRepository;
         this.stateMachineService = stateMachineService;
         this.events = events;
         this.audit = audit;
@@ -85,11 +89,21 @@ public class EventService {
      * Moves the event to {@code targetStatus} and records {@code EVENT_<status>}. Moving to COMPLETED also publishes an
      * {@link EventCompleted}.
      *
-     * @throws IllegalStateTransitionException if the state machine does not allow the move (HTTP 409)
+     * <p>Completing is refused while any of the event's races is on the grid, running or stopped, since the day's
+     * results, backup and export would be taken without it. An official can still finish or abandon such a race
+     * (or take a grid call back to pending) from race control, so the event can always be completed afterwards.
+     * Races never started are not in the way.
+     *
+     * @throws IllegalStateTransitionException if the state machine does not allow the move, or the event is being
+     *                                         completed while a race is under way (HTTP 409)
      */
     public Event transition(Actor actor, Long id, EventStatus targetStatus) {
         Event event = eventRepository.getOrThrow(id);
         EventStatus from = event.getStatus();
+        if (targetStatus == EventStatus.COMPLETED && raceRepository.existsInProgressAtEvent(id)) {
+            throw new IllegalStateTransitionException("A race is still on the grid, running or stopped. "
+                    + "Finish or abandon it in race control before completing the event.");
+        }
         stateMachineService.transition(event, targetStatus);
         Event saved = eventRepository.save(event);
         boolean completed = targetStatus == EventStatus.COMPLETED;
