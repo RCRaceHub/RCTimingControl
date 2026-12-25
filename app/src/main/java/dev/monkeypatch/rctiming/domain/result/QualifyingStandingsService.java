@@ -694,7 +694,8 @@ public class QualifyingStandingsService {
      * Consecutive Laps qualifying: each driver's quickest run of {@code runLaps} laps in a row, inside one heat (a
      * run never joins two heats, and a lap with no time ends one), quickest total first. A driver with no full run
      * follows everyone who has one, by most laps and then best lap; equal runs go to the driver with more laps, then
-     * the quicker best lap, then the entry id.
+     * the quicker best lap, then the entry id. Runs are read from the lap times in the heat's result snapshot, so a
+     * marshal lap adjustment changes the lap count but not the run, and a snapshot with no lap times gives no run.
      */
     private List<QualifyingResult> consecutiveLaps(Long eventClassId, int runLaps) {
         Comparator<QualifyingResult> byLapsThenBest = Comparator
@@ -729,7 +730,8 @@ public class QualifyingStandingsService {
             resultSnapshotRepository.findByRaceId(race.getId()).ifPresent(snapshot -> {
                 var rows = snapshotJson.positions(race.getId(), snapshot.getPositionsJson());
                 Map<Long, Map<Integer, Long>> lapTimes = runLaps > 0
-                        ? lapTimesByEntry(snapshotJson.lapHistory(race.getId(), snapshot.getLapHistoryJson())) : Map.of();
+                        ? lapTimesByEntry(snapshotJson.lapHistory(race.getId(), snapshot.getLapHistoryJson()))
+                        : Map.of();
                 for (ResultSnapshotDto.ResultRow row : rows) {
                     long bestLap = row.bestLapMs() == null ? NO_LAP : row.bestLapMs();
                     Long run = runLaps > 0 ? bestRun(lapTimes.get(row.entryId()), runLaps) : null;
@@ -844,7 +846,8 @@ public class QualifyingStandingsService {
 
         /** The two results of one driver added together: laps added, the best lap and the best run kept. */
         QualifyingResult plus(QualifyingResult other) {
-            Long run = runMs == null ? other.runMs : other.runMs == null ? runMs : Long.valueOf(Math.min(runMs, other.runMs));
+            Long run = runMs == null ? other.runMs
+                    : other.runMs == null ? runMs : Long.valueOf(Math.min(runMs, other.runMs));
             return new QualifyingResult(entryId, Math.min(bestLapMs, other.bestLapMs),
                     lapsCompleted + other.lapsCompleted, null, List.of(), null, run);
         }

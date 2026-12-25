@@ -4,6 +4,7 @@ import { getQualifying } from '@/lib/raceControlApi';
 import { fmtMs } from '@/lib/format';
 import { RoundHeaderCells, RoundPlaceCells, roundCount } from '@/components/QualifyingRounds';
 import { QueryError } from '@/components/QueryError';
+import { cn } from '@/lib/utils';
 import { rankingNote, runColumnHeading } from '@/lib/qualifyingRanking';
 
 /**
@@ -61,7 +62,7 @@ export function QualifyingTablePanel({
                   {hasPoints && <th className="w-16 py-1 text-right">Points</th>}
                   {runHeading && <th className="w-24 py-1 text-right font-bold text-foreground">{runHeading}</th>}
                   <th className="w-16 py-1 text-right">Laps</th>
-                  <th className={table.rankedBy === 'FASTEST_LAP' ? 'w-24 py-1 text-right font-bold text-foreground' : 'w-24 py-1 text-right'}>Best lap</th>
+                  <th className={cn('w-24 py-1 text-right', table.rankedBy === 'FASTEST_LAP' && 'font-bold text-foreground')}>Best lap</th>
                   {hasChampPoints && <th className="w-20 py-1 text-right">Champ. pts</th>}
                 </tr>
               </thead>
@@ -76,7 +77,7 @@ export function QualifyingTablePanel({
                     {hasPoints && <td className="py-1 text-right tabular-nums">{row.points}</td>}
                     {runHeading && <td className="py-1 text-right font-mono font-bold">{row.bestRunMs != null ? fmtMs(row.bestRunMs) : '—'}</td>}
                     <td className="py-1 text-right tabular-nums">{row.lapsCompleted}</td>
-                    <td className={table.rankedBy === 'FASTEST_LAP' ? 'py-1 text-right font-mono font-bold' : 'py-1 text-right font-mono'}>{fmtMs(row.bestLapMs)}</td>
+                    <td className={cn('py-1 text-right font-mono', table.rankedBy === 'FASTEST_LAP' && 'font-bold')}>{fmtMs(row.bestLapMs)}</td>
                     {hasChampPoints && <td className="py-1 text-right tabular-nums">{row.championshipPoints ?? '—'}</td>}
                   </tr>
                 ))}
