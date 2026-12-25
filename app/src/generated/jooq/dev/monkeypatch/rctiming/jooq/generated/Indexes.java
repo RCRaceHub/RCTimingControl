@@ -40,6 +40,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.UnknownTransponderLink;
 
 import org.jooq.Index;
@@ -115,5 +116,6 @@ public class Indexes {
     public static final Index IDX_SCRUTINEERING_CHECKS_ENTRY = Internal.createIndex(DSL.name("idx_scrutineering_checks_entry"), ScrutineeringChecks.SCRUTINEERING_CHECKS, new OrderField[] { ScrutineeringChecks.SCRUTINEERING_CHECKS.ENTRY_ID, ScrutineeringChecks.SCRUTINEERING_CHECKS.ITEM_ID }, false);
     public static final Index IDX_SCRUTINEERING_ITEMS_EVENT_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_event_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.EVENT_CLASS_ID }, false);
     public static final Index IDX_SCRUTINEERING_ITEMS_RACING_CLASS = Internal.createIndex(DSL.name("idx_scrutineering_items_racing_class"), ScrutineeringItems.SCRUTINEERING_ITEMS, new OrderField[] { ScrutineeringItems.SCRUTINEERING_ITEMS.RACING_CLASS_ID }, false);
+    public static final Index IDX_SCRUTINEERING_PICKS_ENTRY = Internal.createIndex(DSL.name("idx_scrutineering_picks_entry"), ScrutineeringPicks.SCRUTINEERING_PICKS, new OrderField[] { ScrutineeringPicks.SCRUTINEERING_PICKS.ENTRY_ID }, false);
     public static final Index IDX_UNKNOWN_TRANSPONDER_LINK_RACE = Internal.createIndex(DSL.name("idx_unknown_transponder_link_race"), UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK, new OrderField[] { UnknownTransponderLink.UNKNOWN_TRANSPONDER_LINK.RACE_ID }, false);
 }

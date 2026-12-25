@@ -65,7 +65,9 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.ResultsOutbox;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScoringSystems;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringItems;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SplitDecoders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.SpokenAbbreviations;
 import dev.monkeypatch.rctiming.jooq.generated.tables.TrackLapThresholds;
@@ -402,9 +404,19 @@ public class DefaultSchema extends SchemaImpl {
     public final ScrutineeringChecks SCRUTINEERING_CHECKS = ScrutineeringChecks.SCRUTINEERING_CHECKS;
 
     /**
+     * The table <code>scrutineering_draws</code>.
+     */
+    public final ScrutineeringDraws SCRUTINEERING_DRAWS = ScrutineeringDraws.SCRUTINEERING_DRAWS;
+
+    /**
      * The table <code>scrutineering_items</code>.
      */
     public final ScrutineeringItems SCRUTINEERING_ITEMS = ScrutineeringItems.SCRUTINEERING_ITEMS;
+
+    /**
+     * The table <code>scrutineering_picks</code>.
+     */
+    public final ScrutineeringPicks SCRUTINEERING_PICKS = ScrutineeringPicks.SCRUTINEERING_PICKS;
 
     /**
      * The table <code>split_decoders</code>.
@@ -518,7 +530,9 @@ public class DefaultSchema extends SchemaImpl {
             Rounds.ROUNDS,
             ScoringSystems.SCORING_SYSTEMS,
             ScrutineeringChecks.SCRUTINEERING_CHECKS,
+            ScrutineeringDraws.SCRUTINEERING_DRAWS,
             ScrutineeringItems.SCRUTINEERING_ITEMS,
+            ScrutineeringPicks.SCRUTINEERING_PICKS,
             SplitDecoders.SPLIT_DECODERS,
             SpokenAbbreviations.SPOKEN_ABBREVIATIONS,
             TrackLapThresholds.TRACK_LAP_THRESHOLDS,

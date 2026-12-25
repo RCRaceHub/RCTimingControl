@@ -9,7 +9,10 @@ import dev.monkeypatch.rctiming.jooq.generated.Indexes;
 import dev.monkeypatch.rctiming.jooq.generated.Keys;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.RacingClasses.RacingClassesPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.RoundsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringChecks.ScrutineeringChecksPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringDraws.ScrutineeringDrawsPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.ScrutineeringPicks.ScrutineeringPicksPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.records.ScrutineeringItemsRecord;
 
 import java.util.Arrays;
@@ -234,6 +237,39 @@ public class ScrutineeringItems extends TableImpl<ScrutineeringItemsRecord> {
             _scrutineeringChecks = new ScrutineeringChecksPath(this, null, Keys.SCRUTINEERING_CHECKS__SCRUTINEERING_CHECKS_ITEM_FKEY.getInverseKey());
 
         return _scrutineeringChecks;
+    }
+
+    private transient ScrutineeringDrawsPath _scrutineeringDraws;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_draws</code> table
+     */
+    public ScrutineeringDrawsPath scrutineeringDraws() {
+        if (_scrutineeringDraws == null)
+            _scrutineeringDraws = new ScrutineeringDrawsPath(this, null, Keys.SCRUTINEERING_DRAWS__SCRUTINEERING_DRAWS_ITEM_FKEY.getInverseKey());
+
+        return _scrutineeringDraws;
+    }
+
+    private transient ScrutineeringPicksPath _scrutineeringPicks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>scrutineering_picks</code> table
+     */
+    public ScrutineeringPicksPath scrutineeringPicks() {
+        if (_scrutineeringPicks == null)
+            _scrutineeringPicks = new ScrutineeringPicksPath(this, null, Keys.SCRUTINEERING_PICKS__SCRUTINEERING_PICKS_ITEM_FKEY.getInverseKey());
+
+        return _scrutineeringPicks;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>rounds</code> table
+     */
+    public RoundsPath rounds() {
+        return scrutineeringDraws().rounds();
     }
 
     @Override

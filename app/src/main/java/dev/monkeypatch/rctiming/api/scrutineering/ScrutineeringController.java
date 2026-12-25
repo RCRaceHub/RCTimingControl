@@ -4,6 +4,10 @@ import dev.monkeypatch.rctiming.api.scrutineering.dto.ItemStatusDto;
 import dev.monkeypatch.rctiming.api.scrutineering.dto.RecordCheckRequest;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringCheckService;
 import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringHoldService;
+import dev.monkeypatch.rctiming.domain.scrutineering.ScrutineeringPickService;
+import dev.monkeypatch.rctiming.api.scrutineering.dto.PickDto;
+import dev.monkeypatch.rctiming.api.scrutineering.dto.AddPickRequest;
+import dev.monkeypatch.rctiming.security.RaceControlStaff;
 import dev.monkeypatch.rctiming.security.CurrentOfficial;
 import dev.monkeypatch.rctiming.security.ScrutineerOrAdmin;
 import dev.monkeypatch.rctiming.security.ScrutineeringStaff;
@@ -31,10 +35,13 @@ public class ScrutineeringController {
 
     private final ScrutineeringCheckService checks;
     private final ScrutineeringHoldService holds;
+    private final ScrutineeringPickService picks;
 
-    public ScrutineeringController(ScrutineeringCheckService checks, ScrutineeringHoldService holds) {
+    public ScrutineeringController(ScrutineeringCheckService checks, ScrutineeringHoldService holds,
+                                   ScrutineeringPickService picks) {
         this.checks = checks;
         this.holds = holds;
+        this.picks = picks;
     }
 
     /** Where each checklist item stands for an entry in a race. {@code GET}; 404 for an unknown entry. */
@@ -55,5 +62,28 @@ public class ScrutineeringController {
                 request.postRace(), request.note());
         holds.releaseIfCleared(request.raceId());
         return status(entryId, request.raceId());
+    }
+
+    /** The random picks of a round, drawn on first look. {@code GET}; any scrutineering role. */
+    @GetMapping("/rounds/{roundId}/picks")
+    public List<PickDto> picks(@PathVariable Long roundId) {
+        return picks.picksOf(roundId).stream().map(PickDto::from).toList();
+    }
+
+    /** Draws one random item of the round again. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN; 409 if not random. */
+    @PostMapping("/rounds/{roundId}/items/{itemId}/redraw")
+    @RaceControlStaff
+    public List<PickDto> redraw(@PathVariable Long roundId, @PathVariable Long itemId) {
+        picks.redraw(CurrentOfficial.actor(), roundId, itemId);
+        return picks(roundId);
+    }
+
+    /** Picks one more driver by hand. {@code POST}; RACE_DIRECTOR, REFEREE or ADMIN; 409 if not valid. */
+    @PostMapping("/rounds/{roundId}/items/{itemId}/picks")
+    @RaceControlStaff
+    public List<PickDto> addPick(@PathVariable Long roundId, @PathVariable Long itemId,
+                                 @Valid @RequestBody AddPickRequest request) {
+        picks.add(CurrentOfficial.actor(), roundId, itemId, request.entryId());
+        return picks(roundId);
     }
 }

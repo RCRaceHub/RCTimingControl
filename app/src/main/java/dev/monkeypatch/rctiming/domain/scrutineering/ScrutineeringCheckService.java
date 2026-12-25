@@ -7,6 +7,8 @@ import dev.monkeypatch.rctiming.domain.audit.AuditService;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
 import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.race.Race;
+import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -20,10 +22,9 @@ import java.util.List;
  * Records scrutineering checks and works out where an entry stands (#1156). A check is only ever added, so a recheck
  * after a car change is a new row and the history is kept. Runs on the write connection in the caller's request.
  *
- * <p>An entry is <em>cleared for a race</em> when every checklist item that applies to everyone has a pass that still
- * counts: the latest pre-race check of the item is a PASS, recorded for this race if the item's pass lasts for one
- * heat, or any time if it lasts for the meeting. Items drawn at random join this rule once random picks exist
- * (#1159). A latest FAIL means the entry is <em>failed</em>, which also keeps it from being cleared.
+ * <p>An entry is <em>cleared for a race</em> when every checklist item that applies to it (all the items for everyone, and
+ * the random ones it is picked for in the race's round) has a pass that still counts: the latest pre-race check of the item is a PASS, recorded for this race if the item's pass lasts for one
+ * heat, or any time if it lasts for the meeting. A latest FAIL means the entry is <em>failed</em>, which also keeps it from being cleared.
  */
 @Service
 @Transactional
@@ -32,32 +33,38 @@ public class ScrutineeringCheckService {
     /** Where one checklist item stands for one entry. */
     public enum ItemState { PASSED, FAILED, UNCHECKED }
 
-    /** One item of an entry's checklist and where it stands. */
-    public record ItemStatus(ScrutineeringItem item, ItemState state, String note) {}
+    /** One item of an entry's checklist, where it stands, and whether it is needed for this race (a random item only if the entry is picked). */
+    public record ItemStatus(ScrutineeringItem item, ItemState state, String note, boolean required) {}
 
     private final ScrutineeringCheckRepository checks;
     private final ScrutineeringChecklistService checklists;
     private final EntryRepository entries;
     private final AuditService audit;
     private final EventRepository events;
+    private final ScrutineeringPickService pickService;
+    private final RaceRepository races;
     private final ExperimentalSettingsService experiments;
     private final Clock clock;
 
     @Autowired
     public ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
                                      EntryRepository entries, AuditService audit, EventRepository events,
-                                     ExperimentalSettingsService experiments) {
-        this(checks, checklists, entries, audit, events, experiments, Clock.systemUTC());
+                                     ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
+                                     RaceRepository races) {
+        this(checks, checklists, entries, audit, events, experiments, pickService, races, Clock.systemUTC());
     }
 
     ScrutineeringCheckService(ScrutineeringCheckRepository checks, ScrutineeringChecklistService checklists,
                               EntryRepository entries, AuditService audit, EventRepository events,
-                              ExperimentalSettingsService experiments, Clock clock) {
+                              ExperimentalSettingsService experiments, ScrutineeringPickService pickService,
+                              RaceRepository races, Clock clock) {
         this.checks = checks;
         this.checklists = checklists;
         this.entries = entries;
         this.audit = audit;
         this.events = events;
+        this.pickService = pickService;
+        this.races = races;
         this.experiments = experiments;
         this.clock = clock;
     }
@@ -103,7 +110,8 @@ public class ScrutineeringCheckService {
                     latest = c;
                 }
             }
-            statuses.add(new ItemStatus(item, stateOf(item, latest, raceId), latest == null ? null : latest.getNote()));
+            statuses.add(new ItemStatus(item, stateOf(item, latest, raceId), latest == null ? null : latest.getNote(),
+                    isRequired(item, entryId, raceId)));
         }
         return statuses;
     }
@@ -111,7 +119,7 @@ public class ScrutineeringCheckService {
     /** True when every item that applies to everyone counts as passed for the race. */
     public boolean isCleared(Long entryId, Long raceId) {
         return statusFor(entryId, raceId).stream()
-                .filter(s -> s.item().getApplies() == ScrutineeringApplies.ALL)
+                .filter(ItemStatus::required)
                 .allMatch(s -> s.state() == ItemState.PASSED);
     }
 
@@ -134,6 +142,18 @@ public class ScrutineeringCheckService {
             throw new EntityNotFoundException("The entry has no class, so it has no checklist");
         }
         return checklists.forEventClass(entry.getEventClassId());
+    }
+
+    /** An item for everyone is always needed; a random one only if the entry is picked in the race's round. */
+    private boolean isRequired(ScrutineeringItem item, Long entryId, Long raceId) {
+        if (item.getApplies() == ScrutineeringApplies.ALL) {
+            return true;
+        }
+        if (raceId == null) {
+            return false;
+        }
+        Race race = races.findById(raceId).orElse(null);
+        return race != null && pickService.isPicked(race.getRoundId(), item.getId(), entryId);
     }
 
     private static ItemState stateOf(ScrutineeringItem item, ScrutineeringCheck latest, Long raceId) {

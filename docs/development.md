@@ -373,7 +373,7 @@ Any new `V*__.sql` migration file requires jOOQ codegen to be re-run before the 
 
 Flyway applies migrations automatically on backend startup — you do not need to run them manually.
 
-Migrations live in one folder per database: `app/src/main/resources/db/migration/{vendor}/` (dev seeds in `db/seed/{vendor}/`, the demo club in `db/demo/{vendor}/`, test data in `app/src/test/resources/db/testdata/{vendor}/`). Until the first release on SQLite, the baseline may still be edited in place; after that, every change is a new migration.
+Migrations live in one folder per database: `app/src/main/resources/db/migration/{vendor}/` (dev seeds in `db/seed/{vendor}/`, the demo club in `db/demo/{vendor}/`, test data in `app/src/test/resources/db/testdata/{vendor}/`, numbered from V900 so the real migrations have room below it). Until the first release on SQLite, the baseline may still be edited in place; after that, every change is a new migration.
 
 ### Keeping the database swappable
 
