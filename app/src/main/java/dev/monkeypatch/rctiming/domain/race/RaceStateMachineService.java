@@ -226,6 +226,7 @@ public class RaceStateMachineService {
     public void restart(Race race) {
         race.setStatus(RaceStatus.PENDING);
         race.setScrutineeringHold(false);
+        scrutineeringHoldService.onRestart(race.getId(), clock.instant());
         race.setStartedAt(null);
         race.setFinishedAt(null);
         race.setAbandonedAt(null);

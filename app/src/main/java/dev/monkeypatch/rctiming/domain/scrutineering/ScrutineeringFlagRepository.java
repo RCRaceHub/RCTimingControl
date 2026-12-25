@@ -46,6 +46,22 @@ public class ScrutineeringFlagRepository extends JooqRepository<ScrutineeringFla
                 .fetch(SCRUTINEERING_FLAGS.ENTRY_ID);
     }
 
+    /**
+     * Dismisses every post-race flag of a race that is open or penalised, noting why: the race was restarted, so the
+     * run the check was about is thrown away along with its penalties. Returns how many flags changed.
+     */
+    public int dismissPostRaceFlags(Long raceId, String note, java.time.Instant at) {
+        return dsl.update(SCRUTINEERING_FLAGS)
+                .set(SCRUTINEERING_FLAGS.STATUS, ScrutineeringFlagStatus.DISMISSED.name())
+                .set(SCRUTINEERING_FLAGS.RESOLVED_AT, at)
+                .set(SCRUTINEERING_FLAGS.RESOLUTION_NOTE, note)
+                .where(SCRUTINEERING_FLAGS.RACE_ID.eq(raceId)
+                        .and(SCRUTINEERING_FLAGS.KIND.eq(ScrutineeringFlagKind.POST_RACE.name()))
+                        .and(SCRUTINEERING_FLAGS.STATUS.in(ScrutineeringFlagStatus.OPEN.name(),
+                                ScrutineeringFlagStatus.PENALISED.name())))
+                .execute();
+    }
+
     /** Ids of the races on the grid (called, not started) that the entry is in. */
     public List<Long> findGridRaceIdsOfEntry(Long entryId) {
         return dsl.select(RACES.ID).from(RACE_ENTRIES).join(RACES).on(RACES.ID.eq(RACE_ENTRIES.RACE_ID))

@@ -89,6 +89,15 @@ class ScrutineeringHoldServiceTest {
     }
 
     @Test
+    void restartingARaceDismissesItsPostRaceFlags() {
+        java.time.Instant at = java.time.Instant.parse("2026-12-25T12:00:00Z");
+
+        service.onRestart(7L, at);
+
+        verify(flags).dismissPostRaceFlags(7L, "Race restarted", at);
+    }
+
+    @Test
     void aDriverWhoWillNotStartNeverHoldsTheHeat() {
         when(checks.isClearedOrUnchecklisted(13L, 7L)).thenReturn(false);
 

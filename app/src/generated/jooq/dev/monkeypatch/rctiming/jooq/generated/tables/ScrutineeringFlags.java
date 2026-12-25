@@ -194,7 +194,7 @@ public class ScrutineeringFlags extends TableImpl<ScrutineeringFlagsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_SCRUTINEERING_FLAGS_EVENT, Indexes.IDX_SCRUTINEERING_FLAGS_RACE);
+        return Arrays.asList(Indexes.IDX_SCRUTINEERING_FLAGS_EVENT, Indexes.IDX_SCRUTINEERING_FLAGS_ONE_OPEN, Indexes.IDX_SCRUTINEERING_FLAGS_RACE);
     }
 
     @Override

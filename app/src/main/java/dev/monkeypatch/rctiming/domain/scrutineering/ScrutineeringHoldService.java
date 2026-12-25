@@ -125,6 +125,18 @@ public class ScrutineeringHoldService {
                 .record();
     }
 
+    /**
+     * Called when a race is restarted: the run a post-race check was about is thrown away (with its penalties), so the
+     * race's post-race flags are dismissed with a note and cannot void or penalise the re-run (#1161). Post-race
+     * checks recorded before the re-run starts are ignored by {@code ScrutineeringCheckService#postRaceStatusFor}.
+     * Runs in the restart's transaction.
+     *
+     * @param at when the restart happened, from the caller's clock
+     */
+    public void onRestart(long raceId, java.time.Instant at) {
+        flags.dismissPostRaceFlags(raceId, "Race restarted", at);
+    }
+
     /** Clears the flag on its own once every driver is cleared; called after a check is recorded. */
     public void releaseIfCleared(long raceId) {
         Race race = races.getOrThrow(raceId);
