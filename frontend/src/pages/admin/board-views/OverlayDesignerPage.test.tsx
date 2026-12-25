@@ -199,7 +199,10 @@ describe('OverlayDesignerPage layout', () => {
     fireEvent(screen.getByTestId('zone-top-right'), shiftDrop);
     expect(address()).toMatch(/free=chart:50:25$/);
 
-    fireEvent.drop(screen.getByTestId('zone-top-right'), { dataTransfer });
+    // A real browser gives the drop a pointer position; the plain drop must still only snap
+    const plainDrop = createEvent.drop(screen.getByTestId('zone-top-right'), { dataTransfer });
+    Object.defineProperties(plainDrop, { clientX: { value: 400 }, clientY: { value: 100 } });
+    fireEvent(screen.getByTestId('zone-top-right'), plainDrop);
     expect(address()).not.toContain('free=');
     expect(address()).toMatch(/place=chart:top-right$/);
   });
