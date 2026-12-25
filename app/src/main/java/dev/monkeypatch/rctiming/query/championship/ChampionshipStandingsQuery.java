@@ -52,7 +52,7 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Rounds.ROUNDS;
  *
  * <p>A driver scores, per class, the points for their place in the event's overall result: the finals where the
  * class has them, otherwise its overall qualifying order (not each heat's own places). A driver on the grid at a round
- * who has no result in it has a DNS round worth nothing, which still counts towards Y. A round of finals is placed as
+ * who has no result in it has a DNS round worth nothing, an ordinary round for best X. A round of finals is placed as
  * one: the A final's order, then the B final's without those who bumped up, and so on, so a B final win is not a first
  * place. The TQ and A-final winner bonuses are per driver, per class and per round: winning in two classes, or two
  * rounds, earns each. The TQ goes to one driver per class and round, the one at the top of the class's qualifying

@@ -118,7 +118,7 @@ Switches in test now, each on its own so you can compare them under use:
 
 ## Race types and formats
 
-A class races to a **format**, which you pick in step 4 and again for each class in step 5. The full rules, with the details of how each one starts and ends, are in [race-types.md](race-types.md); how results are ranked is in [scoring.md](scoring.md). In short:
+A class races to a **format**, which you pick in step 4 and again for each class in step 5. The full rules, with the details of how each one starts and ends, are in [race-types.md](race-types.md); how results are ranked is in [scoring.md](scoring.md), with a plain-English guide and worked examples in [scoring-guide.md](scoring-guide.md). In short:
 
 | Format | What it is | Finals |
 |---|---|---|
