@@ -161,143 +161,101 @@ public class EntriesRecord extends UpdatableRecordImpl<EntriesRecord> {
     }
 
     /**
-     * Setter for <code>entries.secondary_transponder_number</code>.
-     */
-    public void setSecondaryTransponderNumber(String value) {
-        set(10, value);
-    }
-
-    /**
-     * Getter for <code>entries.secondary_transponder_number</code>.
-     */
-    public String getSecondaryTransponderNumber() {
-        return (String) get(10);
-    }
-
-    /**
      * Setter for <code>entries.external_source</code>.
      */
     public void setExternalSource(String value) {
-        set(11, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>entries.external_source</code>.
      */
     public String getExternalSource() {
-        return (String) get(11);
+        return (String) get(10);
     }
 
     /**
      * Setter for <code>entries.external_entry_id</code>.
      */
     public void setExternalEntryId(String value) {
-        set(12, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>entries.external_entry_id</code>.
      */
     public String getExternalEntryId() {
-        return (String) get(12);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>entries.external_entry_version</code>.
      */
     public void setExternalEntryVersion(Long value) {
-        set(13, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>entries.external_entry_version</code>.
      */
     public Long getExternalEntryVersion() {
-        return (Long) get(13);
+        return (Long) get(12);
     }
 
     /**
      * Setter for <code>entries.racehub_arrival</code>.
      */
     public void setRacehubArrival(String value) {
-        set(14, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>entries.racehub_arrival</code>.
      */
     public String getRacehubArrival() {
-        return (String) get(14);
+        return (String) get(13);
     }
 
     /**
      * Setter for <code>entries.racehub_club_class_id</code>.
      */
     public void setRacehubClubClassId(String value) {
-        set(15, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>entries.racehub_club_class_id</code>.
      */
     public String getRacehubClubClassId() {
-        return (String) get(15);
+        return (String) get(14);
     }
 
     /**
      * Setter for <code>entries.imported_transponder_number</code>.
      */
     public void setImportedTransponderNumber(String value) {
-        set(16, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>entries.imported_transponder_number</code>.
      */
     public String getImportedTransponderNumber() {
-        return (String) get(16);
+        return (String) get(15);
     }
 
     /**
      * Setter for <code>entries.imported_secondary_transponder_number</code>.
      */
     public void setImportedSecondaryTransponderNumber(String value) {
-        set(17, value);
+        set(16, value);
     }
 
     /**
      * Getter for <code>entries.imported_secondary_transponder_number</code>.
      */
     public String getImportedSecondaryTransponderNumber() {
-        return (String) get(17);
-    }
-
-    /**
-     * Setter for <code>entries.third_transponder_number</code>.
-     */
-    public void setThirdTransponderNumber(String value) {
-        set(18, value);
-    }
-
-    /**
-     * Getter for <code>entries.third_transponder_number</code>.
-     */
-    public String getThirdTransponderNumber() {
-        return (String) get(18);
-    }
-
-    /**
-     * Setter for <code>entries.fourth_transponder_number</code>.
-     */
-    public void setFourthTransponderNumber(String value) {
-        set(19, value);
-    }
-
-    /**
-     * Getter for <code>entries.fourth_transponder_number</code>.
-     */
-    public String getFourthTransponderNumber() {
-        return (String) get(19);
+        return (String) get(16);
     }
 
     // -------------------------------------------------------------------------
@@ -323,7 +281,7 @@ public class EntriesRecord extends UpdatableRecordImpl<EntriesRecord> {
     /**
      * Create a detached, initialised EntriesRecord
      */
-    public EntriesRecord(Long id, Long eventId, Long eventClassId, String transponderNumber, String status, Instant submittedAt, Instant updatedAt, Instant confirmedAt, Instant withdrawnAt, Long competitorId, String secondaryTransponderNumber, String externalSource, String externalEntryId, Long externalEntryVersion, String racehubArrival, String racehubClubClassId, String importedTransponderNumber, String importedSecondaryTransponderNumber, String thirdTransponderNumber, String fourthTransponderNumber) {
+    public EntriesRecord(Long id, Long eventId, Long eventClassId, String transponderNumber, String status, Instant submittedAt, Instant updatedAt, Instant confirmedAt, Instant withdrawnAt, Long competitorId, String externalSource, String externalEntryId, Long externalEntryVersion, String racehubArrival, String racehubClubClassId, String importedTransponderNumber, String importedSecondaryTransponderNumber) {
         super(Entries.ENTRIES);
 
         setId(id);
@@ -336,7 +294,6 @@ public class EntriesRecord extends UpdatableRecordImpl<EntriesRecord> {
         setConfirmedAt(confirmedAt);
         setWithdrawnAt(withdrawnAt);
         setCompetitorId(competitorId);
-        setSecondaryTransponderNumber(secondaryTransponderNumber);
         setExternalSource(externalSource);
         setExternalEntryId(externalEntryId);
         setExternalEntryVersion(externalEntryVersion);
@@ -344,8 +301,6 @@ public class EntriesRecord extends UpdatableRecordImpl<EntriesRecord> {
         setRacehubClubClassId(racehubClubClassId);
         setImportedTransponderNumber(importedTransponderNumber);
         setImportedSecondaryTransponderNumber(importedSecondaryTransponderNumber);
-        setThirdTransponderNumber(thirdTransponderNumber);
-        setFourthTransponderNumber(fourthTransponderNumber);
         resetTouchedOnNotNull();
     }
 }

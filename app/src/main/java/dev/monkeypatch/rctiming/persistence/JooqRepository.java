@@ -220,9 +220,18 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
         dsl.deleteFrom(table).execute();
     }
 
+    /**
+     * Called with every batch of entities a finder has just built, so a repository whose entity holds rows from
+     * another table can load them for the whole batch in one query. Does nothing by default.
+     */
+    protected void afterLoad(List<E> entities) {
+    }
+
     /** The one entity matching the condition, if any. */
     protected Optional<E> findOne(Condition condition) {
-        return dsl.selectFrom(table).where(condition).fetchOptional().map(this::toEntity);
+        Optional<E> found = dsl.selectFrom(table).where(condition).fetchOptional().map(this::toEntity);
+        found.ifPresent(e -> afterLoad(List.of(e)));
+        return found;
     }
 
     /** Every entity matching the condition (all of them when it is null), in id order. */
@@ -232,9 +241,11 @@ public abstract class JooqRepository<E extends Identified, R extends UpdatableRe
 
     /** Every entity matching the condition (all of them when it is null), in the given order. */
     protected List<E> findWhere(Condition condition, SortField<?>... order) {
-        return dsl.selectFrom(table)
+        List<E> found = dsl.selectFrom(table)
                 .where(condition == null ? DSL.noCondition() : condition)
                 .orderBy(order)
                 .fetch(this::toEntity);
+        afterLoad(found);
+        return found;
     }
 }

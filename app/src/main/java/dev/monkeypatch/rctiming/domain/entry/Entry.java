@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.persistence.Identified;
 import dev.monkeypatch.rctiming.persistence.UpdatedAt;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -25,17 +26,12 @@ public class Entry implements UpdatedAt, Identified {
     private Long eventClassId;
 
     /**
-     * The entry's primary transponder, as imported or typed in for a walk-in; a swap on the day replaces it.
-     * Maps to the transponder_number column.
+     * Every transponder the entry races on, by slot: index 0 is the primary (also the entries.transponder_number column),
+     * 1 the secondary, 2 and 3 the extras that came first, then as many more as it needs (#1177). A slot may be null
+     * when an earlier one was removed while a later one stays. Stored in {@code entry_transponders}; laps from any
+     * number count.
      */
-    private String transponderNumberSnapshot;
-
-    /** Optional second transponder for this entry (L6). Laps from either number count. */
-    private String secondaryTransponderNumber;
-
-    /** Optional third and fourth transponders (#482). Laps from any of the four numbers count. */
-    private String thirdTransponderNumber;
-    private String fourthTransponderNumber;
+    private final List<String> slots = new ArrayList<>();
 
     private EntryStatus status = EntryStatus.PENDING;
     private Instant submittedAt;
@@ -75,23 +71,55 @@ public class Entry implements UpdatedAt, Identified {
     public Long getEventClassId() { return eventClassId; }
     public void setEventClassId(Long eventClassId) { this.eventClassId = eventClassId; }
 
-    public String getTransponderNumberSnapshot() { return transponderNumberSnapshot; }
-    public void setTransponderNumberSnapshot(String transponderNumberSnapshot) { this.transponderNumberSnapshot = transponderNumberSnapshot; }
+    public String getTransponderNumberSnapshot() { return slot(0); }
+    public void setTransponderNumberSnapshot(String number) { setSlot(0, number); }
 
-    public String getSecondaryTransponderNumber() { return secondaryTransponderNumber; }
-    public void setSecondaryTransponderNumber(String secondaryTransponderNumber) { this.secondaryTransponderNumber = secondaryTransponderNumber; }
+    public String getSecondaryTransponderNumber() { return slot(1); }
+    public void setSecondaryTransponderNumber(String number) { setSlot(1, number); }
 
-    public String getThirdTransponderNumber() { return thirdTransponderNumber; }
-    public void setThirdTransponderNumber(String thirdTransponderNumber) { this.thirdTransponderNumber = thirdTransponderNumber; }
+    public String getThirdTransponderNumber() { return slot(2); }
+    public void setThirdTransponderNumber(String number) { setSlot(2, number); }
 
-    public String getFourthTransponderNumber() { return fourthTransponderNumber; }
-    public void setFourthTransponderNumber(String fourthTransponderNumber) { this.fourthTransponderNumber = fourthTransponderNumber; }
+    public String getFourthTransponderNumber() { return slot(3); }
+    public void setFourthTransponderNumber(String number) { setSlot(3, number); }
+
+    /** The number in the 0-based slot, or null when the slot is empty or beyond the last. */
+    public String slot(int index) {
+        String number = index < slots.size() ? slots.get(index) : null;
+        return number == null || number.isBlank() ? null : number;
+    }
+
+    /**
+     * Puts the number in the 0-based slot, growing the list as needed; null or blank empties the slot. Trailing
+     * empty slots are dropped.
+     */
+    public void setSlot(int index, String number) {
+        while (slots.size() <= index) {
+            slots.add(null);
+        }
+        slots.set(index, number == null || number.isBlank() ? null : number);
+        while (!slots.isEmpty() && slots.get(slots.size() - 1) == null) {
+            slots.remove(slots.size() - 1);
+        }
+    }
+
+    /** Replaces every slot with these numbers, in order (nulls and blanks leave a slot empty). */
+    public void setSlots(List<String> numbers) {
+        slots.clear();
+        for (int i = 0; i < numbers.size(); i++) {
+            setSlot(i, numbers.get(i));
+        }
+    }
+
+    /** The slots in order, null where one is empty, as saved to {@code entry_transponders}. */
+    public List<String> slots() {
+        return Collections.unmodifiableList(slots);
+    }
 
     /** Every transponder number this entry races on, primary first, without the empty slots. */
     public List<String> allTransponderNumbers() {
-        List<String> numbers = new ArrayList<>(4);
-        for (String n : new String[] {transponderNumberSnapshot, secondaryTransponderNumber,
-                thirdTransponderNumber, fourthTransponderNumber}) {
+        List<String> numbers = new ArrayList<>(slots.size());
+        for (String n : slots) {
             if (n != null && !n.isBlank()) {
                 numbers.add(n);
             }

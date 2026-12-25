@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import dev.monkeypatch.rctiming.domain.Names;
 import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import dev.monkeypatch.rctiming.query.entry.EntryTransponderQuery;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -29,9 +30,11 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Users.USERS;
 public class CompetitorQueryService {
 
     private final DSLContext dsl;
+    private final EntryTransponderQuery entryTransponders;
 
-    public CompetitorQueryService(DSLContext dsl) {
+    public CompetitorQueryService(DSLContext dsl, EntryTransponderQuery entryTransponders) {
         this.dsl = dsl;
+        this.entryTransponders = entryTransponders;
     }
 
     /** Every competitor by display name, ties by id, with the speech name worked out for each. */
@@ -57,18 +60,18 @@ public class CompetitorQueryService {
      * all-null result when they have no entries.
      */
     public CompetitorTransponderDto lastTransponders(Long competitorId) {
-        return dsl.select(ENTRIES.TRANSPONDER_NUMBER, ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
-                        ENTRIES.THIRD_TRANSPONDER_NUMBER, ENTRIES.FOURTH_TRANSPONDER_NUMBER)
-                .from(ENTRIES)
+        Long entryId = dsl.select(ENTRIES.ID).from(ENTRIES)
                 .where(ENTRIES.COMPETITOR_ID.eq(competitorId))
                 .orderBy(ENTRIES.ID.desc())
                 .limit(1)
-                .fetchOptional(r -> new CompetitorTransponderDto(
-                        r.get(ENTRIES.TRANSPONDER_NUMBER),
-                        r.get(ENTRIES.SECONDARY_TRANSPONDER_NUMBER),
-                        r.get(ENTRIES.THIRD_TRANSPONDER_NUMBER),
-                        r.get(ENTRIES.FOURTH_TRANSPONDER_NUMBER)))
-                .orElse(new CompetitorTransponderDto(null, null, null, null));
+                .fetchOne(ENTRIES.ID);
+        if (entryId == null) {
+            return new CompetitorTransponderDto(null, null, null, null, List.of());
+        }
+        List<String> slots = entryTransponders.slotsByEntry(List.of(entryId)).get(entryId);
+        return new CompetitorTransponderDto(EntryTransponderQuery.slot(slots, 0), EntryTransponderQuery.slot(slots, 1),
+                EntryTransponderQuery.slot(slots, 2), EntryTransponderQuery.slot(slots, 3),
+                EntryTransponderQuery.numbers(slots));
     }
 
     /** A competitor's recorded changes, newest first, with the name of the official who made each. */

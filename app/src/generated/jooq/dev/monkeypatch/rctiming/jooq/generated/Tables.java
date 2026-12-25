@@ -32,6 +32,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryCarColours;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryFeeds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos;
+import dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
@@ -224,6 +225,11 @@ public class Tables {
      * The table <code>entry_photos</code>.
      */
     public static final EntryPhotos ENTRY_PHOTOS = EntryPhotos.ENTRY_PHOTOS;
+
+    /**
+     * The table <code>entry_transponders</code>.
+     */
+    public static final EntryTransponders ENTRY_TRANSPONDERS = EntryTransponders.ENTRY_TRANSPONDERS;
 
     /**
      * The table <code>event_classes</code>.

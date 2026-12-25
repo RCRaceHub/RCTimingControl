@@ -11,6 +11,7 @@ package dev.monkeypatch.rctiming.query.racecontrol;
  * @param importedSecondaryTransponderNumber the same for the secondary
  * @param thirdTransponderNumber  the optional third number, or null (#482)
  * @param fourthTransponderNumber the optional fourth number, or null
+ * @param transponders every number in slot order, however many (#1177)
  */
 public record EntrySearchDto(
         long entryId,
@@ -24,5 +25,6 @@ public record EntrySearchDto(
         String importedTransponderNumber,
         String importedSecondaryTransponderNumber,
         String thirdTransponderNumber,
-        String fourthTransponderNumber
+        String fourthTransponderNumber,
+        java.util.List<String> transponders
 ) {}

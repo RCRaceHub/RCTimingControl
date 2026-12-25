@@ -47,8 +47,8 @@ JOIN race_format_templates t ON t.name = c.template;
 
 -- 6. entries: the first N of the sixteen drivers in each event (N is the field size). Some drivers carry a
 -- secondary transponder to try the primary-or-secondary match; they are only played if added to the simulator.
-INSERT INTO entries (competitor_id, event_id, event_class_id, transponder_number, secondary_transponder_number, status)
-SELECT comp.id, ec.event_id, ec.id, r.transponder, r.secondary, 'CONFIRMED'
+INSERT INTO entries (competitor_id, event_id, event_class_id, transponder_number, status)
+SELECT comp.id, ec.event_id, ec.id, r.transponder, 'CONFIRMED'
 FROM (
     SELECT 1 AS pos, 'Dave Quick' AS name, '101' AS transponder, NULL AS secondary
     UNION ALL SELECT 2, 'Sam Speed', '102', NULL
@@ -80,3 +80,10 @@ WHERE r.pos <= CASE e.name
     WHEN 'Demo: Shikabane timed heats' THEN 8
 END
 ORDER BY e.id, r.pos;
+
+-- The drivers with a second transponder (the primary's slot is written by the entries trigger)
+INSERT INTO entry_transponders (entry_id, position, transponder_number)
+SELECT e.id, 2, CASE e.transponder_number WHEN '104' THEN '204' ELSE '207' END
+FROM entries e
+JOIN events ev ON ev.id = e.event_id AND ev.name LIKE 'Demo: %'
+WHERE e.transponder_number IN ('104', '107');

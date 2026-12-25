@@ -3,6 +3,7 @@ package dev.monkeypatch.rctiming.query.racecontrol;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotJson;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import dev.monkeypatch.rctiming.query.entry.EntryTransponderQuery;
 import org.jooq.DSLContext;
 import org.jooq.Record;
 import org.jooq.impl.DSL;
@@ -30,10 +31,12 @@ public class RaceEntriesQuery {
 
     private final DSLContext dsl;
     private final ResultSnapshotJson snapshotJson;
+    private final EntryTransponderQuery transponders;
 
-    public RaceEntriesQuery(DSLContext dsl, ResultSnapshotJson snapshotJson) {
+    public RaceEntriesQuery(DSLContext dsl, ResultSnapshotJson snapshotJson, EntryTransponderQuery transponders) {
         this.dsl = dsl;
         this.snapshotJson = snapshotJson;
+        this.transponders = transponders;
     }
 
     /**
@@ -43,21 +46,21 @@ public class RaceEntriesQuery {
      */
     public List<RaceEntryDto> findForRace(long raceId) {
         Map<Long, Previous> previous = previousResults(raceId);
-        return dsl
+        var rows = dsl
                 .select(
                         RACE_ENTRIES.ENTRY_ID,
                         RACE_ENTRIES.CAR_NUMBER,
                         RACE_ENTRIES.GRID_POSITION,
                         RACE_ENTRIES.LOCKED,
-                        ENTRIES.TRANSPONDER_NUMBER,
-                        ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
                         DSL.coalesce(COMPETITORS.DISPLAY_NAME, DSL.val("Unknown")).as("driverName"))
                 .from(RACE_ENTRIES)
                 .join(ENTRIES).on(ENTRIES.ID.eq(RACE_ENTRIES.ENTRY_ID))
                 .leftJoin(COMPETITORS).on(COMPETITORS.ID.eq(ENTRIES.COMPETITOR_ID))
                 .where(RACE_ENTRIES.RACE_ID.eq(raceId))
                 .orderBy(RACE_ENTRIES.GRID_POSITION.asc().nullsLast())
-                .fetch(r -> {
+                .fetch();
+        Map<Long, List<String>> slots = transponders.slotsByEntry(rows.getValues(RACE_ENTRIES.ENTRY_ID));
+        return rows.map(r -> {
                     Previous p = previous.get(r.get(RACE_ENTRIES.ENTRY_ID));
                     return new RaceEntryDto(
                             r.get(RACE_ENTRIES.ENTRY_ID),
@@ -68,15 +71,8 @@ public class RaceEntriesQuery {
                             p == null ? null : p.label(),
                             p == null ? null : p.position(),
                             p == null ? null : p.bestLapMs(),
-                            transponders(r.get(ENTRIES.TRANSPONDER_NUMBER),
-                                    r.get(ENTRIES.SECONDARY_TRANSPONDER_NUMBER)));
+                            EntryTransponderQuery.numbers(slots.get(r.get(RACE_ENTRIES.ENTRY_ID))));
                 });
-    }
-
-    /** The entry's primary number and, when it has one that differs, its secondary number. */
-    private static List<String> transponders(String primary, String secondary) {
-        return secondary == null || secondary.isBlank() || secondary.equals(primary)
-                ? List.of(primary) : List.of(primary, secondary);
     }
 
     /** Each driver's latest earlier result of the race's class in its event, by entry id. */

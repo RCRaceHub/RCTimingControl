@@ -14,6 +14,10 @@ import org.mapstruct.ReportingPolicy;
 interface EntryMapper {
 
     @Mapping(target = "transponderNumberSnapshot", source = "transponderNumber")
+    @Mapping(target = "slots", ignore = true)
+    @Mapping(target = "secondaryTransponderNumber", ignore = true)
+    @Mapping(target = "thirdTransponderNumber", ignore = true)
+    @Mapping(target = "fourthTransponderNumber", ignore = true)
     Entry toEntity(EntriesRecord record);
 
     /** Copies every column except the id, which the repository handles, into the record. */

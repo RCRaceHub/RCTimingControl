@@ -2,6 +2,7 @@ package dev.monkeypatch.rctiming.query.racecontrol;
 
 import dev.monkeypatch.rctiming.domain.competitor.SpeechName;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
+import dev.monkeypatch.rctiming.query.entry.EntryTransponderQuery;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Record;
@@ -9,6 +10,7 @@ import org.jooq.impl.DSL;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Competitors.COMPETITORS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
@@ -27,9 +29,11 @@ public class EntrySearchQuery {
     static final int SEARCH_LIMIT = 25;
 
     private final DSLContext dsl;
+    private final EntryTransponderQuery transponders;
 
-    public EntrySearchQuery(DSLContext dsl) {
+    public EntrySearchQuery(DSLContext dsl, EntryTransponderQuery transponders) {
         this.dsl = dsl;
+        this.transponders = transponders;
     }
 
     /**
@@ -46,19 +50,15 @@ public class EntrySearchQuery {
     }
 
     private List<EntrySearchDto> select(Condition match, long eventId) {
-        return dsl
+        var rows = dsl
                 .select(
                         ENTRIES.ID,
                         DSL.coalesce(COMPETITORS.DISPLAY_NAME, DSL.val("Unknown")).as("competitorName"),
                         ENTRIES.COMPETITOR_ID,
                         COMPETITORS.SPOKEN_NAME,
                         RACING_CLASSES.NAME.as("className"),
-                        ENTRIES.TRANSPONDER_NUMBER,
-                        ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
                         ENTRIES.IMPORTED_TRANSPONDER_NUMBER,
-                        ENTRIES.IMPORTED_SECONDARY_TRANSPONDER_NUMBER,
-                        ENTRIES.THIRD_TRANSPONDER_NUMBER,
-                        ENTRIES.FOURTH_TRANSPONDER_NUMBER)
+                        ENTRIES.IMPORTED_SECONDARY_TRANSPONDER_NUMBER)
                 .from(ENTRIES)
                 .leftJoin(COMPETITORS).on(COMPETITORS.ID.eq(ENTRIES.COMPETITOR_ID))
                 .leftJoin(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(ENTRIES.EVENT_CLASS_ID))
@@ -68,10 +68,12 @@ public class EntrySearchQuery {
                 .and(match)
                 .orderBy(COMPETITORS.DISPLAY_NAME.asc().nullsLast(), RACING_CLASSES.NAME.asc(), ENTRIES.ID.asc())
                 .limit(SEARCH_LIMIT)
-                .fetch(EntrySearchQuery::toDto);
+                .fetch();
+        Map<Long, List<String>> slots = transponders.slotsByEntry(rows.getValues(ENTRIES.ID));
+        return rows.map(r -> toDto(r, slots.get(r.get(ENTRIES.ID))));
     }
 
-    private static EntrySearchDto toDto(Record r) {
+    private static EntrySearchDto toDto(Record r, List<String> slots) {
         return new EntrySearchDto(
                 r.get(ENTRIES.ID),
                 r.get("competitorName", String.class),
@@ -79,12 +81,13 @@ public class EntrySearchQuery {
                 r.get(COMPETITORS.SPOKEN_NAME),
                 SpeechName.of(r.get(COMPETITORS.SPOKEN_NAME), r.get("competitorName", String.class)),
                 r.get("className", String.class),
-                r.get(ENTRIES.TRANSPONDER_NUMBER),
-                r.get(ENTRIES.SECONDARY_TRANSPONDER_NUMBER),
+                EntryTransponderQuery.slot(slots, 0),
+                EntryTransponderQuery.slot(slots, 1),
                 r.get(ENTRIES.IMPORTED_TRANSPONDER_NUMBER),
                 r.get(ENTRIES.IMPORTED_SECONDARY_TRANSPONDER_NUMBER),
-                r.get(ENTRIES.THIRD_TRANSPONDER_NUMBER),
-                r.get(ENTRIES.FOURTH_TRANSPONDER_NUMBER));
+                EntryTransponderQuery.slot(slots, 2),
+                EntryTransponderQuery.slot(slots, 3),
+                EntryTransponderQuery.numbers(slots));
     }
 
     private static String escapeLike(String s) {

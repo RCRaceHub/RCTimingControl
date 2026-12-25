@@ -4,6 +4,7 @@ import dev.monkeypatch.rctiming.domain.entry.EntryStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.persistence.ReadTransaction;
 import dev.monkeypatch.rctiming.query.RunOrderSort;
+import dev.monkeypatch.rctiming.query.entry.EntryTransponderQuery;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
@@ -43,9 +44,11 @@ public class PublicRaceEntriesQuery {
                             int bumpSlots) {}
 
     private final DSLContext dsl;
+    private final EntryTransponderQuery transponders;
 
-    public PublicRaceEntriesQuery(DSLContext dsl) {
+    public PublicRaceEntriesQuery(DSLContext dsl, EntryTransponderQuery transponders) {
         this.dsl = dsl;
+        this.transponders = transponders;
     }
 
     /**
@@ -72,13 +75,13 @@ public class PublicRaceEntriesQuery {
         }
         List<Long> raceIds = open.stream().map(RaceInfo::raceId).toList();
 
+        Map<Long, List<String>> transponderSlots = transponders.slotsByEntry(dsl.select(RACE_ENTRIES.ENTRY_ID)
+                .from(RACE_ENTRIES).where(RACE_ENTRIES.RACE_ID.in(raceIds)).fetch(RACE_ENTRIES.ENTRY_ID));
         Map<Long, List<Row>> rows = new HashMap<>();
         Map<Long, Integer> bumped = new HashMap<>();
         Map<Long, Integer> slots = new HashMap<>();
         dsl.select(RACE_ENTRIES.RACE_ID, RACE_ENTRIES.ENTRY_ID, RACE_ENTRIES.CAR_NUMBER, RACE_ENTRIES.BUMPED,
-                        ENTRIES.COMPETITOR_ID, ENTRIES.STATUS, COMPETITORS.DISPLAY_NAME,
-                        ENTRIES.TRANSPONDER_NUMBER, ENTRIES.SECONDARY_TRANSPONDER_NUMBER,
-                        ENTRIES.THIRD_TRANSPONDER_NUMBER, ENTRIES.FOURTH_TRANSPONDER_NUMBER)
+                        ENTRIES.COMPETITOR_ID, ENTRIES.STATUS, COMPETITORS.DISPLAY_NAME)
                 .from(RACE_ENTRIES)
                 .join(ENTRIES).on(ENTRIES.ID.eq(RACE_ENTRIES.ENTRY_ID))
                 .leftJoin(COMPETITORS).on(COMPETITORS.ID.eq(ENTRIES.COMPETITOR_ID))
@@ -97,13 +100,10 @@ public class PublicRaceEntriesQuery {
                         return;
                     }
                     List<String> numbers = new ArrayList<>();
-                    for (String n : List.of(
-                            clean(r.get(ENTRIES.TRANSPONDER_NUMBER)),
-                            clean(r.get(ENTRIES.SECONDARY_TRANSPONDER_NUMBER)),
-                            clean(r.get(ENTRIES.THIRD_TRANSPONDER_NUMBER)),
-                            clean(r.get(ENTRIES.FOURTH_TRANSPONDER_NUMBER)))) {
-                        if (!n.isEmpty() && !numbers.contains(n)) {
-                            numbers.add(n);
+                    for (String n : EntryTransponderQuery.numbers(transponderSlots.get(r.get(RACE_ENTRIES.ENTRY_ID)))) {
+                        String cleaned = clean(n);
+                        if (!cleaned.isEmpty() && !numbers.contains(cleaned)) {
+                            numbers.add(cleaned);
                         }
                     }
                     Integer car = r.get(RACE_ENTRIES.CAR_NUMBER);

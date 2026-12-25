@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.query.entry;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * One entry in a class as an official sees it ({@link AdminEntryQueryService}).
@@ -16,6 +17,7 @@ import java.time.Instant;
  * @param withdrawnAt                       when it was withdrawn, or null
  * @param thirdTransponderNumber            the optional third number, or null (#482)
  * @param fourthTransponderNumber           the optional fourth number, or null
+ * @param transponders                      every number in slot order without the empty slots, however many (#1177)
  */
 public record AdminEntryDto(
         Long id,
@@ -29,5 +31,6 @@ public record AdminEntryDto(
         Instant submittedAt,
         Instant withdrawnAt,
         String thirdTransponderNumber,
-        String fourthTransponderNumber) {
+        String fourthTransponderNumber,
+        List<String> transponders) {
 }
