@@ -103,4 +103,67 @@ class LapTimingServiceLinkStaggerTest {
         cross("9999", 94);
         assertThat(laps(11L)).isEqualTo(7);
     }
+
+    @Test
+    void aNumberRelinkedMidHeatSettlesTheNewDriversStartFromItsFirstCrossing() {
+        cross("9999", 8);
+        cross("9999", 18);
+        cross("9999", 28);
+        cross("9999", 38);
+        elapsedMs = 40_000;
+        service.linkTransponder(RACE, "9999", 11L);
+        cross("9999", 48);
+        elapsedMs = 50_000;
+        service.relinkTransponder(RACE, "9999", 10L);
+
+        cross("9999", 58);
+        cross("9999", 66);
+        assertThat(flagged(10L)).isFalse();
+        cross("9999", 74); // the window began at the first crossing, 8 s, so it ended at 68 s
+        assertThat(flagged(10L)).isTrue();
+        assertThat(laps(10L)).isEqualTo(7);
+    }
+
+    @Test
+    void driversWhoseTransponderWereSwappedStartFromTheOtherNumbersFirstCrossing() {
+        cross("1010", 8);
+        cross("1011", 12);
+        cross("1010", 18);
+        cross("1011", 22);
+        elapsedMs = 30_000;
+        service.swapTransponders(RACE, 10L, 11L);
+
+        // Driver 11 now owns 1010, which first crossed at 8 s: the window ended at 68 s, not 72 s as 1011's 12 s gives
+        cross("1010", 38);
+        cross("1010", 48);
+        cross("1010", 58);
+        assertThat(flagged(11L)).isFalse();
+        cross("1010", 70);
+        assertThat(flagged(11L)).isTrue();
+    }
+
+    @Test
+    void aReplayAfterARacePauseCountsTheClockWithoutTheStop() {
+        LiveRaceState state = service.stateFor(RACE);
+        state.pauseStallClocks(START_MS + 20_000);
+        state.restartStallClocks(START_MS + 30_000);
+        // Wall time and race clock differ by the 10 s stop after 30 s
+        crossAt("9999", 8, 8);
+        crossAt("9999", 18, 18);
+        crossAt("9999", 38, 28);
+        crossAt("9999", 48, 38);
+        crossAt("9999", 58, 48);
+        crossAt("9999", 68, 58);
+        crossAt("9999", 78, 68); // the window began at 8 s on the clock: this is the first crossing after 68 s
+        elapsedMs = 90_000;
+        service.linkTransponder(RACE, "9999", 11L);
+
+        assertThat(laps(11L)).isEqualTo(6);
+        assertThat(flagged(11L)).isTrue();
+    }
+
+    private void crossAt(String number, long wallSeconds, long clockSeconds) {
+        elapsedMs = clockSeconds * 1_000;
+        service.onLapPassing(new LapPassingEvent(RACE, number, (START_MS + wallSeconds * 1_000) * 1_000L));
+    }
 }

@@ -114,6 +114,10 @@ public class LiveRaceState {
     final Map<Long, Long> startOffsetMs = new HashMap<>();
     /** Entries in a stagger start whose first crossing has been seen, so their start offset is settled. */
     final Set<Long> crossedStart = new HashSet<>();
+    /** Each entry's slot as first given, so a start settled from a crossing can be put back (see {@link #resetStart}). */
+    private final Map<Long, Long> slotMs = new HashMap<>();
+    /** The stops of this race so far as [stopped, resumed] in epoch milliseconds, which a replay takes off the clock. */
+    private final List<long[]> pauses = new ArrayList<>();
     /** What a stagger start does with a car that crosses before its turn (#1038). */
     private JumpStartRule jumpStartRule = JumpStartRule.LOSE_EARLY_LAP;
     /** How long a car takes from the start line to the timing loop, in milliseconds (#1038). */
@@ -207,6 +211,7 @@ public class LiveRaceState {
     /** Sets when each entry starts, in milliseconds after the race clock starts. Called at state creation time. */
     public synchronized void putStartOffsets(Map<Long, Long> offsets) {
         startOffsetMs.putAll(offsets);
+        offsets.forEach(slotMs::putIfAbsent);
         staggered = !startOffsetMs.isEmpty();
     }
 
@@ -794,6 +799,7 @@ public class LiveRaceState {
     /** The race resumed: every car's last counted lap moves on by the length of the pause. Does nothing if not paused. */
     public synchronized void restartStallClocks(long nowMs) {
         if (pausedAtMs != null) {
+            pauses.add(new long[] {pausedAtMs, nowMs});
             long pauseMs = Math.max(0, nowMs - pausedAtMs);
             lastCountedAtMs.replaceAll((id, at) -> at + pauseMs);
             pausedAtMs = null;
@@ -1098,7 +1104,7 @@ public class LiveRaceState {
      */
     public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
             String transponderNumber, long entryId) {
-        return retroactiveLinkTransponder(transponderNumber, entryId, null, null, null);
+        return retroactiveLinkTransponder(transponderNumber, entryId, ReplayRules.NONE);
     }
 
     /**
@@ -1112,12 +1118,10 @@ public class LiveRaceState {
      * slot, as a live crossing does. Without that the first live crossing after the link settled it, so the car's
      * window began at the link and it kept racing for a whole race length after it.
      *
-     * @param durationMs the race length in milliseconds, or null for none
-     * @param lapTarget  the laps a race is run to, or null for none
-     * @param maxLateMs  the most a car's start may slip past its slot in a stagger start, or null for no limit
+     * @param rules what ends a car's race and how late its start may slip, as a live crossing is judged
      */
     public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
-            String transponderNumber, long entryId, Long durationMs, Integer lapTarget, Long maxLateMs) {
+            String transponderNumber, long entryId, ReplayRules rules) {
         // Idempotency guard: if already linked to this entry, skip replay to prevent double-counting
         Long existingLink = runtimeLinks.get(transponderNumber);
         if (existingLink != null && existingLink.equals(entryId)) {
@@ -1125,7 +1129,7 @@ public class LiveRaceState {
         }
         for (LapPassingEvent event : lapHistory) {
             if (transponderNumber.equals(event.transponderNumber())) {
-                replayPassing(event, entryId, durationMs, lapTarget, maxLateMs);
+                replayPassing(event, entryId, rules);
             }
         }
         runtimeLinks.put(transponderNumber, entryId);
@@ -1171,6 +1175,12 @@ public class LiveRaceState {
      * @return the new running order
      */
     public synchronized List<LiveTimingRowDto> relinkTransponder(String transponderNumber, Long newEntryId) {
+        return relinkTransponder(transponderNumber, newEntryId, ReplayRules.NONE);
+    }
+
+    /** As {@link #relinkTransponder(String, Long)}, judging the replayed crossings by the race's rules (see {@link ReplayRules}). */
+    public synchronized List<LiveTimingRowDto> relinkTransponder(String transponderNumber, Long newEntryId,
+                                                                 ReplayRules rules) {
         // The caller checked before its transaction committed; a crossing may have changed things since
         if (relinkRefusal(transponderNumber, newEntryId) != null) {
             return calculatePositions();
@@ -1181,14 +1191,16 @@ public class LiveRaceState {
             flagged.remove(from);
             lastCountedAtMs.remove(from);
             creditedNumbers.remove(from);
+            resetStart(from);
         }
         if (newEntryId == null) {
             runtimeLinks.remove(transponderNumber);
             seenUnknownTransponders.add(transponderNumber);
         } else {
+            resetStart(newEntryId);
             for (LapPassingEvent event : lapHistory) {
                 if (transponderNumber.equals(event.transponderNumber()) && !ignoredPassings.contains(event)) {
-                    applyPositionUpdate(event, newEntryId);
+                    replayPassing(event, newEntryId, rules);
                 }
             }
             runtimeLinks.put(transponderNumber, newEntryId);
@@ -1254,6 +1266,11 @@ public class LiveRaceState {
      * @return the new running order
      */
     public synchronized List<LiveTimingRowDto> swapTransponders(long entryA, long entryB) {
+        return swapTransponders(entryA, entryB, ReplayRules.NONE);
+    }
+
+    /** As {@link #swapTransponders(long, long)}, judging the replayed crossings by the race's rules (see {@link ReplayRules}). */
+    public synchronized List<LiveTimingRowDto> swapTransponders(long entryA, long entryB, ReplayRules rules) {
         if (swapRefusal(entryA, entryB) != null) {
             return calculatePositions();
         }
@@ -1264,6 +1281,7 @@ public class LiveRaceState {
             flagged.remove(entryId);
             lastCountedAtMs.remove(entryId);
             creditedNumbers.remove(entryId);
+            resetStart(entryId);
         }
         runtimeLinks.put(numberA, entryB);
         runtimeLinks.put(numberB, entryA);
@@ -1272,9 +1290,9 @@ public class LiveRaceState {
                 continue;
             }
             if (numberA.equals(event.transponderNumber())) {
-                applyPositionUpdate(event, entryB);
+                replayPassing(event, entryB, rules);
             } else if (numberB.equals(event.transponderNumber())) {
-                applyPositionUpdate(event, entryA);
+                replayPassing(event, entryA, rules);
             }
         }
         overallBestLapMs = positions.values().stream().map(LiveRacePosition::getBestLapMs)
@@ -1291,20 +1309,59 @@ public class LiveRaceState {
     }
 
     /**
+     * What a replay of earlier crossings needs to judge them as a live crossing is judged: the race length or lap
+     * target that ends a car's race, and in a stagger start the most a car's start may slip past its slot.
+     *
+     * @param durationMs the race length in milliseconds, or null for none
+     * @param lapTarget  the laps a race is run to, or null for none
+     * @param maxLateMs  the most a car's start may slip past its slot, or null for no limit
+     */
+    public record ReplayRules(Long durationMs, Integer lapTarget, Long maxLateMs) {
+        /** No length, no target and no limit: a replay that never flags a car. */
+        public static final ReplayRules NONE = new ReplayRules(null, null, null);
+    }
+
+    /**
+     * The race clock at a past instant, in milliseconds: the time since the start less the stops, as the clock
+     * itself counts. A stop before this state was made is not known, so a replay of an older passing may read late.
+     */
+    private long raceElapsedAt(long atMs) {
+        long elapsed = atMs - startedAtMs;
+        for (long[] pause : pauses) {
+            elapsed -= Math.max(0, Math.min(pause[1], atMs) - Math.max(pause[0], startedAtMs));
+        }
+        if (pausedAtMs != null) {
+            elapsed -= Math.max(0, atMs - Math.max(pausedAtMs, startedAtMs));
+        }
+        return elapsed;
+    }
+
+    /**
+     * Puts a car's start back to its slot, before its crossings are replayed for a relink or a swap, so the replay
+     * settles it again from the first crossing of the number it now has.
+     */
+    private void resetStart(long entryId) {
+        crossedStart.remove(entryId);
+        Long slot = slotMs.get(entryId);
+        if (slot != null) {
+            startOffsetMs.put(entryId, slot);
+        }
+    }
+
+    /**
      * Replays one passing of a newly linked number, stopping the car at its flag: a car that has taken the flag
      * counts no more laps, and the passing that counts a lap once its time has run out is its last.
      */
-    private void replayPassing(LapPassingEvent event, Long entryId, Long durationMs, Integer lapTarget,
-                               Long maxLateMs) {
+    private void replayPassing(LapPassingEvent event, Long entryId, ReplayRules rules) {
         if (flagged.contains(entryId)) {
             return;
         }
         if (staggered && startedAtMs > 0) {
-            long elapsedMs = event.rtcTimeMicros() / 1000L - startedAtMs;
+            long elapsedMs = raceElapsedAt(event.rtcTimeMicros() / 1000L);
             if (isBeforeSlot(entryId, elapsedMs)) {
                 return; // a jump start crossing is kept in the history but not counted
             }
-            onStaggerCrossing(entryId, elapsedMs, maxLateMs);
+            onStaggerCrossing(entryId, elapsedMs, rules.maxLateMs());
         }
         applyPositionUpdate(event, entryId);
         LiveRacePosition pos = positions.get(entryId);
@@ -1312,11 +1369,11 @@ public class LiveRaceState {
             return; // the passing did not count a lap
         }
         boolean ended;
-        if (lapTarget != null) {
-            ended = pos.getLapsCompleted() >= lapTarget;
+        if (rules.lapTarget() != null) {
+            ended = pos.getLapsCompleted() >= rules.lapTarget();
         } else {
-            ended = durationMs != null && startedAtMs > 0
-                    && event.rtcTimeMicros() / 1000L - startedAtMs >= durationMs + startOffsetMs(entryId);
+            ended = rules.durationMs() != null && startedAtMs > 0
+                    && raceElapsedAt(event.rtcTimeMicros() / 1000L) >= rules.durationMs() + startOffsetMs(entryId);
         }
         if (ended) {
             flagged.add(entryId);
