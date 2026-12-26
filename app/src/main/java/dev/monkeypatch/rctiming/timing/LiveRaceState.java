@@ -1098,6 +1098,21 @@ public class LiveRaceState {
      */
     public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
             String transponderNumber, long entryId) {
+        return retroactiveLinkTransponder(transponderNumber, entryId, null, null);
+    }
+
+    /**
+     * As {@link #retroactiveLinkTransponder(String, long)}, for a race with a length: the replay ends the car's
+     * race where it would have ended had the number been known, so a link made late does not credit the passings
+     * after the car's time ran out (the lap that counted after it is the last, as for any car). A race of a set
+     * number of laps ends at the lap that makes the target. The time is judged from the race start and the car's
+     * start offset, and ignores any pause, so a stopped race can leave a car one lap short of its flag.
+     *
+     * @param durationMs the race length in milliseconds, or null for none
+     * @param lapTarget  the laps a race is run to, or null for none
+     */
+    public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
+            String transponderNumber, long entryId, Long durationMs, Integer lapTarget) {
         // Idempotency guard: if already linked to this entry, skip replay to prevent double-counting
         Long existingLink = runtimeLinks.get(transponderNumber);
         if (existingLink != null && existingLink.equals(entryId)) {
@@ -1105,7 +1120,7 @@ public class LiveRaceState {
         }
         for (LapPassingEvent event : lapHistory) {
             if (transponderNumber.equals(event.transponderNumber())) {
-                applyPositionUpdate(event, entryId);
+                replayPassing(event, entryId, durationMs, lapTarget);
             }
         }
         runtimeLinks.put(transponderNumber, entryId);
@@ -1268,6 +1283,34 @@ public class LiveRaceState {
      */
     public synchronized int countPassingsForTransponder(String transponderNumber) {
         return passingCounts.getOrDefault(transponderNumber, 0);
+    }
+
+    /**
+     * Replays one passing of a newly linked number, stopping the car at its flag: a car that has taken the flag
+     * counts no more laps, and the passing that counts a lap once its time has run out is its last.
+     */
+    private void replayPassing(LapPassingEvent event, Long entryId, Long durationMs, Integer lapTarget) {
+        if (flagged.contains(entryId)) {
+            return;
+        }
+        applyPositionUpdate(event, entryId);
+        LiveRacePosition pos = positions.get(entryId);
+        if (pos == null || pos.getLapsCompleted() <= 0 || pos.getLastPassingTimeMs() != event.rtcTimeMicros() / 1000L) {
+            return; // the passing did not count a lap
+        }
+        boolean ended;
+        if (lapTarget != null) {
+            ended = pos.getLapsCompleted() >= lapTarget;
+        } else {
+            ended = durationMs != null && startedAtMs > 0
+                    && event.rtcTimeMicros() / 1000L - startedAtMs >= durationMs + startOffsetMs(entryId);
+        }
+        if (ended) {
+            flagged.add(entryId);
+            if (firstFlaggedAtMs == null) {
+                firstFlaggedAtMs = lastPassingNowMs;
+            }
+        }
     }
 
     /**
