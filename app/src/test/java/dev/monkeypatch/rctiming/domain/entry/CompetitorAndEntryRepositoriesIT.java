@@ -207,7 +207,7 @@ class CompetitorAndEntryRepositoriesIT extends AbstractIntegrationTest {
         Competitor competitor = competitors.save(competitor("rh-driver-" + System.nanoTime()));
         cleanup.add(() -> competitors.deleteById(competitor.getId()));
 
-        // A RaceHub booking, CSV line or walk-in may come with no transponder yet
+        // A RaceHub booking or CSV line may come with no transponder yet
         Entry e = new Entry();
         e.setCompetitorId(competitor.getId());
         e.setEventId(event.getId());

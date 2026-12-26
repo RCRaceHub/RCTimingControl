@@ -11,9 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders.ENTRY_TRANSPONDERS;
@@ -66,7 +68,7 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
     private void writeSlots(Entry entry) {
         dsl.deleteFrom(ENTRY_TRANSPONDERS).where(ENTRY_TRANSPONDERS.ENTRY_ID.eq(entry.getId())).execute();
         List<String> slots = entry.slots();
-        java.util.Set<String> written = new java.util.HashSet<>();
+        Set<String> written = new HashSet<>();
         for (int i = 0; i < slots.size(); i++) {
             String number = slots.get(i);
             // a number repeated on one entry is kept once, at its first position

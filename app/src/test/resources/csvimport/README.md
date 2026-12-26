@@ -9,6 +9,7 @@ match by name against racing classes named `CSV Buggy {{run}}`, `CSV Truck {{run
 |------|------|
 | `initial.csv` | The full RC-Timing 2025 header. A driver in two classes (Alan), a driver with BRCA number 0 (Grace, matched by name), a junior (Katherine), and an `update` row (Tim) that reuses Ada's transponder. |
 | `changed.csv` | Ada's transponder changes, Grace gains a second transponder, Alan is renamed. |
+| `no-transponder.csv` | Grace has no transponder yet (both PT No cells blank): imported with a warning (#1188). |
 | `missing.csv` | Katherine is left out. Columns in another order, and only some of them. |
 | `duplicate-transponder.csv` | Two booked drivers with the same transponder. |
 | `unmapped-class.csv` | A class the event doesn't have. |
