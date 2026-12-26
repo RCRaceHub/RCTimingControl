@@ -166,4 +166,57 @@ class LapTimingServiceLinkStaggerTest {
         elapsedMs = clockSeconds * 1_000;
         service.onLapPassing(new LapPassingEvent(RACE, number, (START_MS + wallSeconds * 1_000) * 1_000L));
     }
+
+    private void crossMs(String number, long ms) {
+        elapsedMs = ms;
+        service.onLapPassing(new LapPassingEvent(RACE, number, (START_MS + ms) * 1_000L));
+    }
+
+    private List<Long> lapTimes(long entryId) {
+        return service.peek(RACE).orElseThrow().getPositionSnapshot(entryId).getLapTimes();
+    }
+
+    @Test
+    void aCrossingIgnoredAsEarlyForTheFirstOwnerCountsForTheDriverWhoGetsTheNumberInASwap() {
+        // Entry 11's slot is 5 s: its number's crossing at 0.782 s was a jump start and was not counted.
+        // Entry 10 (slot 0) was carrying that number, so after the swap that crossing starts its race.
+        crossMs("1011", 782);
+        crossMs("1011", 11_566);
+        crossMs("1010", 6_100);
+        crossMs("1011", 20_843);
+        crossMs("1010", 16_100);
+        elapsedMs = 28_000;
+        service.swapTransponders(RACE, 10L, 11L);
+
+        crossMs("1011", 30_872);
+        crossMs("1011", 40_903);
+        crossMs("1011", 52_687);
+        assertThat(flagged(10L)).isFalse();
+        crossMs("1011", 63_219); // the window began at 0.782 s and ended at 60.782 s
+        assertThat(flagged(10L)).isTrue();
+        crossMs("1011", 73_503);
+
+        assertThat(laps(10L)).isEqualTo(6);
+        assertThat(lapTimes(10L)).containsExactly(10_784L, 9_277L, 10_029L, 10_031L, 11_784L, 10_532L);
+    }
+
+    @Test
+    void aCrossingIgnoredAsEarlyForTheFirstOwnerCountsForTheDriverARelinkMovesTheNumberTo() {
+        elapsedMs = 100;
+        service.linkTransponder(RACE, "9999", 11L);
+        // entry 11's slot is 5 s, so its first crossing at 0.782 s is a jump start and is not counted
+        crossMs("9999", 782);
+        crossMs("9999", 11_566);
+        crossMs("9999", 20_843);
+        elapsedMs = 26_000;
+        service.relinkTransponder(RACE, "9999", 10L);
+
+        crossMs("9999", 30_872);
+        crossMs("9999", 40_903);
+        crossMs("9999", 52_687);
+        crossMs("9999", 63_219);
+
+        assertThat(flagged(10L)).isTrue();
+        assertThat(lapTimes(10L)).containsExactly(10_784L, 9_277L, 10_029L, 10_031L, 11_784L, 10_532L);
+    }
 }

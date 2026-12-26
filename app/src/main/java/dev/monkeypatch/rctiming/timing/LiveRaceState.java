@@ -1199,7 +1199,7 @@ public class LiveRaceState {
         } else {
             resetStart(newEntryId);
             for (LapPassingEvent event : lapHistory) {
-                if (transponderNumber.equals(event.transponderNumber()) && !ignoredPassings.contains(event)) {
+                if (transponderNumber.equals(event.transponderNumber())) {
                     replayPassing(event, newEntryId, rules);
                 }
             }
@@ -1286,9 +1286,6 @@ public class LiveRaceState {
         runtimeLinks.put(numberA, entryB);
         runtimeLinks.put(numberB, entryA);
         for (LapPassingEvent event : lapHistory) {
-            if (ignoredPassings.contains(event)) {
-                continue;
-            }
             if (numberA.equals(event.transponderNumber())) {
                 replayPassing(event, entryB, rules);
             } else if (numberB.equals(event.transponderNumber())) {
@@ -1358,15 +1355,21 @@ public class LiveRaceState {
         if (flagged.contains(entryId)) {
             return;
         }
+        if (!(staggered && startedAtMs > 0) && ignoredPassings.contains(event)) {
+            return; // left out live as a jump start, and the start is not known to judge it again
+        }
         if (staggered && startedAtMs > 0) {
             long elapsedMs = raceElapsedAt(event.rtcTimeMicros() / 1000L);
             if (isBeforeSlot(entryId, elapsedMs)) {
                 // a jump start crossing is kept in the history but not counted; KEEP_SLOT_WINDOW needs it noted
                 jumpStartEarlyMs.putIfAbsent(entryId, earlyByMs(entryId, elapsedMs));
+                ignoredPassings.add(event);
                 return;
             }
             onStaggerCrossing(entryId, elapsedMs, rules.maxLateMs());
         }
+        // A crossing left out for the driver who held the number may be on time for the one who has it now
+        ignoredPassings.remove(event);
         applyPositionUpdate(event, entryId);
         LiveRacePosition pos = positions.get(entryId);
         if (pos == null || pos.getLapsCompleted() <= 0 || pos.getLastPassingTimeMs() != event.rtcTimeMicros() / 1000L) {
