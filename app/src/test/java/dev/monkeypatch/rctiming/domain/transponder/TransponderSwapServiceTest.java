@@ -95,6 +95,51 @@ class TransponderSwapServiceTest {
     }
 
     @Test
+    void swapAt_changesAndRemovesAFifthNumberAndAddsASixth() {
+        Entry e = entry(5L, 50L, "1001", "1002");
+        e.setSlots(java.util.List.of("1001", "1002", "1003", "1004", "1005"));
+
+        SwapResult changed = service.swapAt(EVENT_ID, 5L, 5, null, "2005", 42L);
+        assertThat(changed).isEqualTo(new SwapResult.Success(e, TransponderSlot.ADDITIONAL, "1005", "2005"));
+        assertThat(e.allTransponderNumbers()).containsExactly("1001", "1002", "1003", "1004", "2005");
+
+        service.swapAt(EVENT_ID, 5L, 6, null, "2006", 42L);
+        assertThat(e.allTransponderNumbers()).containsExactly("1001", "1002", "1003", "1004", "2005", "2006");
+
+        service.swapAt(EVENT_ID, 5L, 5, null, "", 42L);
+        assertThat(e.allTransponderNumbers()).containsExactly("1001", "1002", "1003", "1004", "2006");
+
+        // places count the numbers present, so a removed secondary does not leave a hole in the list
+        service.swapAt(EVENT_ID, 5L, 2, null, "", 42L);
+        assertThat(service.swapAt(EVENT_ID, 5L, 4, null, "3006", 42L))
+                .isEqualTo(new SwapResult.Success(e, TransponderSlot.ADDITIONAL, "2006", "3006"));
+        assertThat(e.allTransponderNumbers()).containsExactly("1001", "1003", "1004", "3006");
+    }
+
+    @Test
+    void swapAt_refusesANumberTheEntryAlreadyHasAndTreatsFirstFourPlacesAsNamedSlots() {
+        Entry e = entry(5L, 50L, "1001", "1002");
+        e.setSlots(java.util.List.of("1001", "1002", "1003", "1004", "1005"));
+
+        assertThat(service.swapAt(EVENT_ID, 5L, 5, null, "1003", 42L)).isInstanceOf(SwapResult.SameAsOtherSlot.class);
+
+        SwapResult result = service.swapAt(EVENT_ID, 5L, 2, null, "3002", 42L);
+        assertThat(result).isEqualTo(new SwapResult.Success(e, TransponderSlot.SECONDARY, "1002", "3002"));
+    }
+
+    @Test
+    void swapAt_refusesANumberHeldFurtherDownTheListAndAPlaceThatIsNotThereOrHasChanged() {
+        Entry e = entry(5L, 50L, "1001", "1002");
+        e.setSlots(java.util.List.of("1001", "1002", "1003", "1004", "1005"));
+
+        assertThat(service.swapAt(EVENT_ID, 5L, 2, null, "1005", 42L)).isInstanceOf(SwapResult.SameAsOtherSlot.class);
+        assertThat(service.swapAt(EVENT_ID, 5L, 8, null, "9", 42L)).isInstanceOf(SwapResult.NoSuchPosition.class);
+        assertThat(service.swapAt(EVENT_ID, 5L, 3, "9999", "3003", 42L)).isInstanceOf(SwapResult.NoSuchPosition.class);
+        assertThat(service.swapAt(EVENT_ID, 5L, 3, "1003", "3003", 42L)).isInstanceOf(SwapResult.Success.class);
+        assertThat(service.swapAt(EVENT_ID + 1, 5L, 1, null, "1", 42L)).isInstanceOf(SwapResult.EntryNotFound.class);
+    }
+
+    @Test
     void swap_toTheCurrentNumber_isANoOp() {
         Entry e = entry(5L, 50L, "1234567", null);
 
