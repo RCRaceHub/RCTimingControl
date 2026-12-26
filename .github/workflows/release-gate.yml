@@ -1,0 +1,30 @@
+name: Release gate
+
+# Called by every workflow that publishes something for a v* tag (Docker image, installers), as the job they all
+# need first. It refuses a tag whose commit is not on main, whose VERSION does not match, or which CI did not pass
+# on main, so a broken or untested build is never released (#1188). The rules are in .github/scripts/release-gate.sh,
+# which scripts/release also runs before it makes a tag.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Check the tagged commit passed CI on main
+    runs-on: ubuntu-latest
+    # Waits for CI on main when the tag was pushed straight after a merge
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release-gate.sh "${{ github.ref_name }}" "${{ github.sha }}" --wait
