@@ -20,7 +20,7 @@ With Docker on your computer, you can skip the install: follow [docker.md](docke
 
 ## Step 1: Install the app
 
-Download the installer for your computer from the [latest release](https://github.com/RCRaceHub/RCTimingControl/releases/latest) and install it as described in [installing.md](installing.md). Don't set the club up yet.
+Download the installer for your computer from the newest entry on the [releases page](https://github.com/RCRaceHub/RCTimingControl/releases) (the preview builds are marked Pre-release, and the page's "Latest" label points at an older stable build, so don't use that one) and install it as described in [installing.md](installing.md). Don't set the club up yet.
 
 ## Step 2: Turn on the demo club
 
@@ -54,6 +54,8 @@ Open a terminal (Command Prompt on Windows) and run:
 
 It sends laps for the demo club's twenty-four transponders (101 to 124) on port 5100, where the demo club's decoder settings point. Leave the window open. Press `Ctrl+C` to stop it.
 
+For laps that look more like a real track (weak reads, ghost reads, slow laps, cars leaving the track), add `--mode=realistic`. To make the simulator load the cars of whichever heat race control has on the track, use `--mode=follow`. Both are described in [decoder.md](decoder.md#trying-it-with-realistic-behaviour).
+
 ## Step 4: Open the app
 
 Go to **[http://localhost:8080](http://localhost:8080)** and sign in as `admin@example.com` with the password **`trial123`**. That account is an admin, race director and referee, so it can use everything.
@@ -66,14 +68,14 @@ Go to **[http://localhost:8080](http://localhost:8080)** and sign in as `admin@e
 
 ### Run a race with live timing
 
-The demo has seven open events named **Demo: ...**, one for each race type (listed in [Docker](docker.md#one-event-for-each-race-type)), and none has races yet. These steps use **Demo: Bump-up finals**. These steps take it through a race day.
+The demo has seven open events named **Demo: ...**, one for each race type (listed in [Docker](docker.md#one-event-for-each-race-type)), and none has races yet. These steps use **Demo: Bump-up finals**.
 
 1. Go to **Admin** → **Events** and open **Demo: Bump-up finals**.
 2. Click **Close Entries** and confirm, then click **Start Event**. The event is now In Progress.
 3. Go to **Race Control** in the sidebar and choose the event. The bar at the top shows **DECODER connected** while the simulated decoder is running.
 4. Click **Generate Rounds**, keep the suggested practice, qualifying and finals settings, and click **Generate Rounds** again. The run order appears on the left with the first race selected.
 5. Click **Call Grid**, then **Start Race**. Laps from the simulated decoder appear within about 15 seconds and the running order updates as you watch.
-6. When you have seen enough, click **Finish Race** and confirm. The result is saved and shown. Pick the next race in the run order to carry on.
+6. When you have seen enough, click **Finish Race** and confirm. The result is saved and shown. Pick the next race in the run order to carry on. When every race is done, go back to **Admin** → **Events** and click **Complete Event** (it refuses while a race is still on the grid, running or stopped).
 
 The other events show the other race types: timed races, points finals (also in legs), and Shikabane.
 
