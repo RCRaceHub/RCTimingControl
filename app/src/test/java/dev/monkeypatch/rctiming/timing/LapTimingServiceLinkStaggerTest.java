@@ -250,4 +250,18 @@ class LapTimingServiceLinkStaggerTest {
         assertThat(service.stateFor(RACE).jumpStartEarlyMs).containsKey(11L);
         assertThat(laps(11L)).isEqualTo(1);
     }
+
+    @Test
+    void aSwapListsAJumpStartTheNewOwnerMakesUnderTheDefaultRule() {
+        crossMs("1010", 2_237);
+        crossMs("1010", 12_000);
+        crossMs("1011", 9_000);
+        crossMs("1011", 19_000);
+        elapsedMs = 20_000;
+        service.swapTransponders(RACE, 10L, 11L);
+
+        // entry 11 (slot 5 s) now owns 1010, which first crossed at 2.237 s
+        assertThat(service.jumpStartsOf(RACE)).extracting(dev.monkeypatch.rctiming.timing.dto.JumpStartDto::entryId)
+                .containsExactly(11L);
+    }
 }
