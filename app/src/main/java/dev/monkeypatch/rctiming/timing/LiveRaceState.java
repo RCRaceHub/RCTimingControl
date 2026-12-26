@@ -1341,6 +1341,9 @@ public class LiveRaceState {
      */
     private void resetStart(long entryId) {
         crossedStart.remove(entryId);
+        // The replay finds the jump starts again from the crossings the entry now has
+        jumpStartEarlyMs.remove(entryId);
+        jumpStartDismissed.remove(entryId);
         Long slot = slotMs.get(entryId);
         if (slot != null) {
             startOffsetMs.put(entryId, slot);
@@ -1348,8 +1351,12 @@ public class LiveRaceState {
     }
 
     /**
-     * Replays one passing of a newly linked number, stopping the car at its flag: a car that has taken the flag
-     * counts no more laps, and the passing that counts a lap once its time has run out is its last.
+     * Replays one passing of a number that now belongs to {@code entryId} (a link, relink or swap), judging it as a
+     * live crossing is judged, against this entry's own slot. A crossing that was left out live for the number's
+     * earlier owner as a jump start is counted if it is on time for this entry, and a counted one that is early for
+     * this entry is left out and marked ignored. A car that has taken the flag counts no more laps, and the passing
+     * that counts a lap once its time has run out is its last. Jump starts the replay finds are noted but not
+     * announced; {@code LapTimingService} sends the referee the new list afterwards.
      */
     private void replayPassing(LapPassingEvent event, Long entryId, ReplayRules rules) {
         if (flagged.contains(entryId)) {
@@ -1360,18 +1367,24 @@ public class LiveRaceState {
         }
         if (staggered && startedAtMs > 0) {
             long elapsedMs = raceElapsedAt(event.rtcTimeMicros() / 1000L);
+            long earlyMs = earlyByMs(entryId, elapsedMs);
+            if (earlyMs > LapTimingService.JUMP_START_GRACE_MS && !crossedStart.contains(entryId)) {
+                // Noted as a live crossing is, whatever the rule does with it: the referee sees it, KEEP_SLOT_WINDOW needs it
+                jumpStartEarlyMs.putIfAbsent(entryId, earlyMs);
+            }
             if (isBeforeSlot(entryId, elapsedMs)) {
-                // a jump start crossing is kept in the history but not counted; KEEP_SLOT_WINDOW needs it noted
-                jumpStartEarlyMs.putIfAbsent(entryId, earlyByMs(entryId, elapsedMs));
+                // a jump start crossing is kept in the history but not counted
                 ignoredPassings.add(event);
                 return;
             }
             onStaggerCrossing(entryId, elapsedMs, rules.maxLateMs());
         }
-        // A crossing left out for the driver who held the number may be on time for the one who has it now
-        ignoredPassings.remove(event);
         applyPositionUpdate(event, entryId);
         LiveRacePosition pos = positions.get(entryId);
+        if (pos != null && pos.getLastPassingTimeMs() == event.rtcTimeMicros() / 1000L) {
+            // A crossing left out for the driver who held the number may be on time for the one who has it now
+            ignoredPassings.remove(event);
+        }
         if (pos == null || pos.getLapsCompleted() <= 0 || pos.getLastPassingTimeMs() != event.rtcTimeMicros() / 1000L) {
             return; // the passing did not count a lap
         }

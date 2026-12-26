@@ -219,4 +219,35 @@ class LapTimingServiceLinkStaggerTest {
         assertThat(flagged(10L)).isTrue();
         assertThat(lapTimes(10L)).containsExactly(10_784L, 9_277L, 10_029L, 10_031L, 11_784L, 10_532L);
     }
+
+    @Test
+    void aSwapForgetsTheOldJumpStartSoALateStartIsNotHeldToTheSlot() {
+        service.stateFor(RACE).putStaggerRules(dev.monkeypatch.rctiming.domain.format.JumpStartRule.KEEP_SLOT_WINDOW, 0);
+        crossMs("1011", 2_000); // entry 11's slot is 5 s: a jump start, which keeps its slot window
+        crossMs("1011", 9_000);
+        crossMs("1010", 6_000);
+        crossMs("1010", 16_000);
+        elapsedMs = 20_000;
+        service.swapTransponders(RACE, 10L, 11L);
+
+        // entry 11 now has 1010, whose first crossing is at 6 s: on time for its slot of 5 s, a late start of 6 s
+        assertThat(service.stateFor(RACE).startOffsetMs(11L)).isEqualTo(6_000L);
+        assertThat(service.stateFor(RACE).jumpStartEarlyMs).doesNotContainKey(11L);
+    }
+
+    @Test
+    void aSwapNotesAJumpStartTheNewOwnerMakesEvenWhenTheRuleCountsIt() {
+        service.stateFor(RACE).putStaggerRules(
+                dev.monkeypatch.rctiming.domain.format.JumpStartRule.COUNT_AND_PENALISE, 0);
+        crossMs("1010", 2_000);
+        crossMs("1010", 12_000);
+        crossMs("1011", 9_000);
+        crossMs("1011", 19_000);
+        elapsedMs = 20_000;
+        service.swapTransponders(RACE, 10L, 11L);
+
+        // entry 11 now owns 1010, which crossed at 2 s, 3 s before its slot
+        assertThat(service.stateFor(RACE).jumpStartEarlyMs).containsKey(11L);
+        assertThat(laps(11L)).isEqualTo(1);
+    }
 }
