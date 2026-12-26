@@ -109,4 +109,47 @@ class LiveRaceStateRetroactiveTest {
 
         assertThat(positions).extracting(LiveTimingRowDto::startPosition).containsExactly(3, null);
     }
+
+    @Test
+    void retroactiveLinkMadeAfterTheTimeIsUpStopsTheCarAtItsFlag() {
+        state.putRaceStart(1_000L, false);
+        for (long ms = 2_000L; ms <= 10_000L; ms += 2_000L) {
+            state.applyLapPassing(new LapPassingEvent(1L, "UNKNOWN-9", ms * 1000L), null);
+        }
+
+        // a 5 s race that started at 1 s ends at 6 s: the passing at 6 s counts and is the last
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-9", 9L, new LiveRaceState.ReplayRules(5_000L, null, null));
+
+        LiveTimingRowDto row = positions.stream().filter(p -> p.entryId() == 9L).findFirst().orElseThrow();
+        assertThat(row.lapsCompleted()).isEqualTo(2);
+        assertThat(row.finished()).isTrue();
+    }
+
+    @Test
+    void retroactiveLinkInARaceOfSetLapsStopsAtTheTarget() {
+        for (long ms = 2_000L; ms <= 10_000L; ms += 2_000L) {
+            state.applyLapPassing(new LapPassingEvent(1L, "UNKNOWN-8", ms * 1000L), null);
+        }
+
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-8", 8L, new LiveRaceState.ReplayRules(null, 3, null));
+
+        assertThat(positions.stream().filter(p -> p.entryId() == 8L).findFirst().orElseThrow().lapsCompleted())
+                .isEqualTo(3);
+    }
+
+    @Test
+    void retroactiveLinkInARollingStartCountsTheTimeFromTheFirstCrossing() {
+        state.putRaceStart(1_000L, true);
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 3_000_000L), 1L);
+        for (long ms = 4_000L; ms <= 10_000L; ms += 2_000L) {
+            state.applyLapPassing(new LapPassingEvent(1L, "UNKNOWN-7", ms * 1000L), null);
+        }
+
+        // the clock began at 3 s, so a 5 s race ends at 8 s and not at 6 s
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-7", 7L,
+                new LiveRaceState.ReplayRules(5_000L, null, null));
+
+        assertThat(positions.stream().filter(p -> p.entryId() == 7L).findFirst().orElseThrow().lapsCompleted())
+                .isEqualTo(2);
+    }
 }

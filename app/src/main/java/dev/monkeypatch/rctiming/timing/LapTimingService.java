@@ -591,6 +591,23 @@ public class LapTimingService {
         return plans.computeIfAbsent(raceId, id -> raceClockService.planOf(id).orElse(RaceClockService.RacePlan.NONE));
     }
 
+    /**
+     * Asks for the race to finish if a replay flagged the last car, as a live crossing would. Without it the finish
+     * would wait for the next crossing, or the stall timeout if the cars have stopped. Runs on the caller's request
+     * thread; {@code takeFinishRequest} lets only one caller through.
+     */
+    private void finishIfAllFlagged(long raceId, LiveRaceState state) {
+        if (allWindowsEnded(raceId, state) && state.takeFinishRequest()) {
+            publisher.publishEvent(new AllCarsFlaggedEvent(raceId));
+        }
+    }
+
+    /** What a replay of earlier crossings is judged by: the race's length or lap target and how late a start may slip. */
+    private LiveRaceState.ReplayRules replayRules(long raceId) {
+        RaceClockService.RacePlan plan = planOf(raceId);
+        return new LiveRaceState.ReplayRules(plan.durationMs(), plan.lapTarget(), plan.maxLateStartMs());
+    }
+
     /** Gives a new state the race's jump start rule and the track's start line to loop time (#1038). */
     private void putStaggerRules(LiveRaceState state, long raceId) {
         RaceClockService.RacePlan plan = planOf(raceId);
@@ -815,9 +832,10 @@ public class LapTimingService {
             long raceId, String transponderNumber, long entryId) {
         LiveRaceState state = stateFor(raceId);
         List<LiveTimingRowDto> positions =
-                state.retroactiveLinkTransponder(transponderNumber, entryId);
+                state.retroactiveLinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 
@@ -827,18 +845,20 @@ public class LapTimingService {
      */
     public List<LiveTimingRowDto> relinkTransponder(long raceId, String transponderNumber, Long entryId) {
         LiveRaceState state = stateFor(raceId);
-        List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId);
+        List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 
     /** Swaps the laps of two drivers who carried each other's transponders and broadcasts the order (#1034). */
     public List<LiveTimingRowDto> swapTransponders(long raceId, long entryA, long entryB) {
         LiveRaceState state = stateFor(raceId);
-        List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB);
+        List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 
