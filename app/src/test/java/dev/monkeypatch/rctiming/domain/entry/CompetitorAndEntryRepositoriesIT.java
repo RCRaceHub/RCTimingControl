@@ -198,6 +198,32 @@ class CompetitorAndEntryRepositoriesIT extends AbstractIntegrationTest {
         assertThat(entryLogIds(saved.getId())).as("the audit log goes with its entry").isEmpty();
     }
 
+    @Test
+    void entryWithoutTransponderSavesAndReloadsWithNone() {
+        Event event = events.save(event());
+        cleanup.add(() -> events.deleteById(event.getId()));
+        EventClass eventClass = eventClasses.save(eventClass(event.getId()));
+        cleanup.add(() -> eventClasses.deleteById(eventClass.getId()));
+        Competitor competitor = competitors.save(competitor("rh-driver-" + System.nanoTime()));
+        cleanup.add(() -> competitors.deleteById(competitor.getId()));
+
+        // A RaceHub booking or CSV line may come with no transponder yet
+        Entry e = new Entry();
+        e.setCompetitorId(competitor.getId());
+        e.setEventId(event.getId());
+        e.setEventClassId(eventClass.getId());
+        e.setStatus(EntryStatus.CONFIRMED);
+        e.setSubmittedAt(T1);
+        e.setUpdatedAt(T1);
+
+        Entry saved = entries.save(e);
+        cleanup.add(() -> entries.deleteById(saved.getId()));
+
+        Entry reloaded = entries.getOrThrow(saved.getId());
+        assertThat(reloaded.getTransponderNumberSnapshot()).isNull();
+        assertThat(reloaded.allTransponderNumbers()).isEmpty();
+    }
+
     private static Competitor competitor(String externalId) {
         Competitor c = new Competitor();
         c.setDisplayName("Round trip driver");

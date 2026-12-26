@@ -115,6 +115,24 @@ class RaceHubImportIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void anEntryWithoutATransponderIsImportedWithAWarning() {
+        // A booking may have no transponder yet; the import must apply it, not fail on the database (#1188)
+        JsonNode preview = importFixture("entries-v1-no-transponder.json", true).getBody();
+        assertThat(preview.get("blocked").asBoolean()).isFalse();
+        assertThat(preview.get("warnings").toString()).contains("Grace Hopper (entry b2-" + run + ") has no transponder");
+
+        ResponseEntity<JsonNode> resp = importFixture("entries-v1-no-transponder.json", false);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resp.getBody().get("applied").asBoolean()).isTrue();
+        assertSummary(resp.getBody(), 2, 0, 0, 0, 0, 0);
+        Entry grace = entry("b2");
+        assertThat(grace.getTransponderNumberSnapshot()).isNull();
+        assertThat(grace.allTransponderNumbers()).isEmpty();
+        assertThat(entry("a1").getTransponderNumberSnapshot()).isEqualTo("71" + run);
+    }
+
+    @Test
     void pictureLinksAreReportedAndCarColoursSaved_butNothingIsFetched() {
         JsonNode preview = importFixture("entries-v1-media.json", true).getBody();
         assertThat(preview.get("photoLinks")).isEmpty();

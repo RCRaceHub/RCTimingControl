@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "event": {
+    "id": "evt-{{run}}",
+    "external_reference": null,
+    "name": "Club Round 3",
+    "event_local_date": "2026-10-18",
+    "timezone": "Europe/London"
+  },
+  "revision": 1,
+  "generated_at": "2026-10-11T09:00:00Z",
+  "entries": [
+    {
+      "entry_id": "a1-{{run}}",
+      "entry_version": 1,
+      "entry_status": "CONFIRMED",
+      "race_day_status": "NOT_ARRIVED",
+      "club_class_id": "club-class-buggy-{{run}}",
+      "rc_class_name": "RH Buggy {{run}}",
+      "class_name": "2WD Buggy",
+      "driver_profile_id": "drv-ada-{{run}}",
+      "driver_display_name": "Ada Lovelace",
+      "brca_number": null,
+      "brca_source": null,
+      "home_club": "Analytical RC",
+      "age_category": null,
+      "grade": null,
+      "primary_transponder": "71{{run}}",
+      "secondary_transponder": null,
+      "club_car_requested": false,
+      "club_car_name": null
+    },
+    {
+      "entry_id": "b2-{{run}}",
+      "entry_version": 1,
+      "entry_status": "CONFIRMED",
+      "race_day_status": "NOT_ARRIVED",
+      "club_class_id": "club-class-buggy-{{run}}",
+      "rc_class_name": "RH Buggy {{run}}",
+      "class_name": "2WD Buggy",
+      "driver_profile_id": "drv-grace-{{run}}",
+      "driver_display_name": "Grace Hopper",
+      "brca_number": null,
+      "brca_source": null,
+      "home_club": "Cobol Racers",
+      "age_category": null,
+      "grade": null,
+      "primary_transponder": null,
+      "secondary_transponder": null,
+      "club_car_requested": false,
+      "club_car_name": null
+    }
+  ]
+}

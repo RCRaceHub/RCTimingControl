@@ -20,8 +20,12 @@ interface EntryMapper {
     @Mapping(target = "fourthTransponderNumber", ignore = true)
     Entry toEntity(EntriesRecord record);
 
-    /** Copies every column except the id, which the repository handles, into the record. */
-    @Mapping(target = "transponderNumber", source = "transponderNumberSnapshot")
+    /**
+     * Copies every column except the id, which the repository handles, into the record. An entry with no primary
+     * transponder (a RaceHub booking or CSV line without one yet) writes an empty string, because
+     * {@code entries.transponder_number} is {@code NOT NULL}; reading it back gives a null primary again.
+     */
+    @Mapping(target = "transponderNumber", source = "transponderNumberSnapshot", defaultValue = "")
     @Mapping(target = "id", ignore = true)
     void toRecord(Entry e, @MappingTarget EntriesRecord record);
 }

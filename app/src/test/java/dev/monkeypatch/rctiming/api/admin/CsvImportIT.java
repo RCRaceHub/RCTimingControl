@@ -156,6 +156,19 @@ class CsvImportIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aRowWithoutATransponderIsImportedWithAWarning() {
+        // A driver may have no transponder yet; the import must apply the row, not fail on the database (#1188)
+        JsonNode body = importFile("no-transponder.csv", false).getBody();
+
+        assertThat(body.get("applied").asBoolean()).isTrue();
+        assertThat(texts(body.get("warnings"))).anyMatch(w -> w.contains("Grace Hopper " + run) && w.contains("no transponder"));
+        Entry grace = entryFor("Grace Hopper " + run, buggyClassId);
+        assertThat(grace.getTransponderNumberSnapshot()).isNull();
+        assertThat(grace.allTransponderNumbers()).isEmpty();
+        assertThat(entryFor("Ada Lovelace", buggyClassId).getTransponderNumberSnapshot()).isEqualTo("71" + run);
+    }
+
+    @Test
     void reimportWithNoChanges_isANoOp() {
         importFile("initial.csv", false);
         Instant updatedAt = entryFor("Ada Lovelace", buggyClassId).getUpdatedAt();
