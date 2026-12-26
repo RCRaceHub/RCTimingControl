@@ -10,7 +10,7 @@
 # VERSION matches, and CI passed on main for that exact commit (it waits for CI still running). The publishing
 # workflows run the same gate again, so a tag pushed any other way is refused too.
 #
-# --retag deletes the tag on GitHub and pushes it again at the head of main, after you type the tag to confirm.
+# --retag moves the tag on GitHub to the head of main in one update, after you type the tag to confirm.
 # The image and the release's installers for that version are replaced; anyone who already downloaded the old
 # ones keeps them, so prefer a new version unless the old one is known broken and barely out.
 set -euo pipefail
@@ -52,7 +52,8 @@ if [[ "$remote_tag" == "$SHA" ]]; then
   exit 1
 fi
 
-.github/scripts/release-gate.sh "$TAG" "$SHA" --wait
+# The gate as main has it, so an old checkout or branch can't release with out-of-date rules
+git show origin/main:.github/scripts/release-gate.sh | bash -s -- "$TAG" "$SHA" --wait
 
 if $RETAG; then
   echo
@@ -61,11 +62,17 @@ if $RETAG; then
   echo "and publishes it again, replacing that version's image and installers."
   read -r -p "Type $TAG to confirm: " answer
   [[ "$answer" == "$TAG" ]] || { echo "Not confirmed; nothing changed."; exit 1; }
-  git push origin ":refs/tags/$TAG"
 fi
 
 git tag -f -a "$TAG" -m "$TAG" "$SHA"
-git push origin "refs/tags/$TAG"
+if $RETAG; then
+  # One ref update, never a delete then a push: the tag is never missing from GitHub, its release is not turned
+  # into a draft, and the lease refuses the move if someone else changed the tag since it was read above
+  old_object="$(git ls-remote --tags origin "refs/tags/$TAG" | head -n 1 | cut -f1)"
+  git push --force-with-lease="refs/tags/$TAG:$old_object" origin "refs/tags/$TAG"
+else
+  git push origin "refs/tags/$TAG"
+fi
 echo
 echo "Pushed $TAG. The publishing workflows check it again before they publish:"
 echo "  gh run list --workflow docker-publish.yml --limit 1"

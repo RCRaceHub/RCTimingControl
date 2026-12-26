@@ -10,8 +10,9 @@
 #   3. every workflow in REQUIRED_WORKFLOWS has a successful run for that exact commit on its push to main, so the
 #      backend, frontend and end-to-end tests and the Docker build all passed on what is being shipped.
 #
-# With --wait, a required run still queued or in progress is waited for (up to WAIT_MINUTES), so a tag pushed
-# straight after a merge is released once CI on main finishes. Without it, an unfinished run fails the check.
+# With --wait, a required run that has not started yet, or is still queued or in progress, is waited for (up to
+# WAIT_MINUTES), so a tag pushed straight after a merge is released once CI on main finishes. Without it, a missing
+# or unfinished run fails the check. A failed call to the GitHub API is retried while waiting, never read as "no run".
 #
 # Needs git with origin fetched and the gh CLI signed in (GH_TOKEN in Actions). Exits 0 when the commit may be
 # released, 1 with the reason when it may not.
@@ -41,29 +42,41 @@ git merge-base --is-ancestor "$SHA" origin/main || die "$SHA is not on main. Mer
 VERSION="$(git show "$SHA:VERSION" | tr -d '[:space:]')"
 [[ "v$VERSION" == "$TAG" ]] || die "VERSION at $SHA is $VERSION, but the tag is $TAG. Bump VERSION in a pull request first."
 
-# The newest push-to-main run of a workflow for this commit, as "status conclusion", or empty when there is none
+# The newest push-to-main run of a workflow for this commit, as "status conclusion", or empty when there is none.
+# Fails when the API call fails.
 latest_run() {
   gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$SHA&event=push&branch=main&per_page=1" \
     --jq '.workflow_runs[0] | select(. != null) | "\(.status) \(.conclusion)"'
 }
 
+# Waits (with --wait) or refuses, saying why
+not_yet() {
+  if ! $WAIT || (( $(date +%s) >= deadline )); then
+    die "$1"
+  fi
+  echo "waiting: $1"
+  sleep "$POLL_SECONDS"
+}
+
 deadline=$(( $(date +%s) + WAIT_MINUTES * 60 ))
 for workflow in "${REQUIRED_WORKFLOWS[@]}"; do
   while :; do
-    read -r status conclusion <<<"$(latest_run "$workflow")" || true
-    if [[ -z "${status:-}" ]]; then
-      die "$workflow has not run on main for $SHA. Only a commit CI has tested on main can be released."
+    if ! run="$(latest_run "$workflow")"; then
+      not_yet "GitHub did not answer about $workflow for $SHA."
+      continue
     fi
-    if [[ "$status" == "completed" ]]; then
-      [[ "$conclusion" == "success" ]] || die "$workflow finished '$conclusion' on main for $SHA. Fix main, then release."
+    status="${run%% *}"
+    conclusion="${run#* }"
+    if [[ -z "$run" ]]; then
+      not_yet "$workflow has not run on main for $SHA. Only a commit CI has tested on main can be released."
+    elif [[ "$status" != "completed" ]]; then
+      not_yet "$workflow is still '$status' for $SHA. Wait for it to pass, then release."
+    elif [[ "$conclusion" == "success" ]]; then
       echo "ok: $workflow passed for $SHA"
       break
+    else
+      die "$workflow finished '$conclusion' on main for $SHA. Fix main (or re-run it if it was cancelled), then release."
     fi
-    if ! $WAIT || (( $(date +%s) >= deadline )); then
-      die "$workflow is still '$status' for $SHA. Wait for it to pass, then release."
-    fi
-    echo "waiting: $workflow is $status for $SHA"
-    sleep "$POLL_SECONDS"
   done
 done
 

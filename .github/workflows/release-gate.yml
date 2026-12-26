@@ -14,7 +14,8 @@ jobs:
   gate:
     name: Check the tagged commit passed CI on main
     runs-on: ubuntu-latest
-    # Waits for CI on main when the tag was pushed straight after a merge
+    # Waits for CI on main when the tag was pushed straight after a merge: up to WAIT_MINUTES (60) in
+    # release-gate.sh, with room left for the checks themselves
     timeout-minutes: 75
     permissions:
       contents: read
@@ -25,6 +26,9 @@ jobs:
           fetch-depth: 0
 
       - name: Check the release
+        # Passed through the environment, never pasted into the script, so a tag name can't inject shell
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/release-gate.sh "${{ github.ref_name }}" "${{ github.sha }}" --wait
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: .github/scripts/release-gate.sh "$TAG" "$SHA" --wait
