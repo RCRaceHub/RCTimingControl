@@ -136,4 +136,20 @@ class LiveRaceStateRetroactiveTest {
         assertThat(positions.stream().filter(p -> p.entryId() == 8L).findFirst().orElseThrow().lapsCompleted())
                 .isEqualTo(3);
     }
+
+    @Test
+    void retroactiveLinkInARollingStartCountsTheTimeFromTheFirstCrossing() {
+        state.putRaceStart(1_000L, true);
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 3_000_000L), 1L);
+        for (long ms = 4_000L; ms <= 10_000L; ms += 2_000L) {
+            state.applyLapPassing(new LapPassingEvent(1L, "UNKNOWN-7", ms * 1000L), null);
+        }
+
+        // the clock began at 3 s, so a 5 s race ends at 8 s and not at 6 s
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-7", 7L,
+                new LiveRaceState.ReplayRules(5_000L, null, null));
+
+        assertThat(positions.stream().filter(p -> p.entryId() == 7L).findFirst().orElseThrow().lapsCompleted())
+                .isEqualTo(2);
+    }
 }

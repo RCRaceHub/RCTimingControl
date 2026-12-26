@@ -591,6 +591,17 @@ public class LapTimingService {
         return plans.computeIfAbsent(raceId, id -> raceClockService.planOf(id).orElse(RaceClockService.RacePlan.NONE));
     }
 
+    /**
+     * Asks for the race to finish if a replay flagged the last car, as a live crossing would. Without it the finish
+     * would wait for the next crossing, or the stall timeout if the cars have stopped. Runs on the caller's request
+     * thread; {@code takeFinishRequest} lets only one caller through.
+     */
+    private void finishIfAllFlagged(long raceId, LiveRaceState state) {
+        if (allWindowsEnded(raceId, state) && state.takeFinishRequest()) {
+            publisher.publishEvent(new AllCarsFlaggedEvent(raceId));
+        }
+    }
+
     /** What a replay of earlier crossings is judged by: the race's length or lap target and how late a start may slip. */
     private LiveRaceState.ReplayRules replayRules(long raceId) {
         RaceClockService.RacePlan plan = planOf(raceId);
@@ -824,6 +835,7 @@ public class LapTimingService {
                 state.retroactiveLinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 
@@ -836,6 +848,7 @@ public class LapTimingService {
         List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 
@@ -845,6 +858,7 @@ public class LapTimingService {
         List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        finishIfAllFlagged(raceId, state);
         return positions;
     }
 

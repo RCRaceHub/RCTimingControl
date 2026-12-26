@@ -211,7 +211,7 @@ public class LiveRaceState {
     /** Sets when each entry starts, in milliseconds after the race clock starts. Called at state creation time. */
     public synchronized void putStartOffsets(Map<Long, Long> offsets) {
         startOffsetMs.putAll(offsets);
-        offsets.forEach(slotMs::putIfAbsent);
+        slotMs.putAll(offsets);
         staggered = !startOffsetMs.isEmpty();
     }
 
@@ -1112,7 +1112,7 @@ public class LiveRaceState {
      * race where it would have ended had the number been known, so a link made late does not credit the passings
      * after the car's time ran out (the lap that counted after it is the last, as for any car). A race of a set
      * number of laps ends at the lap that makes the target. The time is judged from the race start and the car's
-     * start offset, and ignores any pause, so a stopped race can leave a car one lap short of its flag.
+     * start offset, and takes off the stops the state has seen (see {@link #raceElapsedAt}).
      *
      * <p>In a stagger start the replay also settles the car's own start from its first crossing at or after its
      * slot, as a live crossing does. Without that the first live crossing after the link settled it, so the car's
@@ -1326,12 +1326,14 @@ public class LiveRaceState {
      * itself counts. A stop before this state was made is not known, so a replay of an older passing may read late.
      */
     private long raceElapsedAt(long atMs) {
-        long elapsed = atMs - startedAtMs;
+        // A rolling start's clock begins at the first car's crossing, not at the start command
+        long base = rollingStart && firstCrossingMs > 0 ? firstCrossingMs : startedAtMs;
+        long elapsed = atMs - base;
         for (long[] pause : pauses) {
-            elapsed -= Math.max(0, Math.min(pause[1], atMs) - Math.max(pause[0], startedAtMs));
+            elapsed -= Math.max(0, Math.min(pause[1], atMs) - Math.max(pause[0], base));
         }
         if (pausedAtMs != null) {
-            elapsed -= Math.max(0, atMs - Math.max(pausedAtMs, startedAtMs));
+            elapsed -= Math.max(0, atMs - Math.max(pausedAtMs, base));
         }
         return elapsed;
     }
@@ -1359,7 +1361,9 @@ public class LiveRaceState {
         if (staggered && startedAtMs > 0) {
             long elapsedMs = raceElapsedAt(event.rtcTimeMicros() / 1000L);
             if (isBeforeSlot(entryId, elapsedMs)) {
-                return; // a jump start crossing is kept in the history but not counted
+                // a jump start crossing is kept in the history but not counted; KEEP_SLOT_WINDOW needs it noted
+                jumpStartEarlyMs.putIfAbsent(entryId, earlyByMs(entryId, elapsedMs));
+                return;
             }
             onStaggerCrossing(entryId, elapsedMs, rules.maxLateMs());
         }
