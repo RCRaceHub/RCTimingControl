@@ -816,7 +816,8 @@ public class LapTimingService {
         LiveRaceState state = stateFor(raceId);
         RaceClockService.RacePlan plan = planOf(raceId);
         List<LiveTimingRowDto> positions =
-                state.retroactiveLinkTransponder(transponderNumber, entryId, plan.durationMs(), plan.lapTarget());
+                state.retroactiveLinkTransponder(transponderNumber, entryId, plan.durationMs(), plan.lapTarget(),
+                        plan.maxLateStartMs());
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
         return positions;

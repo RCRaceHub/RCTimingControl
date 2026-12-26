@@ -118,7 +118,7 @@ class LiveRaceStateRetroactiveTest {
         }
 
         // a 5 s race that started at 1 s ends at 6 s: the passing at 6 s counts and is the last
-        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-9", 9L, 5_000L, null);
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-9", 9L, 5_000L, null, null);
 
         LiveTimingRowDto row = positions.stream().filter(p -> p.entryId() == 9L).findFirst().orElseThrow();
         assertThat(row.lapsCompleted()).isEqualTo(2);
@@ -131,7 +131,7 @@ class LiveRaceStateRetroactiveTest {
             state.applyLapPassing(new LapPassingEvent(1L, "UNKNOWN-8", ms * 1000L), null);
         }
 
-        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-8", 8L, null, 3);
+        List<LiveTimingRowDto> positions = state.retroactiveLinkTransponder("UNKNOWN-8", 8L, null, 3, null);
 
         assertThat(positions.stream().filter(p -> p.entryId() == 8L).findFirst().orElseThrow().lapsCompleted())
                 .isEqualTo(3);

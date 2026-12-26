@@ -1098,7 +1098,7 @@ public class LiveRaceState {
      */
     public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
             String transponderNumber, long entryId) {
-        return retroactiveLinkTransponder(transponderNumber, entryId, null, null);
+        return retroactiveLinkTransponder(transponderNumber, entryId, null, null, null);
     }
 
     /**
@@ -1108,11 +1108,16 @@ public class LiveRaceState {
      * number of laps ends at the lap that makes the target. The time is judged from the race start and the car's
      * start offset, and ignores any pause, so a stopped race can leave a car one lap short of its flag.
      *
+     * <p>In a stagger start the replay also settles the car's own start from its first crossing at or after its
+     * slot, as a live crossing does. Without that the first live crossing after the link settled it, so the car's
+     * window began at the link and it kept racing for a whole race length after it.
+     *
      * @param durationMs the race length in milliseconds, or null for none
      * @param lapTarget  the laps a race is run to, or null for none
+     * @param maxLateMs  the most a car's start may slip past its slot in a stagger start, or null for no limit
      */
     public synchronized List<LiveTimingRowDto> retroactiveLinkTransponder(
-            String transponderNumber, long entryId, Long durationMs, Integer lapTarget) {
+            String transponderNumber, long entryId, Long durationMs, Integer lapTarget, Long maxLateMs) {
         // Idempotency guard: if already linked to this entry, skip replay to prevent double-counting
         Long existingLink = runtimeLinks.get(transponderNumber);
         if (existingLink != null && existingLink.equals(entryId)) {
@@ -1120,7 +1125,7 @@ public class LiveRaceState {
         }
         for (LapPassingEvent event : lapHistory) {
             if (transponderNumber.equals(event.transponderNumber())) {
-                replayPassing(event, entryId, durationMs, lapTarget);
+                replayPassing(event, entryId, durationMs, lapTarget, maxLateMs);
             }
         }
         runtimeLinks.put(transponderNumber, entryId);
@@ -1289,9 +1294,17 @@ public class LiveRaceState {
      * Replays one passing of a newly linked number, stopping the car at its flag: a car that has taken the flag
      * counts no more laps, and the passing that counts a lap once its time has run out is its last.
      */
-    private void replayPassing(LapPassingEvent event, Long entryId, Long durationMs, Integer lapTarget) {
+    private void replayPassing(LapPassingEvent event, Long entryId, Long durationMs, Integer lapTarget,
+                               Long maxLateMs) {
         if (flagged.contains(entryId)) {
             return;
+        }
+        if (staggered && startedAtMs > 0) {
+            long elapsedMs = event.rtcTimeMicros() / 1000L - startedAtMs;
+            if (isBeforeSlot(entryId, elapsedMs)) {
+                return; // a jump start crossing is kept in the history but not counted
+            }
+            onStaggerCrossing(entryId, elapsedMs, maxLateMs);
         }
         applyPositionUpdate(event, entryId);
         LiveRacePosition pos = positions.get(entryId);
