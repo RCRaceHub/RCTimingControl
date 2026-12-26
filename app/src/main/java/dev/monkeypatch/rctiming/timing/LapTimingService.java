@@ -835,6 +835,7 @@ public class LapTimingService {
                 state.retroactiveLinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        liveTimingHub.broadcastJumpStarts(raceId, state.jumpStarts());
         finishIfAllFlagged(raceId, state);
         return positions;
     }
@@ -848,6 +849,7 @@ public class LapTimingService {
         List<LiveTimingRowDto> positions = state.relinkTransponder(transponderNumber, entryId, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        liveTimingHub.broadcastJumpStarts(raceId, state.jumpStarts());
         finishIfAllFlagged(raceId, state);
         return positions;
     }
@@ -858,6 +860,7 @@ public class LapTimingService {
         List<LiveTimingRowDto> positions = state.swapTransponders(entryA, entryB, replayRules(raceId));
         sendRows(raceId, positions);
         liveTimingHub.broadcastBattles(raceId, state.advanceBattles(positions));
+        liveTimingHub.broadcastJumpStarts(raceId, state.jumpStarts());
         finishIfAllFlagged(raceId, state);
         return positions;
     }
