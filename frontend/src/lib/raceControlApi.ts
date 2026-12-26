@@ -894,7 +894,7 @@ export type EntrySearchResult = {
   transponders?: string[];
 };
 
-export type TransponderSlot = 'PRIMARY' | 'SECONDARY' | 'THIRD' | 'FOURTH';
+export type TransponderSlot = 'PRIMARY' | 'SECONDARY' | 'THIRD' | 'FOURTH' | 'ADDITIONAL';
 
 export type TransponderSwapResponse = {
   entryId: number;
@@ -922,6 +922,23 @@ export async function swapTransponder(
   const { data } = await api.post<TransponderSwapResponse>(
     `/api/v1/race-control/events/${eventId}/entries/${entryId}/transponder-swap`,
     { slot, newTransponderNumber },
+  );
+  return data;
+}
+
+/**
+ * Changes the number at a place in an entry's list of numbers, counting from 1 (the primary), so a fifth or later
+ * number can be changed too. A blank number removes any but the primary; a place after the last adds a number.
+ */
+export async function swapTransponderAt(
+  eventId: number,
+  entryId: number,
+  position: number,
+  newTransponderNumber: string,
+): Promise<TransponderSwapResponse> {
+  const { data } = await api.post<TransponderSwapResponse>(
+    `/api/v1/race-control/events/${eventId}/entries/${entryId}/transponder-swap`,
+    { position, newTransponderNumber },
   );
   return data;
 }

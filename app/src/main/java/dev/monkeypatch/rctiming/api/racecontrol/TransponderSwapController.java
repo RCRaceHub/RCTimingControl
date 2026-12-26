@@ -74,8 +74,11 @@ public class TransponderSwapController {
     public ResponseEntity<?> swapTransponder(@PathVariable long eventId,
                                              @PathVariable long entryId,
                                              @Valid @RequestBody TransponderSwapRequest request) {
-        SwapResult result = transponderSwapService.swap(
-                eventId, entryId, request.slot(), request.newTransponderNumber(), CurrentOfficial.id());
+        SwapResult result = request.position() != null
+                ? transponderSwapService.swapAt(eventId, entryId, request.position(),
+                        request.newTransponderNumber(), CurrentOfficial.id())
+                : transponderSwapService.swap(eventId, entryId, request.slot(), request.newTransponderNumber(),
+                        CurrentOfficial.id());
         return switch (result) {
             case SwapResult.Success s -> ResponseEntity.ok(new TransponderSwapResponse(
                     entryId, s.slot(), s.oldNumber(), s.newNumber()));
