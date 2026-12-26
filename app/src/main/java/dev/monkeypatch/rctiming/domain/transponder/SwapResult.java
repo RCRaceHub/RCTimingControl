@@ -26,6 +26,9 @@ public sealed interface SwapResult {
     /** The entry is in a running or stopped race, and a transponder is never changed during a race. */
     record RaceUnderWay() implements SwapResult {}
 
+    /** The place asked for is not there, or the number at it is no longer the one the caller saw (#1177). */
+    record NoSuchPosition() implements SwapResult {}
+
     /** The primary transponder cannot be removed, only replaced. */
     record PrimaryRequired() implements SwapResult {}
 }

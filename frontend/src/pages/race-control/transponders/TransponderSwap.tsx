@@ -24,13 +24,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   entry_withdrawn: 'That entry was withdrawn.',
   transponder_already_assigned:
     'That transponder is already used by another competitor in this event.',
+  no_such_position:
+    "This entry's transponders have changed since they were listed. Choose the entry again to see them.",
   same_as_other_transponder: "That number is already this entry's other transponder.",
   primary_required: 'The primary transponder can be replaced but not removed.',
   race_under_way:
     "This driver's race is under way. A transponder is never changed during a race: change it once the race has finished.",
 };
-
-const PLACE_NAMES = ['Primary', 'Secondary', 'Third', 'Fourth'];
 
 function errorMessageFrom(err: unknown): string {
   const code = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
@@ -81,6 +81,7 @@ export default function TransponderSwap({ eventId }: { eventId: number }) {
 
   async function save(position: number, number: string) {
     if (!selectedEntry) return;
+    const numbers = transponderNumbers(selectedEntry);
     const trimmed = number.trim();
     // Blank only means something after the primary: it removes the number
     if (!trimmed && position === 1) {
@@ -90,7 +91,13 @@ export default function TransponderSwap({ eventId }: { eventId: number }) {
     setSubmitting(true);
     setResult(null);
     try {
-      const response = await swapTransponderAt(eventId, selectedEntry.entryId, position, trimmed);
+      const response = await swapTransponderAt(
+        eventId,
+        selectedEntry.entryId,
+        position,
+        trimmed,
+        numbers[position - 1],
+      );
       setResult({ kind: 'success', response });
       setSelectedEntry(withNumberAt(selectedEntry, position, response.newTransponderNumber));
       setEditing(null);
@@ -126,7 +133,7 @@ export default function TransponderSwap({ eventId }: { eventId: number }) {
               return (
                 <li key={position} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
                   <span className="w-24 text-muted-foreground">
-                    {position} {PLACE_NAMES[index] ?? ''}
+                    {position === 1 ? '1 Primary' : position}
                   </span>
                   {editing === position ? (
                     <form onSubmit={(e) => handleSubmit(e, position)} className="flex items-center gap-2">

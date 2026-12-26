@@ -40,7 +40,8 @@ public class TransponderSwapController {
             "transponder_already_assigned", "Another competitor already has that transponder in this event",
             "same_as_other_transponder", "The transponder is already this entry's other transponder",
             "primary_required", "An entry must keep a primary transponder",
-            "race_under_way", "This driver's race is under way. A transponder is never changed during a race");
+            "race_under_way", "This driver's race is under way. A transponder is never changed during a race",
+            "no_such_position", "The entry's transponders have changed since they were listed");
 
     private final EntrySearchQuery entrySearchQuery;
     private final TransponderSwapService transponderSwapService;
@@ -76,7 +77,7 @@ public class TransponderSwapController {
                                              @Valid @RequestBody TransponderSwapRequest request) {
         SwapResult result = request.position() != null
                 ? transponderSwapService.swapAt(eventId, entryId, request.position(),
-                        request.newTransponderNumber(), CurrentOfficial.id())
+                        request.expectedOldNumber(), request.newTransponderNumber(), CurrentOfficial.id())
                 : transponderSwapService.swap(eventId, entryId, request.slot(), request.newTransponderNumber(),
                         CurrentOfficial.id());
         return switch (result) {
@@ -90,6 +91,7 @@ public class TransponderSwapController {
             case SwapResult.SameAsOtherSlot ignored ->
                     error(HttpStatus.BAD_REQUEST, "same_as_other_transponder");
             case SwapResult.PrimaryRequired ignored -> error(HttpStatus.BAD_REQUEST, "primary_required");
+            case SwapResult.NoSuchPosition ignored -> error(HttpStatus.CONFLICT, "no_such_position");
         };
     }
 

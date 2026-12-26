@@ -10,7 +10,7 @@ vi.mock('@/lib/raceControlApi', () => ({
   swapTransponderAt: vi.fn(),
 }));
 
-import { searchEntries, swapTransponderAt as swapTransponder } from '@/lib/raceControlApi';
+import { searchEntries, swapTransponderAt } from '@/lib/raceControlApi';
 
 const EVENT_ID = 7;
 
@@ -30,7 +30,7 @@ const sampleEntry = {
 
 beforeEach(() => {
   vi.mocked(searchEntries).mockReset();
-  vi.mocked(swapTransponder).mockReset();
+  vi.mocked(swapTransponderAt).mockReset();
 });
 
 function renderSwap() {
@@ -64,7 +64,7 @@ describe('TransponderSwap', () => {
   });
 
   it('shows the old and new numbers after changing the primary', async () => {
-    vi.mocked(swapTransponder).mockResolvedValue({
+    vi.mocked(swapTransponderAt).mockResolvedValue({
       entryId: 5,
       slot: 'PRIMARY',
       oldTransponderNumber: '1234567',
@@ -76,12 +76,12 @@ describe('TransponderSwap', () => {
     change(1, '7654321');
 
     await screen.findByText(/swapped #1234567 → #7654321/i);
-    expect(swapTransponder).toHaveBeenCalledWith(EVENT_ID, 5, 1, '7654321');
+    expect(swapTransponderAt).toHaveBeenCalledWith(EVENT_ID, 5, 1, '7654321', '1234567');
     expect(screen.getByText('#7654321')).toBeInTheDocument();
   });
 
   it('changes a fifth number by its place', async () => {
-    vi.mocked(swapTransponder).mockResolvedValue({
+    vi.mocked(swapTransponderAt).mockResolvedValue({
       entryId: 5,
       slot: 'ADDITIONAL',
       oldTransponderNumber: '5555',
@@ -93,11 +93,11 @@ describe('TransponderSwap', () => {
     change(5, '6666');
 
     await screen.findByText(/swapped #5555 → #6666/i);
-    expect(swapTransponder).toHaveBeenCalledWith(EVENT_ID, 5, 5, '6666');
+    expect(swapTransponderAt).toHaveBeenCalledWith(EVENT_ID, 5, 5, '6666', '5555');
   });
 
   it('removes a number with Remove, and the list closes up', async () => {
-    vi.mocked(swapTransponder).mockResolvedValue({
+    vi.mocked(swapTransponderAt).mockResolvedValue({
       entryId: 5,
       slot: 'SECONDARY',
       oldTransponderNumber: '2222',
@@ -109,12 +109,12 @@ describe('TransponderSwap', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove number 2' }));
 
     await screen.findByText(/Removed transponder #2222/i);
-    expect(swapTransponder).toHaveBeenCalledWith(EVENT_ID, 5, 2, '');
+    expect(swapTransponderAt).toHaveBeenCalledWith(EVENT_ID, 5, 2, '', '2222');
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('adds a number after the others', async () => {
-    vi.mocked(swapTransponder).mockResolvedValue({
+    vi.mocked(swapTransponderAt).mockResolvedValue({
       entryId: 5,
       slot: 'ADDITIONAL',
       oldTransponderNumber: null,
@@ -127,7 +127,7 @@ describe('TransponderSwap', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Add' }));
 
     await screen.findByText(/Added transponder #7777/i);
-    expect(swapTransponder).toHaveBeenCalledWith(EVENT_ID, 5, 6, '7777');
+    expect(swapTransponderAt).toHaveBeenCalledWith(EVENT_ID, 5, 6, '7777', undefined);
     expect(screen.getAllByRole('listitem')).toHaveLength(6);
   });
 
@@ -139,11 +139,11 @@ describe('TransponderSwap', () => {
     change(1, '');
 
     await screen.findByText(/can be replaced but not removed/i);
-    expect(swapTransponder).not.toHaveBeenCalled();
+    expect(swapTransponderAt).not.toHaveBeenCalled();
   });
 
   it('says the number is used by another competitor on a 409, distinct from a 404', async () => {
-    vi.mocked(swapTransponder).mockRejectedValue({
+    vi.mocked(swapTransponderAt).mockRejectedValue({
       response: { status: 409, data: { error: 'transponder_already_assigned' } },
     });
 
@@ -156,7 +156,7 @@ describe('TransponderSwap', () => {
   });
 
   it('says the race is under way when the swap is refused for that', async () => {
-    vi.mocked(swapTransponder).mockRejectedValue({
+    vi.mocked(swapTransponderAt).mockRejectedValue({
       response: { status: 409, data: { error: 'race_under_way' } },
     });
 
@@ -168,7 +168,7 @@ describe('TransponderSwap', () => {
   });
 
   it('shows "Entry not found." on a 404, distinct from the 409 message', async () => {
-    vi.mocked(swapTransponder).mockRejectedValue({
+    vi.mocked(swapTransponderAt).mockRejectedValue({
       response: { status: 404, data: { error: 'entry_not_found' } },
     });
 

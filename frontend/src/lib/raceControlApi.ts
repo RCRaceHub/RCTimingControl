@@ -935,10 +935,11 @@ export async function swapTransponderAt(
   entryId: number,
   position: number,
   newTransponderNumber: string,
+  expectedOldNumber?: string,
 ): Promise<TransponderSwapResponse> {
   const { data } = await api.post<TransponderSwapResponse>(
     `/api/v1/race-control/events/${eventId}/entries/${entryId}/transponder-swap`,
-    { position, newTransponderNumber },
+    { position, newTransponderNumber, expectedOldNumber },
   );
   return data;
 }

@@ -13,11 +13,14 @@ import jakarta.validation.constraints.Size;
  *
  * <p>{@code position} (from 1, the primary) names the number to change by its place in the entry's list instead of
  * by {@code slot}, so a fifth or later number can be changed or removed (#1177); {@code slot} is then ignored.
+ * {@code expectedOldNumber} is the number the caller saw at that place: if the list has changed since, nothing is
+ * changed and the answer is {@code no_such_position} (409). A place can be 1 to 100.
  */
 public record TransponderSwapRequest(
         TransponderSlot slot,
         @Min(1) @Max(100) Integer position,
-        @Size(max = 20) String newTransponderNumber
+        @Size(max = 20) String newTransponderNumber,
+        @Size(max = 20) String expectedOldNumber
 ) {
     /** Needs a slot or a position. */
     @AssertTrue(message = "slot or position is required")

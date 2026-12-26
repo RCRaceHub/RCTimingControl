@@ -88,13 +88,17 @@ public class TransponderSwapService {
      * four slots are changed as their named slots and a fifth or later as {@link TransponderSlot#ADDITIONAL} at that
      * slot, so the audit rows and the re-import's keep rules see the same slots as before.
      *
-     * @param position the 1-based place among the entry's numbers
+     * @param position          the 1-based place among the entry's numbers
+     * @param expectedOldNumber the number the caller saw at that place, or null to skip the check; a different one
+     *                          answers {@link SwapResult.NoSuchPosition}, so a screen that is out of date cannot
+     *                          change another number
      */
     @Transactional
-    public SwapResult swapAt(long eventId, long entryId, int position, String newNumber, long actingUserId) {
+    public SwapResult swapAt(long eventId, long entryId, int position, String expectedOldNumber, String newNumber,
+                             long actingUserId) {
         Entry entry = entryRepository.findByIdForUpdate(entryId).orElse(null);
-        if (entry == null) {
-            return change(eventId, entryId, TransponderSlot.PRIMARY, null, newNumber, actingUserId, false);
+        if (entry == null || !Objects.equals(entry.getEventId(), eventId)) {
+            return new SwapResult.EntryNotFound();
         }
         List<Integer> used = new ArrayList<>();
         for (int i = 0; i < entry.slots().size(); i++) {
@@ -102,17 +106,19 @@ public class TransponderSwapService {
                 used.add(i);
             }
         }
-        if (position > used.size()) {
-            // one past the last adds a number after the others; further out is no place at all
-            return position == used.size() + 1
-                    ? change(eventId, entryId, TransponderSlot.ADDITIONAL, null, newNumber, actingUserId, false)
-                    : change(eventId, entryId, TransponderSlot.ADDITIONAL, null, null, actingUserId, false);
+        if (position > used.size() + 1) {
+            return new SwapResult.NoSuchPosition();
+        }
+        if (position == used.size() + 1) {
+            // one past the last adds a number after the others
+            return change(eventId, entryId, TransponderSlot.ADDITIONAL, null, newNumber, actingUserId, false);
         }
         int slotIndex = used.get(position - 1);
-        TransponderSlot[] named = {TransponderSlot.PRIMARY, TransponderSlot.SECONDARY, TransponderSlot.THIRD,
-                TransponderSlot.FOURTH};
-        return slotIndex < named.length
-                ? change(eventId, entryId, named[slotIndex], null, newNumber, actingUserId, false)
+        if (expectedOldNumber != null && !expectedOldNumber.equals(entry.slot(slotIndex))) {
+            return new SwapResult.NoSuchPosition(); // the list changed since the caller read it
+        }
+        return slotIndex < NAMED_SLOTS.length
+                ? change(eventId, entryId, NAMED_SLOTS[slotIndex], null, newNumber, actingUserId, false)
                 : change(eventId, entryId, TransponderSlot.ADDITIONAL, slotIndex + 1, newNumber, actingUserId, false);
     }
 
@@ -159,16 +165,11 @@ public class TransponderSwapService {
         }
 
         if (normalized != null) {
-            for (TransponderSlot other : TransponderSlot.values()) {
-                if (other != slot && other != TransponderSlot.ADDITIONAL && normalized.equals(numberIn(entry, other))) {
+            // Every slot but the one being changed, however far down the list
+            int changing = slot == TransponderSlot.ADDITIONAL ? (position == null ? -1 : position - 1) : slot.ordinal();
+            for (int i = 0; i < entry.slots().size(); i++) {
+                if (i != changing && normalized.equals(entry.slot(i))) {
                     return new SwapResult.SameAsOtherSlot();
-                }
-            }
-            if (slot == TransponderSlot.ADDITIONAL) {
-                for (int i = 0; i < entry.slots().size(); i++) {
-                    if ((position == null || i != position - 1) && normalized.equals(entry.slot(i))) {
-                        return new SwapResult.SameAsOtherSlot();
-                    }
                 }
             }
             if (heldByAnotherCompetitor(entry, normalized)) {
@@ -242,6 +243,9 @@ public class TransponderSwapService {
                 .filter(other -> !Objects.equals(other.getCompetitorId(), entry.getCompetitorId()))
                 .anyMatch(other -> other.hasTransponder(number));
     }
+
+    private static final TransponderSlot[] NAMED_SLOTS = {TransponderSlot.PRIMARY, TransponderSlot.SECONDARY,
+            TransponderSlot.THIRD, TransponderSlot.FOURTH};
 
     private static String numberIn(Entry entry, TransponderSlot slot) {
         return switch (slot) {
