@@ -1,34 +1,79 @@
 #!/usr/bin/env bash
+# Tags the head of main as a release and pushes the tag, which publishes the Docker image and the installers.
+#
+# Usage: scripts/release <version> [--retag]
+#   e.g. scripts/release 0.2.0-alpha.8
+#        scripts/release 0.2.0-alpha.7 --retag   (move an existing tag to the head of main and publish it again)
+#
+# Before you run it, bump VERSION to <version> in a pull request and merge it, like any other change. The script
+# never commits. It tags origin/main only after .github/scripts/release-gate.sh agrees: the commit is on main,
+# VERSION matches, and CI passed on main for that exact commit (it waits for CI still running). The publishing
+# workflows run the same gate again, so a tag pushed any other way is refused too.
+#
+# --retag moves the tag on GitHub to the head of main in one update, after you type the tag to confirm.
+# The image and the release's installers for that version are replaced; anyone who already downloaded the old
+# ones keeps them, so prefer a new version unless the old one is known broken and barely out.
 set -euo pipefail
 
 usage() {
-  echo "Usage: bin/release <version>"
-  echo "  e.g. bin/release 0.1.0-alpha.1"
-  echo "       bin/release 1.0.0"
+  echo "Usage: scripts/release <version> [--retag]"
+  echo "  e.g. scripts/release 0.2.0-alpha.8"
   exit 1
 }
 
-[[ $# -eq 1 ]] || usage
-
-VERSION="${1#v}"   # strip leading 'v' if the user included it
+[[ $# -ge 1 && $# -le 2 ]] || usage
+VERSION="${1#v}"
 TAG="v${VERSION}"
+RETAG=false
+if [[ $# -eq 2 ]]; then
+  [[ "$2" == "--retag" ]] || usage
+  RETAG=true
+fi
 
-# Sanity checks
-if ! git diff --quiet || ! git diff --cached --quiet; then
-  echo "Error: working tree has uncommitted changes. Commit or stash them first."
+cd "$(git rev-parse --show-toplevel)"
+command -v gh >/dev/null || { echo "Error: the gh CLI is needed to check CI."; exit 1; }
+
+git fetch --quiet --tags --force origin main
+SHA="$(git rev-parse origin/main)"
+echo "Releasing $TAG from the head of main: $(git log -1 --format='%h %s' "$SHA")"
+
+# The commit the tag on GitHub points at: an annotated tag lists its own object and then the commit as ^{}
+remote_tag="$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f1)"
+if [[ -n "$remote_tag" ]] && ! $RETAG; then
+  echo "Error: $TAG already exists on GitHub. Bump VERSION for a new release, or pass --retag to move it."
+  exit 1
+fi
+if [[ -z "$remote_tag" ]] && $RETAG; then
+  echo "Error: $TAG does not exist on GitHub, so there is nothing to retag. Run without --retag."
+  exit 1
+fi
+if [[ "$remote_tag" == "$SHA" ]]; then
+  echo "Error: $TAG already points at the head of main."
   exit 1
 fi
 
-if git rev-parse "$TAG" &>/dev/null; then
-  echo "Error: tag $TAG already exists."
-  exit 1
+# The gate as main has it, so an old checkout or branch can't release with out-of-date rules
+git show origin/main:.github/scripts/release-gate.sh | bash -s -- "$TAG" "$SHA" --wait
+
+if $RETAG; then
+  echo
+  echo "This moves $TAG from $(git log -1 --format='%h %s' "$remote_tag")"
+  echo "                to $(git log -1 --format='%h %s' "$SHA")"
+  echo "and publishes it again, replacing that version's image and installers."
+  read -r -p "Type $TAG to confirm: " answer
+  [[ "$answer" == "$TAG" ]] || { echo "Not confirmed; nothing changed."; exit 1; }
 fi
 
-echo "$VERSION" > VERSION
-git add VERSION
-git commit -m "chore(release): bump version to ${TAG}"
-git tag "$TAG"
-
-echo ""
-echo "Tagged ${TAG}. Push with:"
-echo "  git push origin master ${TAG}"
+git tag -f -a "$TAG" -m "$TAG" "$SHA"
+if $RETAG; then
+  # One ref update, never a delete then a push: the tag is never missing from GitHub, its release is not turned
+  # into a draft, and the lease refuses the move if someone else changed the tag since it was read above
+  old_object="$(git ls-remote --tags origin "refs/tags/$TAG" | head -n 1 | cut -f1)"
+  git push --force-with-lease="refs/tags/$TAG:$old_object" origin "refs/tags/$TAG"
+else
+  git push origin "refs/tags/$TAG"
+fi
+echo
+echo "Pushed $TAG. The publishing workflows check it again before they publish:"
+echo "  gh run list --workflow docker-publish.yml --limit 1"
+echo "  gh run list --workflow installers.yml --limit 1"
