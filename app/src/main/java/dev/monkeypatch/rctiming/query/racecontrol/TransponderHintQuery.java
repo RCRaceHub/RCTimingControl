@@ -12,6 +12,7 @@ import java.util.Objects;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Competitors.COMPETITORS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
+import static dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders.ENTRY_TRANSPONDERS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EVENT_CLASSES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Events.EVENTS;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.PracticeDrivers.PRACTICE_DRIVERS;
@@ -60,10 +61,8 @@ public class TransponderHintQuery {
                 .join(EVENTS).on(EVENTS.ID.eq(ENTRIES.EVENT_ID))
                 .leftJoin(EVENT_CLASSES).on(EVENT_CLASSES.ID.eq(ENTRIES.EVENT_CLASS_ID))
                 .leftJoin(RACING_CLASSES).on(RACING_CLASSES.ID.eq(EVENT_CLASSES.RACING_CLASS_ID))
-                .where(ENTRIES.TRANSPONDER_NUMBER.eq(number)
-                        .or(ENTRIES.SECONDARY_TRANSPONDER_NUMBER.eq(number))
-                        .or(ENTRIES.THIRD_TRANSPONDER_NUMBER.eq(number))
-                        .or(ENTRIES.FOURTH_TRANSPONDER_NUMBER.eq(number)))
+                .where(ENTRIES.ID.in(dsl.select(ENTRY_TRANSPONDERS.ENTRY_ID).from(ENTRY_TRANSPONDERS)
+                        .where(ENTRY_TRANSPONDERS.TRANSPONDER_NUMBER.eq(number))))
                 .orderBy(EVENTS.EVENT_DATE.desc(), ENTRIES.ID.desc())
                 .limit(ENTRY_USE_LIMIT)
                 .fetch(r -> new TransponderUseDto(

@@ -45,7 +45,8 @@ class RaceEntriesQueryIT extends AbstractIntegrationTest {
                 Long.class, "Alan Turing " + run);
         entryId = entry(competitorId, "91" + run);
         otherEntryId = entry(otherCompetitorId, "92" + run);
-        jdbc.update("update entries set secondary_transponder_number = '4242' where id = ?", otherEntryId);
+        jdbc.update("insert into entry_transponders (entry_id, position, transponder_number) values (?, 2, '4242')",
+                otherEntryId);
         q1Heat = race(round(1), 1, 1);
         q2Heat = race(round(2), 1, 2);
         jdbc.update("insert into race_entries (race_id, entry_id, grid_position, car_number) values (?, ?, 1, 1)",

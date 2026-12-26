@@ -11,6 +11,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.Competitors.CompetitorsPat
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog.EntryAuditLogPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryCarColours.EntryCarColoursPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos.EntryPhotosPath;
+import dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders.EntryTranspondersPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EventClassesPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events.EventsPath;
 import dev.monkeypatch.rctiming.jooq.generated.tables.IncidentReports.IncidentReportsPath;
@@ -131,11 +132,6 @@ public class Entries extends TableImpl<EntriesRecord> {
     public final TableField<EntriesRecord, Long> COMPETITOR_ID = createField(DSL.name("competitor_id"), SQLDataType.BIGINT, this, "");
 
     /**
-     * The column <code>entries.secondary_transponder_number</code>.
-     */
-    public final TableField<EntriesRecord, String> SECONDARY_TRANSPONDER_NUMBER = createField(DSL.name("secondary_transponder_number"), SQLDataType.VARCHAR(20), this, "");
-
-    /**
      * The column <code>entries.external_source</code>.
      */
     public final TableField<EntriesRecord, String> EXTERNAL_SOURCE = createField(DSL.name("external_source"), SQLDataType.VARCHAR(30), this, "");
@@ -169,16 +165,6 @@ public class Entries extends TableImpl<EntriesRecord> {
      * The column <code>entries.imported_secondary_transponder_number</code>.
      */
     public final TableField<EntriesRecord, String> IMPORTED_SECONDARY_TRANSPONDER_NUMBER = createField(DSL.name("imported_secondary_transponder_number"), SQLDataType.VARCHAR(20), this, "");
-
-    /**
-     * The column <code>entries.third_transponder_number</code>.
-     */
-    public final TableField<EntriesRecord, String> THIRD_TRANSPONDER_NUMBER = createField(DSL.name("third_transponder_number"), SQLDataType.VARCHAR(20), this, "");
-
-    /**
-     * The column <code>entries.fourth_transponder_number</code>.
-     */
-    public final TableField<EntriesRecord, String> FOURTH_TRANSPONDER_NUMBER = createField(DSL.name("fourth_transponder_number"), SQLDataType.VARCHAR(20), this, "");
 
     private Entries(Name alias, Table<EntriesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -249,7 +235,7 @@ public class Entries extends TableImpl<EntriesRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_FOURTH_TRANSPONDER, Indexes.IDX_ENTRIES_NO_DUPLICATE, Indexes.IDX_ENTRIES_SECONDARY_TRANSPONDER, Indexes.IDX_ENTRIES_THIRD_TRANSPONDER, Indexes.IDX_ENTRIES_TRANSPONDER);
+        return Arrays.asList(Indexes.IDX_ENTRIES_COMPETITOR_ID, Indexes.IDX_ENTRIES_EVENT_ID, Indexes.IDX_ENTRIES_EXTERNAL, Indexes.IDX_ENTRIES_NO_DUPLICATE, Indexes.IDX_ENTRIES_TRANSPONDER);
     }
 
     @Override
@@ -339,6 +325,19 @@ public class Entries extends TableImpl<EntriesRecord> {
             _entryPhotos = new EntryPhotosPath(this, null, Keys.ENTRY_PHOTOS__ENTRY_PHOTOS_ENTRY_ID_FKEY.getInverseKey());
 
         return _entryPhotos;
+    }
+
+    private transient EntryTranspondersPath _entryTransponders;
+
+    /**
+     * Get the implicit to-many join path to the <code>entry_transponders</code>
+     * table
+     */
+    public EntryTranspondersPath entryTransponders() {
+        if (_entryTransponders == null)
+            _entryTransponders = new EntryTranspondersPath(this, null, Keys.ENTRY_TRANSPONDERS__ENTRY_TRANSPONDERS_ENTRY_FKEY.getInverseKey());
+
+        return _entryTransponders;
     }
 
     private transient IncidentReportsPath _incidentReports;

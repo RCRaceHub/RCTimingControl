@@ -133,7 +133,7 @@ classDiagram
     Entry "1" --> "*" LapSplit
 ```
 
-Racing transponders belong to an `Entry`, not to a `Competitor`: a primary and up to three more numbers per entry, not unique across the system. Separately, each `Competitor` has a list of every number they have ever been linked to (`competitor_transponders`, #1177), filled as entries and practice namings are saved. Races never read it; open practice uses it to recognise a driver who is not on the event's entry list.
+Racing transponders belong to an `Entry`, not to a `Competitor`: any number of numbers per entry (the table `entry_transponders`, primary first, #1177), not unique across the system. Separately, each `Competitor` has a list of every number they have ever been linked to (`competitor_transponders`, #1177), filled as entries and practice namings are saved. Races never read it; open practice uses it to recognise a driver who is not on the event's entry list.
 
 ## Services around the race (write side)
 

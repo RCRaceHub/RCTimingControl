@@ -7,12 +7,16 @@ import dev.monkeypatch.rctiming.persistence.JooqRepository;
 import org.jooq.DSLContext;
 import org.mapstruct.factory.Mappers;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
+import static dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders.ENTRY_TRANSPONDERS;
 
 /**
  * Repository for {@link Entry} ({@code entries}); every finder returns entries of any status unless it says otherwise.
@@ -37,8 +41,10 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
      * did not have yet is dated from this save.
      */
     @Override
+    @Transactional
     public Entry save(Entry entry) {
         Entry saved = super.save(entry);
+        writeSlots(saved);
         if (saved.getCompetitorId() != null && saved.getSubmittedAt() != null) {
             CompetitorTransponderSource source = saved.getExternalSource() == null
                     ? CompetitorTransponderSource.ENTRY : CompetitorTransponderSource.IMPORT;
@@ -50,6 +56,44 @@ public class EntryRepository extends JooqRepository<Entry, EntriesRecord> {
             }
         }
         return saved;
+    }
+
+    /**
+     * Writes the entry's transponder slots to {@code entry_transponders}, replacing what was there. The primary is
+     * also the {@code entries.transponder_number} column that {@code super.save} wrote. Runs in the save's
+     * transaction.
+     */
+    private void writeSlots(Entry entry) {
+        dsl.deleteFrom(ENTRY_TRANSPONDERS).where(ENTRY_TRANSPONDERS.ENTRY_ID.eq(entry.getId())).execute();
+        List<String> slots = entry.slots();
+        java.util.Set<String> written = new java.util.HashSet<>();
+        for (int i = 0; i < slots.size(); i++) {
+            String number = slots.get(i);
+            // a number repeated on one entry is kept once, at its first position
+            if (number != null && !number.isBlank() && written.add(number.trim())) {
+                dsl.insertInto(ENTRY_TRANSPONDERS)
+                        .set(ENTRY_TRANSPONDERS.ENTRY_ID, entry.getId())
+                        .set(ENTRY_TRANSPONDERS.POSITION, i + 1)
+                        .set(ENTRY_TRANSPONDERS.TRANSPONDER_NUMBER, number.trim())
+                        .execute();
+            }
+        }
+    }
+
+    /** Loads the transponder slots of every entry in the batch with one query. */
+    @Override
+    protected void afterLoad(List<Entry> entries) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        Map<Long, Entry> byId = new HashMap<>();
+        entries.forEach(e -> byId.put(e.getId(), e));
+        dsl.select(ENTRY_TRANSPONDERS.ENTRY_ID, ENTRY_TRANSPONDERS.POSITION, ENTRY_TRANSPONDERS.TRANSPONDER_NUMBER)
+                .from(ENTRY_TRANSPONDERS)
+                .where(ENTRY_TRANSPONDERS.ENTRY_ID.in(byId.keySet()))
+                .orderBy(ENTRY_TRANSPONDERS.ENTRY_ID, ENTRY_TRANSPONDERS.POSITION)
+                .forEach(r -> byId.get(r.get(ENTRY_TRANSPONDERS.ENTRY_ID))
+                        .setSlot(r.get(ENTRY_TRANSPONDERS.POSITION) - 1, r.get(ENTRY_TRANSPONDERS.TRANSPONDER_NUMBER)));
     }
 
     /** For the round generator: an event class's entries with the given status. */

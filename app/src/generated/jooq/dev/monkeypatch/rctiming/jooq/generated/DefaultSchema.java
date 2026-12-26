@@ -32,6 +32,7 @@ import dev.monkeypatch.rctiming.jooq.generated.tables.EntryAuditLog;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryCarColours;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryFeeds;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EntryPhotos;
+import dev.monkeypatch.rctiming.jooq.generated.tables.EntryTransponders;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses;
 import dev.monkeypatch.rctiming.jooq.generated.tables.EventSponsors;
 import dev.monkeypatch.rctiming.jooq.generated.tables.Events;
@@ -239,6 +240,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>entry_photos</code>.
      */
     public final EntryPhotos ENTRY_PHOTOS = EntryPhotos.ENTRY_PHOTOS;
+
+    /**
+     * The table <code>entry_transponders</code>.
+     */
+    public final EntryTransponders ENTRY_TRANSPONDERS = EntryTransponders.ENTRY_TRANSPONDERS;
 
     /**
      * The table <code>event_classes</code>.
@@ -509,6 +515,7 @@ public class DefaultSchema extends SchemaImpl {
             EntryCarColours.ENTRY_CAR_COLOURS,
             EntryFeeds.ENTRY_FEEDS,
             EntryPhotos.ENTRY_PHOTOS,
+            EntryTransponders.ENTRY_TRANSPONDERS,
             EventClasses.EVENT_CLASSES,
             EventSponsors.EVENT_SPONSORS,
             Events.EVENTS,

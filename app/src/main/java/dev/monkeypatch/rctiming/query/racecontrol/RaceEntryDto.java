@@ -13,7 +13,7 @@ import java.util.List;
  *                      the driver has no earlier result (#1118)
  * @param previousPosition the driver's place in that result, or null
  * @param previousBestLapMs the driver's best lap in that result in milliseconds, or null
- * @param transponders the entry's primary and, if it has one, secondary transponder number, so the heat organiser
+ * @param transponders every transponder number the entry races on, primary first (#1177), so the heat organiser
  *                     can warn when two drivers of a heat share a number (#1120)
  */
 public record RaceEntryDto(long entryId, String racerName, String carNumber, Integer gridPosition, boolean locked,

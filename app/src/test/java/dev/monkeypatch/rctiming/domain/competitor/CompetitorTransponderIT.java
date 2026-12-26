@@ -57,6 +57,42 @@ class CompetitorTransponderIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void anEntryKeepsAnyNumberOfNumbersInOrderAndTakesOneOffAgain() {
+        Competitor sam = competitor("Sam");
+        Entry entry = entry(sam, seedEventClass(), Instant.parse("2026-11-01T10:00:00Z"));
+        String primary = entry.getTransponderNumberSnapshot();
+        entry.setSlots(List.of(primary, "S2", "S3", "S4", "S5", "S6"));
+        entryRepository.save(entry);
+
+        assertThat(entryRepository.findById(entry.getId()).orElseThrow().slots())
+                .containsExactly(primary, "S2", "S3", "S4", "S5", "S6");
+
+        Entry loaded = entryRepository.findById(entry.getId()).orElseThrow();
+        loaded.setSecondaryTransponderNumber(null);
+        entryRepository.save(loaded);
+        assertThat(entryRepository.findById(entry.getId()).orElseThrow().allTransponderNumbers())
+                .containsExactly(primary, "S3", "S4", "S5", "S6");
+        // the competitor's history keeps the number that was taken off
+        assertThat(service.list(sam.getId())).extracting(CompetitorTransponder::transponderNumber).contains("S2");
+    }
+
+    @Test
+    void swappingThePrimaryAndSecondaryOfOneEntryAndRepeatedNumbersSaveCleanly() {
+        Competitor sam = competitor("Sam");
+        Entry entry = entry(sam, seedEventClass(), Instant.parse("2026-11-01T10:00:00Z"));
+        String primary = entry.getTransponderNumberSnapshot();
+        entry.setSlots(List.of(primary, "S2"));
+        entryRepository.save(entry);
+
+        Entry loaded = entryRepository.findById(entry.getId()).orElseThrow();
+        loaded.setSlots(List.of("S2", primary, " S2 "));
+        entryRepository.save(loaded);
+
+        assertThat(entryRepository.findById(entry.getId()).orElseThrow().allTransponderNumbers())
+                .containsExactly("S2", primary);
+    }
+
+    @Test
     void savingTheSameEntryAgainOrInAnotherEventAddsNoDuplicate() {
         Competitor sam = competitor("Sam");
         Entry first = entry(sam, seedEventClass(), Instant.parse("2026-11-01T10:00:00Z"));

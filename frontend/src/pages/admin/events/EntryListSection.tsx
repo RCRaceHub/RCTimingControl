@@ -181,7 +181,8 @@ function EntriesTable({
                 {entry.transponderNumber ?? (
                   <span className="text-muted-foreground">—</span>
                 )}
-                {[entry.secondaryTransponderNumber, entry.thirdTransponderNumber, entry.fourthTransponderNumber]
+                {(entry.transponders?.slice(1)
+                  ?? [entry.secondaryTransponderNumber, entry.thirdTransponderNumber, entry.fourthTransponderNumber])
                   .filter(Boolean)
                   .map(n => (
                     <span key={n} className="text-muted-foreground"> / {n}</span>

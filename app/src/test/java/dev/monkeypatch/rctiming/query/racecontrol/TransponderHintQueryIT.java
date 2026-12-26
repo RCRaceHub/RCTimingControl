@@ -48,11 +48,17 @@ class TransponderHintQueryIT extends AbstractIntegrationTest {
     @Test
     void anEntryIsFoundByAnyOfItsFourNumbersNewestEventFirst() {
         jdbc.update("""
-                insert into entries (event_id, transponder_number, third_transponder_number, status, competitor_id)
-                values (?, 'X1', ?, 'CONFIRMED', ?)""", oldEventId, number, competitorId);
+                insert into entries (event_id, transponder_number, status, competitor_id)
+                values (?, 'X1', 'CONFIRMED', ?)""", oldEventId, competitorId);
         jdbc.update("""
-                insert into entries (event_id, transponder_number, fourth_transponder_number, status, competitor_id)
-                values (?, 'X2', ?, 'CONFIRMED', ?)""", newEventId, number, competitorId);
+                insert into entries (event_id, transponder_number, status, competitor_id)
+                values (?, 'X2', 'CONFIRMED', ?)""", newEventId, competitorId);
+        jdbc.update("""
+                insert into entry_transponders (entry_id, position, transponder_number)
+                select id, 3, ? from entries where transponder_number = 'X1' and event_id = ?""", number, oldEventId);
+        jdbc.update("""
+                insert into entry_transponders (entry_id, position, transponder_number)
+                select id, 4, ? from entries where transponder_number = 'X2' and event_id = ?""", number, newEventId);
 
         List<TransponderUseDto> uses = query.usesOf(number);
 
