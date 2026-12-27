@@ -125,4 +125,30 @@ class DecoderRecorderTest {
             assertThat(two.getInputStream().readNBytes(expected.length)).isEqualTo(expected);
         }
     }
+
+    @Test
+    void aClientThatSendsDataAndStopsSendingStillReceivesRecords(@TempDir Path dir) throws Exception {
+        try (RecordFanOut fanOut = new RecordFanOut(0);
+             Socket client = new Socket("127.0.0.1", fanOut.port())) {
+            client.setSoTimeout(5_000);
+            client.getOutputStream().write(new byte[RecordFanOut.LOG_LIMIT * 2]);
+            client.shutdownOutput();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (fanOut.clientCount() < 1 && System.nanoTime() < deadline) {
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+            }
+            byte[] record = "\u0001#\t20\t1\t72\t0\txDEAD\r\n".getBytes(StandardCharsets.US_ASCII);
+
+            fanOut.send(record);
+
+            assertThat(client.getInputStream().readNBytes(record.length)).isEqualTo(record);
+        }
+    }
+
+    @Test
+    void clientBytesAreLoggedWithUnprintableOnesEscaped() {
+        byte[] sent = {1, 'G', 'E', 'T', '\t', '\r', '\n', (byte) 0xff};
+
+        assertThat(RecordFanOut.printable(sent, sent.length)).isEqualTo("\\x01GET\\t\\r\\n\\xff");
+    }
 }
