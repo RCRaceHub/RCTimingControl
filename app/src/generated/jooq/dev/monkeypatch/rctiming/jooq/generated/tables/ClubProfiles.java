@@ -211,6 +211,11 @@ public class ClubProfiles extends TableImpl<ClubProfilesRecord> {
      */
     public final TableField<ClubProfilesRecord, Integer> MANUAL_DUPLICATE_WINDOW_MS = createField(DSL.name("manual_duplicate_window_ms"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("3000"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>club_profiles.min_lap_ms</code>.
+     */
+    public final TableField<ClubProfilesRecord, Integer> MIN_LAP_MS = createField(DSL.name("min_lap_ms"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
+
     private ClubProfiles(Name alias, Table<ClubProfilesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -258,7 +263,7 @@ public class ClubProfiles extends TableImpl<ClubProfilesRecord> {
     @Override
     public List<Check<ClubProfilesRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name(""), "manual_duplicate_window_ms between 0 and 30000", true)
+            Internal.createCheck(this, DSL.name(""), "min_lap_ms between 0 and 600000", true)
         );
     }
 

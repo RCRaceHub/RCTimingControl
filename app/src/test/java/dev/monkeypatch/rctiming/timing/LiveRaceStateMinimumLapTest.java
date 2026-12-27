@@ -75,4 +75,17 @@ class LiveRaceStateMinimumLapTest {
 
         assertThat(state.lastLapCreditedAtMs()).contains(5_000L);
     }
+
+    @Test
+    void anIgnoredCrossingIsReportedOnceWithItsGapAndTheMinimum() {
+        LiveRaceState state = new LiveRaceState();
+        state.putMinLaps(Map.of(1L, 7_000L));
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 10_000_000L), 1L);
+        assertThat(state.takeShortLap()).isEmpty();
+
+        state.applyLapPassing(new LapPassingEvent(1L, "T1", 12_000_000L), 1L);
+
+        assertThat(state.takeShortLap()).contains(new LiveRaceState.ShortLap(1L, 2_000, 7_000));
+        assertThat(state.takeShortLap()).isEmpty();
+    }
 }

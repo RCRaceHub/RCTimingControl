@@ -1,6 +1,7 @@
 package dev.monkeypatch.rctiming.practice;
 
 import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
+import dev.monkeypatch.rctiming.timing.dto.IgnoredLapDto;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,14 @@ public class PracticeTimingHub {
      */
     public void broadcastTimingUpdate(Long sessionId, List<PracticeTimingRowDto> rows) {
         messagingTemplate.convertAndSend("/topic/practice/" + sessionId + "/timing", rows);
+    }
+
+    /**
+     * Tells officials a practice crossing was ignored as too short (#1193).
+     * Topic: /topic/practice/{sessionId}/ignored-lap
+     */
+    public void broadcastIgnoredLap(Long sessionId, IgnoredLapDto lap) {
+        messagingTemplate.convertAndSend("/topic/practice/" + sessionId + "/ignored-lap", lap);
     }
 
     /**

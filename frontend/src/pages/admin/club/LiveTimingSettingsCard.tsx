@@ -66,6 +66,12 @@ const FIELDS: Field[] = [
     help: 'A hand tap this soon after the same car\'s decoder passing, or after an earlier tap on it, is ignored as a duplicate. 0 never ignores one.',
     unit: 1000, max: 30, step: 0.5,
   },
+  {
+    key: 'minLapMs',
+    label: 'Minimum lap time (seconds)',
+    help: 'A crossing sooner than this after the same car\'s last counted one is ignored, flashed up on race control and logged. A limit set on a track or class wins in races. Open practice uses this figure. 0 is off.',
+    unit: 1000, max: 600, step: 0.1,
+  },
 ];
 
 /** The value a field shows for a saved setting. */

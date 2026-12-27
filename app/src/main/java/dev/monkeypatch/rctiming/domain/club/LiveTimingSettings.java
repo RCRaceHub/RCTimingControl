@@ -22,12 +22,14 @@ import java.util.List;
  *                            and runs no lookup.
  * @param manualDuplicateWindowMs milliseconds within which a hand tap for a car is dropped as a duplicate of its decoder
  *                            passing or of an earlier tap (#956); 0 never drops one. 3000 by default.
+ * @param minLapMs            the club's shortest lap that counts (#1193), in milliseconds; 0 is off. A track or class
+ *                            limit overrides it in races, and open practice uses it as it is.
  * @param hiddenRowIcons      the row icons the referee screen, the live race board and the board views leave out; each is
  *                            one of {@link #ROW_ICONS}. The streaming overlay chooses its own in its theme.
  */
 public record LiveTimingSettings(int battleGapMs, int battleTrendMsPerLap, int battleFastMsPerLap, int battleHoldLaps,
                                  int closeGapMs, int lateMarginMs, boolean truncateToHundredths,
-                                 boolean transponderHints, int manualDuplicateWindowMs,
+                                 boolean transponderHints, int manualDuplicateWindowMs, int minLapMs,
                                  List<String> hiddenRowIcons) {
 
     /** The icons that can be switched off beside a driver's name: pace thumbs, flying-lap flame, lap flash, close, lapped, penalty and no-signal. */
@@ -46,7 +48,7 @@ public record LiveTimingSettings(int battleGapMs, int battleTrendMsPerLap, int b
 
     /** The settings until the club changes them. */
     public static LiveTimingSettings defaults() {
-        return new LiveTimingSettings(2000, 150, 300, 2, 1000, 1000, false, true, 3000, List.of());
+        return new LiveTimingSettings(2000, 150, 300, 2, 1000, 1000, false, true, 3000, 0, List.of());
     }
 
     /**
@@ -65,6 +67,7 @@ public record LiveTimingSettings(int battleGapMs, int battleTrendMsPerLap, int b
         require("The close gap", closeGapMs, 0, 60_000);
         require("The late margin", lateMarginMs, 0, 10_000);
         require("The hand tap duplicate window", manualDuplicateWindowMs, 0, 30_000);
+        require("The minimum lap time", minLapMs, 0, 600_000);
         for (String icon : hiddenRowIcons) {
             if (!ROW_ICONS.contains(icon)) {
                 throw new IllegalArgumentException("Unknown row icon " + icon);

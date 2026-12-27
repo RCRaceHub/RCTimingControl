@@ -1,5 +1,6 @@
 package dev.monkeypatch.rctiming.practice;
 
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriver;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriverRepository;
 import dev.monkeypatch.rctiming.domain.practice.PracticeLap;
@@ -17,10 +18,13 @@ import dev.monkeypatch.rctiming.practice.dto.PracticeTimingRowDto;
 import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerDto;
 import dev.monkeypatch.rctiming.query.competitor.TransponderOwnerQuery;
 import dev.monkeypatch.rctiming.timing.LapPassingEvent;
+import dev.monkeypatch.rctiming.timing.dto.IgnoredLapDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,6 +71,8 @@ public class PracticeTimingService {
     private final PracticeTimingHub timingHub;
     private final TransponderOwnerQuery ownerQuery;
     private final ExperimentalSettingsService experiments;
+    private final ClubProfileService clubProfileService;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     /** The experimental switch for matching cars against history and the entry list (#1177). */
@@ -85,9 +91,11 @@ public class PracticeTimingService {
                                  UserRepository userRepository,
                                  PracticeTimingHub timingHub,
                                  TransponderOwnerQuery ownerQuery,
-                                 ExperimentalSettingsService experiments) {
+                                 ExperimentalSettingsService experiments,
+                                 ClubProfileService clubProfileService,
+                                 ApplicationEventPublisher publisher) {
         this(sessionRepository, lapRepository, driverRepository, entryRepository, competitorRepository,
-                userRepository, timingHub, ownerQuery, experiments, Clock.systemUTC());
+                userRepository, timingHub, ownerQuery, experiments, clubProfileService, publisher, Clock.systemUTC());
     }
 
     PracticeTimingService(PracticeSessionRepository sessionRepository,
@@ -99,7 +107,11 @@ public class PracticeTimingService {
                           PracticeTimingHub timingHub,
                           TransponderOwnerQuery ownerQuery,
                           ExperimentalSettingsService experiments,
+                          ClubProfileService clubProfileService,
+                          ApplicationEventPublisher publisher,
                           Clock clock) {
+        this.clubProfileService = clubProfileService;
+        this.publisher = publisher;
         this.clock = clock;
         this.ownerQuery = ownerQuery;
         this.experiments = experiments;
@@ -162,8 +174,14 @@ public class PracticeTimingService {
         String transponderNumber = event.transponderNumber();
         Instant crossingTime = clock.instant();
 
+        long minimumMs = clubProfileService.liveTimingSettings().minLapMs();
         LivePracticeState.Passing passing = state.notePassing(transponderNumber, event.rtcTimeMicros(),
-                () -> lapRepository.highestRunNumber(session.getId(), transponderNumber));
+                () -> lapRepository.highestRunNumber(session.getId(), transponderNumber),
+                minimumMs);
+        if (passing.ignoredAfterMs() != null) {
+            reportIgnored(session, state, transponderNumber, passing.ignoredAfterMs(), minimumMs);
+            return;
+        }
         Long lapTimeMs = passing.lapTimeMs();
 
         // Resolve transponder → competitor: named in this session first, then through the session's event entries
@@ -208,6 +226,20 @@ public class PracticeTimingService {
         Set<String> unknown = state.getUnknownTransponders();
         if (!unknown.isEmpty()) {
             timingHub.broadcastUnknownTransponders(session.getId(), unknown);
+        }
+    }
+
+    /** Flashes an ignored crossing to officials and publishes it for the audit log (#1193). Timing thread. */
+    private void reportIgnored(PracticeSession session, LivePracticeState state, String transponderNumber,
+                               long sinceMs, long minimumMs) {
+        String name = state.knownName(transponderNumber);
+        timingHub.broadcastIgnoredLap(session.getId(), new IgnoredLapDto(transponderNumber, name, null, sinceMs,
+                minimumMs, clock.millis()));
+        try {
+            publisher.publishEvent(new PracticeLapIgnoredEvent(session.getId(), session.getEventId(),
+                    transponderNumber, name, sinceMs, minimumMs));
+        } catch (TaskRejectedException e) {
+            log.warn("Could not audit an ignored lap in practice session {}", session.getId(), e);
         }
     }
 
