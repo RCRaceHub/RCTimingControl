@@ -16,6 +16,8 @@ import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClass;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplate;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplateRepository;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.race.Race;
@@ -55,6 +57,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     @Autowired EventRepository eventRepository;
     @Autowired RacingClassRepository racingClassRepository;
     @Autowired EventClassRepository eventClassRepository;
+    @Autowired RaceFormatTemplateRepository templateRepository;
     @Autowired CompetitorRepository competitorRepository;
     @Autowired EntryRepository entryRepository;
     @Autowired RoundRepository roundRepository;
@@ -848,12 +851,19 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aGroupsRulesReplaceAClassesOverrideAndTemplate() {
+    void aGroupsRulesReplaceAClassesOverrideAndKeepItsTemplateLink() {
         Long eventId = newEvent();
         Long a = newClassWithEntries(eventId, 3);
+        RaceFormatTemplate template = new RaceFormatTemplate();
+        template.setName("T-" + UUID.randomUUID());
+        template.setConfig(RULES);
+        template.setCreatedAt(Instant.now());
+        template.setUpdatedAt(Instant.now());
+        Long templateId = templateRepository.save(template).getId();
         EventClass ec = eventClassRepository.findById(a).orElseThrow();
         ec.setConfigSnapshot(RULES);
         ec.setConfigOverride(java.util.Map.of("durationMinutes", 7));
+        ec.setTemplateId(templateId);
         eventClassRepository.save(ec);
         dayPlans.replace(eventId, new DayPlanSpec(List.of(new DayPlanSpec.Day(null, 540, List.of(
                 new DayPlanSpec.Span(SpanType.QUALIFYING, null, 60, 120, true, true, false,
@@ -864,7 +874,7 @@ class PlannedRoundGeneratorIT extends AbstractIntegrationTest {
         EventClass after = eventClassRepository.findById(a).orElseThrow();
         assertThat(after.getConfigSnapshot()).isEqualTo(RULES);
         assertThat(after.getConfigOverride()).isNullOrEmpty();
-        assertThat(after.getTemplateId()).isNull();
+        assertThat(after.getTemplateId()).isEqualTo(templateId);
     }
 
     @Test

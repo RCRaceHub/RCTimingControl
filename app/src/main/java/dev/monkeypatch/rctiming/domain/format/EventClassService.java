@@ -310,12 +310,21 @@ public class EventClassService {
         templateRepository.getOrThrow(templateId);
         List<EventClass> classes = eventClassRepository.findByTemplateId(templateId);
         long events = classes.stream().map(EventClass::getEventId).distinct().count();
-        long updatable = classes.stream().filter(ec -> !raceRepository.existsByEventClassId(ec.getId())).count();
-        return new TemplateUsage((int) events, classes.size(), (int) updatable);
+        List<UpdatableClass> updatable = classes.stream()
+                .filter(ec -> !raceRepository.existsByEventClassId(ec.getId()))
+                .map(ec -> new UpdatableClass(ec.getEventId(), ec.getId(),
+                        eventRepository.findById(ec.getEventId()).map(Event::getName).orElse("event " + ec.getEventId()),
+                        describe(ec), ec.getConfigOverride() != null && !ec.getConfigOverride().isEmpty()))
+                .toList();
+        return new TemplateUsage((int) events, classes.size(), updatable.size(), updatable);
     }
 
-    /** How many events and classes use a template, and how many of those classes have no races yet. */
-    public record TemplateUsage(int events, int classes, int updatableClasses) {}
+    /** How many events and classes use a template, and which of those classes have no races yet. */
+    public record TemplateUsage(int events, int classes, int updatableClasses, List<UpdatableClass> updatable) {}
+
+    /** A class that can still take its template again, named for the official to choose whether it should. */
+    public record UpdatableClass(Long eventId, Long eventClassId, String eventName, String className,
+                                 boolean hasOverride) {}
 
     /**
      * EVENT-06: Assigns the same non-null combined_race_group to every supplied event class

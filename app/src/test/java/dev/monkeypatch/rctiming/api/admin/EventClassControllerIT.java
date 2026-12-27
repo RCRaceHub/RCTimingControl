@@ -320,7 +320,12 @@ class EventClassControllerIT extends AbstractIntegrationTest {
         assertThat(listed.hasRaces()).isFalse();
         FormatUsageDto usage = restTemplate.exchange("/api/v1/admin/formats/" + templateId + "/usage",
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), FormatUsageDto.class).getBody();
-        assertThat(usage).isEqualTo(new FormatUsageDto(1, 1, 1));
+        assertThat(usage.updatableClasses()).isEqualTo(1);
+        assertThat(usage.updatable()).singleElement().satisfies(u -> {
+            assertThat(u.eventId()).isEqualTo(eventId);
+            assertThat(u.eventClassId()).isEqualTo(classId);
+            assertThat(u.hasOverride()).isFalse();
+        });
 
         ResponseEntity<EventClassDto> resp = restTemplate.exchange(
                 "/api/v1/admin/events/" + eventId + "/classes/" + classId + "/update-from-template", HttpMethod.POST,

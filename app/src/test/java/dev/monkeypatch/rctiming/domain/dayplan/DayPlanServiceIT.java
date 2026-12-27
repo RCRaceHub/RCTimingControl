@@ -8,6 +8,8 @@ import dev.monkeypatch.rctiming.domain.format.BumpUpConfig;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
 import dev.monkeypatch.rctiming.domain.format.RaceFormatConfig;
 import dev.monkeypatch.rctiming.domain.format.QualifyingType;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplate;
+import dev.monkeypatch.rctiming.domain.format.RaceFormatTemplateRepository;
 import dev.monkeypatch.rctiming.domain.format.StartType;
 import dev.monkeypatch.rctiming.domain.format.TimedRaceConfig;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
@@ -32,6 +34,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
     @Autowired EventRepository eventRepository;
     @Autowired RacingClassRepository racingClassRepository;
     @Autowired EventClassRepository eventClassRepository;
+    @Autowired RaceFormatTemplateRepository templateRepository;
 
     @Test
     void aSavedPlanReadsBackWithItsSpansGroupsAndClasses() {
@@ -136,10 +139,20 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void aClassFormatSavedWithThePlanReplacesTheClassSnapshotAndItsOverride() {
+    void aClassFormatSavedWithThePlanReplacesTheSnapshotAndOverrideButKeepsTheTemplate() {
         Long eventId = newEvent();
         Long a = newEventClass(eventId);
         TimedRaceConfig edited = new TimedRaceConfig(8, StartType.ROLLING, QualifyingType.FASTEST_LAP, 1, 0);
+
+        RaceFormatTemplate template = new RaceFormatTemplate();
+        template.setName("T-" + UUID.randomUUID());
+        template.setConfig(new TimedRaceConfig(5, StartType.GRID, QualifyingType.FASTEST_LAP, 1, 0));
+        template.setCreatedAt(Instant.now());
+        template.setUpdatedAt(Instant.now());
+        Long templateId = templateRepository.save(template).getId();
+        EventClass ec = eventClassRepository.findById(a).orElseThrow();
+        ec.setTemplateId(templateId);
+        eventClassRepository.save(ec);
 
         DayPlanView view = service.replace(eventId, new DayPlanSpec(
                 List.of(new DayPlanSpec.Day(null, 540, List.of(span(SpanType.QUALIFYING, 60,
@@ -150,7 +163,7 @@ class DayPlanServiceIT extends AbstractIntegrationTest {
         EventClass saved = eventClassRepository.findById(a).orElseThrow();
         assertThat(saved.getConfigSnapshot()).isEqualTo(edited);
         assertThat(saved.getConfigOverride()).isNull();
-        assertThat(saved.getTemplateId()).isNull();
+        assertThat(saved.getTemplateId()).isEqualTo(templateId);
     }
 
     @Test
