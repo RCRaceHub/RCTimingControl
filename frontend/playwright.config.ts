@@ -19,7 +19,7 @@ export default defineConfig({
       testIgnore: /flows[\\/]/,
       use: { ...devices['Desktop Chrome'] },
     },
-    // Whole meeting flows (e2e/flows): slower, and run as a separate CI step that reports but does not block
+    // Whole meeting flows (e2e/flows): slower, and run as a separate CI step that blocks a merge like the page checks
     {
       name: 'flows',
       testMatch: /flows[\\/].*\.spec\.ts/,

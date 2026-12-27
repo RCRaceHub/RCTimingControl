@@ -52,7 +52,7 @@ They use `http://localhost:8080` unless `BASE_URL` says otherwise. Delete `/tmp/
 - **Setup through the API, checks through the screens.** `e2e/support/api.ts` creates the event, class and entries and runs heats through the same REST API the screens use. The flow then opens the screen that matters and asserts what an official sees.
 - **Exact laps, no decoder.** Heats are run with marshal laps, so every run gives the same result. The simulator's live laps vary, so they are never asserted on.
 - **Own data.** A flow never uses a demo event and never relies on another flow's data.
-- **In CI** they run as a separate step after the page checks with `continue-on-error`: a failure shows as a warning on the run and does not block a merge. The step's time is written to the job summary.
+- **In CI** they run as a separate step after the page checks and block a merge like any other test, so a change to a screen has to update the flows it breaks. The step's time is written to the job summary. They also run on main each night (`e2e-nightly.yml`).
 
 | Flow | What it guards |
 |------|----------------|

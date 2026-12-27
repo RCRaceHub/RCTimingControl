@@ -1,7 +1,7 @@
 name: Nightly UI tests
 
 # The browser tests that CI runs on every pull request, run again on main each night, with the meeting flows counted
-# as failures (on a pull request they only warn). A scheduled run only ever uses the default branch.
+# as failures (on a pull request they block the merge too). A scheduled run only ever uses the default branch.
 on:
   schedule:
     - cron: '17 2 * * *'

@@ -212,6 +212,7 @@ These came out of the quality checkpoint (#606). Follow them in new code, and fi
 - **Query keys come from the factories** in `hooks/publicQueryKeys.ts` and `hooks/admin/adminQueryKeys.ts`, never an inline `queryKey: ['...']`. **Exports:** `default` only for lazily routed pages and layouts, named for everything else. **Tests** sit beside the file as `Name.test.tsx`, not in `__tests__`. Details in `docs/development.md` → Frontend conventions.
 - **Queries and mutations live in hooks** (`hooks/`), not inline in pages or components; a hook takes the polling interval or `enabled` as options. Unconverted pages move over when you touch them.
 - Toasts use sonner; forms use React Hook Form with Zod; data fetching uses TanStack Query.
+- **A change to a screen updates the browser tests that use it.** The Playwright page checks and meeting flows (`frontend/e2e/`, including `e2e/flows/`) find buttons and labels by name and block a merge in CI. When you rename, move or rebuild a control, search `frontend/e2e/` for it and fix the specs in the same PR.
 
 ### Before you write something new
 
