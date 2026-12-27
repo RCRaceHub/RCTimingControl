@@ -30,7 +30,7 @@ The server only publishes: no topic accepts messages from a client.
   that caused them is saved. A client that refetches over REST on any other topic can read data a moment older than the
   frame.
 - Topics that carry an event, not state, and are never repeated: `state`, `marshal`, `unknown-transponder` (each
-  crossing), `featured`, `bump-up-alert`, `audio` and `driver-cues`. A client that misses one does not get it again.
+  crossing), `ignored-lap`, `featured`, `bump-up-alert`, `audio` and `driver-cues`. A client that misses one does not get it again.
 
 ## Race topics, `/topic/race/{raceId}/...`
 
@@ -46,6 +46,7 @@ The server only publishes: no topic accepts messages from a client.
 | `wrong-heat` | officials | list of `{transponderNumber, entryId, driverName, carNumber, heat, passings, status}` (`carNumber` is a number here, a string elsewhere; `status` is `OPEN`, `APPROVED` or `DISAPPROVED`) | the whole list of cars seen in a heat they are not in |
 | `warmup` | officials | `{raceId, seenEntryIds}` | cars of a race on the grid the decoder has seen, the whole list |
 | `jump-start` | officials | list of `{entryId, driverName, carNumber, earlyMs, dismissed}` | cars that jumped a stagger start, the whole list |
+| `ignored-lap` | officials | `{transponderNumber, driverName, carNumber, sinceMs, minimumMs, atMs}` | one-off: a crossing ignored as sooner than the car's minimum lap |
 | `bump-up-alert` | officials | `{finishedRaceId, promotedEntryIds}` | one-off: drivers promoted when a lower final finishes |
 | `audio` | officials | an object with a `type`: `cue` (with `kind`, text, clip, route, horn) for grid calls, horns, countdown and finish; `running-order` (with `positions`); or an auto run message such as `next-race-warning` (with `text`) | one-off: the cues the server decides; the announcer's browser only plays them. Switch on `type`, not `kind`: only `cue` has a `kind` |
 
@@ -73,6 +74,7 @@ gainingFast}`. Sector rows are `{entryId, lapNumber, lastMs, bestMs}`.
 | Topic | Who | Payload | Sent |
 |---|---|---|---|
 | `timing` | officials | list of `{position, transponderNumber, userId, racerName, laps, bestLapMs, bestConsecutiveNMs, lastLapMs, runs, isUnknown, matchNote, suggestionCount, notEntered}` (the last three are set only while the experiment *Match practice drivers from history* is on, #1177: `matchNote` says where a name chosen from history came from, `suggestionCount` is how many drivers could own an unknown car, `notEntered` marks a car off the session's event entry list) | the whole table |
+| `ignored-lap` | officials | as the race topic, `carNumber` always null | one-off: a crossing ignored as sooner than the club's minimum lap |
 | `unknown-transponder` | officials | list of transponder numbers | the whole set seen but not linked |
 
 ## System topics

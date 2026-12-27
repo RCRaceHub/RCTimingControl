@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import static dev.monkeypatch.rctiming.jooq.generated.tables.ClubProfiles.CLUB_PROFILES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Entries.ENTRIES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.EventClasses.EVENT_CLASSES;
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Events.EVENTS;
@@ -16,8 +17,9 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.RaceEntries.RACE_EN
 import static dev.monkeypatch.rctiming.jooq.generated.tables.Races.RACES;
 
 /**
- * The lap limits the meeting's track sets for a race (TRACK-02, TRACK-03): for each class, its own limits at that
- * track, else the track's default for every class. A track, class or limit that is not set means no limit.
+ * The lap limits for a race (TRACK-02, TRACK-03): for each class, its own limits at the meeting's track, else the
+ * track's default for every class. A track, class or limit that is not set means no limit, except that a minimum lap
+ * falls back to the club's own (#1193).
  * A class with limits of its own does not borrow the default's other limit.
  */
 @Component
@@ -32,13 +34,14 @@ public class LapThresholdQuery {
 
     /**
      * The shortest lap that counts, in milliseconds, by entry id, for the entries of one race that have one. An
-     * entry's class limit is used when it has a minimum set, else the track default's minimum; an entry with neither
-     * is left out of the map. Judged by the entry's own class, not the race's.
+     * entry's class limit is used when it has a minimum set, else the track default's minimum, else the club's
+     * (#1193), which applies even to an event with no track; an entry with none is left out of the map. Judged by the entry's own class, not the race's.
      */
     public Map<Long, Long> minimumLapsForRace(long raceId) {
         TrackLapThresholds classRule = TrackLapThresholds.TRACK_LAP_THRESHOLDS.as("class_rule");
         TrackLapThresholds trackRule = TrackLapThresholds.TRACK_LAP_THRESHOLDS.as("track_rule");
         Map<Long, Long> minimums = new HashMap<>();
+        Integer clubMinimum = clubMinimumLapMs();
         dsl.select(RACE_ENTRIES.ENTRY_ID, classRule.MIN_LAP_MS, trackRule.MIN_LAP_MS)
                 .from(RACE_ENTRIES)
                 .join(ENTRIES).on(ENTRIES.ID.eq(RACE_ENTRIES.ENTRY_ID))
@@ -51,11 +54,20 @@ public class LapThresholdQuery {
                 .where(RACE_ENTRIES.RACE_ID.eq(raceId))
                 .forEach(row -> {
                     Integer minLapMs = row.value2() != null ? row.value2() : row.value3();
+                    if (minLapMs == null) {
+                        minLapMs = clubMinimum;
+                    }
                     if (minLapMs != null) {
                         minimums.put(row.value1(), minLapMs.longValue());
                     }
                 });
         return minimums;
+    }
+
+    /** The club's minimum lap in milliseconds, or null when it is off. */
+    private Integer clubMinimumLapMs() {
+        return dsl.select(CLUB_PROFILES.MIN_LAP_MS).from(CLUB_PROFILES).orderBy(CLUB_PROFILES.ID).limit(1)
+                .fetch().stream().map(row -> row.value1()).filter(ms -> ms != null && ms > 0).findFirst().orElse(null);
     }
 
     /**

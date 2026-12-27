@@ -67,6 +67,7 @@ import { RaceStateChip } from '@/components/RaceStateChip';
 import { ClassSwatch } from '@/components/ClassSwatch';
 import { useRoles } from '@/hooks/useRoles';
 import { LinkedTransponderPanel } from './panels/LinkedTransponderPanel';
+import { useIgnoredLapToast } from '@/hooks/race-control/useIgnoredLapToast';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
 
 /** Statuses of a race that has results worth reading. */
@@ -301,6 +302,10 @@ function CockpitView() {
       : null;
   const { data: unknownTransponderEvent } = useStomp<{ transponderNumber: string; passings?: number; seenAtMs?: number }>(
     unknownTopic,
+  );
+
+  useIgnoredLapToast(
+    selectedRace?.status === 'RUNNING' ? `/topic/race/${selectedRace.raceId}/ignored-lap` : null,
   );
 
   // Clear unknown transponders when the race changes, then add each new one reported. Both adjust state while

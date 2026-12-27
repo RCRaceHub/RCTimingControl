@@ -416,9 +416,34 @@ public class LiveRaceState {
                 .toList();
     }
 
-    /** Sets the shortest lap that counts for each entry. Called by LapTimingService at state creation time. */
+    /**
+     * Replaces the shortest lap that counts for each entry. Called by LapTimingService when the state is made, when a
+     * driver is added to the race and when it starts or resumes.
+     */
     public synchronized void putMinLaps(Map<Long, Long> minimums) {
+        minLapMs.clear();
         minLapMs.putAll(minimums);
+    }
+
+    /**
+     * A decoder crossing left out because it came sooner than the car's minimum lap (#1193).
+     *
+     * @param sinceMs   milliseconds since the car's last counted crossing
+     * @param minimumMs the car's minimum lap in milliseconds
+     */
+    public record ShortLap(long entryId, long sinceMs, long minimumMs) {}
+
+    /** What the latest {@code applyLapPassing} left out as too short; null otherwise. */
+    private ShortLap shortLap;
+
+    /**
+     * The crossing the latest {@code applyLapPassing} ignored as too short, once. Replays after a transponder link do
+     * not report, as their crossings were not live. Called on the timing thread straight after the passing.
+     */
+    public synchronized Optional<ShortLap> takeShortLap() {
+        Optional<ShortLap> taken = Optional.ofNullable(shortLap);
+        shortLap = null;
+        return taken;
     }
 
     /** Stores a display name for an entry. Called by LapTimingService at state creation time. */
@@ -469,6 +494,7 @@ public class LiveRaceState {
      */
     public synchronized boolean applyLapPassing(LapPassingEvent event, Long entryId, long nowMs,
                                                 boolean windowEnded) {
+        shortLap = null;
         lapHistory.add(event);
         passingCounts.merge(event.transponderNumber(), 1, Integer::sum);
         lastPassingNowMs = nowMs;
@@ -505,6 +531,10 @@ public class LiveRaceState {
                     firstFlaggedAtMs = nowMs;
                 }
             }
+        } else {
+            // creditLap refuses only a passing inside the car's minimum lap
+            shortLap = new ShortLap(entryId, Math.max(0, passingTimeMs - pos.getLastPassingTimeMs()),
+                    minLapMs.get(entryId));
         }
 
         return false;
