@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import EventClassSection from './EventClassSection';
 import type { EventClassDto } from '@/lib/adminApi';
 
+vi.mock('@/hooks/race-control/useFinalLegsScope', () => ({ useFinalLegsScope: () => ({ data: 'A_ONLY' }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ isAdmin: true }) }));
 

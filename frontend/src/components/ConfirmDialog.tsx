@@ -49,7 +49,7 @@ export function useConfirm() {
       <DialogContent showCloseButton={false} {...(options?.description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader>
           <DialogTitle>{options?.title}</DialogTitle>
-          {options?.description && <DialogDescription>{options.description}</DialogDescription>}
+          {options?.description && <DialogDescription className="whitespace-pre-line">{options.description}</DialogDescription>}
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => settle(false)}>

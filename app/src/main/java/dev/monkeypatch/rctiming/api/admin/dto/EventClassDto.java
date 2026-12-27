@@ -10,7 +10,7 @@ import java.util.Map;
  * A racing class in an event, with the race format it runs. {@code configSnapshot} is the format copied from the
  * template when the class was added (FORMAT-06) and {@code configOverride} the patch laid over it for this event
  * (FORMAT-07), null if none. Event classes with the same {@code combinedRaceGroup} race together but score
- * separately; it is null otherwise. {@code templateName}, {@code differsFromTemplate} and {@code hasRaces} say where
+ * separately; it is null otherwise. {@code templateName}, {@code templateConfig}, {@code differsFromTemplate} and {@code hasRaces} say where
  * the copy stands against its template and whether it can still be updated from it (#1029); they are only filled
  * in on an event's class list.
  */
@@ -24,7 +24,8 @@ public record EventClassDto(
         Long combinedRaceGroup,
         String templateName,
         boolean differsFromTemplate,
-        boolean hasRaces
+        boolean hasRaces,
+        RaceFormatConfig templateConfig
 ) {
     /** The class with no template status: the template fields are null or false. */
     public static EventClassDto from(EventClass ec) {
@@ -46,7 +47,8 @@ public record EventClassDto(
                 ec.getCombinedRaceGroup(),
                 status == null ? null : status.templateName(),
                 status != null && status.differs(),
-                status != null && status.hasRaces()
+                status != null && status.hasRaces(),
+                status == null ? null : status.templateConfig()
         );
     }
 }

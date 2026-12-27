@@ -37,6 +37,8 @@ import {
   useRacingClasses,
 } from '@/hooks/admin/useAdminEventClasses';
 import { useFormatsList } from '@/hooks/admin/useAdminFormats';
+import { useFinalLegsScope } from '@/hooks/race-control/useFinalLegsScope';
+import { formatDifferences, formatSummary } from '@/lib/formatSummary';
 import type { EventClassDto } from '@/lib/adminApi';
 import { QueryError } from '@/components/QueryError';
 import { getApiErrorMessage, getApiErrorStatus } from '@/lib/errors';
@@ -59,6 +61,18 @@ function ConfigSummary({ config }: { config: EventClassDto['configSnapshot'] }) 
   if (config.type === 'POINTS_FINALS') entries.push(`${config.qualifyingHeats} heats · ${config.finalsCount} finals`);
 
   return <span className="text-xs text-muted-foreground">{entries.join(' · ')}</span>;
+}
+
+/** The settings of a class's own copy that no longer match its template. */
+function TemplateDifferences({ cls }: { cls: EventClassDto }) {
+  if (!cls.templateConfig) return null;
+  const differences = formatDifferences(cls.templateConfig, cls.configSnapshot);
+  if (differences.length === 0) return null;
+  return (
+    <ul className="list-disc pl-4 text-xs text-muted-foreground">
+      {differences.map(d => <li key={d.label}>{d.label}: {d.to} (format has {d.from})</li>)}
+    </ul>
+  );
 }
 
 function OverrideEditorDialog({
@@ -481,6 +495,7 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
     templateName: string | null;
     hasOverride: boolean;
   } | null>(null);
+  const legsEveryFinal = useFinalLegsScope(eventId).data === 'ALL';
   const [removeTarget, setRemoveTarget] = useState<{ id: number; name: string } | null>(null);
   const [overrideState, setOverrideState] = useState<{
     open: boolean;
@@ -616,6 +631,14 @@ export default function EventClassSection({ eventId, classes }: EventClassSectio
               </div>
               <div className="mt-1">
                 <ConfigSummary config={cls.configSnapshot} />
+                {cls.configSnapshot && (
+                  <p className="text-xs">
+                    {/* What runs is the copy with its overrides over it */}
+                    {formatSummary({ ...cls.configSnapshot, ...cls.configOverride } as typeof cls.configSnapshot,
+                      legsEveryFinal)}
+                  </p>
+                )}
+                {cls.differsFromTemplate && <TemplateDifferences cls={cls} />}
               </div>
             </div>
             {isAdmin && (

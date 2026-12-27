@@ -111,8 +111,10 @@ public class DayPlanService {
     }
 
     /**
-     * Gives each listed class the format the plan says, as its own snapshot with no override and no template, since
-     * the planner edits the class's format directly. A class whose format is unchanged is left alone. Rules still
+     * Gives each listed class the format the plan says, as its own snapshot with no override, since the planner edits
+     * the class's format directly. The class keeps its link to the template it was copied from, so the event's class
+     * list still says it differs and can take the template's settings again. A class whose format is unchanged is left
+     * alone. Rules still
      * held by a group are copied to a class the plan lists no format for, then the groups are saved without them.
      *
      * @throws IllegalArgumentException (HTTP 400) when a class is not in the event or the format is invalid
@@ -161,7 +163,6 @@ public class DayPlanService {
             before.put("templateId", ec.getTemplateId());
             ec.setConfigSnapshot(checked);
             ec.setConfigOverride(null);
-            ec.setTemplateId(null);
             eventClasses.save(ec);
             if (actor != null) {
                 audit.entry(actor, "EVENT_CLASS_FORMAT_CHANGED").entity("event_class", ec.getId()).event(eventId)

@@ -16,16 +16,19 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
+import { useFinalLegsScope } from '@/hooks/race-control/useFinalLegsScope';
+import { formatDifferences } from '@/lib/formatSummary';
 import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRoles } from '@/hooks/useRoles';
 import { getApiErrorData } from '@/lib/errors';
 import type { DayPlanDayDto, DayPlanSpanDto, DaySpanType, HeatLineupDto, RaceFormatConfig, SpanEstimateDto } from '@/lib/adminApi';
+import { ClassFormatsSummary, type PlannerClass } from './ClassFormatsSummary';
 import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
-import { classesNeedingAGroup, longestFormatGap } from './dayPlanClasses';
+import { classesNeedingAGroup, formatGap, longestFormatGap } from './dayPlanClasses';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
 import { SPAN_LABELS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
@@ -68,6 +71,7 @@ export default function DayPlannerPage() {
     setReviewOpen(open);
     if (!open && wantsReview) setSearchParams({}, { replace: true });
   };
+  const legsEveryFinal = useFinalLegsScope(eventId).data === 'ALL';
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -126,6 +130,17 @@ export default function DayPlannerPage() {
     id: ec.id,
     name: classNames.get(ec.racingClassId ?? -1) ?? `Class ${ec.id}`,
   }));
+  const plannerClasses: PlannerClass[] = event.data.classes.flatMap(ec => {
+    const format = classFormats[ec.id];
+    if (!format) return [];
+    return [{
+      id: ec.id,
+      name: eventClasses.find(c => c.id === ec.id)!.name,
+      format,
+      template: ec.templateName && ec.templateConfig ? { name: ec.templateName, config: ec.templateConfig } : null,
+      locked: ec.hasRaces === true,
+    }];
+  });
   const day = days[Math.min(dayIndex, days.length - 1)] ?? EMPTY_DAY;
   const index = Math.min(dayIndex, days.length - 1);
   const layout = layoutDay(day);
@@ -200,7 +215,33 @@ export default function DayPlannerPage() {
     />
   );
 
-  const onSave = () =>
+  // Taking a template's settings also takes its gap between races into the spans that hold the class
+  const takeTemplate = (id: number, format: RaceFormatConfig) => {
+    const formats = { ...classFormats, [id]: format };
+    setEstimates(null);
+    setEditedFormats(current => ({ ...(current ?? {}), [id]: format }));
+    const withGap = (span: DayPlanSpanDto) => {
+      const ids = span.groups.flatMap(g => g.eventClassIds);
+      if (!ids.includes(id) || formatGap(classFormats[id], span.type) === formatGap(format, span.type)) return span;
+      return { ...span, gapSeconds: longestFormatGap(ids, formats, span.type) ?? span.gapSeconds };
+    };
+    const next = days.map(d => ({ ...d, spans: d.spans.map(withGap) }));
+    if (next.some((d, i) => d.spans.some((s, j) => s !== days[i].spans[j]))) setEdited(next);
+  };
+
+  const onSave = async () => {
+    // A save that changes how a class runs says so first, since it replaces the class's own settings
+    const changes = Object.entries(editedFormats ?? {}).flatMap(([id, format]) => {
+      const before = plan.data?.classFormats?.[Number(id)];
+      const differences = before ? formatDifferences(before, format) : [];
+      const name = eventClasses.find(c => c.id === Number(id))?.name ?? `Class ${id}`;
+      return differences.map(d => `${name}: ${d.label} ${d.from} → ${d.to}`);
+    });
+    if (changes.length > 0 && !(await confirm({
+      title: 'Change how these classes run?',
+      description: changes.join('\n'),
+      confirmLabel: 'Save changes',
+    }))) return;
     // Only the formats changed here go back, so a save cannot overwrite a format changed elsewhere meanwhile
     save.mutate({ days, classFormats: editedFormats ?? {} }, {
       onSuccess: () => {
@@ -210,6 +251,7 @@ export default function DayPlannerPage() {
       },
       onError: (error) => toast.error(getApiErrorData(error)?.detail ?? 'Could not save the day plan.'),
     });
+  };
 
   const runGenerate = (replace: boolean, heatLineups: HeatLineupDto[]) => {
     generate.mutate({ maxCarsPerHeat: maxCars, replace, heatLineups }, {
@@ -243,6 +285,9 @@ export default function DayPlannerPage() {
         <h1 className="text-2xl font-bold">Day planner</h1>
         <p className="text-muted-foreground">{event.data.name}</p>
       </div>
+
+      <ClassFormatsSummary classes={plannerClasses} readOnly={readOnly}
+        legsEveryFinal={legsEveryFinal} onUseTemplate={takeTemplate} />
 
       {days.length > 1 && (
         <MeetingOverview
@@ -374,7 +419,8 @@ export default function DayPlannerPage() {
       )}
       <GenerateReviewDialog
         eventId={eventId} open={reviewShown} onOpenChange={setReview} days={plan.data?.days ?? []}
-        eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending} />
+        eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending}
+        classFormats={plan.data?.classFormats ?? {}} legsEveryFinal={legsEveryFinal} />
       {confirmDialog}
     </div>
   );

@@ -9,8 +9,9 @@ import {
 import { useGeneratePreview } from '@/hooks/admin/useAdminDayPlan';
 import { cn } from '@/lib/utils';
 import { getApiErrorData } from '@/lib/errors';
+import { formatSummary } from '@/lib/formatSummary';
 import { isEntryDrag, readEntryDrag, startEntryDrag } from '@/lib/dragEntry';
-import type { DayPlanDayDto, GeneratePreviewDto, HeatLineupDto } from '@/lib/adminApi';
+import type { DayPlanDayDto, GeneratePreviewDto, HeatLineupDto, RaceFormatConfig } from '@/lib/adminApi';
 import { formatMinute, layoutDay, spanLabel } from './dayPlanTimes';
 
 interface Props {
@@ -21,6 +22,9 @@ interface Props {
   days: DayPlanDayDto[];
   eventClasses: { id: number; name: string }[];
   maxCars: number | null;
+  /** The saved format of each class, by event class id, to say how each will run. */
+  classFormats: Record<number, RaceFormatConfig>;
+  legsEveryFinal: boolean;
   /**
    * Called when the official confirms; `replace` is true when a run order already exists, and `heatLineups` holds the
    * groups whose heats they rearranged (empty when they changed nothing).
@@ -42,7 +46,7 @@ const CHECK_TEXT: Record<GeneratePreviewDto['checks'][number]['kind'], (names: s
  * official confirms. Fetches the preview each time it opens. A driver can be dragged to another heat of their group (or
  * moved with the Move to… box, which works without a mouse); the confirmed line-ups go back to be made as arranged.
  */
-export function GenerateReviewDialog({ eventId, open, onOpenChange, days, eventClasses, maxCars, onConfirm, pending }: Props) {
+export function GenerateReviewDialog({ eventId, open, onOpenChange, days, eventClasses, maxCars, classFormats, legsEveryFinal, onConfirm, pending }: Props) {
   const preview = useGeneratePreview(eventId);
   const { mutate } = preview;
   const data = preview.data;
@@ -96,6 +100,11 @@ export function GenerateReviewDialog({ eventId, open, onOpenChange, days, eventC
 
         {data && (
           <div className="space-y-3">
+            <ul className="space-y-1 text-sm" aria-label="How each class will run">
+              {eventClasses.filter(c => classFormats[c.id]).map(c => (
+                <li key={c.id}><span className="font-medium">{c.name}:</span> {formatSummary(classFormats[c.id], legsEveryFinal)}</li>
+              ))}
+            </ul>
             {data.checks.length > 0 && (
               <Alert>
                 <AlertDescription>

@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { JumpStartRule, RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
+import type { BumpUpConfig, JumpStartRule, RaceFormatConfig, RaceScoringConfig, StartType, QualifyingType } from '@/lib/adminApi';
 import { useScoringSystems } from '@/hooks/admin/useAdminScoringSystems';
 import { useFormatDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
@@ -74,6 +74,82 @@ interface Props {
   slice?: FormatPart;
   /** With a slice: leave the whole-class settings out of qualifying and finals (the timeline shows them as a block). */
   separateClass?: boolean;
+}
+
+/**
+ * How a Bump Up format's finals are run, as one choice: once, every final several times over (rounds), or only the A
+ * final several times (legs). The format stores rounds and legs apart and refuses both, so two number boxes let an
+ * official set one and silently lose the other.
+ */
+function FinalsLayoutField({ value, onChange }: { value: BumpUpConfig; onChange: (next: BumpUpConfig) => void }) {
+  const legs = Math.max(1, value.finalLegs ?? 1);
+  const rounds = Math.max(1, value.finalsRounds ?? 1);
+  const mode = legs > 1 ? 'legs' : rounds > 1 ? 'rounds' : 'once';
+  const count = mode === 'legs' ? legs : rounds;
+  const counted = mode === 'legs' ? value.legsCounted ?? 0 : value.finalsRoundsCounted ?? 0;
+
+  const setRounds = (n: number) => onChange({ ...value, finalsRounds: n,
+    finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, n),
+    // Choosing rounds drops the legs, and with them a scoring system that would put them back
+    ...(legs > 1 ? { finalLegs: 0, legsCounted: 0, scoringSystemId: null } : {}) });
+  const setLegs = (n: number) => onChange({ ...value, finalLegs: n, legsCounted: Math.min(value.legsCounted ?? 0, n),
+    finalsRounds: 1, finalsRoundsCounted: 0, scoringSystemId: null });
+
+  return (
+    <div className="col-span-2 grid grid-cols-2 gap-3">
+      <div className="col-span-2 space-y-1">
+        <Label className="text-xs">How are finals run?</Label>
+        <Select value={mode} onValueChange={next => {
+          if (next === mode) return;
+          if (next === 'rounds') setRounds(2);
+          else if (next === 'legs') setLegs(3);
+          else onChange({ ...value, finalsRounds: 1, finalsRoundsCounted: 0,
+            ...(legs > 1 ? { finalLegs: 0, legsCounted: 0, scoringSystemId: null } : {}) });
+        }}>
+          <SelectTrigger className="h-8" aria-label="How are finals run?"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="once">Every final once</SelectItem>
+            <SelectItem value="rounds">Every final more than once (rounds of finals)</SelectItem>
+            <SelectItem value="legs">Only the A final more than once (A final legs)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {mode !== 'once' && (
+        <>
+          <CountSelect label={mode === 'legs' ? 'A final legs' : 'Rounds of finals'} value={count} from={2}
+            onChange={mode === 'legs' ? setLegs : setRounds} />
+          <CountSelect label="How many count" value={counted} from={0} to={count} zero="All of them"
+            onChange={n => onChange(mode === 'legs'
+              ? { ...value, legsCounted: n, scoringSystemId: null }
+              : { ...value, finalsRoundsCounted: n })} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A small whole number picked from a list, so no half-typed value ever changes what the screen shows. */
+function CountSelect({ label, value, from, to = 10, zero, onChange }: {
+  label: string;
+  value: number;
+  from: number;
+  to?: number;
+  zero?: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs">{label}</Label>
+      <Select value={String(value)} onValueChange={v => onChange(Number(v))}>
+        <SelectTrigger className="h-8" aria-label={label}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {Array.from({ length: to - from + 1 }, (_, i) => from + i).map(n => (
+            <SelectItem key={n} value={String(n)}>{n === 0 && zero ? zero : n}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
 function NumField({
@@ -262,6 +338,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
   }
 
   const { data: raceSystems } = useScoringSystems('RACE');
+  const [legsNotice, setLegsNotice] = useState<string | null>(null);
   const rotateExperiment = useExperimentFlag('rotateHeats');
   const firstsExperiment = useExperimentFlag('firstsTieBreak');
   const firstsField = firstsExperiment && show('firstsTieBreak') && (
@@ -308,6 +385,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
   /** Picks a scoring system and shows its values; the server copies them again on save. */
   function pickSystem(idText: string) {
     if (value.type !== 'POINTS_FINALS' && value.type !== 'BUMP_UP') return;
+    setLegsNotice(null);
     if (idText === NO_SYSTEM) {
       onChange({ ...value, scoringSystemId: null });
       return;
@@ -315,23 +393,32 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
     const system = raceSystems?.find(s => String(s.id) === idText);
     if (!system) return;
     const c = system.config as RaceScoringConfig;
+    const before = Math.max(1, value.finalLegs ?? 1);
+    const after = Math.max(1, c.finalLegs ?? 1);
+    const rounds = value.type === 'BUMP_UP' ? Math.max(1, value.finalsRounds ?? 1) : 1;
+    // Rounds of finals and A final legs cannot both be run, so the official's rounds win
+    const keepRounds = rounds > 1 && after > 1;
+    if (keepRounds) {
+      setLegsNotice(`${system.name} runs the A final ${after} times. Your ${rounds} rounds of finals are kept, so its `
+        + 'other settings were copied and the format is set by hand.');
+    } else if (before !== after) {
+      setLegsNotice(`${system.name} changes the A final from ${before === 1 ? 'one race' : `${before} legs`} to `
+        + `${after === 1 ? 'one race' : `${after} legs`}.`);
+    }
     if (value.type === 'BUMP_UP') {
       // A Bump Up format takes the qualifying and A final leg rules; its grid layout is its own
       onChange({
         ...value,
-        scoringSystemId: system.id,
+        scoringSystemId: keepRounds ? null : system.id,
         bestHeatsCount: c.bestHeatsCount,
         splitTiedPlaces: c.splitTiedPlaces,
         brcaQualifying: c.type !== 'CLASSIC',
-        finalLegs: c.finalLegs,
-        legsCounted: c.legsCounted,
+        finalLegs: keepRounds ? value.finalLegs : c.finalLegs,
+        legsCounted: keepRounds ? value.legsCounted : c.legsCounted,
         winnerScoresZeroInQualifying: c.winnerScoresZeroInQualifying === true,
         winnerScoresZeroInLegs: c.winnerScoresZeroInLegs === true,
         doubleWinnerSitsOut: c.doubleWinnerSitsOut === true,
         lastLegBreaksTies: c.lastLegBreaksTies === true,
-        // Legs and rounds of finals cannot both be set
-        finalsRounds: c.finalLegs > 1 ? 1 : value.finalsRounds,
-        finalsRoundsCounted: c.finalLegs > 1 ? 0 : value.finalsRoundsCounted,
       });
       return;
     }
@@ -376,6 +463,7 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
                 ? 'Choosing a system fills the scoring options in Qualifying and Finals. Changing one of them by hand stops the format following the system.'
                 : 'Choosing a system fills the scoring options below. Changing one of them by hand stops the format following the system.'}
             </p>
+            {legsNotice && <p role="alert" className="rounded-md bg-warning/15 p-2 text-xs">{legsNotice}</p>}
           </div>);
   const scoringChecks = scored && (
     <>
@@ -489,25 +577,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
           {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
-          {show('finalsRounds') && <NumField label="Rounds of Finals (1 to 10)" value={value.finalsRounds ?? 1} onChange={v => {
-            // Rounds counted can never exceed the rounds run, which the server refuses
-            // 0 is allowed while typing (the server reads it as once)
-            const rounds = Math.min(10, v);
-            onChange({ ...value, finalsRounds: rounds, finalsRoundsCounted: Math.min(value.finalsRoundsCounted ?? 0, Math.max(1, rounds)) });
-          }} />}
-          {show('finalsRoundsCounted') && <NumField label="Rounds Counted (0 = all)" value={value.finalsRoundsCounted ?? 0} onChange={v => patch('finalsRoundsCounted', Math.min(v, Math.max(1, value.finalsRounds ?? 1)))} />}
-          {show('finalLegs') && <NumField label="A Final Legs (1 = single race)" value={value.finalLegs ?? 1} onChange={v => {
-            const legs = Math.min(10, v);
-            // Legs and rounds of finals cannot both be set, which the server refuses
-            onChange({ ...value, finalLegs: legs, scoringSystemId: null,
-              legsCounted: Math.min(value.legsCounted ?? 0, Math.max(1, legs)),
-              ...(legs > 1 ? { finalsRounds: 1, finalsRoundsCounted: 0 } : {}) });
-          }} />}
-          {show('legsCounted') && <NumField label="Legs Counted (0 = all)" value={value.legsCounted ?? 0} onChange={v => patchScoring('legsCounted', Math.min(v, Math.max(1, value.finalLegs ?? 1)))} />}
-          {show('finalLegs') && <p className="col-span-2 text-xs text-muted-foreground">
-            Legs run only the A final more than once: D, C and B run once, the bump-ups settle into the A grid, then the A runs its legs.
-            Rounds of Finals reruns every final instead, and the two cannot be used together.
-          </p>}
+          {(show('finalsRounds') || show('finalLegs')) && <FinalsLayoutField value={value}
+            onChange={next => { setLegsNotice(null); onChange(next); }} />}
           {scoringChecks}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}

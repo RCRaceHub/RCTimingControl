@@ -8,6 +8,7 @@ import dev.monkeypatch.rctiming.domain.entry.EntryRepository;
 import dev.monkeypatch.rctiming.domain.entry.EntryService;
 import dev.monkeypatch.rctiming.domain.event.Event;
 import dev.monkeypatch.rctiming.domain.event.EventRepository;
+import dev.monkeypatch.rctiming.domain.event.EventStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClass;
 import dev.monkeypatch.rctiming.domain.raceclass.RacingClassRepository;
@@ -289,16 +290,21 @@ public class EventClassService {
             if (ec.getTemplateId() == null) {
                 continue;
             }
-            templateRepository.findById(ec.getTemplateId()).ifPresent(t -> out.put(ec.getId(), new TemplateStatus(
-                    t.getName(),
-                    !raceFormatService.assignTemplateToEventClass(t).getConfigSnapshot().equals(ec.getConfigSnapshot()),
-                    raceRepository.existsByEventClassId(ec.getId()))));
+            templateRepository.findById(ec.getTemplateId()).ifPresent(t -> {
+                RaceFormatConfig config = raceFormatService.assignTemplateToEventClass(t).getConfigSnapshot();
+                out.put(ec.getId(), new TemplateStatus(t.getName(), config, !config.equals(ec.getConfigSnapshot()),
+                        raceRepository.existsByEventClassId(ec.getId())));
+            });
         }
         return out;
     }
 
-    /** A class's template name, whether its copy differs from the template, and whether races exist for it. */
-    public record TemplateStatus(String templateName, boolean differs, boolean hasRaces) {}
+    /**
+     * A class's template: its name, the config a fresh copy would take today (scoring system applied), whether the
+     * class's copy differs from that, and whether races exist for the class.
+     */
+    public record TemplateStatus(String templateName, RaceFormatConfig templateConfig, boolean differs,
+                                 boolean hasRaces) {}
 
     /**
      * Which events use a format template (#1029), so the Formats page can say what a saved edit does not change:
@@ -307,15 +313,31 @@ public class EventClassService {
      */
     @Transactional(readOnly = true)
     public TemplateUsage templateUsage(Long templateId) {
-        templateRepository.getOrThrow(templateId);
+        RaceFormatTemplate template = templateRepository.getOrThrow(templateId);
+        RaceFormatConfig fresh = raceFormatService.assignTemplateToEventClass(template).getConfigSnapshot();
         List<EventClass> classes = eventClassRepository.findByTemplateId(templateId);
         long events = classes.stream().map(EventClass::getEventId).distinct().count();
-        long updatable = classes.stream().filter(ec -> !raceRepository.existsByEventClassId(ec.getId())).count();
-        return new TemplateUsage((int) events, classes.size(), (int) updatable);
+        List<UpdatableClass> updatable = new ArrayList<>();
+        for (EventClass ec : classes) {
+            Event event = eventRepository.findById(ec.getEventId()).orElse(null);
+            // A finished meeting is history: its classes are never offered
+            if (event == null || event.getStatus() == EventStatus.COMPLETED
+                    || raceRepository.existsByEventClassId(ec.getId())) {
+                continue;
+            }
+            updatable.add(new UpdatableClass(ec.getEventId(), ec.getId(), event.getName(), describe(ec),
+                    ec.getConfigOverride() != null && !ec.getConfigOverride().isEmpty(),
+                    !fresh.equals(ec.getConfigSnapshot())));
+        }
+        return new TemplateUsage((int) events, classes.size(), updatable.size(), updatable);
     }
 
-    /** How many events and classes use a template, and how many of those classes have no races yet. */
-    public record TemplateUsage(int events, int classes, int updatableClasses) {}
+    /** How many events and classes use a template, and which of those classes have no races yet. */
+    public record TemplateUsage(int events, int classes, int updatableClasses, List<UpdatableClass> updatable) {}
+
+    /** A class that can still take its template again, named for the official to choose whether it should. */
+    public record UpdatableClass(Long eventId, Long eventClassId, String eventName, String className,
+                                 boolean hasOverride, boolean differs) {}
 
     /**
      * EVENT-06: Assigns the same non-null combined_race_group to every supplied event class

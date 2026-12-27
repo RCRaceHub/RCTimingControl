@@ -377,7 +377,8 @@ public class PlannedRoundGenerator {
      * class's format, so this is how a group's heat length, scoring and finals style take effect. A class that sits
      * in two groups with different rules has no single format to take, so that is refused before anything is written.
      * A group with no rules leaves its classes' formats as they are. A class that takes a group's rules loses its
-     * override patch and its template reference, since both described the old format. The caller records the audit
+     * override patch,
+     * which described the old format, and keeps its template reference so the difference shows. The caller records the audit
      * entry for generating the day.
      *
      * @throws StateConflictException (HTTP 409) when a class is in two groups whose rules differ
@@ -408,11 +409,10 @@ public class PlannedRoundGenerator {
             eventClassRepository.findById(e.getKey()).ifPresent(ec -> {
                 boolean hasOverride = ec.getConfigOverride() != null && !ec.getConfigOverride().isEmpty();
                 if (hasOverride || !e.getValue().equals(ec.getConfigSnapshot())) {
-                    // The class no longer takes its format from a template, and an override patch (FORMAT-07)
+                    // The template link stays, so the class shows that it differs from it; an override patch (FORMAT-07)
                     // written against the old format would otherwise still beat the group's rules
                     ec.setConfigSnapshot(e.getValue());
                     ec.setConfigOverride(null);
-                    ec.setTemplateId(null);
                     eventClassRepository.save(ec);
                 }
             });

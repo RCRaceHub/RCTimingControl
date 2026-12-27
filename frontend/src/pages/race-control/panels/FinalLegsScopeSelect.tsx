@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useRoles } from '@/hooks/useRoles';
 import { raceControlQueryKeys } from '@/hooks/race-control/raceControlQueryKeys';
-import { getFinalLegsScope, setFinalLegsScope, type FinalLegsScope } from '@/lib/raceControlApi';
+import { useFinalLegsScope } from '@/hooks/race-control/useFinalLegsScope';
+import { setFinalLegsScope, type FinalLegsScope } from '@/lib/raceControlApi';
 
 const OPTIONS: { value: FinalLegsScope; label: string }[] = [
   { value: 'A_ONLY', label: 'The A final only' },
@@ -18,7 +19,7 @@ export function FinalLegsScopeSelect({ eventId }: { eventId: number }) {
   const queryClient = useQueryClient();
   const { canRunEvent: canChange } = useRoles();
   const key = raceControlQueryKeys.finalLegsScope(eventId);
-  const { data: scope } = useQuery({ queryKey: key, queryFn: () => getFinalLegsScope(eventId) });
+  const { data: scope } = useFinalLegsScope(eventId);
   const change = useMutation({
     mutationFn: (value: FinalLegsScope) => setFinalLegsScope(eventId, value),
     onSuccess: saved => queryClient.setQueryData(key, saved),

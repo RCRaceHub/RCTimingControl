@@ -64,26 +64,53 @@ describe('FormatConfigFields Bump Up A final legs', () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
-  it('takes the legs and the leg rules from a scoring system and drops rounds of finals', () => {
+  const choose = (box: string, option: string) => {
+    fireEvent.click(screen.getByRole('combobox', { name: box }));
+    fireEvent.click(screen.getByRole('option', { name: option }));
+  };
+
+  it('keeps the rounds of finals when a scoring system would run the A final in legs, and says so', () => {
     const onChange = vi.fn();
     render(<FormatConfigFields value={bump} onChange={onChange} />);
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Scoring system' }));
-    fireEvent.click(screen.getByRole('option', { name: 'BRCA 1/10 off-road' }));
+    choose('Scoring system', 'BRCA 1/10 off-road');
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
-      scoringSystemId: 2, finalLegs: 3, legsCounted: 2, finalsRounds: 1, finalsRoundsCounted: 0,
+      finalsRounds: 3, finalsRoundsCounted: 2, scoringSystemId: null, bestHeatsCount: 2, splitTiedPlaces: true,
     }));
+    expect(onChange.mock.calls[0][0].finalLegs).toBeUndefined();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your 3 rounds of finals are kept');
+  });
+
+  it('takes the legs from a scoring system when finals run once, and says the A final changed', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={{ ...bump, finalsRounds: 1, finalsRoundsCounted: 0 }} onChange={onChange} />);
+
+    choose('Scoring system', 'BRCA 1/10 off-road');
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ scoringSystemId: 2, finalLegs: 3, legsCounted: 2 }));
+    expect(screen.getByRole('alert')).toHaveTextContent('from one race to 3 legs');
   });
 
   it('stops following the system when the legs are changed by hand', () => {
     const onChange = vi.fn();
-    render(<FormatConfigFields value={{ ...bump, scoringSystemId: 2 }} onChange={onChange} />);
+    render(<FormatConfigFields value={{ ...bump, finalsRounds: 1, finalLegs: 3, scoringSystemId: 2 }} onChange={onChange} />);
 
-    const legs = screen.getByText('A Final Legs (1 = single race)').parentElement!.querySelector('input')!;
-    fireEvent.change(legs, { target: { value: '2' } });
+    choose('A final legs', '2');
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalLegs: 2, scoringSystemId: null }));
+  });
+
+  it('drops the legs when rounds of finals are chosen instead', () => {
+    const onChange = vi.fn();
+    render(<FormatConfigFields value={{ ...bump, finalsRounds: 1, finalLegs: 3, legsCounted: 2, scoringSystemId: 2 }}
+      onChange={onChange} />);
+
+    choose('How are finals run?', 'Every final more than once (rounds of finals)');
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+      finalsRounds: 2, finalLegs: 0, legsCounted: 0, scoringSystemId: null,
+    }));
   });
 });
 
@@ -120,11 +147,6 @@ describe('FormatConfigFields gap between races', () => {
   });
 });
 
-/** The number box under a label (the labels are not tied to their inputs). */
-function numInput(label: string): HTMLInputElement {
-  return screen.getByText(label).parentElement!.querySelector('input')!;
-}
-
 describe('FormatConfigFields rounds of finals', () => {
   const bump: BumpUpConfig = {
     type: 'BUMP_UP', qualifyingHeats: 3, heatDurationMinutes: 5, bestHeatsCount: 2, gridSize: 6, bumpSpots: 2,
@@ -132,22 +154,26 @@ describe('FormatConfigFields rounds of finals', () => {
     staggerIntervalSeconds: 5, finalsRounds: 3, finalsRoundsCounted: 3,
   };
 
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
   it('lowers the rounds counted when the rounds run drop below it', () => {
     const onChange = vi.fn();
     render(<FormatConfigFields value={bump} onChange={onChange} slice="finals" />);
 
-    fireEvent.change(numInput('Rounds of Finals (1 to 10)'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Rounds of finals' }));
+    fireEvent.click(screen.getByRole('option', { name: '2' }));
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsRounds: 2, finalsRoundsCounted: 2 }));
   });
 
-  it('does not count more rounds than are run', () => {
-    const onChange = vi.fn();
-    render(<FormatConfigFields value={{ ...bump, finalsRounds: 2, finalsRoundsCounted: 0 }} onChange={onChange} slice="finals" />);
+  it('does not offer to count more rounds than are run', () => {
+    render(<FormatConfigFields value={{ ...bump, finalsRounds: 2, finalsRoundsCounted: 0 }} onChange={vi.fn()} slice="finals" />);
 
-    fireEvent.change(numInput('Rounds Counted (0 = all)'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'How many count' }));
 
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ finalsRoundsCounted: 2 }));
+    expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['All of them', '1', '2']);
   });
 });
 

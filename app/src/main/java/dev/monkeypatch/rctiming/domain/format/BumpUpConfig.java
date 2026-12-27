@@ -115,21 +115,21 @@ public record BumpUpConfig(
      * field to the record cannot be missed by a hand-written copy. Used when a template's scoring system is applied
      * and when it is exported (a system id is a row number in this club's database, so it is left out, {@code null}).
      *
-     * @param scoring         the scoring options to take, or null to keep this config's own; a system with several
-     *                        A final legs also puts rounds of finals back to one
+     * @param scoring         the scoring options to take, or null to keep this config's own; a config that runs
+     *                        rounds of finals keeps them and takes no A final legs from the system
      * @param scoringSystemId the scoring system the options came from, or null for none
      */
     public BumpUpConfig withScoring(RaceScoringConfig scoring, Long scoringSystemId) {
-        // A system that runs the A final in legs replaces rounds of finals: a format cannot have both
-        boolean legsReplaceRounds = scoring != null && scoring.finalLegs() > 1;
+        // A format cannot have both, and the rounds are the official's own choice, so they beat the system's legs
+        boolean roundsBeatLegs = scoring != null && scoring.finalLegs() > 1 && finalsRounds > 1;
         return new BumpUpConfig(qualifyingHeats, heatDurationMinutes,
                 scoring == null ? bestHeatsCount : scoring.bestHeatsCount(), gridSize, bumpSpots,
                 qualifyingStartType, finalsStartType, qualifyingType, racePaddingMinutes, staggerIntervalSeconds,
-                legsReplaceRounds ? 1 : finalsRounds, legsReplaceRounds ? 0 : finalsRoundsCounted,
+                finalsRounds, finalsRoundsCounted,
                 scoring == null ? splitTiedPlaces : scoring.splitTiedPlaces(),
                 scoring == null ? brcaQualifying : scoring.brcaQualifying(),
-                scoring == null ? finalLegs : scoring.finalLegs(),
-                scoring == null ? legsCounted : scoring.legsCounted(),
+                scoring == null ? finalLegs : roundsBeatLegs ? 0 : scoring.finalLegs(),
+                scoring == null ? legsCounted : roundsBeatLegs ? 0 : scoring.legsCounted(),
                 scoring == null ? winnerScoresZeroInQualifying : scoring.winnerScoresZeroInQualifying(),
                 scoring == null ? winnerScoresZeroInLegs : scoring.winnerScoresZeroInLegs(),
                 scoring == null ? doubleWinnerSitsOut : scoring.doubleWinnerSitsOut(),
