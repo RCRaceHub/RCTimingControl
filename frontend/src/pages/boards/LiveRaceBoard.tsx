@@ -19,7 +19,10 @@ import { useHighContrast } from '@/hooks/useHighContrast';
 import { BOARD_POLL_MS, parseEventParam, parseLiveRaceOptions } from './boardFormat';
 import { useBoardRace } from './useBoardRace';
 import { useLivePositionSeries } from './useLivePositionSeries';
-import { useRaceClockQuery } from '@/hooks/useBoardQueries';
+import { useRaceClockQuery, useResultsBoardQuery } from '@/hooks/useBoardQueries';
+import { useCountdown } from '@/lib/useCountdown';
+import { BoardResultsTable } from './BoardResultsTable';
+import { BoardLegsTable } from './BoardLegsTable';
 
 export default function LiveRaceBoard() {
   const [searchParams] = useSearchParams();
@@ -28,12 +31,20 @@ export default function LiveRaceBoard() {
   const series = useLivePositionSeries(raceId, rows);
 
   const settings = useBoardSettings();
-  const { showBars, showArrows, showPredicted, closeMs, showBattles, showLegend, highContrast, rowIcons, overrunColour } = parseLiveRaceOptions(searchParams, settings.closeGapMs, rowIconsWithout(settings.hiddenRowIcons));
+  const { showBars, showArrows, showPredicted, closeMs, showBattles, showLegend, highContrast, rowIcons, overrunColour, resultsHoldMs } = parseLiveRaceOptions(searchParams, settings.closeGapMs, rowIconsWithout(settings.hiddenRowIcons));
   useHighContrast(highContrast);
   const battleGroups = useBattles(showBattles ? raceId : null);
   const sectors = useSectors(raceId);
   const media = useRaceMedia(raceId);
   const { data: clock } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
+
+  // Between heats the last heat's results stay up until `resultsHoldMs` before the next heat is due (auto run's
+  // countdown); with no countdown to go on they stay until the next heat is on track
+  const autoRun = nowNext?.autoRun;
+  const leftS = useCountdown(autoRun?.phase === 'WAITING' ? autoRun.startAt : null, autoRun?.serverTime);
+  const holdResults = !currentRace && !!nowNext?.lastCompletedRace && resultsHoldMs !== null
+    && (leftS === null || leftS * 1000 > resultsHoldMs);
+  const { data: results } = useResultsBoardQuery(eventId, { intervalMs: BOARD_POLL_MS, enabled: holdResults });
 
   if (isPending) {
     return (
@@ -44,6 +55,19 @@ export default function LiveRaceBoard() {
   }
   if (isError && !nowNext) {
     return <BoardUnreachable />;
+  }
+  if (!currentRace && holdResults && results?.race) {
+    return (
+      <BoardShell eventName={nowNext?.eventName}>
+        <h1 className="text-4xl font-bold lg:text-6xl">
+          <ClassSwatch colour={results.race.classColour} className="mr-3" />
+          {results.race.label}
+        </h1>
+        <BoardResultsTable results={results.results} />
+        {results.legs && <BoardLegsTable legs={results.legs} />}
+        {nowNext?.nextRace && <BoardMessage>Next up: {nowNext.nextRace.label}</BoardMessage>}
+      </BoardShell>
+    );
   }
   if (!currentRace) {
     return (

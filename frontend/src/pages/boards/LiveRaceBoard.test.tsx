@@ -13,13 +13,14 @@ vi.mock('@/hooks/race-control/useStomp', () => ({
 vi.mock('@/lib/boardsApi', () => ({
   getNowNext: vi.fn(),
   getBoardLiveTiming: vi.fn(),
+  getResultsBoard: vi.fn(),
   getPositionHistory: vi.fn(),
   getRaceClock: vi.fn(),
   getForcedClose: vi.fn(),
   getRaceMedia: vi.fn().mockResolvedValue([]),
 }));
 
-import { getBoardLiveTiming, getForcedClose, getNowNext, getPositionHistory, getRaceClock } from '@/lib/boardsApi';
+import { getResultsBoard, getBoardLiveTiming, getForcedClose, getNowNext, getPositionHistory, getRaceClock } from '@/lib/boardsApi';
 
 const race = {
   raceId: 12,
@@ -104,5 +105,59 @@ describe('LiveRaceBoard', () => {
 
     renderBoard('/?overrun=ff8800');
     expect(await screen.findByLabelText('Time left to finish')).toHaveStyle({ color: '#ff8800' });
+  });
+
+  describe('between heats', () => {
+    const done = { ...race, raceId: 11, label: 'Qualifying 1 — Stock Buggy — Heat 1', status: 'FINISHED' };
+    const next = { ...race, raceId: 13, label: 'Qualifying 1 — Stock Buggy — Heat 3', status: 'PENDING' };
+    const autoRun = (secondsAway: number) => ({
+      phase: 'WAITING' as const,
+      heldReason: null,
+      startAt: new Date(Date.now() + secondsAway * 1000).toISOString(),
+      serverTime: new Date().toISOString(),
+    });
+    beforeEach(() => {
+      vi.mocked(getResultsBoard).mockResolvedValue({
+        eventId: 7,
+        eventName: 'Club Round 3',
+        race: done,
+        results: [{ position: 1, driverName: 'Ann Racer', carNumber: '1', lapsCompleted: 5 }] as never,
+      });
+    });
+
+    it('keeps the last heat results up until the next heat is on track', async () => {
+      vi.mocked(getNowNext).mockResolvedValue(nowNext({ lastCompletedRace: done, nextRace: next }));
+      renderBoard();
+
+      expect(await screen.findByRole('table', { name: 'Results' })).toBeInTheDocument();
+      expect(screen.getByText('Next up: Qualifying 1 — Stock Buggy — Heat 3')).toBeInTheDocument();
+    });
+
+    it('keeps them up while the next heat is more than the hold away', async () => {
+      vi.mocked(getNowNext).mockResolvedValue(
+        nowNext({ lastCompletedRace: done, nextRace: next, autoRun: autoRun(300) }),
+      );
+      renderBoard('/?results=2');
+
+      expect(await screen.findByRole('table', { name: 'Results' })).toBeInTheDocument();
+    });
+
+    it('takes them down once the next heat is within the hold', async () => {
+      vi.mocked(getNowNext).mockResolvedValue(
+        nowNext({ lastCompletedRace: done, nextRace: next, autoRun: autoRun(60) }),
+      );
+      renderBoard('/?results=2');
+
+      expect(await screen.findByText('Next up: Qualifying 1 — Stock Buggy — Heat 3')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Results' })).not.toBeInTheDocument();
+    });
+
+    it('does not show them at all with results=hide', async () => {
+      vi.mocked(getNowNext).mockResolvedValue(nowNext({ lastCompletedRace: done, nextRace: next }));
+      renderBoard('/?results=hide');
+
+      expect(await screen.findByText('Next up: Qualifying 1 — Stock Buggy — Heat 3')).toBeInTheDocument();
+      expect(getResultsBoard).not.toHaveBeenCalled();
+    });
   });
 });

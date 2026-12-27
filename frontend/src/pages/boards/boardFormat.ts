@@ -55,12 +55,27 @@ export function parseLegendParam(value: string | null, shownByDefault: boolean):
   return v === 'hide' ? false : v === 'show' ? true : shownByDefault;
 }
 
+/** Default minutes before the next heat at which the Live race screen stops showing the last heat's results. */
+export const DEFAULT_RESULTS_HOLD_MIN = 2;
+
+/**
+ * Reads `?results=` on the Live race screen: how many minutes before the next heat starts the last heat's results
+ * come down (default {@link DEFAULT_RESULTS_HOLD_MIN}); `0` keeps them up until the next heat is on track and `hide`
+ * never shows them between heats. Returns milliseconds, or null for `hide`.
+ */
+export function parseResultsHold(value: string | null): number | null {
+  if (value?.trim().toLowerCase() === 'hide') return null;
+  const minutes = value === null || value.trim() === '' ? NaN : Number(value);
+  return (Number.isFinite(minutes) ? Math.min(60, Math.max(0, minutes)) : DEFAULT_RESULTS_HOLD_MIN) * 60_000;
+}
+
 /**
  * The live race board's options from its query string: {@code bars=hide} leaves out the lap bars,
  * {@code arrows=hide} the places-gained arrows, {@code predict=hide} the predicted laps,
  * {@code battles=hide} the battles strip (#505), {@code contrast=high} thick outlined icons with a text tag (#591), {@code overrun=RRGGBB} the colour of the race clock once the race time is up, {@code legend=show} the colour key (off unless asked for, so a TV shows the table and not a legend as tall as three rows, #772), {@code size=large} or {@code size=xlarge} bigger type, and {@code close=SECONDS} sets how near the car ahead counts as
  * close (0 switches the tint off). A close value that is empty or not a number takes {@code defaultCloseMs}, the club's setting.
  * {@code icons=pace,flying,...} (or {@code icons=hide}) names the row icons to show (#696); without it the screen shows {@code defaultRowIcons}, which for the boards is every icon the club has not hidden.
+ * {@code results=MINUTES} (or {@code hide}) sets how long the last heat's results stay up between heats.
  */
 export function parseLiveRaceOptions(
   params: URLSearchParams,
@@ -78,6 +93,7 @@ export function parseLiveRaceOptions(
     highContrast: params.get('contrast')?.toLowerCase() === 'high',
     rowIcons: parseRowIconsParam(params.get('icons'), defaultRowIcons),
     overrunColour: parseOverrunColour(params.get('overrun')),
+    resultsHoldMs: parseResultsHold(params.get('results')),
     closeMs: Number.isFinite(seconds)
       ? Math.min(LIVE_RACE_MAX_CLOSE_S, Math.max(0, seconds)) * 1000
       : defaultCloseMs,
