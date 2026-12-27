@@ -33,8 +33,8 @@ Then check the **Qualifying** and **Finals** parts. These are yours to set, beca
 
 - **Qualifying heats**: BRCA 4 rounds, ROAR 3 or 4, EFRA 5.
 - **Heat duration** and **Max cars per heat**: 10 is usual.
-- On a Bump Up format, **Grid Size** 10 and **Bump Spots** 2 for ROAR, and **A Final Legs** 3 (the sit-out rule needs 3).
-- **Rounds of Finals** stays at 1 when the A final runs in legs. Legs and rounds of finals cannot be used together.
+- On a Bump Up format, **Grid Size** 10 and **Bump Spots** 2 for ROAR, and **A final legs** 3 (the sit-out rule needs 3).
+- **How are finals run?** says **Only the A final more than once**. Legs and rounds of finals cannot be used together.
 
 ![The Finals part of the ROAR format: grid, bump spots and A final legs](../images/rules-format-roar-finals.png)
 
@@ -79,8 +79,8 @@ Generate the rounds as usual (or **Review and generate** from the [day plan](../
 - [ ] The format type matches the rule set (ROAR is **Bump Up**; BRCA and EFRA are **Points Finals**).
 - [ ] **Scoring system** is picked on the **Class** part, and does not say **Set by hand** unless you meant it.
 - [ ] Qualifying heats, heat length and cars per heat are set for each class.
-- [ ] **A Final Legs** and **Legs Counted** are right (3 and 2 for all three rule sets).
-- [ ] **Rounds of Finals** is 1.
+- [ ] **A final legs** and **How many count** are right (3 and 2 for all three rule sets).
+- [ ] **How are finals run?** says what you mean to run.
 - [ ] Every class of the event has the format.
 - [ ] **Finals in legs** is set (every final for EFRA), **before** generating rounds.
 - [ ] The championship has its scoring system and the right **Best X of Y**.

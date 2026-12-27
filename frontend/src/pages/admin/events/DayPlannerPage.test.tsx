@@ -13,19 +13,22 @@ const mocks = vi.hoisted(() => ({
   seed: vi.fn(),
   estimate: vi.fn(),
   preview: vi.fn(),
+  templates: vi.fn(),
+  save: vi.fn(),
 }));
 
 vi.mock('@/hooks/admin/useAdminEvents', () => ({ useAdminEventDetail: mocks.event }));
 vi.mock('@/hooks/admin/useAdminEventClasses', () => ({ useRacingClasses: () => ({ data: [{ id: 5, name: '2WD 10th' }] }) }));
 vi.mock('@/hooks/admin/useAdminDayPlan', () => ({
   useDayPlan: mocks.plan,
-  useSaveDayPlan: () => ({ mutate: vi.fn(), isPending: false }),
+  useSaveDayPlan: () => ({ mutate: mocks.save, isPending: false }),
   useGenerateFromPlan: () => ({ mutate: mocks.generate, isPending: false }),
   useSeedFromPractice: () => ({ mutate: mocks.seed, isPending: false }),
   useEstimateDayPlan: () => ({ mutate: mocks.estimate, isPending: false }),
   useGeneratePreview: () => ({ mutate: vi.fn(), isPending: false, isError: false, data: mocks.preview() }),
 }));
 vi.mock('@/hooks/admin/useAdminScoringSystems', () => ({ useScoringSystems: () => ({ data: [] }) }));
+vi.mock('@/hooks/admin/useAdminFormats', () => ({ useFormatsList: () => ({ data: mocks.templates() }) }));
 vi.mock('@/hooks/useRoles', () => ({ useRoles: () => ({ canRunEvent: true }) }));
 
 function renderPage() {
@@ -45,6 +48,8 @@ function openQualifying() {
 describe('DayPlannerPage', () => {
   beforeEach(() => {
     mocks.preview.mockReturnValue(undefined);
+    mocks.templates.mockReturnValue([]);
+    mocks.save.mockClear();
     mocks.event.mockReturnValue({ isLoading: false, isError: false, data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5 }] } });
     mocks.plan.mockReturnValue({
       isLoading: false, isError: false,
@@ -320,5 +325,29 @@ describe('DayPlannerPage', () => {
 
     await waitFor(() => expect(mocks.generate).toHaveBeenCalled());
     expect(mocks.generate.mock.calls.at(-1)?.[0]).toEqual({ maxCarsPerHeat: null, replace: true, heatLineups: [] });
+  });
+
+  it('says which settings of a class differ from its format, and asks before saving the change back', async () => {
+    mocks.event.mockReturnValue({ isLoading: false, isError: false,
+      data: { id: 3, name: 'Rd 6', classes: [{ id: 9, racingClassId: 5, templateId: 2 }] } });
+    mocks.templates.mockReturnValue([{ id: 2, name: 'Club bump ups', config: { ...BUMP_UP, finalsRounds: 2 } }]);
+    const data = mocks.plan().data;
+    mocks.plan.mockReturnValue({ isLoading: false, isError: false, data: { ...data, classFormats: { 9: BUMP_UP } } });
+    renderPage();
+
+    const summary = screen.getByRole('region', { name: 'What will run' });
+    expect(summary).toHaveTextContent('Every final runs once.');
+    expect(summary).toHaveTextContent('Rounds of finals: 1 (format has 2)');
+    fireEvent.click(within(summary).getByRole('button', { name: 'Use the settings of Club bump ups' }));
+    expect(summary).toHaveTextContent('Every final runs 2 times');
+    fireEvent.click(screen.getByRole('button', { name: 'Save day plan' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('2WD 10th: Rounds of finals 1 → 2');
+    expect(mocks.save).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ classFormats: { 9: { ...BUMP_UP, finalsRounds: 2 } } }), expect.anything()));
   });
 });

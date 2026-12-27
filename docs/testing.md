@@ -60,6 +60,7 @@ They use `http://localhost:8080` unless `BASE_URL` says otherwise. Delete `/tmp/
 | `single-class-meeting.spec.ts` | One class from creating the meeting on the admin screens, through the day planner, a qualifier run in the cockpit, the finals line-up, the finals, to the public results. Checks that an unused lowest final is not left in the run order |
 | `bump-up-finals.spec.ts` | Bump-up format: A starts with places held, and the B winners fill them, winner first |
 | `triple-a-main.spec.ts` | The A final as three legs: leg points, best two counted, final order |
+| `format-change.spec.ts` | A format edited after its class was added: the planner lists what differs, a scoring system keeps the rounds of finals, and every final is made twice |
 | `two-classes.spec.ts` | Two classes in one meeting keep their own heats and finals |
 | `walk-in-and-swap.spec.ts` | A walk-in is put in a heat and a transponder swap keeps the driver in theirs |
 

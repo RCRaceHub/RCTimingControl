@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FormatUsageDto } from '@/lib/adminApi';
 import { adminApi } from '@/lib/adminApi';
 import type { RaceFormatConfig } from '@/lib/adminApi';
 import { adminQueryKeys } from './adminQueryKeys';
@@ -46,5 +47,29 @@ export function useDeleteFormat() {
   return useMutation({
     mutationFn: (id: number) => adminApi.formats.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: adminQueryKeys.formats.all() }),
+  });
+}
+
+/**
+ * Copies a template again onto each listed class, one at a time, keeping the class's overrides. Every class is tried;
+ * the ones the server refused come back by name, with its reason for the first.
+ */
+export function useUpdateClassesFromTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (classes: FormatUsageDto['updatable']) => {
+      const failed: string[] = [];
+      let reason: unknown = null;
+      for (const c of classes) {
+        try {
+          await adminApi.updateEventClassFromTemplate(c.eventId, c.eventClassId, true);
+        } catch (error) {
+          failed.push(`${c.eventName}: ${c.className}`);
+          reason ??= error;
+        }
+      }
+      return { updated: classes.length - failed.length, failed, reason };
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: adminQueryKeys.events.all() }),
   });
 }

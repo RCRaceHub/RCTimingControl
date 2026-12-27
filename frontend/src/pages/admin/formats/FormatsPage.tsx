@@ -29,6 +29,7 @@ import {
   useFormatsList,
   useCreateFormat,
   useFormatUsage,
+  useUpdateClassesFromTemplate,
   useUpdateFormat,
   useDeleteFormat,
 } from '@/hooks/admin/useAdminFormats';
@@ -110,13 +111,14 @@ function usageNote(usage: FormatUsageDto | undefined): string | undefined {
   const events = `${usage.events} ${usage.events === 1 ? 'event' : 'events'}`;
   const classes = `${usage.classes} ${usage.classes === 1 ? 'class' : 'classes'}`;
   return `Used by ${events} (${classes}); ${usage.updatableClasses} can still be updated from it. `
-    + 'Saving does not change any of them.';
+    + (usage.updatableClasses > 0 ? 'After saving you can choose to update them.' : 'Saving does not change any of them.');
 }
 
 export default function FormatsPage() {
   const { data: formats, isLoading, isError, refetch } = useFormatsList();
   const createMutation = useCreateFormat();
   const updateMutation = useUpdateFormat();
+  const updateClasses = useUpdateClassesFromTemplate();
   const deleteMutation = useDeleteFormat();
   const { confirm, dialog: confirmDialog } = useConfirm();
   // A new template starts from the server's timed-race defaults, so creating waits until they have loaded
@@ -143,11 +145,32 @@ export default function FormatsPage() {
     if (!editTarget) return;
     try {
       await updateMutation.mutateAsync({ id: editTarget.id, body: { name, config } });
-      toast.success('Format template updated. Events already using it keep their own copy.');
+      toast.success('Format template updated.');
       setEditTarget(null);
     } catch (err) {
       // The server's reason (a number out of range, an unknown scoring system) says what to change
       toast.error(getApiErrorMessage(err, 'Could not update format template. Try again.'));
+      return;
+    }
+    await offerClassUpdate(name, usage?.updatable ?? []);
+  }
+
+  /** Events keep their own copy (FORMAT-06), so an edit reaches them only if the official says so here. */
+  async function offerClassUpdate(name: string, classes: FormatUsageDto['updatable']) {
+    if (classes.length === 0) return;
+    const yes = await confirm({
+      title: `Update the classes using ${name} too?`,
+      description: 'These have their own copy and will not change unless you update them:\n'
+        + classes.map(c => `${c.eventName}: ${c.className}`).join('\n')
+        + '\nUpdating replaces settings changed on the event, such as in the day planner. Overrides are kept.',
+      confirmLabel: 'Update them',
+    });
+    if (!yes) return;
+    const result = await updateClasses.mutateAsync(classes);
+    if (result.failed.length > 0) {
+      toast.error(`Not updated: ${result.failed.join(', ')}. ${getApiErrorMessage(result.reason, 'Try from the event.')}`);
+    } else {
+      toast.success(`Updated ${result.updated} ${result.updated === 1 ? 'class' : 'classes'}.`);
     }
   }
 
