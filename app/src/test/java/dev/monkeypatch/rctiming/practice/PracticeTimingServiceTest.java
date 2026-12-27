@@ -1,5 +1,7 @@
 package dev.monkeypatch.rctiming.practice;
 
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
+import dev.monkeypatch.rctiming.domain.club.LiveTimingSettings;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriver;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriverRepository;
 import dev.monkeypatch.rctiming.domain.practice.PracticeLap;
@@ -26,6 +28,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import org.springframework.context.ApplicationEventPublisher;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +65,10 @@ class PracticeTimingServiceTest {
     TransponderOwnerQuery ownerQuery;
     @Mock
     ExperimentalSettingsService experiments;
+    @Mock
+    ClubProfileService clubProfileService;
+    @Mock
+    ApplicationEventPublisher publisher;
 
     PracticeTimingService service;
     PracticeSession runningSession;
@@ -70,7 +77,9 @@ class PracticeTimingServiceTest {
     void setUp() {
         service = new PracticeTimingService(
                 sessionRepository, lapRepository, driverRepository,
-                entryRepository, competitorRepository, userRepository, timingHub, ownerQuery, experiments);
+                entryRepository, competitorRepository, userRepository, timingHub, ownerQuery, experiments,
+                clubProfileService, publisher);
+        lenient().when(clubProfileService.liveTimingSettings()).thenReturn(LiveTimingSettings.defaults());
 
         runningSession = new PracticeSession();
         runningSession.setName("Test Session");
@@ -85,6 +94,23 @@ class PracticeTimingServiceTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void crossingInsideTheClubMinimumLapIsReportedAndNotSaved() {
+        LiveTimingSettings d = LiveTimingSettings.defaults();
+        when(clubProfileService.liveTimingSettings()).thenReturn(new LiveTimingSettings(d.battleGapMs(),
+                d.battleTrendMsPerLap(), d.battleFastMsPerLap(), d.battleHoldLaps(), d.closeGapMs(),
+                d.lateMarginMs(), false, true, d.manualDuplicateWindowMs(), 7_000, d.hiddenRowIcons()));
+        when(sessionRepository.findRunningSession()).thenReturn(Optional.of(runningSession));
+        service.startSession(runningSession);
+
+        service.onLapPassing(new LapPassingEvent(0L, "T1", 1_000_000_000L));
+        service.onLapPassing(new LapPassingEvent(0L, "T1", 1_002_000_000L));
+
+        verify(lapRepository, never()).save(any(PracticeLap.class));
+        verify(publisher).publishEvent(new PracticeLapIgnoredEvent(42L, null, "T1", null, 2_000, 7_000));
+        verify(timingHub).broadcastIgnoredLap(org.mockito.ArgumentMatchers.eq(42L), any());
     }
 
     @Test

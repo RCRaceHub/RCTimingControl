@@ -27,8 +27,15 @@ public class LivePracticeState {
     /** How long a transponder may be quiet before its next passing starts a new run, unless the session says. */
     static final long DEFAULT_PAUSE_SECONDS = 180;
 
-    /** A passing's lap time, null when it only starts a run, and the run it belongs to. */
-    public record Passing(Long lapTimeMs, int runNumber) {}
+    /**
+     * A passing's lap time, null when it only starts a run, and the run it belongs to. {@code ignoredAfterMs} is set
+     * instead when the passing is left out as too short (#1193): the milliseconds since the last counted one.
+     */
+    public record Passing(Long lapTimeMs, int runNumber, Long ignoredAfterMs) {
+        public Passing(Long lapTimeMs, int runNumber) {
+            this(lapTimeMs, runNumber, null);
+        }
+    }
 
     private final int bestLapN;
     private final long pauseMicros;
@@ -66,6 +73,21 @@ public class LivePracticeState {
      * the last one saved: how long the transponder was quiet is not known, so it is not joined to that run.
      */
     public Passing notePassing(String transponderNumber, long rtcTimeMicros, IntSupplier highestSavedRun) {
+        return notePassing(transponderNumber, rtcTimeMicros, highestSavedRun, 0);
+    }
+
+    /**
+     * As {@link #notePassing(String, long, IntSupplier)}, leaving out a passing sooner than {@code minimumMs} after the
+     * transponder's last counted one; 0 leaves none out. An ignored passing does not move the last one, so the next
+     * real crossing is timed from the last lap that counted, as in a race.
+     */
+    public Passing notePassing(String transponderNumber, long rtcTimeMicros, IntSupplier highestSavedRun,
+                               long minimumMs) {
+        Long last = lastRtcMicros.get(transponderNumber);
+        if (last != null && minimumMs > 0 && rtcTimeMicros >= last
+                && rtcTimeMicros - last < minimumMs * 1000L) {
+            return new Passing(null, runNumbers.getOrDefault(transponderNumber, 1), (rtcTimeMicros - last) / 1000L);
+        }
         Long previous = lastRtcMicros.put(transponderNumber, rtcTimeMicros);
         if (previous == null) {
             int run = highestSavedRun.getAsInt() + 1;

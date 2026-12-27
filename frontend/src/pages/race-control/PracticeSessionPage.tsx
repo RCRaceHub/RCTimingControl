@@ -12,6 +12,7 @@ import { PracticeEventSelect } from './panels/PracticeEventSelect';
 import { useSetPracticeEvent } from '@/hooks/race-control/usePracticeEvent';
 import { PracticeNameDialog } from './dialogs/PracticeNameDialog';
 import { usePracticeTiming } from '@/hooks/race-control/usePracticeTiming';
+import { useIgnoredLapToast } from '@/hooks/race-control/useIgnoredLapToast';
 import { useExperimentFlag } from '@/hooks/admin/useAdminExperimental';
 import { usePracticeSpeech } from '@/hooks/race-control/usePracticeSpeech';
 import { Switch } from '@/components/ui/switch';
@@ -77,6 +78,7 @@ export function PracticeSessionPage() {
   const { rows, unknownTransponders, isLoading: timingLoading } = usePracticeTiming(
     session ? id : null,
   );
+  useIgnoredLapToast(session?.status === 'RUNNING' ? `/topic/practice/${id}/ignored-lap` : null);
   const busyTrack = useExperimentFlag('busyTrack');
   const speech = usePracticeSpeech(id, rows, session?.status === 'RUNNING', !!session && !timingLoading,
                                 busyTrack);
