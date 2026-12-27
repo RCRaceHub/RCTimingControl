@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -169,7 +170,8 @@ public class LapTimingService {
     /**
      * Returns existing LiveRaceState for this raceId, or creates a new one and pre-loads
      * entry display names so calculatePositions() can include driver names, and each entry's
-     * minimum lap time. A change to a minimum mid-race is picked up only when the race resumes or a driver is added.
+     * minimum lap time. A change to a track or class minimum mid-race is picked up only when the race resumes, a driver is added
+     * or the club's live timing settings are saved.
      */
     public LiveRaceState stateFor(long raceId) {
         return states.computeIfAbsent(raceId, id -> {
@@ -225,7 +227,9 @@ public class LapTimingService {
     @EventListener
     public void onLiveTimingSettingsChanged(LiveTimingSettingsChangedEvent event) {
         BattleTracker.Settings settings = battleSettings(event.settings());
-        states.values().forEach(state -> {
+        states.forEach((raceId, state) -> {
+            // So a minimum set too high can be lowered while the race runs (#1193)
+            state.putMinLaps(lapThresholdQuery.minimumLapsForRace(raceId));
             state.setBattleSettings(settings);
             state.setSharedPlacesOnTies(event.settings().truncateToHundredths());
             state.setManualDuplicateWindowMs(event.settings().manualDuplicateWindowMs());
@@ -470,7 +474,12 @@ public class LapTimingService {
                                 LiveRaceState.ShortLap lap) {
         liveTimingHub.broadcastIgnoredLap(raceId, new IgnoredLapDto(transponderNumber, state.entryName(lap.entryId()),
                 state.entryCarNumber(lap.entryId()), lap.sinceMs(), lap.minimumMs(), clock.millis()));
-        publisher.publishEvent(new LapIgnoredEvent(raceId, lap.entryId(), lap.sinceMs(), lap.minimumMs()));
+        try {
+            publisher.publishEvent(new LapIgnoredEvent(raceId, lap.entryId(), lap.sinceMs(), lap.minimumMs()));
+        } catch (TaskRejectedException e) {
+            // The audit queue is full: lose the row rather than the rest of this passing's handling
+            log.warn("Race {}: could not audit the ignored lap by entry {}", raceId, lap.entryId(), e);
+        }
     }
 
     /**

@@ -11,9 +11,9 @@ import java.util.List;
 /**
  * The club's live timing thresholds (#505), the body and answer of {@code GET} and {@code PUT
  * /api/v1/admin/club/live-timing-settings}. Times are in milliseconds; see {@link LiveTimingSettings} for what each
- * one does; {@code hiddenRowIcons} may be omitted for none, {@code truncateToHundredths} for off and
- * {@code transponderHints} for on and {@code manualDuplicateWindowMs} for 3000 and {@code minLapMs} for off. The service checks the ranges again, and that the gaining-fast limit is not below
- * the trend limit.
+ * one does. {@code hiddenRowIcons} may be omitted for none, {@code truncateToHundredths} for off,
+ * {@code transponderHints} for on, {@code manualDuplicateWindowMs} for 3000 and {@code minLapMs} for off. The service
+ * checks the ranges again, and that the gaining-fast limit is not below the trend limit.
  */
 public record LiveTimingSettingsDto(
         @NotNull @Min(0) @Max(10_000) Integer battleGapMs,

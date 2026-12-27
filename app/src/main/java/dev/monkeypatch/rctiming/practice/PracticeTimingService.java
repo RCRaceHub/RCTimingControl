@@ -1,12 +1,12 @@
 package dev.monkeypatch.rctiming.practice;
 
+import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriver;
 import dev.monkeypatch.rctiming.domain.practice.PracticeDriverRepository;
 import dev.monkeypatch.rctiming.domain.practice.PracticeLap;
 import dev.monkeypatch.rctiming.domain.practice.PracticeLapRepository;
 import dev.monkeypatch.rctiming.domain.practice.PracticeSession;
 import dev.monkeypatch.rctiming.domain.practice.PracticeSessionRepository;
-import dev.monkeypatch.rctiming.domain.club.ClubProfileService;
 import dev.monkeypatch.rctiming.domain.competitor.CompetitorRepository;
 import dev.monkeypatch.rctiming.domain.competitor.Competitor;
 import dev.monkeypatch.rctiming.domain.entry.Entry;
@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -173,11 +174,12 @@ public class PracticeTimingService {
         String transponderNumber = event.transponderNumber();
         Instant crossingTime = clock.instant();
 
+        long minimumMs = clubProfileService.liveTimingSettings().minLapMs();
         LivePracticeState.Passing passing = state.notePassing(transponderNumber, event.rtcTimeMicros(),
                 () -> lapRepository.highestRunNumber(session.getId(), transponderNumber),
-                clubProfileService.liveTimingSettings().minLapMs());
+                minimumMs);
         if (passing.ignoredAfterMs() != null) {
-            reportIgnored(session, state, transponderNumber, passing.ignoredAfterMs());
+            reportIgnored(session, state, transponderNumber, passing.ignoredAfterMs(), minimumMs);
             return;
         }
         Long lapTimeMs = passing.lapTimeMs();
@@ -229,13 +231,16 @@ public class PracticeTimingService {
 
     /** Flashes an ignored crossing to officials and publishes it for the audit log (#1193). Timing thread. */
     private void reportIgnored(PracticeSession session, LivePracticeState state, String transponderNumber,
-                               long sinceMs) {
-        long minimumMs = clubProfileService.liveTimingSettings().minLapMs();
+                               long sinceMs, long minimumMs) {
         String name = state.knownName(transponderNumber);
         timingHub.broadcastIgnoredLap(session.getId(), new IgnoredLapDto(transponderNumber, name, null, sinceMs,
                 minimumMs, clock.millis()));
-        publisher.publishEvent(new PracticeLapIgnoredEvent(session.getId(), session.getEventId(), transponderNumber,
-                name, sinceMs, minimumMs));
+        try {
+            publisher.publishEvent(new PracticeLapIgnoredEvent(session.getId(), session.getEventId(),
+                    transponderNumber, name, sinceMs, minimumMs));
+        } catch (TaskRejectedException e) {
+            log.warn("Could not audit an ignored lap in practice session {}", session.getId(), e);
+        }
     }
 
     /**

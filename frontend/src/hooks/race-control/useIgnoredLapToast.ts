@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useStomp } from './useStomp';
 
@@ -18,8 +18,12 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 export function useIgnoredLapToast(topic: string | null) {
   const { data } = useStomp<IgnoredLapDto>(topic);
 
+  // useStomp hands the last frame back when its topic returns, as on a resumed race: toast each frame once
+  const shown = useRef<IgnoredLapDto | null>(null);
+
   useEffect(() => {
-    if (!data) return;
+    if (!data || data === shown.current) return;
+    shown.current = data;
     const car = data.driverName ?? `Transponder ${data.transponderNumber}`;
     const number = data.carNumber ? `Car ${data.carNumber} ` : '';
     toast.warning(`Lap ignored: ${number}${car}`, {

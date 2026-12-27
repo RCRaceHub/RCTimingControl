@@ -19,8 +19,7 @@ import static dev.monkeypatch.rctiming.jooq.generated.tables.Races.RACES;
 /**
  * The lap limits for a race (TRACK-02, TRACK-03): for each class, its own limits at the meeting's track, else the
  * track's default for every class. A track, class or limit that is not set means no limit, except that a minimum lap
- * falls back to the club's own (#1193).
- * A class with limits of its own does not borrow the default's other limit.
+ * falls back to the club's own (#1193). A class with limits of its own does not borrow the default's other limit.
  */
 @Component
 @ReadTransaction
@@ -35,7 +34,8 @@ public class LapThresholdQuery {
     /**
      * The shortest lap that counts, in milliseconds, by entry id, for the entries of one race that have one. An
      * entry's class limit is used when it has a minimum set, else the track default's minimum, else the club's
-     * (#1193), which applies even to an event with no track; an entry with none is left out of the map. Judged by the entry's own class, not the race's.
+     * (#1193), which applies even to an event with no track; an entry with none is left out of the map. Judged by
+     * the entry's own class, not the race's.
      */
     public Map<Long, Long> minimumLapsForRace(long raceId) {
         TrackLapThresholds classRule = TrackLapThresholds.TRACK_LAP_THRESHOLDS.as("class_rule");

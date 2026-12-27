@@ -160,8 +160,8 @@ else the track default):
 
 - **Minimum lap time**: a crossing sooner after the car's last counted one than this is ignored (a double read of the
   loop, or a cut). Where the track sets none, or the event has no track, the club's **Minimum lap time** applies (Admin,
-  Club, **Live timing**; 0 is off). It is read when the race starts, so a change made during a race applies only if the
-  race is stopped and resumed, or a driver is added to it. Each ignored decoder crossing is flashed up on race control
+  Club, **Live timing**; 0 is off). Saving the club's setting reaches a race already running at its next crossing. A
+  change to a track's limit applies when the race starts or resumes. Each ignored decoder crossing is flashed up on race control
   and logged in the race's history. Open practice uses the club's figure only, flashes it up on the practice page and
   logs it in the audit log.
 - **Max last lap**: how long RCTC waits for the last car after the clock has run out (section 3).
