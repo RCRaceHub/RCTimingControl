@@ -82,7 +82,7 @@ final class RecordFanOut implements Closeable {
                 Client client = new Client(socket);
                 clients.add(client);
                 log.info("[RECORDER] Client connected: {}", socket.getRemoteSocketAddress());
-                Thread writer = new Thread(client::writeLoop, "record-fanout-client");
+                Thread writer = new Thread(client::writeLoop, "record-fanout-writer");
                 writer.setDaemon(true);
                 writer.start();
                 Thread reader = new Thread(client::readLoop, "record-fanout-reader");
@@ -105,6 +105,7 @@ final class RecordFanOut implements Closeable {
                 case '\t' -> text.append("\\t");
                 case '\r' -> text.append("\\r");
                 case '\n' -> text.append("\\n");
+                case '\\', '"' -> text.append('\\').append((char) b);
                 default -> {
                     if (b >= 0x20 && b < 0x7f) {
                         text.append((char) b);

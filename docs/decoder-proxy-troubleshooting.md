@@ -17,7 +17,7 @@ Tell the network from the program with the proxy log, with the connection attemp
 | Proxy log when the program tries | Means |
 |---|---|
 | Nothing at all | The connection never arrived: wrong IP, a firewall, or another network (steps 3 to 6). Test from that laptop with `Test-NetConnection <proxy IP> -Port 5100`. |
-| `Client connected: 192.168.x.x` then `Client ... gone` straight away | It reached the proxy but gave up at once. The program expects something from the decoder that the proxy doesn't do. Keep the log and send it to us. |
+| `Client connected: 192.168.x.x` then `Client ... closed its sending side` or `Client ... gone` straight away | It reached the proxy but gave up at once. The program expects something from the decoder that the proxy doesn't do. Keep the log and send it to us. |
 | `Client ... sent N bytes: "..." (hex ...)` | The program sends something to the decoder, which the proxy does not answer. Keep these lines and send them to us. |
 | `Client connected` and it stays | The proxy side is fine. The records are flowing; look at the program's own settings (is it set to the right decoder type and the right port). |
 

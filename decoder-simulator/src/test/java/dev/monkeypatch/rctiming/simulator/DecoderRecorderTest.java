@@ -127,7 +127,7 @@ class DecoderRecorderTest {
     }
 
     @Test
-    void aClientThatSendsDataAndStopsSendingStillReceivesRecords(@TempDir Path dir) throws Exception {
+    void aClientThatSendsDataAndStopsSendingStillReceivesRecords() throws Exception {
         try (RecordFanOut fanOut = new RecordFanOut(0);
              Socket client = new Socket("127.0.0.1", fanOut.port())) {
             client.setSoTimeout(5_000);
@@ -146,9 +146,9 @@ class DecoderRecorderTest {
     }
 
     @Test
-    void clientBytesAreLoggedWithUnprintableOnesEscaped() {
-        byte[] sent = {1, 'G', 'E', 'T', '\t', '\r', '\n', (byte) 0xff};
+    void unprintableAndQuotingClientBytesAreEscaped() {
+        byte[] sent = {1, 'G', 'E', 'T', '\t', '\r', '\n', (byte) 0xff, '\\', '"'};
 
-        assertThat(RecordFanOut.printable(sent, sent.length)).isEqualTo("\\x01GET\\t\\r\\n\\xff");
+        assertThat(RecordFanOut.printable(sent, sent.length)).isEqualTo("\\x01GET\\t\\r\\n\\xff\\\\\\\"");
     }
 }
