@@ -212,6 +212,21 @@ To run the races without pressing anything between them, use **Auto run** at the
 3. *An output's page is closed.* The sounds ticked for it are played by race control instead, still on that output's side (left or right). If several closed outputs have different sides, race control plays on both speakers. The grid shows which output pages are open.
 
 
+### ⚠️ SHARED OR BORROWED TRANSPONDER: NEVER PRESS UNLINK
+
+**IF THE WRONG-HEAT DRIVER IS NOT THE ONE ON TRACK, DO THIS WHILE THE RACE IS STILL RUNNING OR STOPPED:**
+
+1. **APPROVE** the driver on the **Driver in the wrong heat** flag.
+2. Find **Linked this race**, under the live timing table.
+3. Next to the transponder number, press **Change…**
+4. Pick **the driver who is really on track**, then press **Move laps**.
+
+**DO NOT PRESS UNLINK.** The driver you approved stays in the heat, so later crossings count for them again, and the **Change…** button disappears with the link.
+
+**DO NOT FINISH THE RACE FIRST.** A finished race has no **Change…** button.
+
+Do this before adding or removing marshal laps for either driver, or the laps can't be moved. To stop it happening in every heat, give one of the two drivers a different transponder.
+
 ### 9. Show it on screens
 
 Spectator boards and a streaming overlay for OBS need no sign-in: `/boards/now-next`, `/boards/live-race`, `/boards/top` (the live qualifying table), `/boards/view/NAME` (screens you build under Admin, Custom views), `/boards/results` and `/boards/overlay` on the laptop's address. An event's sponsors (name and logo) are added on its **Sponsors** tab and show in the overlay's bottom bar; **Admin, Overlay Designer** builds the overlay's address with a live preview and saves looks as named themes (BRCA and Club to start), and a custom view can include a **Driver cards** panel with headshots and driver sponsors for the commentator. Section 10 of the Race Meeting Guide lists what each shows and the options for the overlay; [screens-and-printouts.md](screens-and-printouts.md) covers every screen for the pits and OBS and every printout in one place.
