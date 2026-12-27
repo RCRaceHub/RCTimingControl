@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.timing.dto.BumpUpAlertDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderSignalDto;
 import dev.monkeypatch.rctiming.timing.dto.DecoderStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.FeaturedDriverDto;
+import dev.monkeypatch.rctiming.timing.dto.IgnoredLapDto;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveFeedStatusDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
@@ -140,6 +141,14 @@ public class LiveTimingHub {
      */
     public void broadcastJumpStarts(long raceId, List<JumpStartDto> jumpStarts) {
         messagingTemplate.convertAndSend("/topic/race/" + raceId + "/jump-start", jumpStarts);
+    }
+
+    /**
+     * Tells officials a crossing was ignored as sooner than the car's minimum lap (#1193). One-off, sent at once
+     * from the timing thread.
+     */
+    public void broadcastIgnoredLap(long raceId, IgnoredLapDto lap) {
+        messagingTemplate.convertAndSend("/topic/race/" + raceId + "/ignored-lap", lap);
     }
 
     /**

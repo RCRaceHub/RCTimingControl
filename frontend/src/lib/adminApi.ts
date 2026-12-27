@@ -1047,6 +1047,8 @@ export interface LiveTimingSettingsDto {
   transponderHints: boolean;
   /** Milliseconds within which a hand tap repeating a decoder passing or an earlier tap is dropped (#956); 0 never drops one. */
   manualDuplicateWindowMs: number;
+  /** The club's shortest lap that counts, in milliseconds (#1193); 0 is off. */
+  minLapMs: number;
   /** Row icons switched off on race control and the boards (#696): pace, flying, lap, close, lapped, penalty, signal. */
   hiddenRowIcons: string[];
 }

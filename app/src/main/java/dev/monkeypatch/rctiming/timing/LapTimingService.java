@@ -19,6 +19,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceEntryRepository;
 import dev.monkeypatch.rctiming.query.racecontrol.LapThresholdQuery;
 import dev.monkeypatch.rctiming.timing.battle.BattleGroupDto;
 import dev.monkeypatch.rctiming.timing.battle.BattleTracker;
+import dev.monkeypatch.rctiming.timing.dto.IgnoredLapDto;
 import dev.monkeypatch.rctiming.timing.dto.JumpStartDto;
 import dev.monkeypatch.rctiming.timing.dto.LiveTimingRowDto;
 import dev.monkeypatch.rctiming.timing.dto.MarshalAdjustmentDto;
@@ -29,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -168,7 +170,8 @@ public class LapTimingService {
     /**
      * Returns existing LiveRaceState for this raceId, or creates a new one and pre-loads
      * entry display names so calculatePositions() can include driver names, and each entry's
-     * minimum lap time. A change to the track's thresholds mid-race is not picked up.
+     * minimum lap time. A change to a track or class minimum mid-race is picked up only when the race resumes, a driver is added
+     * or the club's live timing settings are saved.
      */
     public LiveRaceState stateFor(long raceId) {
         return states.computeIfAbsent(raceId, id -> {
@@ -224,7 +227,9 @@ public class LapTimingService {
     @EventListener
     public void onLiveTimingSettingsChanged(LiveTimingSettingsChangedEvent event) {
         BattleTracker.Settings settings = battleSettings(event.settings());
-        states.values().forEach(state -> {
+        states.forEach((raceId, state) -> {
+            // So a minimum set too high can be lowered while the race runs (#1193)
+            state.putMinLaps(lapThresholdQuery.minimumLapsForRace(raceId));
             state.setBattleSettings(settings);
             state.setSharedPlacesOnTies(event.settings().truncateToHundredths());
             state.setManualDuplicateWindowMs(event.settings().manualDuplicateWindowMs());
@@ -438,6 +443,7 @@ public class LapTimingService {
         } else {
             firstUnknown = state.applyLapPassing(event, entryId, System.currentTimeMillis(),
                     windowEnded(raceId, state, entryId));
+            state.takeShortLap().ifPresent(lap -> reportShortLap(raceId, state, transponderNumber, lap));
         }
 
         if (entryId == null && firstUnknown) {
@@ -460,6 +466,19 @@ public class LapTimingService {
 
         if (allWindowsEnded(raceId, state) && state.takeFinishRequest()) {
             publisher.publishEvent(new AllCarsFlaggedEvent(raceId));
+        }
+    }
+
+    /** Flashes an ignored crossing to officials and publishes it for the audit log (#1193). Timing thread. */
+    private void reportShortLap(long raceId, LiveRaceState state, String transponderNumber,
+                                LiveRaceState.ShortLap lap) {
+        liveTimingHub.broadcastIgnoredLap(raceId, new IgnoredLapDto(transponderNumber, state.entryName(lap.entryId()),
+                state.entryCarNumber(lap.entryId()), lap.sinceMs(), lap.minimumMs(), clock.millis()));
+        try {
+            publisher.publishEvent(new LapIgnoredEvent(raceId, lap.entryId(), lap.sinceMs(), lap.minimumMs()));
+        } catch (TaskRejectedException e) {
+            // The audit queue is full: lose the row rather than the rest of this passing's handling
+            log.warn("Race {}: could not audit the ignored lap by entry {}", raceId, lap.entryId(), e);
         }
     }
 
@@ -775,6 +794,8 @@ public class LapTimingService {
                 raceEntryRepository.findByRaceIdOrderByGridPosition(event.getRaceId())
                         .forEach(re -> grid.put(re.getEntryId(), re.getGridPosition()));
                 state.replaceStartPositions(grid);
+                // The entries or the club's minimum lap may have changed since the state was made
+                state.putMinLaps(lapThresholdQuery.minimumLapsForRace(event.getRaceId()));
                 // A state built before the grid was final may have no stagger slots; settled starts are kept
                 if (!state.isStaggered()) {
                     state.putStartOffsets(startOffsets(event.getRaceId()));
@@ -817,6 +838,8 @@ public class LapTimingService {
         PublicNames.Snapshot names = PublicNames.snapshotFrom(competitorRepository);
         raceEntryRepository.findByRaceIdAndEntryId(raceId, entryId)
                 .ifPresent(raceEntry -> loadEntry(state, names, raceEntry));
+        // The new driver needs a minimum lap too
+        state.putMinLaps(lapThresholdQuery.minimumLapsForRace(raceId));
     }
 
     /**

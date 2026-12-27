@@ -30,6 +30,7 @@ interface ClubProfileMapper {
     @Mapping(target = "truncateToHundredths", source = "liveTimingSettings.truncateToHundredths")
     @Mapping(target = "transponderHints", source = "liveTimingSettings.transponderHints")
     @Mapping(target = "manualDuplicateWindowMs", source = "liveTimingSettings.manualDuplicateWindowMs")
+    @Mapping(target = "minLapMs", source = "liveTimingSettings.minLapMs")
     @Mapping(target = "hiddenRowIcons", expression = "java(rowIcons(profile.getLiveTimingSettings().hiddenRowIcons()))")
     void toRecord(ClubProfile profile, @MappingTarget ClubProfilesRecord record);
 
@@ -37,7 +38,8 @@ interface ClubProfileMapper {
         return new LiveTimingSettings(r.getBattleGapMs(), r.getBattleTrendMs(), r.getBattleFastMs(),
                 r.getBattleHoldLaps(), r.getCloseGapMs(), r.getLateMarginMs(), Boolean.TRUE.equals(r.getTruncateToHundredths()),
                 !Boolean.FALSE.equals(r.getTransponderHints()),
-                r.getManualDuplicateWindowMs() == null ? 3000 : r.getManualDuplicateWindowMs(), rowIcons(r.getHiddenRowIcons()));
+                r.getManualDuplicateWindowMs() == null ? 3000 : r.getManualDuplicateWindowMs(),
+                r.getMinLapMs() == null ? 0 : r.getMinLapMs(), rowIcons(r.getHiddenRowIcons()));
     }
 
     default String rowIcons(List<String> icons) {
