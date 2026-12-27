@@ -431,7 +431,7 @@ system's current values. Exporting a format leaves the system out of the file (t
 system's values), so a file imports the same on any club's machine. A system a format uses cannot be deleted. The
 scoring itself is unchanged: the same settings are read as before, so formats saved earlier score exactly as they did.
 A Bump Up format has the same picker. It takes best heats count, tied places, BRCA qualifying, the two winner-scores-0
-switches, A final legs and legs counted; its grid size and bump spots stay its own, and the race window, cars per final
+switches, A final legs and legs counted (a format that runs rounds of finals keeps its rounds and takes no legs); its grid size and bump spots stay its own, and the race window, cars per final
 and fill A first do not apply to it. Timed formats do not use systems yet.
 
 **On printouts.** The officials' results printouts (round summary, final results, meeting pack) say "Scored under

@@ -16,7 +16,7 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import {
   useDayPlan, useEstimateDayPlan, useGenerateFromPlan, useSaveDayPlan, useSeedFromPractice,
 } from '@/hooks/admin/useAdminDayPlan';
-import { useFormatsList } from '@/hooks/admin/useAdminFormats';
+import { useFinalLegsScope } from '@/hooks/race-control/useFinalLegsScope';
 import { formatDifferences } from '@/lib/formatSummary';
 import { useDayPlanDefaults } from '@/hooks/admin/useAdminDefaults';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -28,7 +28,7 @@ import { ClassSpanGrid } from './ClassSpanGrid';
 import { DayTimeline } from './DayTimeline';
 import { GenerateReviewDialog } from './GenerateReviewDialog';
 import { MeetingOverview } from './MeetingOverview';
-import { classesNeedingAGroup, longestFormatGap } from './dayPlanClasses';
+import { classesNeedingAGroup, formatGap, longestFormatGap } from './dayPlanClasses';
 import { spanSummary } from './daySpanSummary';
 import { SpanEditor } from './SpanEditor';
 import { SPAN_LABELS, formatMinute, layoutDay, moveSpan as moveSpanTo, parseMinute, resizeSpan } from './dayPlanTimes';
@@ -71,7 +71,7 @@ export default function DayPlannerPage() {
     setReviewOpen(open);
     if (!open && wantsReview) setSearchParams({}, { replace: true });
   };
-  const templates = useFormatsList();
+  const legsEveryFinal = useFinalLegsScope(eventId).data === 'ALL';
   // What the official has changed and not saved; null shows the saved plan
   const [edited, setEdited] = useState<DayPlanDayDto[] | null>(null);
   // Class formats changed and not saved, by event class id; null shows the saved ones
@@ -133,12 +133,11 @@ export default function DayPlannerPage() {
   const plannerClasses: PlannerClass[] = event.data.classes.flatMap(ec => {
     const format = classFormats[ec.id];
     if (!format) return [];
-    const template = templates.data?.find(t => t.id === ec.templateId);
     return [{
       id: ec.id,
       name: eventClasses.find(c => c.id === ec.id)!.name,
       format,
-      template: template ? { name: template.name, config: template.config } : null,
+      template: ec.templateName && ec.templateConfig ? { name: ec.templateName, config: ec.templateConfig } : null,
       locked: ec.hasRaces === true,
     }];
   });
@@ -216,6 +215,20 @@ export default function DayPlannerPage() {
     />
   );
 
+  // Taking a template's settings also takes its gap between races into the spans that hold the class
+  const takeTemplate = (id: number, format: RaceFormatConfig) => {
+    const formats = { ...classFormats, [id]: format };
+    setEstimates(null);
+    setEditedFormats(current => ({ ...(current ?? {}), [id]: format }));
+    const withGap = (span: DayPlanSpanDto) => {
+      const ids = span.groups.flatMap(g => g.eventClassIds);
+      if (!ids.includes(id) || formatGap(classFormats[id], span.type) === formatGap(format, span.type)) return span;
+      return { ...span, gapSeconds: longestFormatGap(ids, formats, span.type) ?? span.gapSeconds };
+    };
+    const next = days.map(d => ({ ...d, spans: d.spans.map(withGap) }));
+    if (next.some((d, i) => d.spans.some((s, j) => s !== days[i].spans[j]))) setEdited(next);
+  };
+
   const onSave = async () => {
     // A save that changes how a class runs says so first, since it replaces the class's own settings
     const changes = Object.entries(editedFormats ?? {}).flatMap(([id, format]) => {
@@ -274,7 +287,7 @@ export default function DayPlannerPage() {
       </div>
 
       <ClassFormatsSummary classes={plannerClasses} readOnly={readOnly}
-        onUseTemplate={(id, format) => { setEstimates(null); setEditedFormats(current => ({ ...(current ?? {}), [id]: format })); }} />
+        legsEveryFinal={legsEveryFinal} onUseTemplate={takeTemplate} />
 
       {days.length > 1 && (
         <MeetingOverview
@@ -407,7 +420,7 @@ export default function DayPlannerPage() {
       <GenerateReviewDialog
         eventId={eventId} open={reviewShown} onOpenChange={setReview} days={plan.data?.days ?? []}
         eventClasses={eventClasses} maxCars={maxCars} onConfirm={runGenerate} pending={generate.isPending}
-        classFormats={plan.data?.classFormats ?? {}} />
+        classFormats={plan.data?.classFormats ?? {}} legsEveryFinal={legsEveryFinal} />
       {confirmDialog}
     </div>
   );

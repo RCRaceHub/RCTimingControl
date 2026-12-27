@@ -216,6 +216,8 @@ export interface EventClassDto {
   /** The template the copy came from, and whether the copy now differs from it; only on an event's class list. */
   templateName?: string | null;
   differsFromTemplate?: boolean;
+  /** The format a fresh copy of the template would take today; only on an event's class list. */
+  templateConfig?: RaceFormatConfig | null;
   /** Whether races exist for the class, which stops it being updated from its template. */
   hasRaces?: boolean;
 }
@@ -225,7 +227,7 @@ export interface FormatUsageDto {
   classes: number;
   updatableClasses: number;
   /** The classes with no races yet, which can take the template again. */
-  updatable: { eventId: number; eventClassId: number; eventName: string; className: string; hasOverride: boolean }[];
+  updatable: { eventId: number; eventClassId: number; eventName: string; className: string; hasOverride: boolean; differs: boolean }[];
 }
 
 export interface EventDetailDto {

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FormatUsageDto } from '@/lib/adminApi';
 import { adminApi } from '@/lib/adminApi';
-import type { RaceFormatConfig } from '@/lib/adminApi';
+import type { FormatUsageDto, RaceFormatConfig } from '@/lib/adminApi';
 import { adminQueryKeys } from './adminQueryKeys';
 
 export function useFormatsList() {
@@ -72,4 +71,9 @@ export function useUpdateClassesFromTemplate() {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: adminQueryKeys.events.all() }),
   });
+}
+
+/** A template's usage asked for now, after a save, when the cached answer is from before it. */
+export function useFetchFormatUsage() {
+  return useMutation({ mutationFn: (id: number) => adminApi.formats.usage(id) });
 }

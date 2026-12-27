@@ -18,6 +18,10 @@ describe('formatSummary', () => {
       .toContain('The A final runs 3 times, best 2 count; other finals run once.');
   });
 
+  it('says every final runs in legs when the event runs them that way', () => {
+    expect(formatSummary({ ...bump, finalsRounds: 1, finalLegs: 3 }, true)).toContain('Every final runs 3 times in legs');
+  });
+
   it('says finals run once', () => {
     expect(formatSummary({ ...bump, finalsRounds: 0 })).toContain('Every final runs once.');
   });

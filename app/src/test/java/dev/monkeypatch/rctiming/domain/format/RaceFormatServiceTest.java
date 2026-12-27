@@ -221,15 +221,15 @@ class RaceFormatServiceTest {
         BumpUpConfig resolved = (BumpUpConfig) service.resolveScoring(bump, true);
 
         assertThat(resolved.bestHeatsCount()).isEqualTo(2);
-        assertThat(resolved.finalLegs()).isEqualTo(3);
-        assertThat(resolved.legsCounted()).isEqualTo(2);
+        assertThat(resolved.finalLegs()).as("the format's rounds of finals beat the system's legs").isZero();
+        assertThat(resolved.legsCounted()).isZero();
         assertThat(resolved.brcaQualifying()).isTrue();
         assertThat(resolved.winnerScoresZeroInQualifying()).isTrue();
         assertThat(resolved.winnerScoresZeroInLegs()).isTrue();
         assertThat(resolved.scoringSystemId()).isEqualTo(9L);
         assertThat(resolved.gridSize()).as("the grid layout is the format's own").isEqualTo(8);
-        assertThat(resolved.finalsRounds()).as("legs replace rounds of finals").isEqualTo(1);
-        assertThat(resolved.finalsRoundsCounted()).isZero();
+        assertThat(resolved.finalsRounds()).isEqualTo(3);
+        assertThat(resolved.finalsRoundsCounted()).isEqualTo(2);
     }
 
     @Test

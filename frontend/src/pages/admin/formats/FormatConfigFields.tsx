@@ -577,7 +577,8 @@ export function FormatConfigFields({ value, onChange, slice, separateClass = fal
           {show('bumpSpots') && <NumField label="Bump Spots" value={value.bumpSpots} onChange={v => patch('bumpSpots', v)} />}
           {show('staggerIntervalSeconds') && <NumField label="Stagger Interval (s)" value={value.staggerIntervalSeconds} onChange={v => patch('staggerIntervalSeconds', v)} />}
           {show('jumpStartRule') && staggers(value) && <JumpStartRuleField value={value.jumpStartRule} onChange={v => patch('jumpStartRule', v)} />}
-          {(show('finalsRounds') || show('finalLegs')) && <FinalsLayoutField value={value} onChange={onChange} />}
+          {(show('finalsRounds') || show('finalLegs')) && <FinalsLayoutField value={value}
+            onChange={next => { setLegsNotice(null); onChange(next); }} />}
           {scoringChecks}
           {show('qualifyingStartType') && <StartTypeField label="Qualifying Start" value={value.qualifyingStartType} onChange={v => patch('qualifyingStartType', v)} />}
           {show('finalsStartType') && <StartTypeField label="Finals Start" value={value.finalsStartType} onChange={v => patch('finalsStartType', v)} />}

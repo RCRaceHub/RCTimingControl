@@ -17,8 +17,9 @@ export interface PlannerClass {
  * matches its template, which settings differ. Taking the template's settings is an edit like any other, saved with
  * the plan.
  */
-export function ClassFormatsSummary({ classes, readOnly, onUseTemplate }: {
+export function ClassFormatsSummary({ classes, legsEveryFinal, readOnly, onUseTemplate }: {
   classes: PlannerClass[];
+  legsEveryFinal: boolean;
   readOnly: boolean;
   onUseTemplate: (eventClassId: number, format: RaceFormatConfig) => void;
 }) {
@@ -30,7 +31,7 @@ export function ClassFormatsSummary({ classes, readOnly, onUseTemplate }: {
         const differences = c.template ? formatDifferences(c.template.config, c.format) : [];
         return (
           <div key={c.id} className="text-sm">
-            <div><span className="font-medium">{c.name}:</span> {formatSummary(c.format)}</div>
+            <div><span className="font-medium">{c.name}:</span> {formatSummary(c.format, legsEveryFinal)}</div>
             {c.template && differences.length > 0 && (
               <div className="mt-1 rounded-md bg-warning/15 p-2 text-xs">
                 <div>This class has its own settings, different from the format {c.template.name}:</div>

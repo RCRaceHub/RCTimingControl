@@ -377,7 +377,8 @@ public class PlannedRoundGenerator {
      * class's format, so this is how a group's heat length, scoring and finals style take effect. A class that sits
      * in two groups with different rules has no single format to take, so that is refused before anything is written.
      * A group with no rules leaves its classes' formats as they are. A class that takes a group's rules loses its
-     * override patch, which described the old format, and keeps its template reference so the difference shows. The caller records the audit
+     * override patch,
+     * which described the old format, and keeps its template reference so the difference shows. The caller records the audit
      * entry for generating the day.
      *
      * @throws StateConflictException (HTTP 409) when a class is in two groups whose rules differ

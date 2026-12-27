@@ -1,7 +1,9 @@
 package dev.monkeypatch.rctiming.domain.format;
 
+import dev.monkeypatch.rctiming.domain.scoring.RaceScoringConfig;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -41,5 +43,17 @@ class FinalsRoundsValidationTest {
         assertThatThrownBy(() -> service.requireValid(withLegs(1, 11, 0))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.requireValid(withLegs(1, 2, 3))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.requireValid(withLegs(2, 3, 0))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aScoringSystemWithFinalLegsNeverTakesAwayRoundsOfFinals() {
+        RaceScoringConfig threeLegs = new RaceScoringConfig.Brca(2, true, 390, 3, 2, 10, true, true, false, false);
+
+        BumpUpConfig rounds = config(2, 2).withScoring(threeLegs, 1L);
+        BumpUpConfig once = config(1, 0).withScoring(threeLegs, 1L);
+
+        assertThat(rounds.finalsRounds()).isEqualTo(2);
+        assertThat(rounds.finalLegs()).isZero();
+        assertThat(once.finalLegs()).isEqualTo(3);
     }
 }

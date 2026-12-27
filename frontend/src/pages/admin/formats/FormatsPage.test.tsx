@@ -17,6 +17,7 @@ vi.mock('@/hooks/admin/useAdminFormats', () => ({
   useUpdateFormat: () => ({ mutateAsync: vi.fn() }),
   useFormatUsage: () => ({ data: lists.usage }),
   useUpdateClassesFromTemplate: () => ({ mutateAsync: updateClasses }),
+  useFetchFormatUsage: () => ({ mutateAsync: () => Promise.resolve(lists.usage) }),
   useDeleteFormat: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -71,7 +72,7 @@ describe('FormatsPage', () => {
       type: 'TIMED', durationMinutes: 5, startType: 'GRID', qualifyingType: 'ROUND_BY_ROUND',
       racePaddingMinutes: 0, staggerIntervalSeconds: 5,
     } }];
-    const classes = [{ eventId: 1, eventClassId: 7, eventName: 'Round 6', className: '2WD', hasOverride: false }];
+    const classes = [{ eventId: 1, eventClassId: 7, eventName: 'Round 6', className: '2WD', hasOverride: false, differs: true }];
     lists.usage = { events: 1, classes: 1, updatableClasses: 1, updatable: classes };
     render(<FormatsPage />);
 

@@ -30,6 +30,7 @@ import {
   useCreateFormat,
   useFormatUsage,
   useUpdateClassesFromTemplate,
+  useFetchFormatUsage,
   useUpdateFormat,
   useDeleteFormat,
 } from '@/hooks/admin/useAdminFormats';
@@ -119,6 +120,7 @@ export default function FormatsPage() {
   const createMutation = useCreateFormat();
   const updateMutation = useUpdateFormat();
   const updateClasses = useUpdateClassesFromTemplate();
+  const fetchUsage = useFetchFormatUsage();
   const deleteMutation = useDeleteFormat();
   const { confirm, dialog: confirmDialog } = useConfirm();
   // A new template starts from the server's timed-race defaults, so creating waits until they have loaded
@@ -152,17 +154,24 @@ export default function FormatsPage() {
       toast.error(getApiErrorMessage(err, 'Could not update format template. Try again.'));
       return;
     }
-    await offerClassUpdate(name, usage?.updatable ?? []);
+    await offerClassUpdate(editTarget.id, name);
   }
 
   /** Events keep their own copy (FORMAT-06), so an edit reaches them only if the official says so here. */
-  async function offerClassUpdate(name: string, classes: FormatUsageDto['updatable']) {
+  async function offerClassUpdate(id: number, name: string) {
+    let classes: FormatUsageDto['updatable'];
+    try {
+      classes = (await fetchUsage.mutateAsync(id)).updatable.filter(c => c.differs);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not check which classes use this format. Update them from the event.'));
+      return;
+    }
     if (classes.length === 0) return;
     const yes = await confirm({
       title: `Update the classes using ${name} too?`,
       description: 'These have their own copy and will not change unless you update them:\n'
-        + classes.map(c => `${c.eventName}: ${c.className}`).join('\n')
-        + '\nUpdating replaces settings changed on the event, such as in the day planner. Overrides are kept.',
+        + classes.map(c => `${c.eventName}: ${c.className}${c.hasOverride ? ' (has overrides, which stay)' : ''}`).join('\n')
+        + '\nUpdating replaces settings changed on the event, such as in the day planner.',
       confirmLabel: 'Update them',
     });
     if (!yes) return;

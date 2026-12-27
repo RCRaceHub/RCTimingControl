@@ -14,28 +14,36 @@ function counting(counted: number | undefined, of: number): string {
 /**
  * How a class will be raced, in plain words, for the screens an official checks before the run order is made: how
  * often the finals are run is the part that is easy to get wrong from a list of settings.
+
+ *
+ * @param legsEveryFinal the event runs every final in legs, not the A final only
  */
-export function formatSummary(format: RaceFormatConfig): string {
+export function formatSummary(format: RaceFormatConfig, legsEveryFinal = false): string {
+  const heatsOnly = (format as { heatsOnly?: boolean }).heatsOnly === true;
   switch (format.type) {
     case 'TIMED':
-      return `One ${format.durationMinutes} minute race.`;
+      return `Races of ${format.durationMinutes} minutes.`;
     case 'BUMP_UP': {
       const heats = `${format.qualifyingHeats} qualifying rounds.`;
+      if (heatsOnly) return `${heats} Heats only, no finals.`;
       const rounds = times(format.finalsRounds);
       const legs = times(format.finalLegs);
       let finals = 'Every final runs once.';
       if (rounds > 1) finals = `Every final runs ${rounds} times, ${counting(format.finalsRoundsCounted, rounds)}.`;
-      else if (legs > 1) {
+      else if (legs > 1 && legsEveryFinal) {
+        finals = `Every final runs ${legs} times in legs, ${counting(format.legsCounted, legs)}.`;
+      } else if (legs > 1) {
         finals = `The A final runs ${legs} times, ${counting(format.legsCounted, legs)}; other finals run once.`;
       }
       return `${heats} ${finals} Grid of ${format.gridSize}, ${format.bumpSpots} bump up.`;
     }
     case 'POINTS_FINALS': {
       const heats = `${format.qualifyingHeats} qualifying rounds.`;
-      if ((format as { heatsOnly?: boolean }).heatsOnly) return `${heats} Heats only, no finals.`;
+      if (heatsOnly) return `${heats} Heats only, no finals.`;
       const legs = times(format.finalLegs);
-      const a = legs > 1 ? `The A final runs ${legs} times, ${counting(format.legsCounted, legs)}.` : 'Each final runs once.';
-      return `${heats} ${format.finalsCount} finals. ${a}`;
+      const which = legsEveryFinal ? 'Every final' : 'The A final';
+      const a = legs > 1 ? `${which} runs ${legs} times, ${counting(format.legsCounted, legs)}.` : 'Each final runs once.';
+      return `${heats} ${format.finalsCount} finals or more. ${a}`;
     }
     case 'SHIKABANE':
       return format.mains > 0 ? `Heats, then ${format.mains} mains.` : 'Heats only, no mains.';
@@ -80,6 +88,13 @@ const LABELS: Record<string, string> = {
   rotateHeats: 'Rotate heats',
   firstsTieBreak: 'Tie break on 1sts',
   heatsOnly: 'Heats only',
+  heatLaps: 'Laps in a heat',
+  mains: 'Number of mains',
+  mainGridSize: 'Cars in a main',
+  promotionSpots: 'Places moving up',
+  zombieRound: 'Zombie round',
+  falseStartPenaltyPoints: 'False start penalty points',
+  zombieBonusPoints: 'Zombie bonus points',
 };
 
 /** Settings where 0 and 1 (and absent) are the same thing. */
