@@ -10,17 +10,18 @@ Work from the decoder outwards. Each step checks one hop, and the first one that
 
 ## A third-party program (RC Timing, RCResults) that only has an IP box
 
-Such a program has no port setting, so it will use the decoder's own port, **5100**. The proxy shares on 5100 by default (`PROXY_PORT` and `--listen-port` change that, so make sure you didn't). Put the **proxy laptop's address** in its IP box, not the decoder's. The proxy sends each record exactly as the decoder sent it, so checksums are unchanged, and it ignores anything the client sends. What it cannot do is answer a program that **sends commands to the decoder or waits for a reply**: nothing ever answers. The decoder's RC-4 text stream needs no handshake, so most programs only read; this has not been confirmed for RC Timing.
+Such a program has no port setting, so it will use the decoder's own port, **5100**. The proxy shares on 5100 by default (`PROXY_PORT` and `--listen-port` change that, so make sure you didn't). Put the **proxy laptop's address** in its IP box, not the decoder's. The proxy sends each record exactly as the decoder sent it, so checksums are unchanged, and it never answers or passes on anything the client sends (it does log it, see below). What it cannot do is answer a program that **sends commands to the decoder or waits for a reply**: nothing ever answers. The decoder's RC-4 text stream needs no handshake, so most programs only read; this has not been confirmed for RC Timing.
 
 Tell the network from the program with the proxy log, with the connection attempt running:
 
 | Proxy log when the program tries | Means |
 |---|---|
 | Nothing at all | The connection never arrived: wrong IP, a firewall, or another network (steps 3 to 6). Test from that laptop with `Test-NetConnection <proxy IP> -Port 5100`. |
-| `Client connected: 192.168.x.x` then `Client ... gone` straight away | It reached the proxy but gave up at once. The program expects something from the decoder that the proxy doesn't do. Keep the log and send it to us. |
+| `Client connected: 192.168.x.x` then `Client ... closed its sending side` or `Client ... gone` straight away | It reached the proxy but gave up at once. The program expects something from the decoder that the proxy doesn't do. Keep the log and send it to us. |
+| `Client ... sent N bytes: "..." (hex ...)` | The program sends something to the decoder, which the proxy does not answer. Keep these lines and send them to us. |
 | `Client connected` and it stays | The proxy side is fine. The records are flowing; look at the program's own settings (is it set to the right decoder type and the right port). |
 
-To see exactly what such a program sends after it connects, run `nc -l 5100 > rctimer-hello.bin` (stop the proxy first so the port is free), point the program at the laptop, and send us the file. Stop it and start the proxy again afterwards.
+The proxy log shows what such a program sends after it connects (up to the first 4 KiB of each connection), so there is nothing else to run. Save the log before you remove the containers, which deletes it: `docker compose -f docker-compose.raceday.yml logs recorder > proxy.log`. Nothing is logged if the program only listens. A change to the proxy needs the image rebuilt: `docker compose -f docker-compose.raceday.yml up -d --build`.
 
 ## What RCTC's message tells you (when RCTC is the program connecting)
 

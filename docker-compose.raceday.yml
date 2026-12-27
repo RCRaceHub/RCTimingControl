@@ -28,6 +28,12 @@ services:
     image: rctc-recorder:local
     restart: unless-stopped
     stop_grace_period: 10s
+    # The log includes what connected programs send, so cap what any one device can write to disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
     command:
       - --host=${DECODER_HOST:?Set DECODER_HOST in .env to the decoder's IP address}
       - --port=${DECODER_PORT:-5100}
