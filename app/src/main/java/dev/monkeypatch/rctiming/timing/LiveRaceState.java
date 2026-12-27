@@ -988,6 +988,8 @@ public class LiveRaceState {
      * Gap to leader = |leaderTime - myTime| (same-logical-clock approximation), also penalised.
      * Time gaps are only meaningful for cars on the same lap. Cars on fewer laps carry
      * lapsDown > 0; the frontend renders "+N Lap(s)" instead of a time for those rows.
+     * A gap is null, not 0, until both cars have a time: in a stagger start a car has none until it has completed a
+     * lap, so no gap or battle shows between cars that have only crossed the line once (#1199).
      */
     public synchronized List<LiveTimingRowDto> calculatePositions() {
         return calculatePositions(true);
@@ -1010,7 +1012,7 @@ public class LiveRaceState {
 
         List<LiveTimingRowDto> result = new ArrayList<>(sorted.size());
         int leaderLaps = sorted.isEmpty() ? 0 : sorted.get(0).getLapsCompleted();
-        Long leaderLastPassing = sorted.isEmpty() || rankedTimeMs(sorted.get(0), withPenalties) <= 0 ? null
+        Long leaderLastPassing = sorted.isEmpty() || !hasTime(sorted.get(0)) ? null
                 : rankedTimeMs(sorted.get(0), withPenalties);
         Long prevLastPassing = null;
         int prevLaps = leaderLaps;
@@ -1030,10 +1032,11 @@ public class LiveRaceState {
             int intervalLapsDown = prevLaps - pos.getLapsCompleted();
 
             // Time gaps only valid between cars on the same lap; null them when laps differ
-            Long gapToLeader = (i == 0 || leaderLastPassing == null || lapsDown > 0) ? null
-                    : Math.abs(leaderLastPassing - rankedTimeMs(pos, withPenalties));
-            Long gapToAhead = (i == 0 || prevLastPassing == null || intervalLapsDown > 0) ? null
-                    : Math.abs(prevLastPassing - rankedTimeMs(pos, withPenalties));
+            long time = rankedTimeMs(pos, withPenalties);
+            Long gapToLeader = (i == 0 || leaderLastPassing == null || !hasTime(pos) || lapsDown > 0) ? null
+                    : Math.abs(leaderLastPassing - time);
+            Long gapToAhead = (i == 0 || prevLastPassing == null || !hasTime(pos) || intervalLapsDown > 0) ? null
+                    : Math.abs(prevLastPassing - time);
 
             result.add(new LiveTimingRowDto(
                     pos.getEntryId(),
@@ -1058,10 +1061,19 @@ public class LiveRaceState {
                     null,
                     pos.getManualLapIndexes().contains(pos.getLapTimes().size() - 1)
             ));
-            prevLastPassing = rankedTimeMs(pos, withPenalties);
+            prevLastPassing = hasTime(pos) ? time : null;
             prevLaps = pos.getLapsCompleted();
         }
         return result;
+    }
+
+    /**
+     * Whether the car has a time to be gapped by: it has crossed the line, and in a stagger start it has also run
+     * from that first crossing to a later one. A time penalty alone is not a time (#1199). Caller holds the lock.
+     */
+    private boolean hasTime(LiveRacePosition pos) {
+        long last = pos.getLastPassingTimeMs();
+        return staggered ? pos.getFirstPassingTimeMs() > 0 && last > pos.getFirstPassingTimeMs() : last > 0;
     }
 
     /**
@@ -1071,8 +1083,7 @@ public class LiveRaceState {
      */
     private Long totalTimeMs(LiveRacePosition pos, boolean withPenalties) {
         if (staggered) {
-            return pos.getFirstPassingTimeMs() > 0 && pos.getLastPassingTimeMs() > pos.getFirstPassingTimeMs()
-                    ? rankedTimeMs(pos, withPenalties) : null;
+            return hasTime(pos) ? rankedTimeMs(pos, withPenalties) : null;
         }
         long start = rollingStart ? firstCrossingMs : startedAtMs;
         return start > 0 && pos.getLastPassingTimeMs() > start

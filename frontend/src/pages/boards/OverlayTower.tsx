@@ -263,7 +263,8 @@ export function OverlayTower({
                 )}
               </span>
               <span className={cn('w-9 shrink-0 text-right text-lg tabular-nums', colours.muted, lapsClass)}>
-                {showPredicted ? (
+                {/* A car with no lap has no prediction yet: keep its 0, so it reads as seen by the decoder (#1199) */}
+                {showPredicted && row.lapsCompleted > 0 ? (
                   <PredictedLaps row={row} />
                 ) : (
                   row.lapsCompleted

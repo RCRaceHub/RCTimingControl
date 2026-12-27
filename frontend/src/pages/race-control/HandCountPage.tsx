@@ -119,7 +119,7 @@ export default function HandCountPage() {
                   ? 'Ignored: counted a moment ago'
                   : tap?.outcome === 'ALREADY_FLAGGED'
                     ? 'Ignored: already flagged'
-                    : `${car.racerName} · ${lapsOf(car.entryId)} laps`}
+                    : `${car.racerName} · ${lapsOf(car.entryId)} ${lapsOf(car.entryId) === 1 ? 'lap' : 'laps'}`}
               </span>
             </button>
           );
