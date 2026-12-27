@@ -988,6 +988,8 @@ public class LiveRaceState {
      * Gap to leader = |leaderTime - myTime| (same-logical-clock approximation), also penalised.
      * Time gaps are only meaningful for cars on the same lap. Cars on fewer laps carry
      * lapsDown > 0; the frontend renders "+N Lap(s)" instead of a time for those rows.
+     * A gap is null, not 0, until both cars have a time: in a stagger start a car has none until it has completed a
+     * lap, so no gap or battle shows between cars that have only crossed the line once (#1199).
      */
     public synchronized List<LiveTimingRowDto> calculatePositions() {
         return calculatePositions(true);
@@ -1030,10 +1032,11 @@ public class LiveRaceState {
             int intervalLapsDown = prevLaps - pos.getLapsCompleted();
 
             // Time gaps only valid between cars on the same lap; null them when laps differ
-            Long gapToLeader = (i == 0 || leaderLastPassing == null || lapsDown > 0) ? null
-                    : Math.abs(leaderLastPassing - rankedTimeMs(pos, withPenalties));
-            Long gapToAhead = (i == 0 || prevLastPassing == null || intervalLapsDown > 0) ? null
-                    : Math.abs(prevLastPassing - rankedTimeMs(pos, withPenalties));
+            long time = rankedTimeMs(pos, withPenalties);
+            Long gapToLeader = (i == 0 || leaderLastPassing == null || time <= 0 || lapsDown > 0) ? null
+                    : Math.abs(leaderLastPassing - time);
+            Long gapToAhead = (i == 0 || prevLastPassing == null || time <= 0 || intervalLapsDown > 0) ? null
+                    : Math.abs(prevLastPassing - time);
 
             result.add(new LiveTimingRowDto(
                     pos.getEntryId(),
@@ -1058,7 +1061,7 @@ public class LiveRaceState {
                     null,
                     pos.getManualLapIndexes().contains(pos.getLapTimes().size() - 1)
             ));
-            prevLastPassing = rankedTimeMs(pos, withPenalties);
+            prevLastPassing = time > 0 ? time : null;
             prevLaps = pos.getLapsCompleted();
         }
         return result;

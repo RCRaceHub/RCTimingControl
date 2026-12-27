@@ -436,6 +436,28 @@ describe('OverlayBoard timing tower', () => {
     expect(screen.queryByText('QUAL')).not.toBeInTheDocument();
   });
 
+  it('keeps the tower on laps done until every car has a predicted finish, and then takes turns', async () => {
+    const timed = (predictedLaps: number | null, entry: LiveTimingRowDto) =>
+      ({ ...entry, derived: { ...entry.derived!, predictedLaps } });
+    vi.mocked(getNowNext).mockResolvedValue(nowNext(race));
+    vi.mocked(getRaceClock).mockResolvedValue({ raceId: 12, status: 'RUNNING', durationMs: 300_000, elapsedMs: 20_000, remainingMs: 280_000, running: true });
+    stompFrames['/topic/race/12/timing'] = [timed(23, row(1, 'Grace Hopper', 13_500)), timed(null, row(2, 'Ada Lovelace', 14_100))];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const waiting = renderOverlay('/boards/overlay?gapevery=1');
+    await screen.findAllByRole('row');
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByText('LAP')).toBeInTheDocument();
+    expect(screen.queryByText('PRED')).not.toBeInTheDocument();
+    waiting.unmount();
+
+    stompFrames['/topic/race/12/timing'] = [timed(23, row(1, 'Grace Hopper', 13_500)), timed(22, row(2, 'Ada Lovelace', 14_100))];
+    renderOverlay('/boards/overlay?gapevery=1');
+    await screen.findAllByRole('row');
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByText('PRED')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('adds each car\'s latest sector times to the tower only with sectors=show and split decoders', async () => {
     stompFrames['/topic/race/12/timing'] = [row(1, 'Grace Hopper', 13_500), row(2, 'Ada Lovelace', 14_100)];
     stompFrames['/topic/race/12/sectors'] = {

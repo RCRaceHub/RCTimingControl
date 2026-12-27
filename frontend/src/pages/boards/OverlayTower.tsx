@@ -14,7 +14,7 @@ import type { FlashColor } from '@/hooks/race-control/useLapFlash';
 import type { BattleLink } from '@/lib/battles';
 import { DriverMark } from '@/components/DriverMark';
 import type { RaceMediaDto } from '@/lib/boardsApi';
-import { isClose, signalLostIds } from '@/lib/lapProgress';
+import { isClose, signalLostIds, predictedLaps } from '@/lib/lapProgress';
 import { fmtMs } from '@/lib/format';
 import { NO_SECTORS, sectorTone, type SectorBoard } from '@/lib/sectors';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
@@ -169,7 +169,11 @@ export function OverlayTower({
   const noSignal = showBars ? signalLostIds(allRows) : NO_SIGNAL_IDS;
   const tagging = classTags && new Set(allRows.map((r) => r.classColour ?? null)).size > 1;
   const showQualifying = qualifying !== undefined && qualifying.size > 0;
-  const showPredicted = predicted && lapsView === 'predicted';
+  // A car has no prediction until it has completed a lap, and the column takes turns: stay on the laps done until
+  // every listed car still racing has one, so a car that has just crossed reads 0 rather than a dash (#1199)
+  const predictionsReady = rows.some((r) => predictedLaps(r) !== null)
+    && rows.every((r) => r.finished || predictedLaps(r) !== null);
+  const showPredicted = predicted && lapsView === 'predicted' && predictionsReady;
   const lapsClass = cn('transition-opacity duration-200', lapsFading && 'opacity-0');
   const gapClass = cn('transition-opacity duration-200', gapFading && 'opacity-0');
   return (
