@@ -1012,7 +1012,7 @@ public class LiveRaceState {
 
         List<LiveTimingRowDto> result = new ArrayList<>(sorted.size());
         int leaderLaps = sorted.isEmpty() ? 0 : sorted.get(0).getLapsCompleted();
-        Long leaderLastPassing = sorted.isEmpty() || rankedTimeMs(sorted.get(0), withPenalties) <= 0 ? null
+        Long leaderLastPassing = sorted.isEmpty() || !hasTime(sorted.get(0)) ? null
                 : rankedTimeMs(sorted.get(0), withPenalties);
         Long prevLastPassing = null;
         int prevLaps = leaderLaps;
@@ -1033,9 +1033,9 @@ public class LiveRaceState {
 
             // Time gaps only valid between cars on the same lap; null them when laps differ
             long time = rankedTimeMs(pos, withPenalties);
-            Long gapToLeader = (i == 0 || leaderLastPassing == null || time <= 0 || lapsDown > 0) ? null
+            Long gapToLeader = (i == 0 || leaderLastPassing == null || !hasTime(pos) || lapsDown > 0) ? null
                     : Math.abs(leaderLastPassing - time);
-            Long gapToAhead = (i == 0 || prevLastPassing == null || time <= 0 || intervalLapsDown > 0) ? null
+            Long gapToAhead = (i == 0 || prevLastPassing == null || !hasTime(pos) || intervalLapsDown > 0) ? null
                     : Math.abs(prevLastPassing - time);
 
             result.add(new LiveTimingRowDto(
@@ -1061,10 +1061,19 @@ public class LiveRaceState {
                     null,
                     pos.getManualLapIndexes().contains(pos.getLapTimes().size() - 1)
             ));
-            prevLastPassing = time > 0 ? time : null;
+            prevLastPassing = hasTime(pos) ? time : null;
             prevLaps = pos.getLapsCompleted();
         }
         return result;
+    }
+
+    /**
+     * Whether the car has a time to be gapped by: it has crossed the line, and in a stagger start it has also run
+     * from that first crossing to a later one. A time penalty alone is not a time (#1199). Caller holds the lock.
+     */
+    private boolean hasTime(LiveRacePosition pos) {
+        long last = pos.getLastPassingTimeMs();
+        return staggered ? pos.getFirstPassingTimeMs() > 0 && last > pos.getFirstPassingTimeMs() : last > 0;
     }
 
     /**
@@ -1074,8 +1083,7 @@ public class LiveRaceState {
      */
     private Long totalTimeMs(LiveRacePosition pos, boolean withPenalties) {
         if (staggered) {
-            return pos.getFirstPassingTimeMs() > 0 && pos.getLastPassingTimeMs() > pos.getFirstPassingTimeMs()
-                    ? rankedTimeMs(pos, withPenalties) : null;
+            return hasTime(pos) ? rankedTimeMs(pos, withPenalties) : null;
         }
         long start = rollingStart ? firstCrossingMs : startedAtMs;
         return start > 0 && pos.getLastPassingTimeMs() > start

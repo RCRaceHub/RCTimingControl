@@ -71,6 +71,19 @@ class LiveRaceStateStaggerTimeTest {
     }
 
     @Test
+    void aPenaltyBeforeTheFirstLapMakesNoGap() {
+        cross(1, 2);
+        cross(2, 23);
+        state.applyTimePenalty(1, 5_000);
+        state.applyTimePenalty(2, 10_000);
+
+        assertThat(state.calculatePositions()).allSatisfy(r -> {
+            assertThat(r.gapToLeaderMs()).isNull();
+            assertThat(r.gapToAheadMs()).isNull();
+        });
+    }
+
+    @Test
     void aCarThatHasOnlyStartedShowsNoTotalTimeYet() {
         cross(2, 23);
 

@@ -14,7 +14,7 @@ import type { FlashColor } from '@/hooks/race-control/useLapFlash';
 import type { BattleLink } from '@/lib/battles';
 import { DriverMark } from '@/components/DriverMark';
 import type { RaceMediaDto } from '@/lib/boardsApi';
-import { isClose, signalLostIds, predictedLaps } from '@/lib/lapProgress';
+import { isClose, signalLostIds } from '@/lib/lapProgress';
 import { fmtMs } from '@/lib/format';
 import { NO_SECTORS, sectorTone, type SectorBoard } from '@/lib/sectors';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
@@ -169,11 +169,7 @@ export function OverlayTower({
   const noSignal = showBars ? signalLostIds(allRows) : NO_SIGNAL_IDS;
   const tagging = classTags && new Set(allRows.map((r) => r.classColour ?? null)).size > 1;
   const showQualifying = qualifying !== undefined && qualifying.size > 0;
-  // A car has no prediction until it has completed a lap, and the column takes turns: stay on the laps done until
-  // every listed car still racing has one, so a car that has just crossed reads 0 rather than a dash (#1199)
-  const predictionsReady = rows.some((r) => predictedLaps(r) !== null)
-    && rows.every((r) => r.finished || predictedLaps(r) !== null);
-  const showPredicted = predicted && lapsView === 'predicted' && predictionsReady;
+  const showPredicted = predicted && lapsView === 'predicted';
   const lapsClass = cn('transition-opacity duration-200', lapsFading && 'opacity-0');
   const gapClass = cn('transition-opacity duration-200', gapFading && 'opacity-0');
   return (
@@ -267,7 +263,8 @@ export function OverlayTower({
                 )}
               </span>
               <span className={cn('w-9 shrink-0 text-right text-lg tabular-nums', colours.muted, lapsClass)}>
-                {showPredicted ? (
+                {/* A car with no lap has no prediction yet: keep its 0, so it reads as seen by the decoder (#1199) */}
+                {showPredicted && row.lapsCompleted > 0 ? (
                   <PredictedLaps row={row} />
                 ) : (
                   row.lapsCompleted

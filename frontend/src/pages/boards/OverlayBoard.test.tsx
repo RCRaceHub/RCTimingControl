@@ -436,25 +436,22 @@ describe('OverlayBoard timing tower', () => {
     expect(screen.queryByText('QUAL')).not.toBeInTheDocument();
   });
 
-  it('keeps the tower on laps done until every car has a predicted finish, and then takes turns', async () => {
-    const timed = (predictedLaps: number | null, entry: LiveTimingRowDto) =>
-      ({ ...entry, derived: { ...entry.derived!, predictedLaps } });
+  it('keeps a car with no lap on 0 while the tower shows predicted laps', async () => {
+    const car = (position: number, name: string, lapsCompleted: number, predictedLaps: number | null) => {
+      const base = row(position, name, 13_500);
+      return { ...base, lapsCompleted, derived: { ...base.derived!, predictedLaps } };
+    };
     vi.mocked(getNowNext).mockResolvedValue(nowNext(race));
-    vi.mocked(getRaceClock).mockResolvedValue({ raceId: 12, status: 'RUNNING', durationMs: 300_000, elapsedMs: 20_000, remainingMs: 280_000, running: true });
-    stompFrames['/topic/race/12/timing'] = [timed(23, row(1, 'Grace Hopper', 13_500)), timed(null, row(2, 'Ada Lovelace', 14_100))];
+    vi.mocked(getRaceClock).mockResolvedValue(clock({ running: true }));
+    stompFrames['/topic/race/12/timing'] = [car(1, 'Grace Hopper', 1, 23), car(2, 'Ada Lovelace', 0, null)];
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const waiting = renderOverlay('/boards/overlay?gapevery=1');
-    await screen.findAllByRole('row');
-    await act(() => vi.advanceTimersByTimeAsync(1_500));
-    expect(screen.getByText('LAP')).toBeInTheDocument();
-    expect(screen.queryByText('PRED')).not.toBeInTheDocument();
-    waiting.unmount();
-
-    stompFrames['/topic/race/12/timing'] = [timed(23, row(1, 'Grace Hopper', 13_500)), timed(22, row(2, 'Ada Lovelace', 14_100))];
     renderOverlay('/boards/overlay?gapevery=1');
     await screen.findAllByRole('row');
     await act(() => vi.advanceTimersByTimeAsync(1_500));
     expect(screen.getByText('PRED')).toBeInTheDocument();
+    const [first, second] = screen.getAllByRole('row');
+    expect(within(first).getByText('23')).toBeInTheDocument();
+    expect(within(second).getByText('0')).toBeInTheDocument();
     vi.useRealTimers();
   });
 
