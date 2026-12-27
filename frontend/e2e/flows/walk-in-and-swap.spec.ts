@@ -37,8 +37,9 @@ test.describe('Walk-in and transponder swap', () => {
     await page.goto(`/race-control/event/${eventId}/transponders`);
     await page.getByPlaceholder('Competitor name…').fill(entries[1].name);
     await page.getByText(entries[1].name, { exact: false }).first().click();
-    await page.getByLabel('New transponder number').fill('991');
-    await page.getByRole('button', { name: 'Swap transponder' }).click();
+    await page.getByRole('button', { name: 'Change number 1' }).click();
+    await page.getByLabel('New number for place 1').fill('991');
+    await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(/991/).first()).toBeVisible();
     const after = await api.entries(eventId, eventClassId);
     expect(after.find((e) => e.name === entries[1].name)!.transponder).toBe('991');
