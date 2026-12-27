@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import LiveRaceBoard from './LiveRaceBoard';
-import type { NowNextDto } from '@/lib/boardsApi';
+import type { BoardRaceDto, NowNextDto } from '@/lib/boardsApi';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 
 vi.mock('@/hooks/race-control/useStomp', () => ({
@@ -108,8 +108,8 @@ describe('LiveRaceBoard', () => {
   });
 
   describe('between heats', () => {
-    const done = { ...race, raceId: 11, label: 'Qualifying 1 — Stock Buggy — Heat 1', status: 'FINISHED' };
-    const next = { ...race, raceId: 13, label: 'Qualifying 1 — Stock Buggy — Heat 3', status: 'PENDING' };
+    const done: BoardRaceDto = { ...race, raceId: 11, label: 'Qualifying 1 — Stock Buggy — Heat 1', status: 'FINISHED' };
+    const next: BoardRaceDto = { ...race, raceId: 13, label: 'Qualifying 1 — Stock Buggy — Heat 3', status: 'PENDING' };
     const autoRun = (secondsAway: number) => ({
       phase: 'WAITING' as const,
       heldReason: null,
