@@ -1,3 +1,4 @@
+import type { SponsorDto } from '@/lib/boardsApi';
 import { timeInHundredths } from '@/lib/format';
 import { OVERLAY_DEFAULT_ROW_ICONS, ROW_ICONS, parseRowIconsParam, rowIconsParam } from '@/lib/rowIcons';
 import type { RowIcon } from '@/lib/rowIcons';
