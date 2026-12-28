@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
-import { overlayDesignFromTheme, overlayQuery, parseOverrunColour, DEFAULT_OVERLAY_DESIGN, parseLiveRaceOptions, tqPaceText } from './boardFormat';
+import { overlayDesignFromTheme, overlayQuery, parseOverrunColour, DEFAULT_OVERLAY_DESIGN, parseLiveRaceOptions, parseResultsHold, tqPaceText } from './boardFormat';
+
+describe('parseResultsHold', () => {
+  it('defaults to two minutes and reads minutes, 0 and hide', () => {
+    expect(parseResultsHold(null)).toBe(120_000);
+    expect(parseResultsHold('5')).toBe(300_000);
+    expect(parseResultsHold('0')).toBe(0);
+    expect(parseResultsHold('hide')).toBeNull();
+    expect(parseResultsHold('abc')).toBe(120_000);
+    expect(parseResultsHold('999')).toBe(3_600_000);
+  });
+});
 
 describe('parseLiveRaceOptions', () => {
   const parse = (query: string) => parseLiveRaceOptions(new URLSearchParams(query));
@@ -16,7 +27,6 @@ describe('parseLiveRaceOptions', () => {
       highContrast: false,
       rowIcons: ['pace', 'flying', 'lap', 'close', 'lapped', 'penalty', 'signal'],
       closeMs: 1000,
-      resultsHoldMs: 120_000,
     });
     expect(parse('battles=HIDE').showBattles).toBe(false);
   });
@@ -40,10 +50,6 @@ describe('parseLiveRaceOptions', () => {
   });
 
   it('takes close in seconds, with 0 for off, and falls back to the default for nonsense', () => {
-    expect(parse('results=5').resultsHoldMs).toBe(300_000);
-    expect(parse('results=0').resultsHoldMs).toBe(0);
-    expect(parse('results=hide').resultsHoldMs).toBeNull();
-    expect(parse('results=abc').resultsHoldMs).toBe(120_000);
     expect(parse('close=2.5').closeMs).toBe(2500);
     expect(parse('close=0').closeMs).toBe(0);
     expect(parse('close=-3').closeMs).toBe(0);

@@ -75,7 +75,6 @@ export function parseResultsHold(value: string | null): number | null {
  * {@code battles=hide} the battles strip (#505), {@code contrast=high} thick outlined icons with a text tag (#591), {@code overrun=RRGGBB} the colour of the race clock once the race time is up, {@code legend=show} the colour key (off unless asked for, so a TV shows the table and not a legend as tall as three rows, #772), {@code size=large} or {@code size=xlarge} bigger type, and {@code close=SECONDS} sets how near the car ahead counts as
  * close (0 switches the tint off). A close value that is empty or not a number takes {@code defaultCloseMs}, the club's setting.
  * {@code icons=pace,flying,...} (or {@code icons=hide}) names the row icons to show (#696); without it the screen shows {@code defaultRowIcons}, which for the boards is every icon the club has not hidden.
- * {@code results=MINUTES} (or {@code hide}) sets how long the last heat's results stay up between heats.
  */
 export function parseLiveRaceOptions(
   params: URLSearchParams,
@@ -93,7 +92,6 @@ export function parseLiveRaceOptions(
     highContrast: params.get('contrast')?.toLowerCase() === 'high',
     rowIcons: parseRowIconsParam(params.get('icons'), defaultRowIcons),
     overrunColour: parseOverrunColour(params.get('overrun')),
-    resultsHoldMs: parseResultsHold(params.get('results')),
     closeMs: Number.isFinite(seconds)
       ? Math.min(LIVE_RACE_MAX_CLOSE_S, Math.max(0, seconds)) * 1000
       : defaultCloseMs,

@@ -652,7 +652,6 @@ describe('overlay options', () => {
       showArrows: true,
       showPredicted: true,
       closeMs: 1000,
-      resultsHoldMs: 120_000,
       showBattles: true,
       battleStyle: 'panel',
       lowerThird: 'both',

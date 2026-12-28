@@ -152,6 +152,27 @@ describe('LiveRaceBoard', () => {
       expect(screen.queryByRole('table', { name: 'Results' })).not.toBeInTheDocument();
     });
 
+    it('drops them once the next heat is called to the grid', async () => {
+      vi.mocked(getNowNext).mockResolvedValue(
+        nowNext({ lastCompletedRace: done, nextRace: { ...next, status: 'GRID' } }),
+      );
+      renderBoard();
+
+      expect(await screen.findByText('Next up: Qualifying 1 — Stock Buggy — Heat 3')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Results' })).not.toBeInTheDocument();
+    });
+
+    it('does not show another heat\'s results while the new ones load', async () => {
+      vi.mocked(getResultsBoard).mockResolvedValue({
+        eventId: 7, eventName: 'Club Round 3', race: { ...done, raceId: 5 }, results: [],
+      });
+      vi.mocked(getNowNext).mockResolvedValue(nowNext({ lastCompletedRace: done, nextRace: next }));
+      renderBoard();
+
+      expect(await screen.findByText('Next up: Qualifying 1 — Stock Buggy — Heat 3')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Results' })).not.toBeInTheDocument();
+    });
+
     it('does not show them at all with results=hide', async () => {
       vi.mocked(getNowNext).mockResolvedValue(nowNext({ lastCompletedRace: done, nextRace: next }));
       renderBoard('/?results=hide');
