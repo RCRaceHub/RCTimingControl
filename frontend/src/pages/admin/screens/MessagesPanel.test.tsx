@@ -18,10 +18,12 @@ const settings = {
   hooks: {
     holdAfterQualifying: false, holdMessage: msg, announceFinals: false, finalsPlaylistId: null,
     finalsMessage: { title: 'Finals lists are up', text: null, style: 'announce', level: 'info', seconds: 30 },
+    heatResults: { enabled: false, qualifying: true, finals: true, pauseSeconds: 5, beforeNextMinutes: 2, maxMinutes: 5, screenIds: [] },
   },
 };
 
 vi.mock('@/hooks/admin/useAdminScreens', () => ({
+  useScreens: () => ({ data: { discoveryEnabled: true, screens: [{ id: 1, name: 'Pit screen' }, { id: 2, name: 'Bar screen' }], found: [] } }),
   useScreenMessageSettings: () => ({ data: settings }),
   useScreenPlaylists: () => ({ data: [{ id: 7, name: 'Finals', defaultDuration: 30, items: [] }] }),
   useScreenMutations: () => ({
@@ -177,6 +179,24 @@ describe('MessagesPanel', () => {
 
     await waitFor(() => expect(saveMessageSettings).toHaveBeenCalledWith({
       presets: settings.presets, hooks: { ...settings.hooks, holdAfterQualifying: true },
+    }));
+  });
+
+  it('switches on showing heat results, picks screens and saves', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'When a heat finishes, show its results' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Finals' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes before the next heat' }), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Only these' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bar screen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save automatic messages' }));
+
+    await waitFor(() => expect(saveMessageSettings).toHaveBeenCalledWith({
+      presets: settings.presets,
+      hooks: { ...settings.hooks, heatResults: {
+        enabled: true, qualifying: true, finals: false, pauseSeconds: 5, beforeNextMinutes: 3, maxMinutes: 5, screenIds: [1, 2],
+      } },
     }));
   });
 });

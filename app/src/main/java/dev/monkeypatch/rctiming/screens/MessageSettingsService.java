@@ -104,16 +104,36 @@ public class MessageSettingsService {
         if (hooks.finalsPlaylistId() != null) {
             screens.playlist(hooks.finalsPlaylistId());
         }
+        MessageSettings.HeatResults heat = cleanHeatResults(hooks.heatResults());
         MessageSettings defaults = MessageSettings.defaults();
         MessageSettings cleaned = new MessageSettings(presets, new MessageSettings.Hooks(hooks.holdAfterQualifying(),
                 cleanHook(hooks.holdMessage(), hooks.holdAfterQualifying(), defaults.hooks().holdMessage()),
                 hooks.announceFinals(), hooks.finalsPlaylistId(),
-                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage())));
+                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage()), heat));
         repository.save(json.writeValueAsString(cleaned), clock.instant());
         audit.entry(actor, "SCREEN_MESSAGES_SAVED").summary("Saved the screen messages: " + presets.size()
                 + " preset(s), qualifying hold " + onOff(cleaned.hooks().holdAfterQualifying()) + ", finals announcement "
-                + onOff(cleaned.hooks().announceFinals())).record();
+                + onOff(cleaned.hooks().announceFinals()) + ", heat results " + onOff(heat.enabled())).record();
         return cleaned;
+    }
+
+    /** The heat results hook with its numbers checked and its screens known to exist. */
+    private MessageSettings.HeatResults cleanHeatResults(MessageSettings.HeatResults heat) {
+        if (heat.pauseSeconds() < 0 || heat.pauseSeconds() > 60) {
+            throw new IllegalArgumentException("The pause before the results go up must be 0 to 60 seconds");
+        }
+        if (heat.beforeNextMinutes() < 0 || heat.beforeNextMinutes() > 60) {
+            throw new IllegalArgumentException("Taking the results down before the next heat must be 0 to 60 minutes");
+        }
+        if (heat.maxMinutes() < 1 || heat.maxMinutes() > 60) {
+            throw new IllegalArgumentException("The longest the results stay up must be 1 to 60 minutes");
+        }
+        List<Long> ids = heat.screenIds().stream().distinct().toList();
+        if (!ids.isEmpty()) {
+            screens.screens(ids);
+        }
+        return new MessageSettings.HeatResults(heat.enabled(), heat.qualifying(), heat.finals(), heat.pauseSeconds(),
+                heat.beforeNextMinutes(), heat.maxMinutes(), ids);
     }
 
     private static String onOff(boolean on) {
