@@ -49,7 +49,8 @@ vi.mock('@/hooks/admin/useAdminScreens', () => ({
   useScreenMessageSettings: () => ({ data: { presets: [], hooks: {
     holdAfterQualifying: false, holdMessage: { title: 'Hold', text: null, style: 'hold', level: 'info', seconds: null },
     announceFinals: false, finalsPlaylistId: null, finalsMessage: { title: 'Up', text: null, style: 'announce', level: 'info', seconds: 30 },
-    heatResults: { enabled: false, qualifying: true, finals: true, pauseSeconds: 5, beforeNextMinutes: 2, maxMinutes: 5, screenIds: [] } } } }),
+    heatResults: { enabled: false, qualifying: true, finals: true, pauseSeconds: 5, beforeNextMinutes: 2, maxMinutes: 5, screenIds: [] },
+    sponsors: { enabled: false, whenHeld: true, dayEnds: true, longGap: true, gapMinutes: 5, secondsEach: 8, grid: false, beforeNextMinutes: 1, screenIds: [] } } } }),
   useScreenPlaylists: () => ({
     data: [{ id: 3, name: 'Pit', defaultDuration: 30, items: [{ url: 'http://10.0.0.2:8080/boards/results', duration: 20, label: 'Results', id: null }] }],
     isLoading: false, isError: false, refetch: vi.fn(),

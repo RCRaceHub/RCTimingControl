@@ -130,6 +130,24 @@ export type HeatResultsHook = {
   screenIds: number[];
 };
 
+/**
+ * Showing the Sponsors board when racing is quiet: off by default. Quiet is racing held (`whenHeld`), before the first
+ * heat or after the last (`dayEnds`), or a wait of more than `gapMinutes` for the next heat (`longGap`, needs auto
+ * run). It comes down `beforeNextMinutes` before the next heat or when a heat is called. `screenIds` empty means every
+ * screen.
+ */
+export type SponsorsHook = {
+  enabled: boolean;
+  whenHeld: boolean;
+  dayEnds: boolean;
+  longGap: boolean;
+  gapMinutes: number;
+  secondsEach: number;
+  grid: boolean;
+  beforeNextMinutes: number;
+  screenIds: number[];
+};
+
 /** The opt-in hooks from the event flow (all off by default). */
 export type MessageHooks = {
   holdAfterQualifying: boolean;
@@ -138,6 +156,7 @@ export type MessageHooks = {
   finalsPlaylistId: number | null;
   finalsMessage: ScreenMessageInput;
   heatResults: HeatResultsHook;
+  sponsors: SponsorsHook;
 };
 
 export type MessageSettings = { presets: MessagePreset[]; hooks: MessageHooks };

@@ -541,3 +541,20 @@ const SCALED_CHROME = '15rem';
 export function scaledRowHeight(cars: number): string {
   return `clamp(4.5rem, calc((100vh - ${SCALED_CHROME}) / ${Math.max(cars, 1)}), 12.5rem)`;
 }
+
+const SPONSOR_SECONDS_DEFAULT = 8;
+const SPONSOR_GRID_SIZE = 6;
+
+/** The seconds each page stays up, 2 to 60. */
+export function parseSeconds(value: string | null): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 2 && n <= 60 ? n : SPONSOR_SECONDS_DEFAULT;
+}
+
+/** The sponsors cut into the pages the board turns through: one each, or six in a grid. */
+export function sponsorPages(sponsors: SponsorDto[], grid: boolean): SponsorDto[][] {
+  const size = grid ? SPONSOR_GRID_SIZE : 1;
+  const pages: SponsorDto[][] = [];
+  for (let i = 0; i < sponsors.length; i += size) pages.push(sponsors.slice(i, i + size));
+  return pages;
+}

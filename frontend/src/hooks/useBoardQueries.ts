@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   getDefaultOverlayTheme, getLiveQualifying, getOverlayTheme, getForcedClose, getRaceClock, getRaceHighlights, getResultsBoard, getRoundFastestLap,
-  getScrutineeringBoard, getSponsors, getTicker,
+  getNowNext, getScrutineeringBoard, getSponsors, getSponsorsPage, getTicker,
 } from '@/lib/boardsApi';
 import { getBoardView } from '@/lib/boardViewsApi';
 import { publicQueryKeys } from '@/hooks/publicQueryKeys';
@@ -108,6 +108,24 @@ export function useBoardSponsorsQuery(eventId: number | null, themeId: number | 
     queryKey: publicQueryKeys.boards.sponsors(eventId, themeId),
     queryFn: () => getSponsors(eventId, themeId),
     enabled,
+    refetchInterval: intervalMs,
+  });
+}
+
+/** The sponsors for the Sponsors page (the event's, else the default overlay theme's); empty until read. */
+export function useSponsorsPageQuery(eventId: number | null, { intervalMs }: Pick<PollOptions, 'intervalMs'>) {
+  return useQuery({
+    queryKey: publicQueryKeys.boards.sponsorsPage(eventId),
+    queryFn: () => getSponsorsPage(eventId),
+    refetchInterval: intervalMs,
+  });
+}
+
+/** The event's now and next, shared with the boards that read it (same key as the Now and next board). */
+export function useNowNextQuery(eventId: number | null, { intervalMs }: Pick<PollOptions, 'intervalMs'>) {
+  return useQuery({
+    queryKey: publicQueryKeys.boards.nowNext(eventId),
+    queryFn: () => getNowNext(eventId),
     refetchInterval: intervalMs,
   });
 }
