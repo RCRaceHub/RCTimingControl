@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
-import { overlayDesignFromTheme, overlayQuery, parseOverrunColour, DEFAULT_OVERLAY_DESIGN, parseLiveRaceOptions, tqPaceText } from './boardFormat';
+import { overlayDesignFromTheme, overlayQuery, parseOverrunColour, DEFAULT_OVERLAY_DESIGN, parseLiveRaceOptions, parseResultsHold, tqPaceText } from './boardFormat';
+
+describe('parseResultsHold', () => {
+  it('defaults to two minutes and reads minutes, 0 and hide', () => {
+    expect(parseResultsHold(null)).toBe(120_000);
+    expect(parseResultsHold('5')).toBe(300_000);
+    expect(parseResultsHold('0')).toBe(0);
+    expect(parseResultsHold('hide')).toBeNull();
+    expect(parseResultsHold('abc')).toBe(120_000);
+    expect(parseResultsHold('999')).toBe(3_600_000);
+  });
+});
 
 describe('parseLiveRaceOptions', () => {
   const parse = (query: string) => parseLiveRaceOptions(new URLSearchParams(query));

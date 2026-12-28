@@ -55,6 +55,20 @@ export function parseLegendParam(value: string | null, shownByDefault: boolean):
   return v === 'hide' ? false : v === 'show' ? true : shownByDefault;
 }
 
+/** Default minutes before the next heat at which the Live race screen stops showing the last heat's results. */
+export const DEFAULT_RESULTS_HOLD_MIN = 2;
+
+/**
+ * Reads `?results=` on the Live race screen: how many minutes before the next heat starts the last heat's results
+ * come down (default {@link DEFAULT_RESULTS_HOLD_MIN}); `0` keeps them up until the next heat is on track and `hide`
+ * never shows them between heats. Returns milliseconds, or null for `hide`.
+ */
+export function parseResultsHold(value: string | null): number | null {
+  if (value?.trim().toLowerCase() === 'hide') return null;
+  const minutes = value === null || value.trim() === '' ? NaN : Number(value);
+  return (Number.isFinite(minutes) ? Math.min(60, Math.max(0, minutes)) : DEFAULT_RESULTS_HOLD_MIN) * 60_000;
+}
+
 /**
  * The live race board's options from its query string: {@code bars=hide} leaves out the lap bars,
  * {@code arrows=hide} the places-gained arrows, {@code predict=hide} the predicted laps,

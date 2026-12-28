@@ -16,10 +16,13 @@ import { BoardLiveTable } from './BoardLiveTable';
 import { BoardRaceClock } from './BoardRaceClock';
 import { BoardShell, BoardMessage, BoardUnreachable } from './BoardShell';
 import { useHighContrast } from '@/hooks/useHighContrast';
-import { BOARD_POLL_MS, parseEventParam, parseLiveRaceOptions } from './boardFormat';
+import { BOARD_POLL_MS, parseEventParam, parseLiveRaceOptions, parseResultsHold } from './boardFormat';
 import { useBoardRace } from './useBoardRace';
 import { useLivePositionSeries } from './useLivePositionSeries';
-import { useRaceClockQuery } from '@/hooks/useBoardQueries';
+import { useRaceClockQuery, useResultsBoardQuery } from '@/hooks/useBoardQueries';
+import { useCountdown } from '@/lib/useCountdown';
+import { BoardResultsTable } from './BoardResultsTable';
+import { BoardLegsTable } from './BoardLegsTable';
 
 export default function LiveRaceBoard() {
   const [searchParams] = useSearchParams();
@@ -35,6 +38,23 @@ export default function LiveRaceBoard() {
   const media = useRaceMedia(raceId);
   const { data: clock } = useRaceClockQuery(raceId, { intervalMs: BOARD_POLL_MS, enabled: showPredicted });
 
+  // Between heats the last heat's results stay up until `resultsHoldMs` before the next heat is due (auto run's
+  // countdown); with no countdown to go on they stay until the next heat is on track
+  const autoRun = nowNext?.autoRun;
+  const leftS = useCountdown(autoRun?.phase === 'WAITING' ? autoRun.startAt : null, autoRun?.serverTime);
+  const resultsHoldMs = parseResultsHold(searchParams.get('results'));
+  const lastRace = nowNext?.lastCompletedRace ?? null;
+  // The next heat being called to the grid, or auto run having moved on, ends the hold for good
+  const nextHeatCalled = nowNext?.nextRace?.status === 'GRID' || autoRun?.phase === 'RACING';
+  const countdownOver = resultsHoldMs !== 0 && leftS !== null && leftS * 1000 <= (resultsHoldMs ?? 0);
+  const holdResults = !currentRace && !!lastRace && resultsHoldMs !== null && !nextHeatCalled && !countdownOver;
+  const { data: heldResults } = useResultsBoardQuery(nowNext?.eventId ?? eventId, {
+    intervalMs: BOARD_POLL_MS,
+    enabled: holdResults,
+  });
+  // Only the heat that just finished, never an earlier one left in the query cache
+  const results = heldResults?.race?.raceId === lastRace?.raceId ? heldResults : undefined;
+
   if (isPending) {
     return (
       <BoardShell>
@@ -44,6 +64,19 @@ export default function LiveRaceBoard() {
   }
   if (isError && !nowNext) {
     return <BoardUnreachable />;
+  }
+  if (!currentRace && holdResults && results?.race) {
+    return (
+      <BoardShell eventName={nowNext?.eventName}>
+        <h1 className="text-4xl font-bold lg:text-6xl">
+          <ClassSwatch colour={results.race.classColour} className="mr-3" />
+          {results.race.label}
+        </h1>
+        <BoardResultsTable results={results.results} />
+        {results.legs && <BoardLegsTable legs={results.legs} />}
+        {nowNext?.nextRace && <BoardMessage>Next up: {nowNext.nextRace.label}</BoardMessage>}
+      </BoardShell>
+    );
   }
   if (!currentRace) {
     return (
