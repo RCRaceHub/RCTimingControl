@@ -27,7 +27,9 @@ export type ExperimentKey =
   | 'busyTrack'
   | 'heatBoard'
   | 'placeOutlook'
-  | 'scrutineering';
+  | 'scrutineering'
+  | 'practiceMatch'
+  | 'liveCarImages';
 
 /**
  * Whether the experimental feature {@code key} is switched on. False while the settings load or if they cannot be

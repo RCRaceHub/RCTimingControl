@@ -52,7 +52,12 @@ public class ExperimentalFeatures {
                             + "earlier practice): one driver on record is named automatically with a Matched tag, "
                             + "several are offered as suggestions in the name dialog. An open practice tied to an "
                             + "event marks cars that are not on its entry list as Not entered (they are still "
-                            + "timed). Race control only."));
+                            + "timed). Race control only."),
+            new ExperimentalFeature("liveCarImages", "Large car photos on the Live Race screen",
+                    "The Live Race board (/boards/live-race) shows each car's photo in a column of its own, sized to "
+                            + "the number of cars (about 1.85 times today's size for a 10-car heat on a 1080p TV, "
+                            + "larger for a small heat). With the switch off the small photo stays beside the "
+                            + "driver's name."));
 
     private final List<ExperimentalFeature> features;
 

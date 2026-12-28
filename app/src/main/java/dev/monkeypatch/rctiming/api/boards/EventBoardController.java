@@ -132,6 +132,6 @@ public class EventBoardController {
     public BoardSettingsDto settings() {
         LiveTimingSettings s = boards.settings();
         return new BoardSettingsDto(s.closeGapMs(), s.lateMarginMs(), s.truncateToHundredths(),
-                s.hiddenRowIcons());
+                s.hiddenRowIcons(), boards.scaleCarImages());
     }
 }

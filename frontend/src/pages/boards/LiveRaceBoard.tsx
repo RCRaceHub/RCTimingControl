@@ -114,6 +114,7 @@ export default function LiveRaceBoard() {
           showBars={showBars && currentRace.status === 'RUNNING'}
           closeMs={closeMs}
           showLegend={showLegend}
+          scaleImages={settings.scaleCarImages}
           showArrows={showArrows && currentRace.finalLetter !== null}
           predicted={showPredicted && clock?.remainingMs != null}
         />

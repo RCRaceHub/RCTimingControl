@@ -1232,7 +1232,7 @@ GET /boards/races/{raceId}/battles
 ```http
 GET /boards/settings
 ```
-**200 OK** — `{ "closeGapMs": 1000, "lateMarginMs": 1000, "truncateToHundredths": false, "hiddenRowIcons": [] }`, the club's thresholds the boards draw with (#505), and whether times are shown to hundredths: how near the car ahead is shown as close, and how far past its average lap a car is before its lap bar turns red. The address option `close=` on a board still wins over `closeGapMs`. The battle thresholds are applied by the timing laptop and are not here.
+**200 OK** — `{ "closeGapMs": 1000, "lateMarginMs": 1000, "truncateToHundredths": false, "hiddenRowIcons": [], "scaleCarImages": false }`, the club's thresholds the boards draw with (#505), and whether times are shown to hundredths: how near the car ahead is shown as close, and how far past its average lap a car is before its lap bar turns red. The address option `close=` on a board still wins over `closeGapMs`. `scaleCarImages` is true while the experimental switch `liveCarImages` is on: the Live Race board then draws large car photos sized to the heat. The battle thresholds are applied by the timing laptop and are not here.
 
 ```http
 GET /boards/races/{raceId}/clock

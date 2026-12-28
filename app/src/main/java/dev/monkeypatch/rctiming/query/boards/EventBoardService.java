@@ -19,6 +19,7 @@ import dev.monkeypatch.rctiming.domain.sponsor.EventSponsorService;
 import dev.monkeypatch.rctiming.domain.sponsor.OverlayThemeSponsor;
 import dev.monkeypatch.rctiming.domain.sponsor.OverlayThemeSponsorService;
 import dev.monkeypatch.rctiming.domain.sponsor.Sponsor;
+import dev.monkeypatch.rctiming.experimental.ExperimentalSettingsService;
 import dev.monkeypatch.rctiming.query.racecontrol.FinalLegsDto;
 import dev.monkeypatch.rctiming.query.racecontrol.ResultSnapshotQuery;
 import dev.monkeypatch.rctiming.timing.LapTimingService;
@@ -59,6 +60,7 @@ public class EventBoardService {
     private final ClubProfileService clubProfileService;
     private final EventSponsorService eventSponsorService;
     private final OverlayThemeSponsorService overlayThemeSponsorService;
+    private final ExperimentalSettingsService experimental;
 
     public EventBoardService(BoardQuery boardQuery,
                              ResultSnapshotQuery resultSnapshotQuery,
@@ -74,7 +76,8 @@ public class EventBoardService {
                              LiveFinalService liveFinalService,
                              ClubProfileService clubProfileService,
                              EventSponsorService eventSponsorService,
-                             OverlayThemeSponsorService overlayThemeSponsorService) {
+                             OverlayThemeSponsorService overlayThemeSponsorService,
+                             ExperimentalSettingsService experimental) {
         this.boardQuery = boardQuery;
         this.resultSnapshotQuery = resultSnapshotQuery;
         this.lapTimingService = lapTimingService;
@@ -90,6 +93,7 @@ public class EventBoardService {
         this.clubProfileService = clubProfileService;
         this.eventSponsorService = eventSponsorService;
         this.overlayThemeSponsorService = overlayThemeSponsorService;
+        this.experimental = experimental;
     }
 
     /**
@@ -265,6 +269,15 @@ public class EventBoardService {
         return boardQuery.resolveEvent(eventId)
                 .map(event -> eventSponsorService.list(event.id()))
                 .orElse(List.of());
+    }
+
+    /**
+     * Whether the experiment {@code liveCarImages} is on, so the Live Race board draws large car photos sized to the
+     * heat. Read on a request thread by {@code GET /boards/settings}, which is anonymous, so the board cannot ask the
+     * officials-only experiments endpoint itself.
+     */
+    public boolean scaleCarImages() {
+        return experimental.isOn("liveCarImages");
     }
 
     /** The club's thresholds the boards draw with (#505). */

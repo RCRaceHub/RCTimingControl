@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { BoardLiveTable } from './BoardLiveTable';
+import { scaledRowHeight } from './boardFormat';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 
 const derived = (over: Partial<NonNullable<LiveTimingRowDto['derived']>> = {}): LiveTimingRowDto['derived'] => ({
@@ -99,6 +100,29 @@ describe('BoardLiveTable', () => {
       // Same number of cells for the car without sector times, so no column is ragged
       expect(second.querySelectorAll('td')).toHaveLength(first.querySelectorAll('td').length);
       expect(second.querySelectorAll('td[data-sector-tone]')[0]).toHaveTextContent('—');
+    });
+  });
+
+  describe('large car photos sized to the heat', () => {
+    const media = new Map([[1, { carPhotoUrl: '/media/car-1.jpg' }]]) as never;
+
+    it('puts the photo in its own column and sizes the rows to the number of cars', () => {
+      const rows = Array.from({ length: 10 }, (_, i) => row(i + 1));
+      render(<BoardLiveTable rows={rows} media={media} scaleImages />);
+      expect(screen.getByRole('columnheader', { name: 'Photo' })).toBeInTheDocument();
+      expect(screen.getByTestId('car-thumb').closest('td')).not.toBe(screen.getByText('Driver 1').closest('td'));
+      expect(screen.getByRole('table', { name: 'Live timing' }).style.getPropertyValue('--row-h')).toBe(scaledRowHeight(10));
+    });
+
+    it('keeps the small photo beside the name when the experiment is off', () => {
+      render(<BoardLiveTable rows={[row(1)]} media={media} />);
+      expect(screen.queryByRole('columnheader', { name: 'Photo' })).toBeNull();
+      expect(screen.getByTestId('car-thumb').closest('td')).toBe(screen.getByText('Driver 1').closest('td'));
+    });
+
+    it('gives fewer cars taller rows, kept between 4.5rem and 12.5rem', () => {
+      expect(scaledRowHeight(10)).toBe('clamp(4.5rem, calc((100vh - 15rem) / 10), 12.5rem)');
+      expect(scaledRowHeight(0)).toContain('/ 1)');
     });
   });
 });
