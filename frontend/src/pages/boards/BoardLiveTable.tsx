@@ -39,7 +39,7 @@ interface BoardLiveTableProps {
   showLegend?: boolean;
   /**
    * Car photos in a column of their own, with the row height (and so the photo) sized to the number of cars so a
-   * whole heat fits the screen: about 85 px rows for 10 cars on a 1080p TV, larger for a small heat. Off keeps the
+   * whole heat takes its share of the screen: rows of about 85 px for 10 cars before the board shrinks to fit, larger for a small heat. Off keeps the
    * small photo beside the name (experiment {@code liveCarImages}).
    */
   scaleImages?: boolean;
