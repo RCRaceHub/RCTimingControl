@@ -42,7 +42,7 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
     /** Showing a finished heat's results; see {@link MessageSettings.HeatResults}. Left out, it is off. */
     public record HeatResults(boolean enabled, boolean qualifying, boolean finals, @Min(0) @Max(60) int pauseSeconds,
                               @Min(0) @Max(60) int beforeNextMinutes, @Min(1) @Max(60) int maxMinutes,
-                              @Size(max = 100) List<Long> screenIds) {
+                              @Size(max = 100) List<@NotNull Long> screenIds) {
 
         static HeatResults from(MessageSettings.HeatResults h) {
             return new HeatResults(h.enabled(), h.qualifying(), h.finals(), h.pauseSeconds(), h.beforeNextMinutes(),

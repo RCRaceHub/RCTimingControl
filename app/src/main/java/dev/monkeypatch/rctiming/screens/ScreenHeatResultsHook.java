@@ -9,6 +9,7 @@ import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
 import dev.monkeypatch.rctiming.domain.race.RoundRepository;
 import dev.monkeypatch.rctiming.domain.race.RoundType;
 import dev.monkeypatch.rctiming.domain.round.AutoRunService;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,11 @@ import java.util.concurrent.TimeUnit;
  * <p>A screen that already shows a temporary page or a message is left alone, and the page is only cleared on a screen
  * that is still showing this address, so an official's own page or message is never wiped. Listeners run after the
  * race command commits and only queue work; one scheduler thread does it, so a dead screen never slows race control and
- * a failure is logged, never thrown back. Calls to the screens are audited as the system user by
+ * a failure is logged, never thrown back. A screen's status can be a few seconds old, so a page an official puts up in
+ * the last moments before the results can still be replaced; the page the screen reports is compared by address when
+ * clearing, and the screen's own timer ends the results if a clear fails. Any heat of the event being called to the grid
+ * or started (a practice heat, another class, the next qualifying heat) ends the results, since the event has moved on;
+ * a restart publishes no event, so results stay up until the longest time. Calls to the screens are audited as the system user by
  * {@link ScreenControlService}. Times come from the injected {@link Clock}.
  */
 @Component
@@ -73,6 +78,11 @@ public class ScreenHeatResultsHook {
                                  AutoRunService autoRun, RaceRepository races, EventClassRepository eventClasses,
                                  RoundRepository rounds) {
         this(settings, controls, pages, autoRun, races, eventClasses, rounds, Clock.systemUTC());
+    }
+
+    /** Starts the five-second check of the shown results against the next heat's start time. */
+    @PostConstruct
+    void start() {
         worker.scheduleWithFixedDelay(() -> guarded("check", this::endDue), CHECK_EVERY_SECONDS, CHECK_EVERY_SECONDS,
                 TimeUnit.SECONDS);
     }
@@ -96,17 +106,27 @@ public class ScreenHeatResultsHook {
         long raceId = event.getRaceId();
         RaceStatus status = event.getNewStatus();
         if (status == RaceStatus.FINISHED) {
-            worker.execute(() -> guarded("results", () -> scheduleShow(raceId)));
+            queue("results", () -> scheduleShow(raceId));
         } else if (status == RaceStatus.GRID || status == RaceStatus.RUNNING) {
-            worker.execute(() -> guarded("take-down", () -> nextHeatCalled(raceId)));
+            queue("take-down", () -> nextHeatCalled(raceId));
+        }
+    }
+
+    /** Runs the task on the worker thread; a refused task (the app is shutting down) is logged, never thrown. */
+    private void queue(String what, Runnable task) {
+        try {
+            worker.execute(() -> guarded(what, task));
+        } catch (RuntimeException e) {
+            log.warn("Could not queue the heat {} on the screens: {}", what, e.getMessage());
         }
     }
 
     /** Queues the finished heat's page after the pause, when the hook is on for its kind. */
     void scheduleShow(long raceId) {
+        MessageSettings.HeatResults heat = settings.get().hooks().heatResults();
         Long eventId = noteFinished(raceId);
         if (eventId != null) {
-            int pause = settings.get().hooks().heatResults().pauseSeconds();
+            int pause = heat.pauseSeconds();
             worker.schedule(() -> guarded("results", () -> show(eventId, raceId)), pause, TimeUnit.SECONDS);
         }
     }
@@ -156,7 +176,10 @@ public class ScreenHeatResultsHook {
         Duration max = Duration.ofMinutes(heat.maxMinutes());
         List<ScreenActionResult> results = controls.show(ACTOR, free, url, (int) max.toSeconds(), "Heat results");
         List<Long> reached = results.stream().filter(ScreenActionResult::ok).map(ScreenActionResult::id).toList();
-        showing.put(eventId, new Showing(url, reached, clock.instant(), max, heat.beforeNextMinutes()));
+        // Another class's heat of the same event may already have results up on other screens: keep those too
+        showing.merge(eventId, new Showing(url, reached, clock.instant(), max, heat.beforeNextMinutes()),
+                (old, now) -> new Showing(url, java.util.stream.Stream.concat(old.screenIds().stream(),
+                        now.screenIds().stream()).distinct().toList(), now.shownAt(), now.max(), now.beforeNextMinutes()));
         log.info("Showed the results of race {} on {} screen(s), {} failed", raceId, reached.size(),
                 results.size() - reached.size());
     }
@@ -207,8 +230,9 @@ public class ScreenHeatResultsHook {
                         && s.url().equals(o.state().status().override().url()))
                 .map(o -> o.screen().getId()).toList();
         if (!ours.isEmpty()) {
-            controls.clearShow(ACTOR, ours);
-            log.info("Took the heat results off {} screen(s) for event {}", ours.size(), eventId);
+            long failed = controls.clearShow(ACTOR, ours).stream().filter(r -> !r.ok()).count();
+            log.info("Took the heat results off {} screen(s) for event {}, {} failed (the screen's own timer still ends it)",
+                    ours.size(), eventId, failed);
         }
     }
 

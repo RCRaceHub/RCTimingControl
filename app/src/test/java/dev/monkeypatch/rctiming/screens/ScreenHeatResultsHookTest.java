@@ -188,4 +188,20 @@ class ScreenHeatResultsHookTest {
         hook.endDue();
         verify(controls).clearShow(any(), eq(List.of(1L, 2L)));
     }
+
+    @Test
+    void aSecondHeatShowingOnOtherScreensKeepsTheFirstOnesToBeTakenDownToo() {
+        heatResults(true, true, true, 2, List.of());
+        hook.noteFinished(5L);
+        screensAre(overview(1L, null, null));
+        hook.show(9L, 5L);
+        screensAre(overview(2L, null, null));
+        hook.show(9L, 5L);
+        screensAre(overview(1L, new ViewerStatus.ShowOverride(URL, null), null),
+                overview(2L, new ViewerStatus.ShowOverride(URL, null), null));
+
+        hook.nextHeatCalled(5L);
+
+        verify(controls).clearShow(any(), eq(List.of(1L, 2L)));
+    }
 }
