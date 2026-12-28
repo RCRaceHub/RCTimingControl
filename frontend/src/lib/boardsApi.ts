@@ -289,6 +289,8 @@ export type BoardSettingsDto = {
   /** Times are cut to hundredths of a second, not shown to thousandths. */
   truncateToHundredths: boolean;
   hiddenRowIcons: string[];
+  /** The experiment liveCarImages is on: the live race board shows large car photos sized to the heat. */
+  scaleCarImages: boolean;
 };
 
 export async function getBoardSettings(): Promise<BoardSettingsDto> {

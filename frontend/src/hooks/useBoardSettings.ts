@@ -28,5 +28,5 @@ export function useBoardSettings(): BoardSettingsDto {
     staleTime: 60_000,
   });
   return data ?? { closeGapMs: DEFAULT_CLOSE_MS, lateMarginMs: LATE_AFTER_AVERAGE_MS,
-    truncateToHundredths: false, hiddenRowIcons: [] };
+    truncateToHundredths: false, hiddenRowIcons: [], scaleCarImages: false };
 }

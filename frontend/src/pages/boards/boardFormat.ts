@@ -533,3 +533,11 @@ export function tqPaceText(
   }
   return null;
 }
+
+/** Height the screen keeps for everything but the rows when photos are scaled: frame padding, title row and column heads. */
+const SCALED_CHROME = '15rem';
+
+/** The row height, in CSS, that lets {@code cars} rows fill what is left of the screen, never under 4.5rem or over 12.5rem. */
+export function scaledRowHeight(cars: number): string {
+  return `clamp(4.5rem, calc((100vh - ${SCALED_CHROME}) / ${Math.max(cars, 1)}), 12.5rem)`;
+}

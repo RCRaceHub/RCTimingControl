@@ -760,6 +760,7 @@ export interface components {
             hiddenRowIcons?: string[];
             /** Format: int32 */
             lateMarginMs?: number;
+            scaleCarImages?: boolean;
             truncateToHundredths?: boolean;
         };
         BoardView: {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { LiveTimingRowDto } from '@/lib/raceControlApi';
 import { fmtMs, gapLabel } from '@/lib/format';
 import { FinishedFlag } from '@/components/FinishedFlag';
@@ -13,7 +14,7 @@ import type { RaceMediaDto } from '@/lib/boardsApi';
 import { cn } from '@/lib/utils';
 import { TimingLegend, type LegendKind } from '@/components/TimingLegend';
 import { NO_SECTORS, sectorTone, type SectorBoard } from '@/lib/sectors';
-import { gapText } from './boardFormat';
+import { gapText, scaledRowHeight } from './boardFormat';
 
 const NO_SIGNAL_IDS: ReadonlySet<number> = new Set();
 
@@ -36,6 +37,12 @@ interface BoardLiveTableProps {
   sectors?: SectorBoard;
   /** Show the key to the close-running tint under the table (`legend=hide` on the address turns it off). */
   showLegend?: boolean;
+  /**
+   * Car photos in a column of their own, with the row height (and so the photo) sized to the number of cars so a
+   * whole heat fits the screen: about 85 px rows for 10 cars on a 1080p TV, larger for a small heat. Off keeps the
+   * small photo beside the name (experiment {@code liveCarImages}).
+   */
+  scaleImages?: boolean;
 }
 
 /**
@@ -44,7 +51,7 @@ interface BoardLiveTableProps {
  * round its lap against its average. With {@code predicted} it adds the laps each car is on course to finish
  * with; {@code showArrows} adds an arrow for places gained or lost since the grid, for finals (#479).
  */
-export function BoardLiveTable({ rows, showBars = false, closeMs = 0, showArrows = false, predicted = false, media, sectors = NO_SECTORS, showLegend = false }: BoardLiveTableProps) {
+export function BoardLiveTable({ rows, showBars = false, closeMs = 0, showArrows = false, predicted = false, media, sectors = NO_SECTORS, showLegend = false, scaleImages = false }: BoardLiveTableProps) {
   const sectorRows = new Map(sectors.rows.map((r) => [r.entryId, r]));
   const sectorIndexes = Array.from({ length: sectors.sectorCount }, (_, i) => i);
   const legendKinds: LegendKind[] = showLegend
@@ -53,11 +60,16 @@ export function BoardLiveTable({ rows, showBars = false, closeMs = 0, showArrows
   const noSignal = showBars ? signalLostIds(rows) : NO_SIGNAL_IDS;
   return (
     <>
-      <table className="w-full text-2xl lg:text-4xl" aria-label="Live timing">
+      <table
+        className="w-full text-2xl lg:text-4xl"
+        aria-label="Live timing"
+        style={scaleImages ? ({ '--row-h': scaledRowHeight(rows.length) } as CSSProperties) : undefined}
+      >
         <thead>
           <tr className="border-b border-slate-700 text-left text-lg text-slate-400 lg:text-2xl">
             <th className="py-2 pr-4">Pos</th>
             <th className="py-2 pr-4">Car</th>
+            {scaleImages && <th className="py-2 pr-4">Photo</th>}
             <th className="py-2 pr-4">Driver</th>
             <th className="py-2 pr-4 text-right">Laps</th>
             {predicted && <th className="py-2 pr-4 text-right" title="Laps the car is on course to finish with">Pred laps</th>}
@@ -77,13 +89,21 @@ export function BoardLiveTable({ rows, showBars = false, closeMs = 0, showArrows
             return (
             <tr
               key={row.entryId}
-              className={cn('border-b border-slate-800', close && 'bg-amber-500/20', noSignal.has(row.entryId) && 'opacity-50')}
+              className={cn('border-b border-slate-800', scaleImages && 'h-[var(--row-h)]', close && 'bg-amber-500/20', noSignal.has(row.entryId) && 'opacity-50')}
               data-close={close || undefined}
             >
               <td className="py-3 pr-4 font-bold tabular-nums">{row.position}{showArrows && <PositionArrow row={row} />}</td>
               <td className="py-3 pr-4 tabular-nums">{row.carNumber ?? '—'}</td>
+              {scaleImages && (
+                <td className="py-1 pr-4">
+                  <CarThumb
+                    url={media?.get(row.entryId)?.carPhotoUrl}
+                    className="block h-[calc(var(--row-h)-0.5rem)] w-auto aspect-[16/10]"
+                  />
+                </td>
+              )}
               <td className="py-3 pr-4 font-semibold">
-                <CarThumb url={media?.get(row.entryId)?.carPhotoUrl} className="mr-3 h-10 w-16" />
+                {!scaleImages && <CarThumb url={media?.get(row.entryId)?.carPhotoUrl} className="mr-3 h-10 w-16" />}
                 {row.driverName}
                 {/* This board has no lap flash, so only close gets an icon */}
                 <RowStateIcon close={close} className="ml-3" />

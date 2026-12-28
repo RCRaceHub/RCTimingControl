@@ -169,6 +169,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "scaleCarImages" : {
+            "type" : "boolean"
+          },
           "truncateToHundredths" : {
             "type" : "boolean"
           }
