@@ -105,15 +105,16 @@ public class MessageSettingsService {
             screens.playlist(hooks.finalsPlaylistId());
         }
         MessageSettings.HeatResults heat = cleanHeatResults(hooks.heatResults());
+        MessageSettings.Sponsors sponsors = cleanSponsors(hooks.sponsors());
         MessageSettings defaults = MessageSettings.defaults();
         MessageSettings cleaned = new MessageSettings(presets, new MessageSettings.Hooks(hooks.holdAfterQualifying(),
                 cleanHook(hooks.holdMessage(), hooks.holdAfterQualifying(), defaults.hooks().holdMessage()),
                 hooks.announceFinals(), hooks.finalsPlaylistId(),
-                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage()), heat));
+                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage()), heat, sponsors));
         repository.save(json.writeValueAsString(cleaned), clock.instant());
         audit.entry(actor, "SCREEN_MESSAGES_SAVED").summary("Saved the screen messages: " + presets.size()
                 + " preset(s), qualifying hold " + onOff(cleaned.hooks().holdAfterQualifying()) + ", finals announcement "
-                + onOff(cleaned.hooks().announceFinals()) + ", heat results " + onOff(heat.enabled())).record();
+                + onOff(cleaned.hooks().announceFinals()) + ", heat results " + onOff(heat.enabled()) + ", sponsors " + onOff(sponsors.enabled())).record();
         return cleaned;
     }
 
@@ -134,6 +135,26 @@ public class MessageSettingsService {
         }
         return new MessageSettings.HeatResults(heat.enabled(), heat.qualifying(), heat.finals(), heat.pauseSeconds(),
                 heat.beforeNextMinutes(), heat.maxMinutes(), ids);
+    }
+
+    /** The sponsors hook with its numbers checked and its screens known to exist. */
+    private MessageSettings.Sponsors cleanSponsors(MessageSettings.Sponsors sponsors) {
+        if (sponsors.gapMinutes() < 1 || sponsors.gapMinutes() > 120) {
+            throw new IllegalArgumentException("A long gap for the sponsors must be 1 to 120 minutes");
+        }
+        if (sponsors.secondsEach() < 2 || sponsors.secondsEach() > 60) {
+            throw new IllegalArgumentException("Each sponsor logo must stay up 2 to 60 seconds");
+        }
+        if (sponsors.beforeNextMinutes() < 0 || sponsors.beforeNextMinutes() > 60) {
+            throw new IllegalArgumentException("Taking the sponsors down before the next heat must be 0 to 60 minutes");
+        }
+        List<Long> ids = sponsors.screenIds().stream().distinct().toList();
+        if (!ids.isEmpty()) {
+            screens.screens(ids);
+        }
+        return new MessageSettings.Sponsors(sponsors.enabled(), sponsors.whenHeld(), sponsors.dayEnds(),
+                sponsors.longGap(), sponsors.gapMinutes(), sponsors.secondsEach(), sponsors.grid(),
+                sponsors.beforeNextMinutes(), ids);
     }
 
     private static String onOff(boolean on) {

@@ -36,7 +36,8 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
 
     /** The opt-in hooks; see {@link MessageSettings.Hooks}. */
     public record Hooks(boolean holdAfterQualifying, @NotNull @Valid Message holdMessage, boolean announceFinals,
-                        Long finalsPlaylistId, @NotNull @Valid Message finalsMessage, @Valid HeatResults heatResults) {
+                        Long finalsPlaylistId, @NotNull @Valid Message finalsMessage, @Valid HeatResults heatResults,
+                        @Valid Sponsors sponsors) {
     }
 
     /** Showing a finished heat's results; see {@link MessageSettings.HeatResults}. Left out, it is off. */
@@ -55,12 +56,29 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
         }
     }
 
+    /** Showing the sponsors page when racing is quiet; see {@link MessageSettings.Sponsors}. Left out, it is off. */
+    public record Sponsors(boolean enabled, boolean whenHeld, boolean dayEnds, boolean longGap,
+                           @Min(1) @Max(120) int gapMinutes, @Min(2) @Max(60) int secondsEach, boolean grid,
+                           @Min(0) @Max(60) int beforeNextMinutes, @Size(max = 100) List<@NotNull Long> screenIds) {
+
+        static Sponsors from(MessageSettings.Sponsors s) {
+            return new Sponsors(s.enabled(), s.whenHeld(), s.dayEnds(), s.longGap(), s.gapMinutes(), s.secondsEach(),
+                    s.grid(), s.beforeNextMinutes(), s.screenIds());
+        }
+
+        MessageSettings.Sponsors toSettings() {
+            return new MessageSettings.Sponsors(enabled, whenHeld, dayEnds, longGap, gapMinutes, secondsEach, grid,
+                    beforeNextMinutes, screenIds);
+        }
+    }
+
     public static ScreenMessageSettingsDto from(MessageSettings s) {
         MessageSettings.Hooks h = s.hooks();
         return new ScreenMessageSettingsDto(
                 s.presets().stream().map(p -> new Preset(p.name(), Message.from(p.message()))).toList(),
                 new Hooks(h.holdAfterQualifying(), Message.from(h.holdMessage()), h.announceFinals(),
-                        h.finalsPlaylistId(), Message.from(h.finalsMessage()), HeatResults.from(h.heatResults())));
+                        h.finalsPlaylistId(), Message.from(h.finalsMessage()), HeatResults.from(h.heatResults()),
+                        Sponsors.from(h.sponsors())));
     }
 
     /** The settings in the form the service takes. */
@@ -69,6 +87,7 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
                 presets.stream().map(p -> new MessageSettings.Preset(p.name(), p.message().toMessage())).toList(),
                 new MessageSettings.Hooks(hooks.holdAfterQualifying(), hooks.holdMessage().toMessage(),
                         hooks.announceFinals(), hooks.finalsPlaylistId(), hooks.finalsMessage().toMessage(),
-                        hooks.heatResults() == null ? null : hooks.heatResults().toSettings()));
+                        hooks.heatResults() == null ? null : hooks.heatResults().toSettings(),
+                        hooks.sponsors() == null ? null : hooks.sponsors().toSettings()));
     }
 }
