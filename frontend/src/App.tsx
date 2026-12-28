@@ -80,6 +80,7 @@ const ResultsBoard = lazy(() => import('@/pages/boards/ResultsBoard'));
 const LiveRaceBoard = lazy(() => import('@/pages/boards/LiveRaceBoard'));
 const LiveTopBoard = lazy(() => import('@/pages/boards/LiveTopBoard'));
 const ScrutineeringBoard = lazy(() => import('@/pages/boards/ScrutineeringBoard'));
+const SponsorsBoard = lazy(() => import('@/pages/boards/SponsorsBoard'));
 const BoardViewPage = lazy(() => import('@/pages/boards/BoardViewPage'));
 const ListenPage = lazy(() => import('@/pages/ListenPage'));
 const PublicPracticePage = lazy(() => import('@/pages/PublicPracticePage'));
@@ -260,6 +261,7 @@ const router = createBrowserRouter([
       { path: '/boards/live-race', element: <LiveRaceBoard /> },
       { path: '/boards/top', element: <LiveTopBoard /> },
       { path: '/boards/scrutineering', element: <ScrutineeringBoard /> },
+      { path: '/boards/sponsors', element: <SponsorsBoard /> },
       { path: '/boards/view/:slug', element: <BoardViewPage /> },
       { path: '/boards/overlay', element: <OverlayBoard /> },
       { path: '/listen', element: <ListenPage /> },

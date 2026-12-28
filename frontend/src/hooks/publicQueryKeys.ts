@@ -31,6 +31,7 @@ export const publicQueryKeys = {
     defaultOverlayTheme: () => ['boards', 'overlay-theme', 'default'] as const,
     overlayTheme: (id: number | null) => ['boards', 'overlay-theme', id] as const,
     sponsors: (eventId: number | null, themeId: number | null = null) => ['boards', 'sponsors', eventId, themeId] as const,
+    sponsorsPage: (eventId: number | null) => ['boards', 'sponsors-page', eventId] as const,
     media: (raceId: number | null) => ['boards', 'media', raceId] as const,
     roundFastest: (raceId: number | null) => ['boards', 'round-fastest', raceId] as const,
     highlights: (raceId: number | null) => ['boards', 'highlights', raceId] as const,

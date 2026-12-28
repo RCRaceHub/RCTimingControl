@@ -130,4 +130,20 @@ class MessageSettingsServiceTest {
         assertThatThrownBy(() -> service.save(Actor.system("t"), new MessageSettings(List.of(), tooLong)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("1 to 60 minutes");
     }
+
+    @Test
+    void sponsorsAreOffByDefaultAreSavedWithTheirNumbersAndRefuseNumbersOutOfRange() {
+        assertThat(MessageSettings.defaults().hooks().sponsors().enabled()).isFalse();
+        var hooks = new MessageSettings.Hooks(false, message("Hold"), false, null, message("Up"), null,
+                new MessageSettings.Sponsors(true, true, false, true, 10, 12, true, 2, List.of(4L, 4L, 5L)));
+
+        MessageSettings saved = service.save(Actor.system("t"), new MessageSettings(List.of(), hooks));
+
+        assertThat(saved.hooks().sponsors()).isEqualTo(
+                new MessageSettings.Sponsors(true, true, false, true, 10, 12, true, 2, List.of(4L, 5L)));
+        var tooQuick = new MessageSettings.Hooks(false, message("Hold"), false, null, message("Up"), null,
+                new MessageSettings.Sponsors(true, true, true, true, 5, 1, false, 1, List.of()));
+        assertThatThrownBy(() -> service.save(Actor.system("t"), new MessageSettings(List.of(), tooQuick)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("2 to 60 seconds");
+    }
 }

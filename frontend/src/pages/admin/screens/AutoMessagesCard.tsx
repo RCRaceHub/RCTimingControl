@@ -9,12 +9,14 @@ import { Switch } from '@/components/ui/switch';
 import { useScreenMessageSettings, useScreenMutations, useScreenPlaylists, useScreens } from '@/hooks/admin/useAdminScreens';
 import { getApiErrorMessage } from '@/lib/errors';
 import type { HeatResultsHook, MessageHooks } from '@/lib/screensApi';
+import { SponsorsHookBlock } from './SponsorsHookBlock';
 
 /**
  * The two opt-in hooks into the event flow, both off until switched on here: a hold when the last qualifying heat of
  * an event finishes, and the "Finals are up" action when the finals line-ups are confirmed. Both go to every known
  * screen, run in the background, and are recorded in the audit log. A hold put up this way stays until it is replaced
- * or cleared. A third hook shows each finished heat's results on the chosen screens and takes them down again.
+ * or cleared. A third hook shows each finished heat's results on the chosen screens and takes them down again, and a fourth shows
+ * the sponsors when racing is quiet (see {@link SponsorsHookBlock}).
  */
 export function AutoMessagesCard() {
   const { data: settings } = useScreenMessageSettings();
@@ -134,6 +136,8 @@ export function AutoMessagesCard() {
           </div>
         )}
       </div>
+      <SponsorsHookBlock sponsors={hooks.sponsors} screens={screens}
+        onChange={patch => setHooks({ ...hooks, sponsors: { ...hooks.sponsors, ...patch } })} />
       <Button variant="outline" size="sm" disabled={m.saveMessageSettings.isPending} onClick={() => void save()}>
         Save automatic messages
       </Button>

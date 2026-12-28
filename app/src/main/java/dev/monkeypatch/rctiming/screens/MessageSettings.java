@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Everything race control saves about messages on the screens (#716), kept as one JSON document: the preset messages
- * offered on the Screens page and the two opt-in hooks into the event flow. Read and written by {@link
+ * offered on the Screens page and the opt-in hooks into the event flow. Read and written by {@link
  * MessageSettingsService}; a club that has saved nothing gets {@link #defaults()}.
  *
  * @param presets the saved messages, in the order shown
@@ -25,18 +25,58 @@ public record MessageSettings(List<Preset> presets, Hooks hooks) {
      * @param finalsPlaylistId    the saved playlist for the finals boards, or null to announce without pushing
      * @param heatResults         showing a finished heat's results (see {@link HeatResults}); null in a document saved
      *                            before it existed, which reads as the defaults (off)
+     * @param sponsors            showing the sponsors page when racing is quiet (see {@link Sponsors}); null in a
+     *                            document saved before it existed, which reads as the defaults (off)
      */
     public record Hooks(boolean holdAfterQualifying, ScreenMessage holdMessage, boolean announceFinals,
-                        Long finalsPlaylistId, ScreenMessage finalsMessage, HeatResults heatResults) {
+                        Long finalsPlaylistId, ScreenMessage finalsMessage, HeatResults heatResults,
+                        Sponsors sponsors) {
+
+        /** A hook set from before the sponsors hook existed: it is off. */
+        public Hooks(boolean holdAfterQualifying, ScreenMessage holdMessage, boolean announceFinals,
+                     Long finalsPlaylistId, ScreenMessage finalsMessage, HeatResults heatResults) {
+            this(holdAfterQualifying, holdMessage, announceFinals, finalsPlaylistId, finalsMessage, heatResults, null);
+        }
 
         /** A hook set from before the heat results hook existed: it is off. */
         public Hooks(boolean holdAfterQualifying, ScreenMessage holdMessage, boolean announceFinals,
                      Long finalsPlaylistId, ScreenMessage finalsMessage) {
-            this(holdAfterQualifying, holdMessage, announceFinals, finalsPlaylistId, finalsMessage, null);
+            this(holdAfterQualifying, holdMessage, announceFinals, finalsPlaylistId, finalsMessage, null, null);
         }
 
         public Hooks {
             heatResults = heatResults == null ? HeatResults.defaults() : heatResults;
+            sponsors = sponsors == null ? Sponsors.defaults() : sponsors;
+        }
+    }
+
+    /**
+     * Show the Sponsors board on the screens when racing is quiet (screen sponsors, off until switched on). It goes up
+     * when racing is held, before the first heat or after the last heat of the day, or when the next heat is more than
+     * {@code gapMinutes} away (that one needs auto run), and comes down {@code beforeNextMinutes} before the next heat
+     * is due or when a heat is called to the grid. It never replaces an official's page or message, and heat results
+     * replace it.
+     *
+     * @param enabled           the hook is on
+     * @param whenHeld          racing held (auto run holding, such as between qualifying and finals) is quiet
+     * @param dayEnds           before the first heat and after the last heat of the event on track is quiet
+     * @param longGap           a wait of more than {@code gapMinutes} for the next heat is quiet (needs auto run)
+     * @param gapMinutes        how long a wait must be to count as a long gap, 1 to 120
+     * @param secondsEach       how long each logo stays up, 2 to 60
+     * @param grid              show six logos at a time instead of one
+     * @param beforeNextMinutes minutes before the next heat is due that it comes down, 0 to 60
+     * @param screenIds         the screens that get it; empty means every screen
+     */
+    public record Sponsors(boolean enabled, boolean whenHeld, boolean dayEnds, boolean longGap, int gapMinutes,
+                           int secondsEach, boolean grid, int beforeNextMinutes, List<Long> screenIds) {
+
+        public Sponsors {
+            screenIds = screenIds == null ? List.of() : List.copyOf(screenIds);
+        }
+
+        /** Off, all three triggers ticked, a gap of 5 minutes, 8 seconds a logo, one at a time, down 1 minute before. */
+        public static Sponsors defaults() {
+            return new Sponsors(false, true, true, true, 5, 8, false, 1, List.of());
         }
     }
 

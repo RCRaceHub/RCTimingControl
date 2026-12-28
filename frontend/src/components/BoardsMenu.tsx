@@ -24,6 +24,7 @@ const BOARD_GROUPS: BoardGroup[] = [
       { path: '/boards/top', label: 'Live top 30', takesEvent: true },
       { path: '/boards/scrutineering', label: 'Scrutineering', takesEvent: true },
       { path: '/boards/results', label: 'Last race result', takesEvent: true },
+      { path: '/boards/sponsors', label: 'Sponsors', takesEvent: true },
       { path: '/boards/overlay', label: 'Streaming overlay', takesEvent: true },
     ],
   },

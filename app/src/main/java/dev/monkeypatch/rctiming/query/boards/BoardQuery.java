@@ -78,6 +78,41 @@ public class BoardQuery {
                 .fetchOptional(r -> new BoardEvent(r.get(EVENTS.ID), r.get(EVENTS.NAME)));
     }
 
+    /** Where the racing day is, for the screens that show sponsors when racing is quiet. */
+    public enum DayProgress {
+        /** The event has no races. */
+        NONE,
+        /** No heat has been called yet. */
+        BEFORE,
+        /** A heat is on the grid, running or stopped. */
+        ACTIVE,
+        /** Some heats are done and others are waiting, with none under way. */
+        BETWEEN,
+        /** Every heat has finished. */
+        AFTER
+    }
+
+    /** How far through its heats the event is, counted over all its races, from the read pool. */
+    public DayProgress dayProgress(long eventId) {
+        Map<String, Integer> counts = new HashMap<>();
+        dsl.select(RACES.STATUS, DSL.count())
+                .from(RACES)
+                .join(ROUNDS).on(ROUNDS.ID.eq(RACES.ROUND_ID))
+                .where(ROUNDS.EVENT_ID.eq(eventId))
+                .groupBy(RACES.STATUS)
+                .forEach(r -> counts.put(r.get(RACES.STATUS), r.value2()));
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        int pending = counts.getOrDefault("PENDING", 0);
+        int finished = counts.getOrDefault("FINISHED", 0);
+        if (total == 0) {
+            return DayProgress.NONE;
+        }
+        if (total > pending + finished) {
+            return DayProgress.ACTIVE;
+        }
+        return pending == total ? DayProgress.BEFORE : finished == total ? DayProgress.AFTER : DayProgress.BETWEEN;
+    }
+
     /** How the event ranks practice, read on the read pool because the board polls it anonymously. */
     public PracticeRanking practiceRanking(long eventId) {
         return dsl.select(EVENTS.PRACTICE_RANKING).from(EVENTS).where(EVENTS.ID.eq(eventId))

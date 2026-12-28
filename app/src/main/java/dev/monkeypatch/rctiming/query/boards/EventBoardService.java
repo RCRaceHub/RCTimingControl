@@ -7,6 +7,7 @@ import dev.monkeypatch.rctiming.domain.competitor.PublicNames;
 import dev.monkeypatch.rctiming.domain.event.PracticeRanking;
 import dev.monkeypatch.rctiming.domain.race.RaceLabel;
 import dev.monkeypatch.rctiming.domain.race.ResultSnapshotDto;
+import dev.monkeypatch.rctiming.domain.overlaytheme.OverlayThemeService;
 import dev.monkeypatch.rctiming.domain.result.BoardTickerService;
 import dev.monkeypatch.rctiming.domain.result.FinalsBoardService;
 import dev.monkeypatch.rctiming.domain.result.LiveFinalService;
@@ -61,6 +62,7 @@ public class EventBoardService {
     private final EventSponsorService eventSponsorService;
     private final OverlayThemeSponsorService overlayThemeSponsorService;
     private final ExperimentalSettingsService experimental;
+    private final OverlayThemeService overlayThemeService;
 
     public EventBoardService(BoardQuery boardQuery,
                              ResultSnapshotQuery resultSnapshotQuery,
@@ -77,7 +79,8 @@ public class EventBoardService {
                              ClubProfileService clubProfileService,
                              EventSponsorService eventSponsorService,
                              OverlayThemeSponsorService overlayThemeSponsorService,
-                             ExperimentalSettingsService experimental) {
+                             ExperimentalSettingsService experimental,
+                             OverlayThemeService overlayThemeService) {
         this.boardQuery = boardQuery;
         this.resultSnapshotQuery = resultSnapshotQuery;
         this.lapTimingService = lapTimingService;
@@ -94,6 +97,7 @@ public class EventBoardService {
         this.eventSponsorService = eventSponsorService;
         this.overlayThemeSponsorService = overlayThemeSponsorService;
         this.experimental = experimental;
+        this.overlayThemeService = overlayThemeService;
     }
 
     /**
@@ -268,6 +272,23 @@ public class EventBoardService {
         }
         return boardQuery.resolveEvent(eventId)
                 .map(event -> eventSponsorService.list(event.id()))
+                .orElse(List.of());
+    }
+
+    /**
+     * The sponsors for the Sponsors board page, which the screens show when racing is quiet: the event's own, or when it
+     * has none the club's default overlay theme's. Empty when no event is found or neither has any. Called on request
+     * threads by the board and on the screens hook's thread, so it only reads.
+     *
+     * @param eventId the event to show; defaults to the event racing now, else the latest in progress
+     */
+    public List<? extends Sponsor> sponsorsPageList(Long eventId) {
+        List<? extends Sponsor> own = sponsors(eventId, null);
+        if (!own.isEmpty()) {
+            return own;
+        }
+        return overlayThemeService.getDefault()
+                .map(theme -> overlayThemeSponsorService.listForOverlay(theme.getId()))
                 .orElse(List.of());
     }
 

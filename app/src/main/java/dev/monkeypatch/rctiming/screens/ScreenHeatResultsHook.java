@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit;
  * without auto run this rule never fires), the next heat being called to the grid or started, or the longest time,
  * which the screen enforces itself by being sent that duration.
  *
- * <p>A screen that already shows a temporary page or a message is left alone, and the page is only cleared on a screen
+ * <p>A screen that already shows a temporary page or a message is left alone (the sponsors page is the one exception: results outrank it, see {@link ScreenOccupancy}), and the page is only cleared on a screen
  * that is still showing this address, so an official's own page or message is never wiped. Listeners run after the
  * race command commits and only queue work; one scheduler thread does it, so a dead screen never slows race control and
  * a failure is logged, never thrown back. A screen's status can be a few seconds old, so a page an official puts up in
@@ -168,7 +168,7 @@ public class ScreenHeatResultsHook {
         String url = bases.get(0) + "boards/results?event=" + eventId;
         List<Long> free = controls.overview().stream()
                 .filter(o -> heat.screenIds().isEmpty() || heat.screenIds().contains(o.screen().getId()))
-                .filter(o -> isFree(o.state()))
+                .filter(o -> ScreenOccupancy.freeForResults(o.state()))
                 .map(o -> o.screen().getId()).toList();
         if (free.isEmpty()) {
             return;
@@ -182,12 +182,6 @@ public class ScreenHeatResultsHook {
                         now.screenIds().stream()).distinct().toList(), now.shownAt(), now.max(), now.beforeNextMinutes()));
         log.info("Showed the results of race {} on {} screen(s), {} failed", raceId, reached.size(),
                 results.size() - reached.size());
-    }
-
-    /** True when the screen is reachable and shows no temporary page and no message. */
-    private static boolean isFree(ScreenState state) {
-        return state.connection() == ScreenState.Connection.ONLINE && state.status() != null
-                && state.status().override() == null && state.status().message() == null;
     }
 
     /** The next heat of the event was called to the grid or started: the results are done. */

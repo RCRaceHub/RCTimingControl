@@ -437,6 +437,15 @@ export async function getSponsors(eventId?: number | null, themeId?: number | nu
   return data;
 }
 
+/**
+ * The sponsors for the Sponsors page the screens show when racing is quiet: the event's, or when it has none the club's
+ * default overlay theme's.
+ */
+export async function getSponsorsPage(eventId?: number | null): Promise<SponsorDto[]> {
+  const { data } = await api.get<SponsorDto[]>('/api/v1/boards/sponsors-page', eventParams(eventId));
+  return data;
+}
+
 /** What the public may see of one car in a race: headshot, car photo and the driver's own sponsors (#520). */
 export type RaceMediaDto = {
   entryId: number;

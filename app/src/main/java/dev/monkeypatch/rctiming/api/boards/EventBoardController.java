@@ -124,6 +124,17 @@ public class EventBoardController {
     }
 
     /**
+     * The sponsors for the Sponsors page the screens show when racing is quiet: the event's, or when it has none the
+     * club's default overlay theme's.
+     *
+     * @param eventId the event to show; defaults to the event racing now, else the latest in progress
+     */
+    @GetMapping("/sponsors-page")
+    public List<SponsorDto> sponsorsPage(@RequestParam(required = false) Long eventId) {
+        return boards.sponsorsPageList(eventId).stream().map(SponsorDto::from).toList();
+    }
+
+    /**
      * The club's thresholds the boards draw with (#505): how near the car ahead is shown as close, and how far past its
      * average lap a car is before its lap bar turns red. The battle thresholds are applied on the server, so they are
      * not here. The address options such as {@code close=} still override these on a board.

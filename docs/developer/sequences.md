@@ -475,6 +475,8 @@ A message, a banner and their clear calls go through the same per-screen send, s
 
 The third hook, `ScreenHeatResultsHook`, also listens to `RaceStatusChangedEvent` after the commit and only queues work on its own scheduler thread. A finished qualifying heat or final (per the settings) is noted as its event's latest; after the pause the Results board is shown with `ScreenControlService.show` on the chosen screens that have no temporary page or message, sent with the longest time as its duration. A GRID or RUNNING race of the event, or a five-second check finding auto run's next start within the configured minutes (`AutoRunService.boardView`), takes it down with `clearShow`, only on screens whose reported override is still that address.
 
+The fourth hook, `ScreenSponsorsHook` (the Sponsors board when racing is quiet, #1205), also listens to `RaceStatusChangedEvent` after the commit: a finish starts its settle time and a grid call or start re-checks at once; otherwise its own thread checks every five seconds. It is quiet when `BoardQuery.dayProgress` and auto run's board view say so (held, before or after the day, or a long wait) and the event has sponsors (`EventBoardService.sponsorsPageList`); it then shows the Sponsors board on idle chosen screens and clears it from the screens still showing it when racing picks up. `ScreenOccupancy` holds the shared priority rule: an official's page or message, then heat results (which replace the sponsors page), then sponsors.
+
 ## An outside tool announces a line (#750)
 
 ```mermaid

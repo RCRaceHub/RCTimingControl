@@ -19,6 +19,7 @@ const settings = {
     holdAfterQualifying: false, holdMessage: msg, announceFinals: false, finalsPlaylistId: null,
     finalsMessage: { title: 'Finals lists are up', text: null, style: 'announce', level: 'info', seconds: 30 },
     heatResults: { enabled: false, qualifying: true, finals: true, pauseSeconds: 5, beforeNextMinutes: 2, maxMinutes: 5, screenIds: [] },
+    sponsors: { enabled: false, whenHeld: true, dayEnds: true, longGap: true, gapMinutes: 5, secondsEach: 8, grid: false, beforeNextMinutes: 1, screenIds: [] },
   },
 };
 
@@ -196,6 +197,24 @@ describe('MessagesPanel', () => {
       presets: settings.presets,
       hooks: { ...settings.hooks, heatResults: {
         enabled: true, qualifying: true, finals: false, pauseSeconds: 5, beforeNextMinutes: 3, maxMinutes: 5, screenIds: [1, 2],
+      } },
+    }));
+  });
+
+  it('switches on the sponsors page, changes its timing and saves', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show sponsors when racing is quiet' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Racing is held (between qualifying and finals)' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Seconds for each logo' }), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Grid of six' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save automatic messages' }));
+
+    await waitFor(() => expect(saveMessageSettings).toHaveBeenCalledWith({
+      presets: settings.presets,
+      hooks: { ...settings.hooks, sponsors: {
+        enabled: true, whenHeld: false, dayEnds: true, longGap: true, gapMinutes: 5, secondsEach: 12, grid: true,
+        beforeNextMinutes: 1, screenIds: [],
       } },
     }));
   });
