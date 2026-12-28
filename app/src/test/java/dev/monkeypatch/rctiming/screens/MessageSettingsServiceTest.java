@@ -104,4 +104,30 @@ class MessageSettingsServiceTest {
                 new MessageSettings.Hooks(true, message(""), false, null, message("Up"))))).hasMessageContaining("title");
         org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).save(any(), any());
     }
+
+    @Test
+    void heatResultsAreOffByDefaultAndASavedDocumentFromBeforeThemReadsAsOff() {
+        when(repository.find()).thenReturn(Optional.of("{\"presets\":[],\"hooks\":{\"holdAfterQualifying\":false,"
+                + "\"holdMessage\":{\"title\":\"a\",\"style\":\"hold\",\"level\":\"info\"},\"announceFinals\":false,"
+                + "\"finalsMessage\":{\"title\":\"b\",\"style\":\"announce\",\"level\":\"info\"}}}"));
+
+        assertThat(service.get().hooks().heatResults()).isEqualTo(MessageSettings.HeatResults.defaults());
+        assertThat(MessageSettings.HeatResults.defaults().enabled()).isFalse();
+    }
+
+    @Test
+    void heatResultsAreSavedWithTheirNumbersAndScreensAndRefuseNumbersOutOfRange() {
+        var hooks = new MessageSettings.Hooks(false, message("Hold"), false, null, message("Up"),
+                new MessageSettings.HeatResults(true, true, false, 10, 3, 8, List.of(4L, 4L, 5L)));
+
+        MessageSettings saved = service.save(Actor.system("t"), new MessageSettings(List.of(), hooks));
+
+        assertThat(saved.hooks().heatResults()).isEqualTo(
+                new MessageSettings.HeatResults(true, true, false, 10, 3, 8, List.of(4L, 5L)));
+        verify(screens).screens(List.of(4L, 5L));
+        var tooLong = new MessageSettings.Hooks(false, message("Hold"), false, null, message("Up"),
+                new MessageSettings.HeatResults(true, true, true, 5, 2, 61, List.of()));
+        assertThatThrownBy(() -> service.save(Actor.system("t"), new MessageSettings(List.of(), tooLong)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("1 to 60 minutes");
+    }
 }

@@ -3,6 +3,8 @@ package dev.monkeypatch.rctiming.api.admin.dto;
 import dev.monkeypatch.rctiming.screens.MessageSettings;
 import dev.monkeypatch.rctiming.screens.ScreenMessage;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -32,9 +34,25 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
     public record Preset(@Size(max = 200) String name, @NotNull @Valid Message message) {
     }
 
-    /** The two opt-in hooks; see {@link MessageSettings.Hooks}. */
+    /** The opt-in hooks; see {@link MessageSettings.Hooks}. */
     public record Hooks(boolean holdAfterQualifying, @NotNull @Valid Message holdMessage, boolean announceFinals,
-                        Long finalsPlaylistId, @NotNull @Valid Message finalsMessage) {
+                        Long finalsPlaylistId, @NotNull @Valid Message finalsMessage, @Valid HeatResults heatResults) {
+    }
+
+    /** Showing a finished heat's results; see {@link MessageSettings.HeatResults}. Left out, it is off. */
+    public record HeatResults(boolean enabled, boolean qualifying, boolean finals, @Min(0) @Max(60) int pauseSeconds,
+                              @Min(0) @Max(60) int beforeNextMinutes, @Min(1) @Max(60) int maxMinutes,
+                              @Size(max = 100) List<Long> screenIds) {
+
+        static HeatResults from(MessageSettings.HeatResults h) {
+            return new HeatResults(h.enabled(), h.qualifying(), h.finals(), h.pauseSeconds(), h.beforeNextMinutes(),
+                    h.maxMinutes(), h.screenIds());
+        }
+
+        MessageSettings.HeatResults toSettings() {
+            return new MessageSettings.HeatResults(enabled, qualifying, finals, pauseSeconds, beforeNextMinutes,
+                    maxMinutes, screenIds);
+        }
     }
 
     public static ScreenMessageSettingsDto from(MessageSettings s) {
@@ -42,7 +60,7 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
         return new ScreenMessageSettingsDto(
                 s.presets().stream().map(p -> new Preset(p.name(), Message.from(p.message()))).toList(),
                 new Hooks(h.holdAfterQualifying(), Message.from(h.holdMessage()), h.announceFinals(),
-                        h.finalsPlaylistId(), Message.from(h.finalsMessage())));
+                        h.finalsPlaylistId(), Message.from(h.finalsMessage()), HeatResults.from(h.heatResults())));
     }
 
     /** The settings in the form the service takes. */
@@ -50,6 +68,7 @@ public record ScreenMessageSettingsDto(@NotNull @Size(max = 100) List<@NotNull @
         return new MessageSettings(
                 presets.stream().map(p -> new MessageSettings.Preset(p.name(), p.message().toMessage())).toList(),
                 new MessageSettings.Hooks(hooks.holdAfterQualifying(), hooks.holdMessage().toMessage(),
-                        hooks.announceFinals(), hooks.finalsPlaylistId(), hooks.finalsMessage().toMessage()));
+                        hooks.announceFinals(), hooks.finalsPlaylistId(), hooks.finalsMessage().toMessage(),
+                        hooks.heatResults() == null ? null : hooks.heatResults().toSettings()));
     }
 }

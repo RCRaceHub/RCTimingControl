@@ -23,9 +23,48 @@ public record MessageSettings(List<Preset> presets, Hooks hooks) {
      * @param announceFinals      when the finals line-ups are confirmed, push {@code finalsPlaylistId} (when set) and
      *                            then put up {@code finalsMessage}
      * @param finalsPlaylistId    the saved playlist for the finals boards, or null to announce without pushing
+     * @param heatResults         showing a finished heat's results (see {@link HeatResults}); null in a document saved
+     *                            before it existed, which reads as the defaults (off)
      */
     public record Hooks(boolean holdAfterQualifying, ScreenMessage holdMessage, boolean announceFinals,
-                        Long finalsPlaylistId, ScreenMessage finalsMessage) {
+                        Long finalsPlaylistId, ScreenMessage finalsMessage, HeatResults heatResults) {
+
+        /** A hook set from before the heat results hook existed: it is off. */
+        public Hooks(boolean holdAfterQualifying, ScreenMessage holdMessage, boolean announceFinals,
+                     Long finalsPlaylistId, ScreenMessage finalsMessage) {
+            this(holdAfterQualifying, holdMessage, announceFinals, finalsPlaylistId, finalsMessage, null);
+        }
+
+        public Hooks {
+            heatResults = heatResults == null ? HeatResults.defaults() : heatResults;
+        }
+    }
+
+    /**
+     * Show the Results board on the screens when a heat finishes, then take it down (screen heat results, off until
+     * switched on). It comes down at the first of: {@code beforeNextMinutes} before the next heat is due (needs auto
+     * run, which knows when that is), the next heat being called to the grid, or {@code maxMinutes}; the screen itself
+     * enforces the last, so the page leaves even if this app stops.
+     *
+     * @param enabled           the hook is on
+     * @param qualifying        a finished qualifying heat triggers it (a practice heat never does)
+     * @param finals            a finished final triggers it
+     * @param pauseSeconds      how long after the flag before the page goes up, 0 to 60
+     * @param beforeNextMinutes minutes before the next heat is due that it comes down, 0 to 60 (0 waits for the grid call)
+     * @param maxMinutes        the longest it stays up, 1 to 60
+     * @param screenIds         the screens that get it; empty means every screen
+     */
+    public record HeatResults(boolean enabled, boolean qualifying, boolean finals, int pauseSeconds,
+                              int beforeNextMinutes, int maxMinutes, List<Long> screenIds) {
+
+        public HeatResults {
+            screenIds = screenIds == null ? List.of() : List.copyOf(screenIds);
+        }
+
+        /** Off, both kinds of heat ticked, 5 seconds, 2 minutes before the next heat, 5 minutes at most, all screens. */
+        public static HeatResults defaults() {
+            return new HeatResults(false, true, true, 5, 2, 5, List.of());
+        }
     }
 
     /** The presets a new club starts with, and both hooks off. */
