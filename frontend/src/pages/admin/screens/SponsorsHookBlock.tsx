@@ -22,8 +22,9 @@ export function SponsorsHookBlock({ sponsors, screens, onChange }: {
       onChange={e => onChange({ [key]: Math.min(max, Math.max(min, parseInt(e.target.value, 10) || min)) })} />
   );
   const allScreens = sponsors.screenIds.length === 0;
+  // The last ticked screen stays ticked: none ticked would mean every screen
   const toggleScreen = (id: number, on: boolean) =>
-    onChange({ screenIds: on ? [...sponsors.screenIds, id] : sponsors.screenIds.filter(s => s !== id) });
+    (on || sponsors.screenIds.length > 1) && onChange({ screenIds: on ? [...sponsors.screenIds, id] : sponsors.screenIds.filter(s => s !== id) });
   const tick = (label: string, key: 'whenHeld' | 'dayEnds' | 'longGap') => (
     <Label className="flex items-center gap-2 font-normal">
       <Checkbox checked={sponsors[key]} onCheckedChange={c => onChange({ [key]: c === true })} />

@@ -2,7 +2,6 @@ package dev.monkeypatch.rctiming.screens;
 
 import dev.monkeypatch.rctiming.domain.audit.Actor;
 import dev.monkeypatch.rctiming.domain.format.EventClassRepository;
-import dev.monkeypatch.rctiming.domain.race.Race;
 import dev.monkeypatch.rctiming.domain.race.RaceRepository;
 import dev.monkeypatch.rctiming.domain.race.RaceStatus;
 import dev.monkeypatch.rctiming.domain.race.RaceStatusChangedEvent;
@@ -118,20 +117,15 @@ public class ScreenSponsorsHook {
             return;
         }
         try {
-            worker.execute(() -> guarded(() -> {
-                Race race = races.findById(raceId).orElse(null);
-                if (race == null) {
-                    return;
-                }
-                long eventId = eventClasses.getOrThrow(race.getEventClassId()).getEventId();
-                if (status == RaceStatus.FINISHED) {
-                    lastFinished.put(eventId, clock.instant());
-                } else {
-                    evaluate();
-                }
-            }));
+            if (status == RaceStatus.FINISHED) {
+                // Noted here, not on the worker, so a tick already due cannot show sponsors inside the settle time
+                races.findById(raceId).ifPresent(race ->
+                        lastFinished.put(eventClasses.getOrThrow(race.getEventClassId()).getEventId(), clock.instant()));
+            } else {
+                worker.execute(() -> guarded(this::evaluate));
+            }
         } catch (RuntimeException e) {
-            log.warn("Could not queue the sponsors check: {}", e.getMessage());
+            log.warn("Could not note the race change for the sponsors: {}", e.getMessage());
         }
     }
 
@@ -152,15 +146,21 @@ public class ScreenSponsorsHook {
             log.warn("No address the screens can reach is known yet, so the sponsors were not shown");
             return;
         }
+        // auto=1 marks the page as this hook's, so an official's own Sponsors page (plain address) is not taken for it
         String url = bases.get(0) + "boards/sponsors?event=" + eventId + "&seconds=" + s.secondsEach()
-                + (s.grid() ? "&layout=grid" : "");
+                + (s.grid() ? "&layout=grid" : "") + "&auto=1";
+        if (showing != null && !showing.url().equals(url)) {
+            take();
+        }
         if (showing == null) {
             showing = new Showing(eventId, url, new HashMap<>());
         }
         Showing now = showing;
-        List<Long> free = controls.overview().stream()
+        List<ScreenOverview> overview = controls.overview();
+        dropUnselected(now, s, overview);
+        List<Long> free = overview.stream()
                 .filter(o -> s.screenIds().isEmpty() || s.screenIds().contains(o.screen().getId()))
-                .filter(o -> settle(now, o))
+                .filter(o -> updateAndCheckFree(now, o))
                 .map(o -> o.screen().getId()).toList();
         if (free.isEmpty()) {
             return;
@@ -171,11 +171,24 @@ public class ScreenSponsorsHook {
                 results.stream().filter(ScreenActionResult::ok).count(), results.stream().filter(r -> !r.ok()).count());
     }
 
+    /** Takes the page off screens that were ticked when it went up and have since been unticked. */
+    private void dropUnselected(Showing now, MessageSettings.Sponsors s, List<ScreenOverview> overview) {
+        if (s.screenIds().isEmpty()) {
+            return;
+        }
+        List<Long> gone = overview.stream().map(o -> o.screen().getId())
+                .filter(id -> !s.screenIds().contains(id) && now.screens().get(id) == Mark.SHOWN).toList();
+        if (!gone.isEmpty()) {
+            controls.clearShow(ACTOR, gone);
+            gone.forEach(now.screens()::remove);
+        }
+    }
+
     /**
      * Updates what the screen has done since it was given the page, and says whether it should be given it now: it is
      * idle and either has not had it this quiet time or lost it to something stronger that has since gone.
      */
-    private static boolean settle(Showing now, ScreenOverview o) {
+    private static boolean updateAndCheckFree(Showing now, ScreenOverview o) {
         long id = o.screen().getId();
         ScreenState state = o.state();
         Mark mark = now.screens().get(id);

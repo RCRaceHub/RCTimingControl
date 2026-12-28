@@ -19,9 +19,12 @@ final class ScreenOccupancy {
         return state.connection() == ScreenState.Connection.ONLINE && state.status() != null;
     }
 
-    /** True when the temporary page is the Sponsors board, whoever sent it. */
+    /**
+     * True when the temporary page is the one the sponsors hook put up (the Sponsors board with its {@code auto=1}
+     * mark); an official's own Sponsors page has a plain address and counts as theirs.
+     */
     static boolean isSponsorsPage(String url) {
-        return url != null && (url.contains(SPONSORS_PATH + "?") || url.endsWith(SPONSORS_PATH));
+        return url != null && url.contains(SPONSORS_PATH + "?") && url.contains("&auto=1");
     }
 
     /** The screen is idle: reachable, no temporary page and no message. Where the sponsors page may go. */

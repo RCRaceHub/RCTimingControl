@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 /** The sponsors page on the screens when racing is quiet: off by default, going up and down with racing, never wiping anything. */
 class ScreenSponsorsHookTest {
 
-    private static final String URL = "http://10.0.0.5:8080/boards/sponsors?event=9&seconds=8";
+    private static final String URL = "http://10.0.0.5:8080/boards/sponsors?event=9&seconds=8&auto=1";
     private static final Instant NOW = Instant.parse("2026-12-28T10:00:00Z");
 
     private final MessageSettingsService settings = mock(MessageSettingsService.class);
@@ -211,6 +211,38 @@ class ScreenSponsorsHookTest {
         hook.evaluate();
 
         verify(controls).show(any(), eq(List.of(1L)), eq(URL), anyInt(), any());
+    }
+
+    @Test
+    void aSettingsChangeMidQuietTakesTheOldPageOffBeforeShowingTheNewOne() {
+        hook.evaluate();
+        screensAre(overview(1L, new ViewerStatus.ShowOverride(URL, null), null),
+                overview(2L, new ViewerStatus.ShowOverride(URL, null), null));
+        when(settings.get()).thenReturn(new MessageSettings(List.of(), new MessageSettings.Hooks(false, null, false, null,
+                null, null, new MessageSettings.Sponsors(true, true, true, true, 5, 8, true, 1, List.of()))));
+
+        hook.evaluate();
+
+        verify(controls).clearShow(any(), eq(List.of(1L, 2L)));
+    }
+
+    @Test
+    void aScreenUntickedWhileTheSponsorsAreUpIsCleared() {
+        hook.evaluate();
+        screensAre(overview(1L, new ViewerStatus.ShowOverride(URL, null), null),
+                overview(2L, new ViewerStatus.ShowOverride(URL, null), null));
+        on(true, true, true, true, 5, 1, List.of(2L));
+
+        hook.evaluate();
+
+        verify(controls).clearShow(any(), eq(List.of(1L)));
+    }
+
+    @Test
+    void anOfficialsOwnSponsorsPageIsNotReplacedByHeatResults() {
+        var own = overview(1L, new ViewerStatus.ShowOverride("http://10.0.0.5:8080/boards/sponsors?event=9", null), null);
+
+        assertThat(ScreenOccupancy.freeForResults(own.state())).isFalse();
     }
 
     @Test

@@ -110,11 +110,13 @@ public class MessageSettingsService {
         MessageSettings cleaned = new MessageSettings(presets, new MessageSettings.Hooks(hooks.holdAfterQualifying(),
                 cleanHook(hooks.holdMessage(), hooks.holdAfterQualifying(), defaults.hooks().holdMessage()),
                 hooks.announceFinals(), hooks.finalsPlaylistId(),
-                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage()), heat, sponsors));
+                cleanHook(hooks.finalsMessage(), hooks.announceFinals(), defaults.hooks().finalsMessage()), heat,
+                sponsors));
         repository.save(json.writeValueAsString(cleaned), clock.instant());
         audit.entry(actor, "SCREEN_MESSAGES_SAVED").summary("Saved the screen messages: " + presets.size()
                 + " preset(s), qualifying hold " + onOff(cleaned.hooks().holdAfterQualifying()) + ", finals announcement "
-                + onOff(cleaned.hooks().announceFinals()) + ", heat results " + onOff(heat.enabled()) + ", sponsors " + onOff(sponsors.enabled())).record();
+                + onOff(cleaned.hooks().announceFinals()) + ", heat results " + onOff(heat.enabled())
+                + ", sponsors " + onOff(sponsors.enabled())).record();
         return cleaned;
     }
 
