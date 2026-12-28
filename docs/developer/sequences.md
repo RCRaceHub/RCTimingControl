@@ -473,6 +473,8 @@ sequenceDiagram
 
 A message, a banner and their clear calls go through the same per-screen send, so a screen that is off or an agent older than 0.6.0 (404) is one failed result and never stops the rest. The hold when qualifying ends comes from `RaceStatusChangedEvent`: after the commit `ScreenMessageHooks` asks `FinalsLineupService.review` whether the finals line-up review is now due, which is true only once every qualifying heat has finished.
 
+The third hook, `ScreenHeatResultsHook`, also listens to `RaceStatusChangedEvent` after the commit and only queues work on its own scheduler thread. A finished qualifying heat or final (per the settings) is noted as its event's latest; after the pause the Results board is shown with `ScreenControlService.show` on the chosen screens that have no temporary page or message, sent with the longest time as its duration. A GRID or RUNNING race of the event, or a five-second check finding auto run's next start within the configured minutes (`AutoRunService.boardView`), takes it down with `clearShow`, only on screens whose reported override is still that address.
+
 ## An outside tool announces a line (#750)
 
 ```mermaid

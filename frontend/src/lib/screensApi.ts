@@ -115,13 +115,29 @@ export type ScreenMessageInput = {
 /** A message saved under a name. */
 export type MessagePreset = { name: string; message: ScreenMessageInput };
 
-/** The two opt-in hooks from the event flow (both off by default); they go to every screen. */
+/**
+ * Showing a finished heat's results on the screens: off by default. It comes down `beforeNextMinutes` before the
+ * next heat is due (auto run only; 0 waits for the grid call), when the next heat is called, or after `maxMinutes`.
+ * `screenIds` empty means every screen.
+ */
+export type HeatResultsHook = {
+  enabled: boolean;
+  qualifying: boolean;
+  finals: boolean;
+  pauseSeconds: number;
+  beforeNextMinutes: number;
+  maxMinutes: number;
+  screenIds: number[];
+};
+
+/** The opt-in hooks from the event flow (all off by default). */
 export type MessageHooks = {
   holdAfterQualifying: boolean;
   holdMessage: ScreenMessageInput;
   announceFinals: boolean;
   finalsPlaylistId: number | null;
   finalsMessage: ScreenMessageInput;
+  heatResults: HeatResultsHook;
 };
 
 export type MessageSettings = { presets: MessagePreset[]; hooks: MessageHooks };
