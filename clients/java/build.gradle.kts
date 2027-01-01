@@ -54,8 +54,8 @@ sourceSets.main {
 tasks.compileJava { dependsOn(publicApi, extApi) }
 
 dependencies {
-    api("com.fasterxml.jackson.core:jackson-databind:2.23.0")
-    api("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0")
+    api("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+    api("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.1")
     api("jakarta.annotation:jakarta.annotation-api:3.0.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation("org.assertj:assertj-core:3.27.7")
